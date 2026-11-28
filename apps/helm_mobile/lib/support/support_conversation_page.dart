@@ -268,7 +268,7 @@ class _MessageBubble extends StatelessWidget {
     final isTraveler = message.senderRole == 'traveler';
     final align = isTraveler ? Alignment.centerRight : Alignment.centerLeft;
     final bg = isTraveler
-        ? theme.colorScheme.primary.withOpacity(0.12)
+        ? theme.colorScheme.primary.withValues(alpha: 0.12)
         : theme.colorScheme.surfaceContainerHighest;
 
     return Align(
