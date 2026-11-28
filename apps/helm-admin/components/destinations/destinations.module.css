@@ -93,6 +93,55 @@
   box-shadow: var(--helm-shadow);
 }
 
+.panelHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.panelTitle {
+  margin: 0;
+  font-family: var(--font-display), "Iowan Old Style", serif;
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--helm-ink);
+}
+
+.messageList {
+  margin: 0 0 1.15rem;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.messageItem {
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--helm-border);
+  border-radius: 0.65rem;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.messageMeta {
+  margin: 0 0 0.35rem;
+  font-size: 0.82rem;
+  color: var(--helm-ink-soft);
+}
+
+.messageBody {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--helm-ink);
+}
+
+.formStack {
+  display: grid;
+  gap: 0.85rem;
+}
+
 .filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));

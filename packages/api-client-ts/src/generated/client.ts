@@ -23,6 +23,11 @@ export type CreateDemoTripBookingRequest = components["schemas"]["CreateDemoTrip
 export type UpdateDemoBookingServiceRequest =
   components["schemas"]["UpdateDemoBookingServiceRequest"];
 export type BookingDocumentDownload = components["schemas"]["BookingDocumentDownload"];
+export type SupportMessage = components["schemas"]["SupportMessage"];
+export type SupportThreadSummary = components["schemas"]["SupportThreadSummary"];
+export type SupportThreadDetail = components["schemas"]["SupportThreadDetail"];
+export type SupportThreadList = components["schemas"]["SupportThreadList"];
+export type PostSupportMessageRequest = components["schemas"]["PostSupportMessageRequest"];
 export type CreateTripRequestRequest = components["schemas"]["CreateTripRequestRequest"];
 export type UpdateTripRequestRequest = components["schemas"]["UpdateTripRequestRequest"];
 export type TripRequest = components["schemas"]["TripRequest"];
@@ -304,6 +309,96 @@ export function createHelmClient(options: HelmClientOptions) {
       });
       if (!res.ok) throw new Error(`createDemoTripBooking failed: ${res.status}`);
       return (await res.json()) as DemoTripBooking;
+    },
+    async listSupportThreads(accessToken?: string): Promise<SupportThreadList> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("listSupportThreads requires an access token");
+      const res = await fetchImpl(`${base}/v1/support/threads`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`listSupportThreads failed: ${res.status}`);
+      return (await res.json()) as SupportThreadList;
+    },
+    async getSupportThread(threadId: string, accessToken?: string): Promise<SupportThreadDetail> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("getSupportThread requires an access token");
+      const res = await fetchImpl(
+        `${base}/v1/support/threads/${encodeURIComponent(threadId)}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      if (!res.ok) throw new Error(`getSupportThread failed: ${res.status}`);
+      return (await res.json()) as SupportThreadDetail;
+    },
+    async getSupportThreadByBooking(
+      bookingId: string,
+      accessToken?: string,
+    ): Promise<SupportThreadDetail> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("getSupportThreadByBooking requires an access token");
+      const res = await fetchImpl(
+        `${base}/v1/support/threads/by-booking/${encodeURIComponent(bookingId)}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      if (!res.ok) throw new Error(`getSupportThreadByBooking failed: ${res.status}`);
+      return (await res.json()) as SupportThreadDetail;
+    },
+    async postSupportMessageByBooking(
+      bookingId: string,
+      body: PostSupportMessageRequest,
+      accessToken?: string,
+    ): Promise<SupportThreadDetail> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("postSupportMessageByBooking requires an access token");
+      const res = await fetchImpl(
+        `${base}/v1/support/threads/by-booking/${encodeURIComponent(bookingId)}/messages`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
+      if (!res.ok) throw new Error(`postSupportMessageByBooking failed: ${res.status}`);
+      return (await res.json()) as SupportThreadDetail;
+    },
+    async listStaffSupportThreads(): Promise<SupportThreadList> {
+      if (!options.accessToken) throw new Error("listStaffSupportThreads requires an access token");
+      const res = await fetchImpl(`${base}/v1/admin/support/threads`, {
+        cache: "no-store",
+        headers: { Authorization: `Bearer ${options.accessToken}` },
+      });
+      if (!res.ok) throw new Error(`listStaffSupportThreads failed: ${res.status}`);
+      return (await res.json()) as SupportThreadList;
+    },
+    async getStaffSupportThread(threadId: string): Promise<SupportThreadDetail> {
+      if (!options.accessToken) throw new Error("getStaffSupportThread requires an access token");
+      const res = await fetchImpl(
+        `${base}/v1/admin/support/threads/${encodeURIComponent(threadId)}`,
+        {
+          cache: "no-store",
+          headers: { Authorization: `Bearer ${options.accessToken}` },
+        },
+      );
+      if (!res.ok) throw new Error(`getStaffSupportThread failed: ${res.status}`);
+      return (await res.json()) as SupportThreadDetail;
+    },
+    async postStaffSupportMessage(
+      threadId: string,
+      body: PostSupportMessageRequest,
+    ): Promise<SupportThreadDetail> {
+      if (!options.accessToken) throw new Error("postStaffSupportMessage requires an access token");
+      const res = await fetchImpl(
+        `${base}/v1/admin/support/threads/${encodeURIComponent(threadId)}/messages`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${options.accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(body),
+        },
+      );
+      if (!res.ok) throw new Error(`postStaffSupportMessage failed: ${res.status}`);
+      return (await res.json()) as SupportThreadDetail;
     },
     async listStaffTripRequests(id?: string): Promise<StaffTripRequestList> {
       if (!options.accessToken) throw new Error("listStaffTripRequests requires an access token");

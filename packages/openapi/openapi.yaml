@@ -505,6 +505,179 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /v1/support/threads:
+    get:
+      operationId: listSupportThreads
+      summary: List booking support conversations owned by the caller
+      tags: [support]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Support threads for the traveler, unread staff replies first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThreadList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/support/threads/by-booking/{bookingId}:
+    get:
+      operationId: getSupportThreadByBooking
+      summary: Open the support conversation for a booking owned by the caller
+      tags: [support]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Existing support conversation (marks traveler unread cleared)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThreadDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/support/threads/by-booking/{bookingId}/messages:
+    post:
+      operationId: postSupportMessageByBooking
+      summary: Send a traveler support message for a booking (creates the thread on first send)
+      description: |
+        Creates the booking's support thread if missing. Retries with the same
+        clientRequestKey return the existing message and thread without duplicates.
+      tags: [support]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostSupportMessageRequest"
+      responses:
+        "200":
+          description: Thread after the message was accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThreadDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/support/threads/{threadId}:
+    get:
+      operationId: getSupportThread
+      summary: Get one support conversation owned by the caller
+      tags: [support]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: threadId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Support conversation with message history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThreadDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/admin/support/threads:
+    get:
+      operationId: listStaffSupportThreads
+      summary: List booking support conversations for staff
+      tags: [support]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Support threads, unread traveler messages first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThreadList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/support/threads/{threadId}:
+    get:
+      operationId: getStaffSupportThread
+      summary: Open a support conversation for staff
+      tags: [support]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: threadId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Support conversation with message history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThreadDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/admin/support/threads/{threadId}/messages:
+    post:
+      operationId: postStaffSupportMessage
+      summary: Send a staff reply in a support conversation
+      description: Retries with the same clientRequestKey do not create duplicate messages.
+      tags: [support]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: threadId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostSupportMessageRequest"
+      responses:
+        "200":
+          description: Thread after the reply was accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThreadDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/admin/trips/requests:
     get:
       operationId: listStaffTripRequests
@@ -2376,6 +2549,90 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DemoTripBooking"
+    SupportSenderRole:
+      type: string
+      enum: [traveler, staff]
+    SupportMessage:
+      type: object
+      required: [id, threadId, senderUserId, senderRole, senderLabel, body, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        threadId: {type: string, format: uuid}
+        senderUserId: {type: string, format: uuid}
+        senderRole:
+          $ref: "#/components/schemas/SupportSenderRole"
+        senderLabel:
+          type: string
+          description: Display label for the sender (email when available).
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        createdAt: {type: string, format: date-time}
+    SupportThreadSummary:
+      type: object
+      required:
+        - id
+        - bookingId
+        - bookingTitle
+        - bookingReference
+        - travelerUserId
+        - travelerLabel
+        - createdAt
+        - updatedAt
+        - lastMessageAt
+        - lastMessagePreview
+        - travelerHasUnread
+        - staffHasUnread
+        - messageCount
+      properties:
+        id: {type: string, format: uuid}
+        bookingId: {type: string, format: uuid}
+        bookingTitle: {type: string, nullable: true}
+        bookingReference:
+          type: string
+          description: Booking reference shown to travelers (the booking UUID in v1).
+        travelerUserId: {type: string, format: uuid}
+        travelerLabel: {type: string}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        lastMessageAt: {type: string, format: date-time, nullable: true}
+        lastMessagePreview: {type: string, nullable: true}
+        travelerHasUnread: {type: boolean}
+        staffHasUnread: {type: boolean}
+        messageCount: {type: integer, minimum: 0}
+    SupportThreadDetail:
+      allOf:
+        - $ref: "#/components/schemas/SupportThreadSummary"
+        - type: object
+          required: [messages]
+          properties:
+            messages:
+              type: array
+              items:
+                $ref: "#/components/schemas/SupportMessage"
+    SupportThreadList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupportThreadSummary"
+    PostSupportMessageRequest:
+      type: object
+      additionalProperties: false
+      required: [body, clientRequestKey]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        clientRequestKey:
+          type: string
+          minLength: 8
+          maxLength: 128
+          description: Client idempotency key for safe send retries.
     TripDraftQuote:
       type: object
       required: [id, draftId, currency, source, rateVersion, travelerCount, nights, flightTotalEgp, lodgingTotalEgp, activitiesTotalEgp, transferTotalEgp, totalEgp, createdAt, expiresAt]
@@ -3855,6 +4112,8 @@ tags:
     description: Authenticated identity foundation and customer account/profile bootstrap
   - name: trips
     description: Authenticated private trip drafts and read-only itineraries (owner-scoped)
+  - name: support
+    description: Booking-linked traveler and staff support inbox (plain-text messages)
   - name: packages
     description: Public curated packages travelers can customize in Build
   - name: catalog
