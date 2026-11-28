@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, useTransition, type FormEvent } from "react";
+import { useRef, useState, useTransition, type FormEvent } from "react";
 import type { SupportThreadDetail } from "@helm/api-client-ts";
 import styles from "../destinations/destinations.module.css";
 import { postStaffSupportReplyAction } from "../../app/(staff)/support-inbox/actions";
@@ -20,7 +19,8 @@ function formatWhen(iso: string): string {
 }
 
 export function SupportConversation({ thread }: SupportConversationProps) {
-  const router = useRouter();
+  const [sentThread, setSentThread] = useState<SupportThreadDetail | null>(null);
+  const attemptedReply = useRef<{ body: string; key: string } | null>(null);
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -33,19 +33,28 @@ export function SupportConversation({ thread }: SupportConversationProps) {
       return;
     }
     setError(null);
-    const clientRequestKey = crypto.randomUUID().replace(/-/g, "");
     startTransition(async () => {
-      const result = await postStaffSupportReplyAction({
-        threadId: thread.id,
-        body: trimmed,
-        clientRequestKey,
-      });
-      if (!result.ok) {
-        setError(result.error);
-        return;
+      try {
+        if (attemptedReply.current?.body !== trimmed) {
+          const bytes = crypto.getRandomValues(new Uint8Array(16));
+          const key = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+          attemptedReply.current = { body: trimmed, key };
+        }
+        const result = await postStaffSupportReplyAction({
+          threadId: thread.id,
+          body: trimmed,
+          clientRequestKey: attemptedReply.current.key,
+        });
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        attemptedReply.current = null;
+        setBody("");
+        setSentThread(result.thread);
+      } catch {
+        setError("Could not send that reply. Try again.");
       }
-      setBody("");
-      router.refresh();
     });
   }
 
@@ -70,7 +79,7 @@ export function SupportConversation({ thread }: SupportConversationProps) {
       </header>
 
       <ol className={styles.messageList}>
-        {thread.messages.map((message) => (
+        {(sentThread ?? thread).messages.map((message) => (
           <li key={message.id} className={styles.messageItem}>
             <p className={styles.messageMeta}>
               <strong>{message.senderLabel}</strong>
