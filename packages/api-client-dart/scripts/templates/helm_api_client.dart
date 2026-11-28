@@ -394,6 +394,139 @@ class DemoTripBooking {
       );
 }
 
+class SupportMessage {
+  const SupportMessage({
+    required this.id,
+    required this.threadId,
+    required this.senderUserId,
+    required this.senderRole,
+    required this.senderLabel,
+    required this.body,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String threadId;
+  final String senderUserId;
+  final String senderRole;
+  final String senderLabel;
+  final String body;
+  final String createdAt;
+
+  factory SupportMessage.fromJson(Map<String, dynamic> json) => SupportMessage(
+        id: json['id'] as String,
+        threadId: json['threadId'] as String,
+        senderUserId: json['senderUserId'] as String,
+        senderRole: json['senderRole'] as String,
+        senderLabel: json['senderLabel'] as String,
+        body: json['body'] as String,
+        createdAt: json['createdAt'] as String,
+      );
+}
+
+class SupportThreadSummary {
+  const SupportThreadSummary({
+    required this.id,
+    required this.bookingId,
+    required this.bookingTitle,
+    required this.bookingReference,
+    required this.travelerUserId,
+    required this.travelerLabel,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.lastMessageAt,
+    required this.lastMessagePreview,
+    required this.travelerHasUnread,
+    required this.staffHasUnread,
+    required this.messageCount,
+  });
+
+  final String id;
+  final String bookingId;
+  final String? bookingTitle;
+  final String bookingReference;
+  final String travelerUserId;
+  final String travelerLabel;
+  final String createdAt;
+  final String updatedAt;
+  final String? lastMessageAt;
+  final String? lastMessagePreview;
+  final bool travelerHasUnread;
+  final bool staffHasUnread;
+  final int messageCount;
+
+  factory SupportThreadSummary.fromJson(Map<String, dynamic> json) =>
+      SupportThreadSummary(
+        id: json['id'] as String,
+        bookingId: json['bookingId'] as String,
+        bookingTitle: json['bookingTitle'] as String?,
+        bookingReference: json['bookingReference'] as String,
+        travelerUserId: json['travelerUserId'] as String,
+        travelerLabel: json['travelerLabel'] as String,
+        createdAt: json['createdAt'] as String,
+        updatedAt: json['updatedAt'] as String,
+        lastMessageAt: json['lastMessageAt'] as String?,
+        lastMessagePreview: json['lastMessagePreview'] as String?,
+        travelerHasUnread: json['travelerHasUnread'] as bool,
+        staffHasUnread: json['staffHasUnread'] as bool,
+        messageCount: (json['messageCount'] as num).toInt(),
+      );
+}
+
+class SupportThreadDetail {
+  const SupportThreadDetail({
+    required this.id,
+    required this.bookingId,
+    required this.bookingTitle,
+    required this.bookingReference,
+    required this.travelerUserId,
+    required this.travelerLabel,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.lastMessageAt,
+    required this.lastMessagePreview,
+    required this.travelerHasUnread,
+    required this.staffHasUnread,
+    required this.messageCount,
+    required this.messages,
+  });
+
+  final String id;
+  final String bookingId;
+  final String? bookingTitle;
+  final String bookingReference;
+  final String travelerUserId;
+  final String travelerLabel;
+  final String createdAt;
+  final String updatedAt;
+  final String? lastMessageAt;
+  final String? lastMessagePreview;
+  final bool travelerHasUnread;
+  final bool staffHasUnread;
+  final int messageCount;
+  final List<SupportMessage> messages;
+
+  factory SupportThreadDetail.fromJson(Map<String, dynamic> json) =>
+      SupportThreadDetail(
+        id: json['id'] as String,
+        bookingId: json['bookingId'] as String,
+        bookingTitle: json['bookingTitle'] as String?,
+        bookingReference: json['bookingReference'] as String,
+        travelerUserId: json['travelerUserId'] as String,
+        travelerLabel: json['travelerLabel'] as String,
+        createdAt: json['createdAt'] as String,
+        updatedAt: json['updatedAt'] as String,
+        lastMessageAt: json['lastMessageAt'] as String?,
+        lastMessagePreview: json['lastMessagePreview'] as String?,
+        travelerHasUnread: json['travelerHasUnread'] as bool,
+        staffHasUnread: json['staffHasUnread'] as bool,
+        messageCount: (json['messageCount'] as num).toInt(),
+        messages: (json['messages'] as List<dynamic>)
+            .map((item) => SupportMessage.fromJson(item as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
 class TripRequest {
   const TripRequest({
     required this.id,
@@ -686,6 +819,77 @@ class HelmApiClient {
       throw Exception('createDemoTripBooking failed: ${res.statusCode}');
     }
     return DemoTripBooking.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  Future<List<SupportThreadSummary>> listSupportThreads({
+    required String accessToken,
+  }) async {
+    final res = await _http.get(
+      _u('/v1/support/threads'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode != 200) {
+      throw Exception('listSupportThreads failed: ${res.statusCode}');
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    return (data['items'] as List<dynamic>)
+        .map((item) => SupportThreadSummary.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<SupportThreadDetail> getSupportThread({
+    required String accessToken,
+    required String threadId,
+  }) async {
+    final id = Uri.encodeComponent(threadId);
+    final res = await _http.get(
+      _u('/v1/support/threads/$id'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode != 200) {
+      throw Exception('getSupportThread failed: ${res.statusCode}');
+    }
+    return SupportThreadDetail.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  Future<SupportThreadDetail?> getSupportThreadByBooking({
+    required String accessToken,
+    required String bookingId,
+  }) async {
+    final id = Uri.encodeComponent(bookingId);
+    final res = await _http.get(
+      _u('/v1/support/threads/by-booking/$id'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode == 404) return null;
+    if (res.statusCode != 200) {
+      throw Exception('getSupportThreadByBooking failed: ${res.statusCode}');
+    }
+    return SupportThreadDetail.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  Future<SupportThreadDetail> postSupportMessageByBooking({
+    required String accessToken,
+    required String bookingId,
+    required String body,
+    required String clientRequestKey,
+  }) async {
+    final id = Uri.encodeComponent(bookingId);
+    final res = await _http.post(
+      _u('/v1/support/threads/by-booking/$id/messages'),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'body': body,
+        'clientRequestKey': clientRequestKey,
+      }),
+    );
+    if (res.statusCode != 200) {
+      throw Exception('postSupportMessageByBooking failed: ${res.statusCode}');
+    }
+    return SupportThreadDetail.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   Future<List<TripRequest>> listTripRequests({

@@ -15,6 +15,7 @@ class ProfileTab extends StatefulWidget {
     this.themeController,
     this.hasPendingBuildHandoff = false,
     this.onOpenTrips,
+    this.onOpenSupportInbox,
     this.onCancelBuildHandoff,
   });
 
@@ -25,6 +26,7 @@ class ProfileTab extends StatefulWidget {
   final bool hasPendingBuildHandoff;
 
   final VoidCallback? onOpenTrips;
+  final VoidCallback? onOpenSupportInbox;
   final VoidCallback? onCancelBuildHandoff;
 
   @override
@@ -293,6 +295,15 @@ class _ProfileTabState extends State<ProfileTab> {
             title: const Text('My trips'),
             trailing: const Icon(Icons.chevron_right),
             onTap: widget.onOpenTrips,
+          ),
+        if (widget.onOpenSupportInbox != null)
+          ListTile(
+            key: const Key('profile-support-inbox'),
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.forum_outlined),
+            title: const Text('Support Inbox'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: widget.onOpenSupportInbox,
           ),
         if (widget.themeController != null) ...[
           const SizedBox(height: HelmSpacing.md),

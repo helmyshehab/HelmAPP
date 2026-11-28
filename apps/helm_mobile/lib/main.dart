@@ -8,7 +8,9 @@ import 'build/pending_build_handoff.dart';
 import 'build/trip_gen/trip_answers.dart';
 import 'build/trip_gen/trip_demo_mode_screen.dart';
 import 'build/trip_gen/trip_preview_draft.dart';
+import 'config/api_config.dart';
 import 'config/build_info.dart';
+import 'support/support_inbox_page.dart';
 import 'tabs/build_tab.dart';
 import 'tabs/discover_tab.dart';
 import 'tabs/packages_tab.dart';
@@ -207,6 +209,21 @@ class _HelmShellState extends State<HelmShell> {
     }
   }
 
+  Future<void> _openSupportInbox() async {
+    final session = widget.auth.session;
+    if (session == null) return;
+    final api = widget.apiClient ??
+        HelmApiClient(baseUrl: ApiConfig.apiBaseUrl);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SupportInboxPage(
+          api: api,
+          accessToken: session.accessToken,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tabs = <Widget>[
@@ -241,6 +258,7 @@ class _HelmShellState extends State<HelmShell> {
         themeController: widget.themeController,
         hasPendingBuildHandoff: _pendingHandoff != null,
         onOpenTrips: () => setState(() => index = _tripsIndex),
+        onOpenSupportInbox: widget.auth.session == null ? null : _openSupportInbox,
         onCancelBuildHandoff: _cancelBuildHandoff,
       ),
     ];
