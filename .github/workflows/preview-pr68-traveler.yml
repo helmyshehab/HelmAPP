@@ -1,0 +1,65 @@
+# Ephemeral traveler web preview for PR #68 — workflow_dispatch only.
+name: Preview PR68 traveler web
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      FLUTTER_VERSION: "3.27.4"
+    defaults:
+      run:
+        working-directory: apps/helm_mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/booking-support-inbox
+
+      - name: Require staging Supabase secrets
+        env:
+          HELM_SUPABASE_URL: ${{ secrets.HELM_SUPABASE_URL }}
+          HELM_SUPABASE_ANON_KEY: ${{ secrets.HELM_SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HELM_SUPABASE_URL}" ] || [ -z "${HELM_SUPABASE_ANON_KEY}" ]; then
+            echo "::error::Set repo secrets HELM_SUPABASE_URL and HELM_SUPABASE_ANON_KEY."
+            exit 1
+          fi
+
+      - name: Set up Flutter
+        run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
+
+      - run: flutter pub get
+
+      - name: Build web against staging
+        env:
+          HELM_SUPABASE_URL: ${{ secrets.HELM_SUPABASE_URL }}
+          HELM_SUPABASE_ANON_KEY: ${{ secrets.HELM_SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          SHA=$(git rev-parse HEAD)
+          echo "Building SHA=$SHA"
+          flutter build web --release --target lib/main.dart \
+            --base-href=/ \
+            --dart-define=HELM_API_BASE_URL=https://helm-staging-api-ujqa.onrender.com \
+            --dart-define=HELM_SUPABASE_URL="$HELM_SUPABASE_URL" \
+            --dart-define=HELM_SUPABASE_ANON_KEY="$HELM_SUPABASE_ANON_KEY" \
+            --dart-define=HELM_GIT_SHA="$SHA"
+
+      - name: Publish to preview-pr-68 branch
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: apps/helm_mobile/build/web
+          publish_branch: preview-pr-68
+          force_orphan: true
+          commit_message: "preview: traveler web ${{ github.sha }}"
