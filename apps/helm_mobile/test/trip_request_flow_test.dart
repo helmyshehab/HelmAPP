@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'published_ubud_fixture.dart';
+import 'support/test_network_images.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -210,7 +211,19 @@ void main() {
                 'draftId': _draftId,
                 'title': 'Legacy Ubud booking',
                 'status': 'pending_confirmation',
-                'services': [],
+                'services': [
+                  {
+                    'id': 'stay-service',
+                    'kind': 'stay',
+                    'status': 'confirmed',
+                    'details': {'property': 'Demo lodge'},
+                    'document': {
+                      'available': true,
+                      'fileName': 'voucher.png',
+                      'contentType': 'image/png',
+                    },
+                  },
+                ],
                 'quote': {
                   'id': 'legacy-quote',
                   'draftId': _draftId,
@@ -235,6 +248,14 @@ void main() {
         if (path == '/v1/trips/requests') {
           return _json({'items': [_requestJson()]});
         }
+        if (path.endsWith('/stay-service/document')) {
+          return _json({
+            'url': 'https://storage.test/voucher/signed',
+            'expiresInSeconds': 300,
+            'fileName': 'voucher.png',
+            'contentType': 'image/png',
+          });
+        }
         return http.Response('unexpected ${request.method} $path', 500);
       }),
     );
@@ -258,6 +279,23 @@ void main() {
     expect(find.byKey(const Key('trips-request-status')), findsOneWidget);
     expect(find.textContaining('Submitted'), findsWidgets);
     expect(find.textContaining('ubud-village-hotel'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('trips-demo-booking-legacy-booking')));
+    await tester.pumpAndSettle();
+    await withTestNetworkImages(() async {
+      await tester.tap(find.byKey(const Key('trips-open-doc-stay-service')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('voucher.png'), findsOneWidget);
+      expect(find.byKey(const Key('trips-doc-image-stay-service')), findsOneWidget);
+      expect(find.text('https://storage.test/voucher/signed'), findsNothing);
+      auth.setSession(null);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('trips-doc-dialog-stay-service')), findsNothing);
+      expect(find.text('Open ticket'), findsNothing);
+    });
 
     await tester.pumpWidget(const SizedBox());
     auth.dispose();

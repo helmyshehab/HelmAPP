@@ -241,6 +241,7 @@ class _BookingDetailScreenState extends State<_BookingDetailScreen> {
   String? _docError;
   bool _openingDoc = false;
   late int _generation;
+  DialogRoute<void>? _documentRoute;
 
   @override
   void initState() {
@@ -253,7 +254,13 @@ class _BookingDetailScreenState extends State<_BookingDetailScreen> {
   void _onAuthChanged() {
     if (!mounted || _generation == widget.auth.authGeneration) return;
     _generation = widget.auth.authGeneration;
-    Navigator.of(context).pop();
+    final navigator = Navigator.of(context);
+    final document = _documentRoute;
+    if (document != null && document.isActive) {
+      document.navigator?.removeRoute(document);
+    }
+    final booking = ModalRoute.of(context);
+    if (booking != null && booking.isActive) navigator.removeRoute(booking);
   }
 
   @override
@@ -272,7 +279,12 @@ class _BookingDetailScreenState extends State<_BookingDetailScreen> {
   }
 
   Future<void> _openDocument(DemoBookingService service) async {
-    if (_openingDoc || !service.document.available) return;
+    if (_openingDoc ||
+        service.status != 'confirmed' ||
+        !service.document.available) {
+      return;
+    }
+    final generation = _generation;
     setState(() {
       _openingDoc = true;
       _docError = null;
@@ -283,25 +295,73 @@ class _BookingDetailScreenState extends State<_BookingDetailScreen> {
         bookingId: _booking.id,
         serviceId: service.id,
       );
-      if (!mounted) return;
-      await Clipboard.setData(ClipboardData(text: download.url));
-      if (!mounted) return;
-      await showDialog<void>(
+      if (!mounted || generation != _generation) return;
+      final image = download.contentType.startsWith('image/')
+          ? NetworkImage(download.url)
+          : null;
+      final navigator = Navigator.of(context, rootNavigator: true);
+      final route = DialogRoute<void>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (dialogContext) => AlertDialog(
           key: Key('trips-doc-dialog-${service.id}'),
           title: Text(download.fileName),
-          content: SelectableText(
-            'Short-lived download link copied to the clipboard.\n\n${download.url}',
-          ),
+          content: image == null
+              ? const Text('Copy the link to open this document in your browser.')
+              : SizedBox(
+                  width: 520,
+                  height: MediaQuery.sizeOf(dialogContext).height * 0.55,
+                  child: InteractiveViewer(
+                    child: Image(
+                      key: Key('trips-doc-image-${service.id}'),
+                      image: image,
+                      fit: BoxFit.contain,
+                      semanticLabel: download.fileName,
+                      frameBuilder: (context, child, frame, synchronous) =>
+                          synchronous || frame != null
+                              ? child
+                              : const Center(child: CircularProgressIndicator()),
+                      errorBuilder: (context, error, stackTrace) => const Center(
+                        child: Text('Could not display this image. Close and try again.'),
+                      ),
+                    ),
+                  ),
+                ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () async {
+                try {
+                  await Clipboard.setData(ClipboardData(text: download.url));
+                } catch (_) {
+                  if (dialogContext.mounted) {
+                    ScaffoldMessenger.maybeOf(dialogContext)?.showSnackBar(
+                      const SnackBar(content: Text('Could not copy the document link.')),
+                    );
+                  }
+                  return;
+                }
+                if (!dialogContext.mounted) return;
+                final messenger = ScaffoldMessenger.maybeOf(dialogContext);
+                Navigator.of(dialogContext).pop();
+                messenger?.showSnackBar(
+                  const SnackBar(content: Text('Document link copied.')),
+                );
+              },
+              child: const Text('Copy link'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
               child: const Text('Close'),
             ),
           ],
         ),
       );
+      _documentRoute = route;
+      try {
+        await navigator.push(route);
+      } finally {
+        _documentRoute = null;
+        if (image != null) await image.evict();
+      }
     } catch (_) {
       if (mounted) {
         setState(() => _docError = 'Could not open this document.');
