@@ -79,7 +79,15 @@ export default async function DemoBookingsPage({
         },
         error: null,
       };
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && /failed:\s*(400|422)\b/.test(error.message)) {
+        return {
+          ...state,
+          error: status === "needs_attention"
+            ? "Enter a traveler note and check the service details."
+            : "Complete all service fields. Dates need a time and offset, for example 2026-12-01T15:00:00+08:00.",
+        };
+      }
       return { ...state, error: "Could not update this service. Try again." };
     }
   }

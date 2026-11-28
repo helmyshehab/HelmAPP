@@ -121,21 +121,15 @@ export function BookingConfirmations({
   updateAction: (state: ConfirmationState, form: FormData) => Promise<ConfirmationState>;
   uploadAction: (state: ConfirmationState, form: FormData) => Promise<ConfirmationState>;
 }) {
-  const [updateState, submitUpdate, updating] = useActionState(updateAction, {
-    booking,
-    error: null,
-  });
-  const [uploadState, submitUpload, uploading] = useActionState(uploadAction, {
-    booking,
-    error: null,
-  });
-  const display =
-    uploadState.booking !== booking && !updating
-      ? uploadState.booking
-      : updateState.booking;
-  const error = updateState.error || uploadState.error;
+  const [state, submit, busy] = useActionState(
+    (previous: ConfirmationState, form: FormData) =>
+      form.get("operation") === "upload"
+        ? uploadAction(previous, form)
+        : updateAction(previous, form),
+    { booking, error: null },
+  );
+  const { booking: display, error } = state;
   const [openId, setOpenId] = useState<string | null>(display.services[0]?.id ?? null);
-  const busy = updating || uploading;
 
   return (
     <section className={styles.panel}>
@@ -179,7 +173,7 @@ export function BookingConfirmations({
               </div>
               {open ? (
                 <div style={{ marginTop: 8 }}>
-                  <form action={submitUpdate}>
+                  <form action={submit}>
                     <input type="hidden" name="serviceId" value={service.id} />
                     {fieldDefs(service.kind).map((field) => (
                       <label key={field.key} className={styles.field}>
@@ -188,6 +182,7 @@ export function BookingConfirmations({
                           className={styles.input}
                           name={`detail_${field.key}`}
                           defaultValue={defaults[field.key] ?? ""}
+                          placeholder={field.key.endsWith("At") ? "2026-12-01T15:00:00+08:00" : undefined}
                           required
                         />
                       </label>
@@ -218,7 +213,8 @@ export function BookingConfirmations({
                       Save service
                     </button>
                   </form>
-                  <form action={submitUpload} style={{ marginTop: 8 }}>
+                  <form action={submit} style={{ marginTop: 8 }}>
+                    <input type="hidden" name="operation" value="upload" />
                     <input type="hidden" name="serviceId" value={service.id} />
                     <label className={styles.field}>
                       <span>Ticket / voucher</span>
