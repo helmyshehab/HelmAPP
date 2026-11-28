@@ -83,7 +83,7 @@ Future<void> _tapPreviewKey(WidgetTester tester, Key key) async {
 
 void main() {
   testWidgets(
-    'saved draft can request a trip and then shows status',
+    'saving a draft offers payment without submitting a request or booking',
     (tester) async {
       final calls = <String>[];
       final api = HelmApiClient(
@@ -104,11 +104,6 @@ void main() {
           }
           if (path == '/v1/trips/requests' && request.method == 'GET') {
             return _json({'items': <Map<String, dynamic>>[]});
-          }
-          if (path == '/v1/trips/requests' && request.method == 'POST') {
-            final body = jsonDecode(request.body) as Map<String, dynamic>;
-            expect(body['draftId'], _draftId);
-            return _json(_requestJson(), status: 201);
           }
           if (path == '/v1/trips/drafts' && request.method == 'POST') {
             final body = jsonDecode(request.body) as Map<String, dynamic>;
@@ -142,19 +137,13 @@ void main() {
 
       expect(find.byKey(const Key('trip-preview-request')), findsNothing);
       await _tapPreviewKey(tester, const Key('trip-preview-save'));
-      expect(find.byKey(const Key('trip-preview-request')), findsOneWidget);
-
-      await _tapPreviewKey(tester, const Key('trip-preview-request'));
       expect(find.byKey(const Key('trip-preview-request')), findsNothing);
-      expect(
-        find.byKey(const Key('trip-preview-request-status')),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Submitted'), findsOneWidget);
+      expect(find.byKey(const Key('trip-demo-checkout')), findsOneWidget);
       expect(
         calls.where((call) => call.contains('/v1/trips/requests')),
-        ['POST /v1/trips/requests'],
+        isEmpty,
       );
+      expect(calls.where((call) => call.contains('/v1/trips/demo-bookings')), isEmpty);
 
       await tester.pumpWidget(const SizedBox());
       auth.dispose();

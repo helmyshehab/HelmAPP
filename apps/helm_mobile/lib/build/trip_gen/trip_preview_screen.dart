@@ -76,8 +76,6 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
   String? _quoteError;
   Timer? _quoteExpiration;
   bool _requestingQuote = false;
-  bool _submittingRequest = false;
-  String? _requestError;
   String? _requestStatus;
   bool _cleared = false;
   Set<String>? _publishedSlugs;
@@ -127,40 +125,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         }
       }
     } catch (_) {
-      // Request status is optional until the traveler submits.
-    }
-  }
-
-  Future<void> _submitTripRequest() async {
-    if (!canStartMutation(_saving || _submittingRequest) || _cleared) return;
-    final session = widget.auth.session;
-    final draftId = _draftId;
-    if (session == null || session.userId != _boundUserId || draftId == null) {
-      return;
-    }
-    final generation = widget.auth.authGeneration;
-    setState(() {
-      _submittingRequest = true;
-      _requestError = null;
-    });
-    try {
-      final request = await widget.apiClient.createTripRequest(
-        accessToken: session.accessToken,
-        draftId: draftId,
-      );
-      if (!mounted || !_isAuthCurrent(generation) || _cleared) return;
-      setState(() {
-        _requestStatus = request.status;
-        _saveMessage =
-            'Trip requested. You can keep editing this private draft.';
-      });
-    } catch (error) {
-      if (!mounted || !_isAuthCurrent(generation) || _cleared) return;
-      setState(() => _requestError = error.toString());
-    } finally {
-      if (mounted && _isAuthCurrent(generation) && !_cleared) {
-        setState(() => _submittingRequest = false);
-      }
+      // Legacy request status is optional on the booking preview.
     }
   }
 
@@ -329,6 +294,13 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     } finally {
       _checkoutRoute = null;
     }
+  }
+
+  Future<void> _continueToPayment() async {
+    if (_cleared || _saving || _checkoutRoute != null) return;
+    if (_currentQuote == null) await _saveDraft(requestQuote: true);
+    if (!mounted || _cleared) return;
+    await _openDemoCheckout();
   }
 
   Future<DemoTripBooking?> _createDemoBooking(TripDraftQuote quote) async {
@@ -1000,15 +972,11 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
               includedActivitySlugs: _includedActivitySlugs,
               estimate: estimate,
               quote: quote,
-              quoteError: _quoteError,
               supportsDemoQuote: _supportsDemoQuote,
               requestingQuote: _requestingQuote,
               onRequestQuote: !_supportsDemoQuote || _saving
                   ? null
                   : () => _saveDraft(requestQuote: true),
-              onCheckout: !_supportsDemoQuote || _saving || quote == null
-                  ? null
-                  : _openDemoCheckout,
             ),
             const SizedBox(height: 16),
             _TripCoverage(
@@ -1036,37 +1004,30 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
                 key: const Key('trip-preview-save-success'),
               ),
             ],
+            if (_quoteError case final quoteError?)
+              Text(quoteError, key: const Key('trip-review-quote-error')),
             const SizedBox(height: 8),
             FilledButton(
               key: const Key('trip-preview-save'),
               onPressed: _saving ? null : () => _saveDraft(),
               child: Text(_saving ? 'Saving…' : 'Save for later'),
             ),
-            if (_draftId != null) ...[
+            if (_supportsDemoQuote) ...[
               const SizedBox(height: 8),
-              if (_requestStatus != null)
-                Text(
-                  'Trip request status: ${_requestStatusLabel(_requestStatus!)}',
-                  key: const Key('trip-preview-request-status'),
-                )
-              else
-                FilledButton.tonal(
-                  key: const Key('trip-preview-request'),
-                  onPressed: (_saving || _submittingRequest)
-                      ? null
-                      : _submitTripRequest,
-                  child: Text(
-                    _submittingRequest ? 'Requesting…' : 'Request this trip',
-                  ),
+              FilledButton(
+                key: const Key('trip-demo-checkout'),
+                onPressed: _saving ? null : _continueToPayment,
+                child: Text(
+                  _requestingQuote ? 'Getting quote…' : 'Continue to payment',
                 ),
-              if (_requestError != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _requestError!,
-                  key: const Key('trip-preview-request-error'),
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-              ],
+              ),
+            ],
+            if (_requestStatus case final requestStatus?) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Trip request status: ${_requestStatusLabel(requestStatus)}',
+                key: const Key('trip-preview-request-status'),
+              ),
             ],
             const SizedBox(height: 8),
             OutlinedButton(
@@ -1108,9 +1069,7 @@ class _TripReview extends StatelessWidget {
     required this.stay,
     required this.includedActivitySlugs,
     required this.estimate,
-    required this.onCheckout,
     required this.quote,
-    required this.quoteError,
     required this.supportsDemoQuote,
     required this.requestingQuote,
     required this.onRequestQuote,
@@ -1121,9 +1080,7 @@ class _TripReview extends StatelessWidget {
   final UbudDemoPlace stay;
   final Set<String> includedActivitySlugs;
   final TripDemoEstimate estimate;
-  final VoidCallback? onCheckout;
   final TripDraftQuote? quote;
-  final String? quoteError;
   final bool supportsDemoQuote;
   final bool requestingQuote;
   final VoidCallback? onRequestQuote;
@@ -1189,21 +1146,12 @@ class _TripReview extends StatelessWidget {
               ),
               Text(_quoteExpiryLabel(context, currentQuote.expiresAt)),
             ],
-            if (quoteError != null)
-              Text(quoteError!, key: const Key('trip-review-quote-error')),
             OutlinedButton(
               key: const Key('trip-review-request-quote'),
               onPressed: onRequestQuote,
               child: Text(requestingQuote
                   ? 'Getting quote…'
                   : 'Save and get demo quote'),
-            ),
-            if (currentQuote == null)
-              const Text('Get a current quote to try demo checkout.'),
-            FilledButton(
-              key: const Key('trip-demo-checkout'),
-              onPressed: onCheckout,
-              child: const Text('Continue to payment'),
             ),
           ],
         ],

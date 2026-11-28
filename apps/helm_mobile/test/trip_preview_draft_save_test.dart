@@ -399,8 +399,7 @@ void main() {
       expect(reviewText('Balinese Cooking Class & Market Tour'), findsNothing);
       const checkoutKey = Key('trip-demo-checkout');
       expect(tester.widget<FilledButton>(find.byKey(checkoutKey)).onPressed,
-          isNull);
-      await _tapPreviewKey(tester, const Key('trip-review-request-quote'));
+          isNotNull);
       await _tapPreviewKey(tester, checkoutKey);
       expect(find.text('Payment'), findsOneWidget);
       expect(
@@ -418,8 +417,7 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(tester.widget<FilledButton>(find.byKey(checkoutKey)).onPressed,
-          isNull);
-      await _tapPreviewKey(tester, const Key('trip-review-request-quote'));
+          isNotNull);
       await _tapPreviewKey(tester, checkoutKey);
       await tester.tap(find.text('Simulate payment'));
       await tester.pumpAndSettle();
