@@ -528,6 +528,32 @@ test('trip drafts: private CRUD, current quotes, and idempotent simulated bookin
     );
     assert.equal(ownerDocDenied.status, 404);
 
+    const attentionMissing = await httpJson(
+      baseUrl,
+      'PATCH',
+      staffPath(transferService.id),
+      tokenB,
+      { status: 'needs_attention' },
+    );
+    assert.equal(attentionMissing.status, 400);
+    const attention = await httpJson(baseUrl, 'PATCH', staffPath(transferService.id), tokenB, {
+      status: 'needs_attention',
+      attentionNote: 'Please confirm your arrival flight number for airport pickup.',
+    });
+    assert.equal(attention.status, 200, JSON.stringify(attention.json));
+    assert.equal(attention.json.status, 'pending_confirmation');
+    const ownerAttention = await httpJson(baseUrl, 'GET', `${bookingPath}/${first.json.id}`, tokenA);
+    assert.equal(ownerAttention.status, 200);
+    assert.equal(ownerAttention.json.status, 'pending_confirmation');
+    const transferAttention = (ownerAttention.json.services as Json[])
+      .find((service) => service.id === transferService.id)!;
+    assert.equal(transferAttention.status, 'needs_attention');
+    assert.equal(
+      transferAttention.attentionNote,
+      'Please confirm your arrival flight number for airport pickup.',
+    );
+    assert.deepEqual(transferAttention.details, {});
+
     const remaining = await Promise.all([
       httpJson(baseUrl, 'PATCH', staffPath(stayService.id), tokenB, {
         status: 'confirmed',

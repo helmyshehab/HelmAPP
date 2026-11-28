@@ -1204,7 +1204,11 @@ export interface components {
             fileName: string | null;
             contentType: string | null;
         };
-        /** @description Traveler views include booking details and documents only after staff confirm that service. */
+        /**
+         * @description Traveler views include confirmation details and documents only after staff
+         *     confirm that service. `attentionNote` is the traveler-visible update when
+         *     status is `needs_attention` (not an internal staff note).
+         */
         DemoBookingService: {
             /** Format: uuid */
             id: string;
@@ -1216,6 +1220,10 @@ export interface components {
             details: {
                 [key: string]: unknown;
             };
+            /**
+             * @description Traveler-facing explanation when status is `needs_attention`.
+             *     Shown in Trips. Never use this field for internal-only staff notes.
+             */
             attentionNote: string | null;
             document: components["schemas"]["DemoBookingServiceDocument"];
             /** Format: date-time */
@@ -1224,9 +1232,14 @@ export interface components {
         UpdateDemoBookingServiceRequest: {
             /** @enum {string} */
             status: "pending" | "confirmed" | "needs_attention";
+            /** @description Required when confirming. Ignored when marking needs_attention. */
             details?: {
                 [key: string]: unknown;
             };
+            /**
+             * @description Required traveler-facing update when status is `needs_attention`.
+             *     Cleared when the service returns to pending or confirmed.
+             */
             attentionNote?: string | null;
         };
         BookingDocumentDownload: {

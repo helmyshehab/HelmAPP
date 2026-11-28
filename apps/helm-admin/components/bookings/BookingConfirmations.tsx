@@ -112,6 +112,99 @@ function fieldDefs(
   }
 }
 
+function ServiceEditor({
+  service,
+  busy,
+  submit,
+}: {
+  service: DemoBookingService;
+  busy: boolean;
+  submit: (payload: FormData) => void;
+}) {
+  const defaults = defaultDetails(service);
+  const [status, setStatus] = useState<DemoBookingService["status"]>(
+    service.status === "pending" ? "confirmed" : service.status,
+  );
+  const confirmFields = status === "confirmed";
+  const needsAttention = status === "needs_attention";
+
+  return (
+    <div style={{ marginTop: 8 }}>
+      <form action={submit}>
+        <input type="hidden" name="serviceId" value={service.id} />
+        {confirmFields
+          ? fieldDefs(service.kind).map((field) => (
+              <label key={field.key} className={styles.field}>
+                <span>{field.label}</span>
+                <input
+                  className={styles.input}
+                  name={`detail_${field.key}`}
+                  defaultValue={defaults[field.key] ?? ""}
+                  placeholder={
+                    field.key.endsWith("At")
+                      ? "2026-12-01T15:00:00+08:00"
+                      : undefined
+                  }
+                  required
+                />
+              </label>
+            ))
+          : null}
+        <label className={styles.field}>
+          <span>Status</span>
+          <select
+            className={styles.input}
+            name="status"
+            value={status}
+            onChange={(event) =>
+              setStatus(event.target.value as DemoBookingService["status"])
+            }
+          >
+            <option value="pending">Pending</option>
+            <option value="confirmed">Confirmed</option>
+            <option value="needs_attention">Needs attention</option>
+          </select>
+        </label>
+        <label className={styles.field}>
+          <span>Traveler-facing update</span>
+          <input
+            className={styles.input}
+            name="attentionNote"
+            defaultValue={service.attentionNote ?? ""}
+            placeholder="Shown to the traveler in Trips"
+            required={needsAttention}
+          />
+        </label>
+        <p style={{ marginTop: 0 }}>
+          This update is visible to the booking owner in Trips. Do not put
+          internal staff notes here. Confirmation details are only required when
+          marking Confirmed.
+        </p>
+        <button className={styles.button} type="submit" disabled={busy}>
+          Save service
+        </button>
+      </form>
+      <form action={submit} style={{ marginTop: 8 }}>
+        <input type="hidden" name="operation" value="upload" />
+        <input type="hidden" name="serviceId" value={service.id} />
+        <label className={styles.field}>
+          <span>Ticket / voucher</span>
+          <input
+            className={styles.input}
+            type="file"
+            name="file"
+            accept=".pdf,image/jpeg,image/png,image/webp"
+            required
+          />
+        </label>
+        <button className={styles.secondaryButton} type="submit" disabled={busy}>
+          Upload document
+        </button>
+      </form>
+    </div>
+  );
+}
+
 export function BookingConfirmations({
   booking,
   updateAction,
@@ -150,7 +243,6 @@ export function BookingConfirmations({
       {error && <p role="alert" className={styles.errorBox}>{error}</p>}
       <ul>
         {display.services.map((service) => {
-          const defaults = defaultDetails(service);
           const open = openId === service.id;
           return (
             <li key={service.id} style={{ marginBottom: 16 }}>
@@ -158,7 +250,7 @@ export function BookingConfirmations({
                 <strong>{serviceTitle(service)}</strong>
                 <span>{statusLabels[service.status]}</span>
                 {service.attentionNote ? (
-                  <span role="status">Traveler note: {service.attentionNote}</span>
+                  <span role="status">Traveler update: {service.attentionNote}</span>
                 ) : null}
                 {service.document.available ? (
                   <span>Document: {service.document.fileName}</span>
@@ -172,65 +264,12 @@ export function BookingConfirmations({
                 </button>
               </div>
               {open ? (
-                <div style={{ marginTop: 8 }}>
-                  <form action={submit}>
-                    <input type="hidden" name="serviceId" value={service.id} />
-                    {fieldDefs(service.kind).map((field) => (
-                      <label key={field.key} className={styles.field}>
-                        <span>{field.label}</span>
-                        <input
-                          className={styles.input}
-                          name={`detail_${field.key}`}
-                          defaultValue={defaults[field.key] ?? ""}
-                          placeholder={field.key.endsWith("At") ? "2026-12-01T15:00:00+08:00" : undefined}
-                          required
-                        />
-                      </label>
-                    ))}
-                    <label className={styles.field}>
-                      <span>Status</span>
-                      <select
-                        className={styles.input}
-                        name="status"
-                        defaultValue={
-                          service.status === "pending" ? "confirmed" : service.status
-                        }
-                      >
-                        <option value="pending">Pending</option>
-                        <option value="confirmed">Confirmed</option>
-                        <option value="needs_attention">Needs attention</option>
-                      </select>
-                    </label>
-                    <label className={styles.field}>
-                      <span>Needs attention note</span>
-                      <input
-                        className={styles.input}
-                        name="attentionNote"
-                        defaultValue={service.attentionNote ?? ""}
-                      />
-                    </label>
-                    <button className={styles.button} type="submit" disabled={busy}>
-                      Save service
-                    </button>
-                  </form>
-                  <form action={submit} style={{ marginTop: 8 }}>
-                    <input type="hidden" name="operation" value="upload" />
-                    <input type="hidden" name="serviceId" value={service.id} />
-                    <label className={styles.field}>
-                      <span>Ticket / voucher</span>
-                      <input
-                        className={styles.input}
-                        type="file"
-                        name="file"
-                        accept=".pdf,image/jpeg,image/png,image/webp"
-                        required
-                      />
-                    </label>
-                    <button className={styles.secondaryButton} type="submit" disabled={busy}>
-                      Upload document
-                    </button>
-                  </form>
-                </div>
+                <ServiceEditor
+                  key={`${service.id}-${service.status}-${service.attentionNote ?? ""}`}
+                  service={service}
+                  busy={busy}
+                  submit={submit}
+                />
               ) : null}
             </li>
           );

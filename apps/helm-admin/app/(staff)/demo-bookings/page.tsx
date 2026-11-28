@@ -62,9 +62,11 @@ export default async function DemoBookingsPage({
     }
     try {
       const client = createAuthedHelmClient(staff.accessToken);
+      const details = detailsFromForm(form);
       const booking = await client.updateDemoBookingService(id, serviceId, {
         status,
-        details: detailsFromForm(form),
+        // Confirmation details are required only when confirming a service.
+        ...(status === "confirmed" ? { details } : {}),
         attentionNote: attentionNote || null,
       });
       return {
@@ -84,7 +86,7 @@ export default async function DemoBookingsPage({
         return {
           ...state,
           error: status === "needs_attention"
-            ? "Enter a traveler note and check the service details."
+            ? "Enter a short traveler-facing update for Needs attention."
             : "Complete all service fields. Dates need a time and offset, for example 2026-12-01T15:00:00+08:00.",
         };
       }

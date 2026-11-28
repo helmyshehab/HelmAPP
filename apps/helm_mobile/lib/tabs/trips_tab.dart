@@ -7,6 +7,8 @@ import '../auth/traveler_session.dart';
 import '../build/trip_gen/trip_demo_pricing.dart';
 import '../build/trip_gen/trip_preview_draft.dart';
 import '../config/api_config.dart';
+import '../config/support_config.dart';
+import 'booking_timeline.dart';
 
 class TripsTab extends StatefulWidget {
   const TripsTab(
@@ -187,7 +189,7 @@ class _TripsTabState extends State<TripsTab> {
         leading: const Icon(Icons.map_outlined),
         title: Text(booking.title ?? 'Ubud demo trip'),
         subtitle: Text(
-          '${tripReady ? 'Trip ready' : 'Booking in progress'} · '
+          '${bookingPhaseLabel(booking)} · '
           '$confirmedCount of ${booking.services.length} services confirmed\n'
           '${formatDemoEgp(booking.quote.totalEgp)}',
         ),
@@ -276,6 +278,107 @@ class _BookingDetailScreenState extends State<_BookingDetailScreen> {
     );
     if (!mounted) return;
     setState(() => _booking = booking);
+  }
+
+  Future<void> _getHelp() async {
+    final reference = _booking.id;
+    final supportUri = SupportConfig.supportUriForBooking(reference);
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Get help',
+                key: const Key('trips-get-help-title'),
+                style: Theme.of(sheetContext).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Booking reference',
+                style: Theme.of(sheetContext).textTheme.labelLarge,
+              ),
+              SelectableText(
+                reference,
+                key: const Key('trips-get-help-booking-ref'),
+              ),
+              const SizedBox(height: 16),
+              if (supportUri != null) ...[
+                Text(
+                  'Share this reference when you contact Helm support.',
+                  style: Theme.of(sheetContext).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  key: const Key('trips-get-help-copy-link'),
+                  onPressed: () async {
+                    try {
+                      await Clipboard.setData(
+                        ClipboardData(text: supportUri.toString()),
+                      );
+                    } catch (_) {
+                      if (sheetContext.mounted) {
+                        ScaffoldMessenger.maybeOf(sheetContext)?.showSnackBar(
+                          const SnackBar(
+                            content: Text('Could not copy the support link.'),
+                          ),
+                        );
+                      }
+                      return;
+                    }
+                    if (!sheetContext.mounted) return;
+                    final messenger = ScaffoldMessenger.maybeOf(sheetContext);
+                    Navigator.of(sheetContext).pop();
+                    messenger?.showSnackBar(
+                      const SnackBar(content: Text('Support link copied.')),
+                    );
+                  },
+                  child: const Text('Copy support link'),
+                ),
+              ] else ...[
+                Text(
+                  key: const Key('trips-get-help-missing-channel'),
+                  'A support channel is not configured for this build. '
+                  'Keep this booking reference and contact Helm another way.',
+                  style: Theme.of(sheetContext).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  key: const Key('trips-get-help-copy-ref'),
+                  onPressed: () async {
+                    try {
+                      await Clipboard.setData(ClipboardData(text: reference));
+                    } catch (_) {
+                      if (sheetContext.mounted) {
+                        ScaffoldMessenger.maybeOf(sheetContext)?.showSnackBar(
+                          const SnackBar(
+                            content: Text('Could not copy the booking reference.'),
+                          ),
+                        );
+                      }
+                      return;
+                    }
+                    if (!sheetContext.mounted) return;
+                    final messenger = ScaffoldMessenger.maybeOf(sheetContext);
+                    Navigator.of(sheetContext).pop();
+                    messenger?.showSnackBar(
+                      const SnackBar(content: Text('Booking reference copied.')),
+                    );
+                  },
+                  child: const Text('Copy booking reference'),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _openDocument(DemoBookingService service) async {
@@ -390,17 +493,24 @@ class _BookingDetailScreenState extends State<_BookingDetailScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            tripReady ? 'Trip ready' : 'Booking in progress',
+            bookingPhaseLabel(_booking),
             key: const Key('trips-booking-status'),
             style: Theme.of(context).textTheme.titleLarge,
           ),
           Text(formatDemoEgp(_booking.quote.totalEgp)),
           const SizedBox(height: 16),
+          BookingTimeline(booking: _booking),
+          const SizedBox(height: 24),
+          Text('Services', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
           for (final service in _booking.services) ...[
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(_serviceLabel(service)),
-              subtitle: Text(_serviceSubtitle(service)),
+              subtitle: Text(
+                _serviceSubtitle(service),
+                key: Key('trips-service-status-${service.id}'),
+              ),
               trailing: service.status == 'confirmed' &&
                       service.document.available
                   ? TextButton(
@@ -410,6 +520,15 @@ class _BookingDetailScreenState extends State<_BookingDetailScreen> {
                     )
                   : null,
             ),
+            if (service.status == 'needs_attention')
+              Padding(
+                padding: const EdgeInsets.only(left: 16, bottom: 12),
+                child: Text(
+                  _attentionAction(service),
+                  key: Key('trips-attention-action-${service.id}'),
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
             if (service.status == 'confirmed' && service.details.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(left: 16, bottom: 12),
@@ -423,6 +542,12 @@ class _BookingDetailScreenState extends State<_BookingDetailScreen> {
           ],
           if (_docError != null) Text(_docError!),
           const SizedBox(height: 16),
+          OutlinedButton(
+            key: const Key('trips-get-help'),
+            onPressed: _getHelp,
+            child: const Text('Get help'),
+          ),
+          const SizedBox(height: 8),
           FilledButton(
             key: const Key('trips-open-trip-mode'),
             onPressed: tripReady && snapshot != null
@@ -464,10 +589,18 @@ String _serviceSubtitle(DemoBookingService service) {
       final note = service.attentionNote;
       return note == null || note.isEmpty
           ? 'Needs attention'
-          : 'Needs attention · $note';
+          : 'Needs attention\n$note';
     default:
       return 'Pending';
   }
+}
+
+String _attentionAction(DemoBookingService service) {
+  final note = service.attentionNote?.trim();
+  if (note == null || note.isEmpty) {
+    return 'Helm needs a bit more information for this service. Use Get help with your booking reference.';
+  }
+  return 'What to do: follow the update above, then use Get help if you still need Helm.';
 }
 
 String _requestStatusLabel(String status) {
