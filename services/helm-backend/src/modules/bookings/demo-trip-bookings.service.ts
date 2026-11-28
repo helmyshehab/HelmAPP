@@ -190,6 +190,7 @@ export class DemoTripBookingsService {
     const services = await this.loadServices(header.id, tx);
     return {
       ...header,
+      quote: { ...header.quote, transferTotalEgp: header.quote.transferTotalEgp ?? 0 },
       services,
       status: bookingStatus(services),
     };

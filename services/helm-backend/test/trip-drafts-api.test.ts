@@ -524,6 +524,16 @@ test('trip drafts: private CRUD, current quotes, and idempotent simulated bookin
     assert.ok(confirmedServices.every(({ confirmedAt }) => typeof confirmedAt === 'string'));
     assert.ok(confirmedServices.every((service) => !('confirmedBy' in service)));
 
+    await fixtureSql.unsafe(
+      "update bookings.demo_trip_bookings set quote_json = quote_json - 'transferTotalEgp' where id = $1::uuid",
+      [String(first.json.id)],
+    );
+    const legacy = await httpJson(baseUrl, 'GET', bookingPath, tokenA);
+    assert.equal(legacy.status, 200);
+    const legacyQuote = (legacy.json.items as Json[])[0]!.quote as Json;
+    assert.equal(legacyQuote.transferTotalEgp, 0);
+    assert.equal(legacyQuote.totalEgp, checkoutQuote.json.totalEgp);
+
     assert.equal(
       (await httpJson(baseUrl, 'GET', `/v1/trips/demo-bookings/${first.json.id}`, tokenB)).status,
       404,

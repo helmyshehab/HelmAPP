@@ -243,7 +243,7 @@ class TripDraftQuote {
         flightTotalEgp: json['flightTotalEgp'] as int,
         lodgingTotalEgp: json['lodgingTotalEgp'] as int,
         activitiesTotalEgp: json['activitiesTotalEgp'] as int,
-        transferTotalEgp: json['transferTotalEgp'] as int,
+        transferTotalEgp: json['transferTotalEgp'] as int? ?? 0,
         totalEgp: json['totalEgp'] as int,
         createdAt: json['createdAt'] as String,
         expiresAt: json['expiresAt'] as String,

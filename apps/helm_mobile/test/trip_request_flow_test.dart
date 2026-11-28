@@ -197,13 +197,40 @@ void main() {
     },
   );
 
-  testWidgets('Trips tab shows submitted itinerary and status', (tester) async {
+  testWidgets('Trips shows legacy bookings alongside submitted requests', (tester) async {
     final api = HelmApiClient(
       baseUrl: 'https://api.test',
       httpClient: MockClient((request) async {
         final path = request.url.path;
         if (path == '/v1/trips/demo-bookings') {
-          return _json({'items': <Map<String, dynamic>>[]});
+          return _json({
+            'items': [
+              {
+                'id': 'legacy-booking',
+                'draftId': _draftId,
+                'title': 'Legacy Ubud booking',
+                'status': 'pending_confirmation',
+                'services': [],
+                'quote': {
+                  'id': 'legacy-quote',
+                  'draftId': _draftId,
+                  'currency': 'EGP',
+                  'source': 'demo',
+                  'rateVersion': 'legacy',
+                  'travelerCount': 1,
+                  'nights': 2,
+                  'flightTotalEgp': 1000,
+                  'lodgingTotalEgp': 2000,
+                  'activitiesTotalEgp': 0,
+                  'totalEgp': 3000,
+                  'createdAt': '2026-01-01T00:00:00.000Z',
+                  'expiresAt': '2026-01-01T00:30:00.000Z',
+                },
+                'constraints': <String, dynamic>{},
+                'createdAt': '2026-01-01T00:00:00.000Z',
+              },
+            ],
+          });
         }
         if (path == '/v1/trips/requests') {
           return _json({'items': [_requestJson()]});
@@ -222,6 +249,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('trips-request-$_requestId')), findsOneWidget);
+    expect(find.text('Legacy Ubud booking'), findsOneWidget);
+    expect(find.textContaining('3000 EGP'), findsOneWidget);
     expect(find.textContaining('Submitted'), findsWidgets);
 
     await tester.tap(find.byKey(const Key('trips-request-$_requestId')));
