@@ -31,8 +31,13 @@ const demoFlightOptions = <DemoFlightOption>[
     id: 'flexible-example',
     label: 'Example flexible round-trip',
     rateEgpPerTraveler: 26500,
+    includesDomesticFlights: true,
   ),
 ];
+
+/// Demo-only airport transfer group total. Mirrors the server Ubud test fixture;
+/// not production pricing.
+const ubudDemoAirportTransferTotalEgp = 1500;
 
 DemoFlightOption? demoFlightById(String id) {
   for (final option in demoFlightOptions) {

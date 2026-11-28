@@ -21,8 +21,10 @@ class TripDemoCheckoutScreen extends StatefulWidget {
   final String destinationName;
   final List<TripPreviewDay> days;
   final Future<DemoTripBooking?> Function() createBooking;
-  final Future<DemoTripBooking> Function(String id, String kind)?
-      confirmDemoService;
+  final Future<DemoTripBooking> Function(
+    String bookingId,
+    DemoBookingService service,
+  )? confirmDemoService;
 
   @override
   State<TripDemoCheckoutScreen> createState() => _TripDemoCheckoutScreenState();
@@ -33,6 +35,8 @@ class _TripDemoCheckoutScreenState extends State<TripDemoCheckoutScreen> {
   bool _showTripMode = false;
   bool _checkingQuote = false;
   String? _quoteError;
+  bool _confirming = false;
+  String? _confirmationError;
 
   Future<void> _simulatePayment() async {
     if (_checkingQuote || _booking != null) return;
@@ -52,23 +56,20 @@ class _TripDemoCheckoutScreenState extends State<TripDemoCheckoutScreen> {
       _booking = booking;
       if (booking == null) {
         _quoteError =
-            'Could not save this demo booking. Try again or go back for a new quote.';
+            'Could not complete simulated payment. The quote may be missing a required rate or expired — go back to edit the draft and request a new quote.';
       }
     });
   }
 
-  bool _confirming = false;
-  String? _confirmationError;
-
-  Future<void> _confirm(String id, String kind) async {
+  Future<void> _confirm(String bookingId, DemoBookingService service) async {
     final confirm = widget.confirmDemoService;
-    if (confirm == null || _confirming) return;
+    if (confirm == null || _confirming || service.status == 'confirmed') return;
     setState(() {
       _confirming = true;
       _confirmationError = null;
     });
     try {
-      final booking = await confirm(id, kind);
+      final booking = await confirm(bookingId, service);
       if (mounted) setState(() => _booking = booking);
     } catch (_) {
       if (mounted) {
@@ -93,15 +94,21 @@ class _TripDemoCheckoutScreenState extends State<TripDemoCheckoutScreen> {
     final quote = widget.quote;
     final booking = _booking;
     return Scaffold(
-      appBar: AppBar(title: const Text('Demo checkout')),
+      appBar: AppBar(title: const Text('Payment')),
       body: booking != null
           ? _buildBookingProgress(context, booking)
           : ListView(
               padding: const EdgeInsets.all(24),
               children: [
                 Text(widget.tripLabel, style: textTheme.titleLarge),
+                const SizedBox(height: 8),
+                Text(
+                  '${quote.nights} ${quote.nights == 1 ? 'night' : 'nights'} · '
+                  '${quote.travelerCount} ${quote.travelerCount == 1 ? 'traveler' : 'travelers'}',
+                  key: const Key('trip-demo-checkout-summary'),
+                ),
                 const SizedBox(height: 16),
-                Text('Quoted group total', style: textTheme.labelLarge),
+                Text('Itemized total', style: textTheme.labelLarge),
                 Text(
                   formatDemoEgp(quote.totalEgp),
                   key: const Key('trip-demo-checkout-total'),
@@ -111,9 +118,13 @@ class _TripDemoCheckoutScreenState extends State<TripDemoCheckoutScreen> {
                 Text('Flights · ${formatDemoEgp(quote.flightTotalEgp)}'),
                 Text('Stay · ${formatDemoEgp(quote.lodgingTotalEgp)}'),
                 Text('Activities · ${formatDemoEgp(quote.activitiesTotalEgp)}'),
+                Text(
+                  'Airport transfers · ${formatDemoEgp(quote.transferTotalEgp)}',
+                  key: const Key('trip-demo-checkout-transfers'),
+                ),
                 const SizedBox(height: 16),
                 const Text(
-                  'This saves a demo booking. No payment details or charge are involved.',
+                  'Simulated payment saves a staff booking snapshot. No card details or charge are involved. Your draft stays editable if payment fails or is canceled.',
                 ),
                 const SizedBox(height: 24),
                 if (_quoteError != null)
@@ -121,8 +132,9 @@ class _TripDemoCheckoutScreenState extends State<TripDemoCheckoutScreen> {
                       key: const Key('trip-checkout-quote-error')),
                 FilledButton(
                   onPressed: _checkingQuote ? null : _simulatePayment,
-                  child: Text(
-                      _checkingQuote ? 'Saving booking…' : 'Simulate payment'),
+                  child: Text(_checkingQuote
+                      ? 'Processing…'
+                      : 'Simulate payment'),
                 ),
               ],
             ),
@@ -133,39 +145,39 @@ class _TripDemoCheckoutScreenState extends State<TripDemoCheckoutScreen> {
     final textTheme = Theme.of(context).textTheme;
     final services = booking.services;
     final confirmedCount =
-        services.where((service) => service.confirmedAt != null).length;
+        services.where((service) => service.status == 'confirmed').length;
     final tripReady = booking.status == 'confirmed';
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text('Demo payment complete', style: textTheme.headlineSmall),
+        Text('Payment complete', style: textTheme.headlineSmall),
         const SizedBox(height: 8),
         Text(widget.tripLabel),
-        Text('Simulated total · ${formatDemoEgp(booking.quote.totalEgp)}'),
+        Text('Paid total · ${formatDemoEgp(booking.quote.totalEgp)}'),
         const SizedBox(height: 20),
-        Text('Booking progress', style: textTheme.titleLarge),
+        Text(
+          tripReady ? 'Trip ready' : 'Booking in progress',
+          style: textTheme.titleLarge,
+        ),
         Text('$confirmedCount of ${services.length} services confirmed'),
         const SizedBox(height: 8),
         Text(widget.confirmDemoService == null
-            ? 'Trip Mode opens in Trips after staff have confirmed every service.'
+            ? 'Open Trips to see tickets as staff confirm each service. Trip Mode unlocks when every service is confirmed.'
             : 'Simulate staff confirming each service in this demo.'),
         const SizedBox(height: 8),
         for (final service in services)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(_serviceLabel(service.kind)),
-            subtitle: Text(service.confirmedAt != null
-                ? 'Confirmed'
-                : 'Awaiting confirmation'),
+            title: Text(_serviceLabel(service)),
+            subtitle: Text(_serviceStatusLabel(service)),
             trailing: widget.confirmDemoService == null
                 ? null
                 : TextButton(
-                    key: Key('trip-demo-confirm-${service.kind}'),
-                    onPressed: _confirming || service.confirmedAt != null
+                    key: Key('trip-demo-confirm-${service.id}'),
+                    onPressed: _confirming || service.status == 'confirmed'
                         ? null
-                        : () => _confirm(booking.id, service.kind),
-                    child: Text(
-                        'Confirm ${_serviceLabel(service.kind).toLowerCase()}'),
+                        : () => _confirm(booking.id, service),
+                    child: const Text('Confirm'),
                   ),
           ),
         if (_confirmationError != null) Text(_confirmationError!),
@@ -173,7 +185,7 @@ class _TripDemoCheckoutScreenState extends State<TripDemoCheckoutScreen> {
         FilledButton(
           onPressed:
               tripReady ? () => setState(() => _showTripMode = true) : null,
-          child: const Text('Preview Trip Mode'),
+          child: const Text('Open Trip Mode'),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
@@ -184,9 +196,35 @@ class _TripDemoCheckoutScreenState extends State<TripDemoCheckoutScreen> {
   }
 }
 
-String _serviceLabel(String kind) => switch (kind) {
-      'flights' => 'Flights',
-      'stay' => 'Stay',
-      'activities' => 'Activities',
-      _ => kind,
-    };
+String _serviceLabel(DemoBookingService service) {
+  switch (service.kind) {
+    case 'flights':
+      return 'Flights';
+    case 'domestic_flights':
+      return 'Domestic flights';
+    case 'stay':
+      return 'Accommodation';
+    case 'activity':
+      final name = service.details['activityName'] as String? ??
+          service.activitySlug ??
+          'Activity';
+      return 'Activity · $name';
+    case 'transfers':
+      return 'Airport transfers';
+    default:
+      return service.kind;
+  }
+}
+
+String _serviceStatusLabel(DemoBookingService service) {
+  switch (service.status) {
+    case 'confirmed':
+      return 'Confirmed';
+    case 'needs_attention':
+      return service.attentionNote == null || service.attentionNote!.isEmpty
+          ? 'Needs attention'
+          : 'Needs attention · ${service.attentionNote}';
+    default:
+      return 'Pending';
+  }
+}

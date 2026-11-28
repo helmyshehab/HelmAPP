@@ -2,16 +2,21 @@
  * StoragePort — object storage abstraction.
  * No Supabase SDK in domain; adapters implement this port (REST or mock).
  *
- * Catalog covers use signed download URLs from private buckets.
+ * Catalog covers and booking documents use signed download URLs from private buckets.
  */
 
 export const CATALOG_MEDIA_BUCKET = 'catalog-media';
 export const PLACE_COVER_BUCKET = 'catalog-place-covers';
 export const PACKAGE_COVER_BUCKET = 'catalog-package-covers';
+export const BOOKING_DOCUMENTS_BUCKET = 'booking-documents';
 export const CATALOG_COVER_URL_TTL_SECONDS = 300;
+export const BOOKING_DOCUMENT_URL_TTL_SECONDS = 300;
 
 /** Hard app limit for destination covers (also mirrored on the storage bucket). */
 export const CATALOG_COVER_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Hard app limit for booking tickets/vouchers (also mirrored on the storage bucket). */
+export const BOOKING_DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 
 export const CATALOG_COVER_MIME_TYPES = [
   'image/jpeg',
@@ -19,7 +24,15 @@ export const CATALOG_COVER_MIME_TYPES = [
   'image/webp',
 ] as const;
 
+export const BOOKING_DOCUMENT_MIME_TYPES = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+] as const;
+
 export type CatalogCoverMimeType = (typeof CATALOG_COVER_MIME_TYPES)[number];
+export type BookingDocumentMimeType = (typeof BOOKING_DOCUMENT_MIME_TYPES)[number];
 
 export type UploadPublicObjectInput = {
   bucket: string;

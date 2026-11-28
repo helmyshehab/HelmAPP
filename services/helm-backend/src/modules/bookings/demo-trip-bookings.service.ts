@@ -1,93 +1,460 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { AppException } from '../../common/errors/app.exception';
 import { DRIZZLE, type DrizzleClient } from '../../infrastructure/adapters/drizzle/drizzle.client';
-import { ubudQuoteRateVersion } from '../trip_builder/domain/ubud-draft-quote';
-import type { TripDraftQuote } from '../trip_builder/infrastructure/trip-drafts.repository';
 
-export const demoBookingServices = ['flights', 'stay', 'activities'] as const;
-type DemoBookingService = (typeof demoBookingServices)[number];
+type DbExecutor = Pick<DrizzleClient, 'execute'>;
+import {
+  BOOKING_DOCUMENTS_BUCKET,
+  BOOKING_DOCUMENT_MAX_BYTES,
+  BOOKING_DOCUMENT_MIME_TYPES,
+  BOOKING_DOCUMENT_URL_TTL_SECONDS,
+  STORAGE_PORT,
+  type BookingDocumentMimeType,
+  type StoragePort,
+} from '../../infrastructure/ports/storage.port';
+import {
+  ubudFlightIncludesDomestic,
+  ubudQuoteRateVersion,
+} from '../trip_builder/domain/ubud-draft-quote';
+import type { TripDraftQuote } from '../trip_builder/infrastructure/trip-drafts.repository';
+import {
+  demoBookingServiceKinds,
+  parseServiceDetails,
+  type DemoBookingServiceKind,
+  type DemoBookingServiceStatus,
+} from './demo-booking-service-details';
+
+export type DemoBookingServiceItem = {
+  id: string;
+  kind: DemoBookingServiceKind;
+  activitySlug: string | null;
+  status: DemoBookingServiceStatus;
+  details: Record<string, unknown>;
+  attentionNote: string | null;
+  document: {
+    available: boolean;
+    fileName: string | null;
+    contentType: string | null;
+  };
+  confirmedAt: string | null;
+};
 
 type DemoTripBooking = {
   id: string;
   draftId: string;
   title: string | null;
   status: 'pending_confirmation' | 'confirmed';
-  services: { kind: DemoBookingService; confirmedAt: string | null }[];
+  services: DemoBookingServiceItem[];
   quote: TripDraftQuote;
   constraints: Record<string, unknown>;
   createdAt: string;
 };
 
-type StaffDemoTripBooking = Pick<DemoTripBooking, 'id' | 'title' | 'status' | 'services' | 'createdAt'>;
+type StaffDemoTripBooking = Pick<
+  DemoTripBooking,
+  'id' | 'title' | 'status' | 'services' | 'quote' | 'constraints' | 'createdAt'
+>;
 
-const hasPaidActivities = sql`(quote_json ->> 'activitiesTotalEgp')::integer > 0`;
-const staffBookingProjection = sql`
-  id::text as id, title,
-  case when confirmations ?& array['flights', 'stay']
-    and (not (${hasPaidActivities}) or confirmations ? 'activities')
-    then 'confirmed' else 'pending_confirmation' end as status,
-  jsonb_build_array(
-    jsonb_build_object('kind', 'flights', 'confirmedAt', confirmations -> 'flights' ->> 'confirmedAt'),
-    jsonb_build_object('kind', 'stay', 'confirmedAt', confirmations -> 'stay' ->> 'confirmedAt')
-  ) || case when ${hasPaidActivities} then jsonb_build_array(
-    jsonb_build_object('kind', 'activities', 'confirmedAt', confirmations -> 'activities' ->> 'confirmedAt')
-  ) else '[]'::jsonb end as services,
+type ServiceRow = {
+  id: string;
+  kind: DemoBookingServiceKind;
+  activity_slug: string | null;
+  status: DemoBookingServiceStatus;
+  details: Record<string, unknown>;
+  attention_note: string | null;
+  document_file_name: string | null;
+  document_content_type: string | null;
+  document_bucket: string | null;
+  document_path: string | null;
+  confirmed_at: string | null;
+};
+
+const bookingHeaderProjection = sql`
+  id::text as id,
+  draft_id::text as "draftId",
+  title,
+  quote_json as quote,
+  constraints_json as constraints,
   to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "createdAt"
 `;
-const bookingProjection = sql`
-  ${staffBookingProjection}, draft_id::text as "draftId", quote_json as quote,
-  constraints_json as constraints
-`;
+
+function mapService(row: ServiceRow): DemoBookingServiceItem {
+  return {
+    id: row.id,
+    kind: row.kind,
+    activitySlug: row.activity_slug,
+    status: row.status,
+    details: row.details ?? {},
+    attentionNote: row.attention_note,
+    document: {
+      available: Boolean(row.document_path),
+      fileName: row.document_file_name,
+      contentType: row.document_content_type,
+    },
+    confirmedAt: row.confirmed_at,
+  };
+}
+
+function bookingStatus(services: DemoBookingServiceItem[]): DemoTripBooking['status'] {
+  if (services.length === 0) return 'pending_confirmation';
+  return services.every((s) => s.status === 'confirmed')
+    ? 'confirmed'
+    : 'pending_confirmation';
+}
+
+function seedKindsFromSnapshot(
+  quote: TripDraftQuote,
+  constraints: Record<string, unknown>,
+): Array<{ kind: DemoBookingServiceKind; activitySlug: string | null }> {
+  const seeds: Array<{ kind: DemoBookingServiceKind; activitySlug: string | null }> = [];
+  if (quote.flightTotalEgp > 0) {
+    seeds.push({ kind: 'flights', activitySlug: null });
+  }
+  const selections = (constraints.selections ?? {}) as Record<string, unknown>;
+  const flightId = typeof selections.flightId === 'string' ? selections.flightId : '';
+  if (ubudFlightIncludesDomestic(flightId)) {
+    seeds.push({ kind: 'domestic_flights', activitySlug: null });
+  }
+  if (quote.lodgingTotalEgp > 0) {
+    seeds.push({ kind: 'stay', activitySlug: null });
+  }
+  const activities = Array.isArray(selections.includedActivitySlugs)
+    ? selections.includedActivitySlugs.filter((s): s is string => typeof s === 'string' && s.length > 0)
+    : [];
+  for (const activitySlug of activities) {
+    seeds.push({ kind: 'activity', activitySlug });
+  }
+  if ((quote.transferTotalEgp ?? 0) > 0) {
+    seeds.push({ kind: 'transfers', activitySlug: null });
+  }
+  return seeds;
+}
 
 @Injectable()
 export class DemoTripBookingsService {
-  constructor(@Optional() @Inject(DRIZZLE) private readonly db?: DrizzleClient) {}
+  constructor(
+    @Optional() @Inject(DRIZZLE) private readonly db?: DrizzleClient,
+    @Optional() @Inject(STORAGE_PORT) private readonly storage?: StoragePort,
+  ) {}
 
   private requireDb(): DrizzleClient {
     if (!this.db) throw AppException.validation('Bookings database is not configured');
     return this.db;
   }
 
+  private requireStorage(): StoragePort {
+    if (!this.storage) throw AppException.validation('Bookings storage is not configured');
+    return this.storage;
+  }
+
+  private async loadServices(bookingId: string, tx?: DbExecutor): Promise<DemoBookingServiceItem[]> {
+    const db = tx ?? this.requireDb();
+    const rows = await db.execute<ServiceRow>(sql`
+      select
+        id::text as id,
+        kind,
+        activity_slug,
+        status,
+        details,
+        attention_note,
+        document_file_name,
+        document_content_type,
+        document_bucket,
+        document_path,
+        case when confirmed_at is null then null
+          else to_char(confirmed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+        end as confirmed_at
+      from bookings.demo_booking_services
+      where booking_id = ${bookingId}::uuid
+      order by
+        case kind
+          when 'flights' then 1
+          when 'domestic_flights' then 2
+          when 'stay' then 3
+          when 'activity' then 4
+          when 'transfers' then 5
+          else 9
+        end,
+        activity_slug nulls first,
+        id
+    `);
+    return rows.map(mapService);
+  }
+
+  private async hydrate(
+    header: Omit<DemoTripBooking, 'services' | 'status'>,
+    tx?: DbExecutor,
+  ): Promise<DemoTripBooking> {
+    const services = await this.loadServices(header.id, tx);
+    return {
+      ...header,
+      services,
+      status: bookingStatus(services),
+    };
+  }
+
   async list(userId: string): Promise<{ items: DemoTripBooking[] }> {
-    const rows = await this.requireDb().execute<DemoTripBooking>(sql`
-      select ${bookingProjection}
+    const rows = await this.requireDb().execute<Omit<DemoTripBooking, 'services' | 'status'>>(sql`
+      select ${bookingHeaderProjection}
       from bookings.demo_trip_bookings
       where user_id = ${userId}::uuid
       order by created_at desc, id desc
     `);
-    return { items: [...rows] };
+    const items = [];
+    for (const row of rows) {
+      items.push(await this.hydrate(row));
+    }
+    return { items };
+  }
+
+  async getForOwner(userId: string, id: string): Promise<DemoTripBooking> {
+    const rows = await this.requireDb().execute<Omit<DemoTripBooking, 'services' | 'status'>>(sql`
+      select ${bookingHeaderProjection}
+      from bookings.demo_trip_bookings
+      where id = ${id}::uuid and user_id = ${userId}::uuid
+    `);
+    if (!rows[0]) throw AppException.notFound('Demo booking not found');
+    return this.hydrate(rows[0]);
   }
 
   async listForStaff(id?: string): Promise<{ items: StaffDemoTripBooking[] }> {
-    const rows = await this.requireDb().execute<StaffDemoTripBooking>(sql`
-      select ${staffBookingProjection}
+    const rows = await this.requireDb().execute<Omit<DemoTripBooking, 'services' | 'status'>>(sql`
+      select ${bookingHeaderProjection}
       from bookings.demo_trip_bookings
       ${id ? sql`where id = ${id}::uuid` : sql``}
       order by created_at desc, id desc
       limit 25
     `);
-    return { items: [...rows] };
+    const items: StaffDemoTripBooking[] = [];
+    for (const row of rows) {
+      const full = await this.hydrate(row);
+      items.push({
+        id: full.id,
+        title: full.title,
+        status: full.status,
+        services: full.services,
+        quote: full.quote,
+        constraints: full.constraints,
+        createdAt: full.createdAt,
+      });
+    }
+    return { items };
   }
 
-  async confirmService(id: string, kind: DemoBookingService, staffId: string): Promise<DemoTripBooking> {
-    const rows = await this.requireDb().execute<DemoTripBooking>(sql`
-      update bookings.demo_trip_bookings
-      set confirmations = case when confirmations ? ${kind} then confirmations
-        else confirmations || jsonb_build_object(
-          ${kind}::text, jsonb_build_object('confirmedAt', clock_timestamp(), 'confirmedBy', ${staffId}::uuid)
-        ) end
-      where id = ${id}::uuid and (${kind} <> 'activities' or ${hasPaidActivities})
-      returning ${bookingProjection}
+  async updateService(
+    bookingId: string,
+    serviceId: string,
+    staffId: string,
+    input: {
+      status: DemoBookingServiceStatus;
+      details?: Record<string, unknown>;
+      attentionNote?: string | null;
+    },
+  ): Promise<DemoTripBooking> {
+    return this.requireDb().transaction(async (tx) => {
+      const rows = await tx.execute<ServiceRow & { booking_exists: boolean }>(sql`
+        select
+          s.id::text as id,
+          s.kind,
+          s.activity_slug,
+          s.status,
+          s.details,
+          s.attention_note,
+          s.document_file_name,
+          s.document_content_type,
+          s.document_bucket,
+          s.document_path,
+          case when s.confirmed_at is null then null
+            else to_char(s.confirmed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+          end as confirmed_at,
+          true as booking_exists
+        from bookings.demo_booking_services s
+        join bookings.demo_trip_bookings b on b.id = s.booking_id
+        where s.id = ${serviceId}::uuid and s.booking_id = ${bookingId}::uuid
+        for update of s
+      `);
+      const current = rows[0];
+      if (!current) throw AppException.notFound('Demo booking service not found');
+
+      if (input.status === 'confirmed') {
+        const details = parseServiceDetails(current.kind, input.details ?? current.details);
+        const detailsJson = JSON.stringify(details);
+        const sameConfirmed =
+          current.status === 'confirmed'
+          && JSON.stringify(current.details ?? {}) === detailsJson;
+        if (!sameConfirmed) {
+          await tx.execute(sql`
+            update bookings.demo_booking_services
+            set status = 'confirmed',
+                details = ${detailsJson}::jsonb,
+                attention_note = null,
+                confirmed_at = coalesce(confirmed_at, clock_timestamp()),
+                confirmed_by = coalesce(confirmed_by, ${staffId}::uuid),
+                updated_at = clock_timestamp()
+            where id = ${serviceId}::uuid
+          `);
+        }
+      } else if (input.status === 'needs_attention') {
+        const note = (input.attentionNote ?? '').trim();
+        if (!note) {
+          throw AppException.validation('Needs attention requires a note visible to the traveler');
+        }
+        const details = input.details
+          ? parseServiceDetails(current.kind, input.details)
+          : (current.details ?? {});
+        await tx.execute(sql`
+          update bookings.demo_booking_services
+          set status = 'needs_attention',
+              details = ${JSON.stringify(details)}::jsonb,
+              attention_note = ${note},
+              confirmed_at = null,
+              confirmed_by = null,
+              updated_at = clock_timestamp()
+          where id = ${serviceId}::uuid
+        `);
+      } else {
+        await tx.execute(sql`
+          update bookings.demo_booking_services
+          set status = 'pending',
+              attention_note = null,
+              confirmed_at = null,
+              confirmed_by = null,
+              updated_at = clock_timestamp()
+          where id = ${serviceId}::uuid
+        `);
+      }
+
+      const headers = await tx.execute<Omit<DemoTripBooking, 'services' | 'status'>>(sql`
+        select ${bookingHeaderProjection}
+        from bookings.demo_trip_bookings
+        where id = ${bookingId}::uuid
+      `);
+      if (!headers[0]) throw AppException.notFound('Demo booking not found');
+      return this.hydrate(headers[0], tx);
+    });
+  }
+
+  async uploadDocument(
+    bookingId: string,
+    serviceId: string,
+    staffId: string,
+    file: { buffer: Buffer; mimetype: string; originalname: string; size: number },
+  ): Promise<DemoTripBooking> {
+    if (!BOOKING_DOCUMENT_MIME_TYPES.includes(file.mimetype as BookingDocumentMimeType)) {
+      throw AppException.validation('Booking documents must be PDF, JPEG, PNG, or WebP');
+    }
+    if (file.size <= 0 || file.size > BOOKING_DOCUMENT_MAX_BYTES) {
+      throw AppException.validation(
+        `Booking document exceeds maximum size of ${BOOKING_DOCUMENT_MAX_BYTES} bytes`,
+      );
+    }
+    const storage = this.requireStorage();
+    const path = `${bookingId}/${serviceId}/${randomUUID()}`;
+    const fileName = (file.originalname || 'document').slice(0, 200);
+
+    return this.requireDb().transaction(async (tx) => {
+      const rows = await tx.execute<{
+        id: string;
+        document_bucket: string | null;
+        document_path: string | null;
+      }>(sql`
+        select s.id::text as id, s.document_bucket, s.document_path
+        from bookings.demo_booking_services s
+        join bookings.demo_trip_bookings b on b.id = s.booking_id
+        where s.id = ${serviceId}::uuid and s.booking_id = ${bookingId}::uuid
+        for update of s
+      `);
+      if (!rows[0]) throw AppException.notFound('Demo booking service not found');
+
+      await storage.uploadPrivateObject({
+        bucket: BOOKING_DOCUMENTS_BUCKET,
+        path,
+        body: file.buffer,
+        contentType: file.mimetype,
+        upsert: true,
+      });
+
+      const previousBucket = rows[0].document_bucket;
+      const previousPath = rows[0].document_path;
+
+      await tx.execute(sql`
+        update bookings.demo_booking_services
+        set document_bucket = ${BOOKING_DOCUMENTS_BUCKET},
+            document_path = ${path},
+            document_file_name = ${fileName},
+            document_content_type = ${file.mimetype},
+            document_byte_size = ${file.size},
+            updated_at = clock_timestamp()
+        where id = ${serviceId}::uuid
+      `);
+
+      if (previousBucket && previousPath && previousPath !== path) {
+        try {
+          await storage.removeObject(previousBucket, previousPath);
+        } catch {
+          // Keep the new document even if the previous object cleanup fails.
+        }
+      }
+
+      void staffId;
+      const headers = await tx.execute<Omit<DemoTripBooking, 'services' | 'status'>>(sql`
+        select ${bookingHeaderProjection}
+        from bookings.demo_trip_bookings
+        where id = ${bookingId}::uuid
+      `);
+      if (!headers[0]) throw AppException.notFound('Demo booking not found');
+      return this.hydrate(headers[0], tx);
+    });
+  }
+
+  async createDocumentDownloadUrl(opts: {
+    bookingId: string;
+    serviceId: string;
+    userId: string;
+    asStaff: boolean;
+  }): Promise<{ url: string; expiresInSeconds: number; fileName: string; contentType: string }> {
+    const rows = await this.requireDb().execute<{
+      document_bucket: string | null;
+      document_path: string | null;
+      document_file_name: string | null;
+      document_content_type: string | null;
+      owner_id: string;
+    }>(sql`
+      select
+        s.document_bucket,
+        s.document_path,
+        s.document_file_name,
+        s.document_content_type,
+        b.user_id::text as owner_id
+      from bookings.demo_booking_services s
+      join bookings.demo_trip_bookings b on b.id = s.booking_id
+      where s.id = ${opts.serviceId}::uuid and s.booking_id = ${opts.bookingId}::uuid
     `);
-    if (!rows[0]) throw AppException.notFound('Demo booking service not found');
-    return rows[0];
+    const row = rows[0];
+    if (!row) throw AppException.notFound('Demo booking service not found');
+    if (!opts.asStaff && row.owner_id !== opts.userId) {
+      throw AppException.notFound('Demo booking service not found');
+    }
+    if (!row.document_bucket || !row.document_path || !row.document_file_name || !row.document_content_type) {
+      throw AppException.notFound('Booking document not found');
+    }
+    const url = await this.requireStorage().createSignedDownloadUrl(
+      row.document_path,
+      BOOKING_DOCUMENT_URL_TTL_SECONDS,
+      row.document_bucket,
+    );
+    return {
+      url,
+      expiresInSeconds: BOOKING_DOCUMENT_URL_TTL_SECONDS,
+      fileName: row.document_file_name,
+      contentType: row.document_content_type,
+    };
   }
 
   async checkout(userId: string, draftId: string, quoteId: string): Promise<DemoTripBooking> {
     return this.requireDb().transaction(async (tx) => {
-      // Quote writes and draft updates also take this lock. Each checkout sees
-      // a single draft revision and concurrent retries run in order.
       const owned = await tx.execute(sql`
         select id from trips.trip_drafts
         where id = ${draftId}::uuid and user_id = ${userId}::uuid
@@ -95,15 +462,15 @@ export class DemoTripBookingsService {
       `);
       if (!owned[0]) throw AppException.notFound('Trip draft not found');
 
-      const existing = await tx.execute<DemoTripBooking>(sql`
-        select ${bookingProjection}
+      const existing = await tx.execute<Omit<DemoTripBooking, 'services' | 'status'>>(sql`
+        select ${bookingHeaderProjection}
         from bookings.demo_trip_bookings
         where user_id = ${userId}::uuid and draft_id = ${draftId}::uuid
           and quote_id = ${quoteId}::uuid
       `);
-      if (existing[0]) return existing[0];
+      if (existing[0]) return this.hydrate(existing[0], tx);
 
-      const booked = await tx.execute<DemoTripBooking>(sql`
+      const booked = await tx.execute<Omit<DemoTripBooking, 'services' | 'status'>>(sql`
         insert into bookings.demo_trip_bookings (
           user_id, draft_id, quote_id, title, quote_json, constraints_json
         )
@@ -121,10 +488,35 @@ export class DemoTripBookingsService {
           and q.expires_at > statement_timestamp()
           and q.price_json ->> 'rateVersion' = ${ubudQuoteRateVersion}
           and q.price_json ->> 'source' = 'demo'
-        returning ${bookingProjection}
+        returning ${bookingHeaderProjection}
       `);
       if (!booked[0]) throw AppException.conflict('Request a current quote before checkout');
-      return booked[0];
+
+      const quote = booked[0].quote as TripDraftQuote;
+      const constraints = booked[0].constraints;
+      const seeds = seedKindsFromSnapshot(quote, constraints);
+      for (const seed of seeds) {
+        await tx.execute(sql`
+          insert into bookings.demo_booking_services (
+            booking_id, kind, activity_slug, status, details
+          ) values (
+            ${booked[0].id}::uuid,
+            ${seed.kind},
+            ${seed.activitySlug},
+            'pending',
+            ${JSON.stringify(
+              seed.kind === 'activity' && seed.activitySlug
+                ? { activityName: seed.activitySlug }
+                : {},
+            )}::jsonb
+          )
+          on conflict do nothing
+        `);
+      }
+
+      return this.hydrate(booked[0], tx);
     });
   }
 }
+
+export { demoBookingServiceKinds };

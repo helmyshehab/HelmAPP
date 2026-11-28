@@ -296,11 +296,14 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
-  /v1/admin/trips/demo-bookings/{id}/services/{kind}:
+  /v1/admin/trips/demo-bookings/{id}/services/{serviceId}:
     patch:
-      operationId: confirmDemoBookingService
-      summary: Confirm a demo booking service as staff
-      description: Requires a database-backed operator or administrator role. Repeating a confirmation preserves its original timestamp.
+      operationId: updateDemoBookingService
+      summary: Update a demo booking service checklist item as staff
+      description: >
+        Requires a database-backed operator or administrator role. Confirming requires
+        service-specific details. Retrying the same confirmed payload preserves the
+        original confirmedAt timestamp.
       tags: [trips]
       security:
         - bearerAuth: []
@@ -309,19 +312,95 @@ paths:
           in: path
           required: true
           schema: {type: string, format: uuid}
-        - name: kind
+        - name: serviceId
           in: path
           required: true
-          schema: {type: string, enum: [flights, stay, activities]}
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDemoBookingServiceRequest"
       responses:
         "200":
-          description: Booking with updated service confirmations
+          description: Booking with updated service checklist
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/DemoTripBooking"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/admin/trips/demo-bookings/{id}/services/{serviceId}/document:
+    post:
+      operationId: uploadDemoBookingServiceDocument
+      summary: Upload a private ticket or voucher for a booking service
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: serviceId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Booking with document metadata attached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DemoTripBooking"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    get:
+      operationId: getStaffDemoBookingServiceDocument
+      summary: Issue a short-lived signed download URL for staff
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: serviceId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Signed document URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingDocumentDownload"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -372,6 +451,56 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           description: The selected quote is missing, replaced, stale, or expired
+  /v1/trips/demo-bookings/{id}:
+    get:
+      operationId: getDemoTripBooking
+      summary: Get one simulated booking owned by the caller
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Owned demo booking
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DemoTripBooking"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/trips/demo-bookings/{id}/services/{serviceId}/document:
+    get:
+      operationId: getDemoBookingServiceDocument
+      summary: Issue a short-lived signed download URL for the booking owner
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: serviceId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Signed document URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingDocumentDownload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
           content:
             application/problem+json:
               schema:
@@ -2158,7 +2287,7 @@ components:
         createdAt: {type: string, format: date-time}
     StaffDemoTripBooking:
       type: object
-      required: [id, title, status, services, createdAt]
+      required: [id, title, status, services, quote, constraints, createdAt]
       properties:
         id: {type: string, format: uuid}
         title: {type: string, nullable: true}
@@ -2167,6 +2296,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DemoBookingService"
+        quote:
+          $ref: "#/components/schemas/TripDraftQuote"
+        constraints:
+          type: object
+          additionalProperties: true
         createdAt: {type: string, format: date-time}
     StaffDemoTripBookingList:
       type: object
@@ -2176,12 +2310,48 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StaffDemoTripBooking"
+    DemoBookingServiceDocument:
+      type: object
+      required: [available, fileName, contentType]
+      properties:
+        available: {type: boolean}
+        fileName: {type: string, nullable: true}
+        contentType: {type: string, nullable: true}
     DemoBookingService:
       type: object
-      required: [kind, confirmedAt]
+      required: [id, kind, activitySlug, status, details, attentionNote, document, confirmedAt]
       properties:
-        kind: {type: string, enum: [flights, stay, activities]}
+        id: {type: string, format: uuid}
+        kind:
+          type: string
+          enum: [flights, domestic_flights, stay, activity, transfers]
+        activitySlug: {type: string, nullable: true}
+        status: {type: string, enum: [pending, confirmed, needs_attention]}
+        details:
+          type: object
+          additionalProperties: true
+        attentionNote: {type: string, nullable: true}
+        document:
+          $ref: "#/components/schemas/DemoBookingServiceDocument"
         confirmedAt: {type: string, format: date-time, nullable: true}
+    UpdateDemoBookingServiceRequest:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: {type: string, enum: [pending, confirmed, needs_attention]}
+        details:
+          type: object
+          additionalProperties: true
+        attentionNote: {type: string, maxLength: 2000, nullable: true}
+    BookingDocumentDownload:
+      type: object
+      required: [url, expiresInSeconds, fileName, contentType]
+      properties:
+        url: {type: string, format: uri}
+        expiresInSeconds: {type: integer, minimum: 1}
+        fileName: {type: string}
+        contentType: {type: string}
     DemoTripBookingList:
       type: object
       required: [items]
@@ -2192,7 +2362,7 @@ components:
             $ref: "#/components/schemas/DemoTripBooking"
     TripDraftQuote:
       type: object
-      required: [id, draftId, currency, source, rateVersion, travelerCount, nights, flightTotalEgp, lodgingTotalEgp, activitiesTotalEgp, totalEgp, createdAt, expiresAt]
+      required: [id, draftId, currency, source, rateVersion, travelerCount, nights, flightTotalEgp, lodgingTotalEgp, activitiesTotalEgp, transferTotalEgp, totalEgp, createdAt, expiresAt]
       properties:
         id: {type: string, format: uuid}
         draftId: {type: string, format: uuid}
@@ -2204,6 +2374,7 @@ components:
         flightTotalEgp: {type: integer, minimum: 0}
         lodgingTotalEgp: {type: integer, minimum: 0}
         activitiesTotalEgp: {type: integer, minimum: 0}
+        transferTotalEgp: {type: integer, minimum: 0}
         totalEgp: {type: integer, minimum: 0}
         createdAt: {type: string, format: date-time}
         expiresAt: {type: string, format: date-time}

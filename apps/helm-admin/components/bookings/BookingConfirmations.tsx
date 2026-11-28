@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
-import type { StaffDemoTripBooking } from "@helm/api-client-ts";
+import { useActionState, useState } from "react";
+import type { DemoBookingService, StaffDemoTripBooking } from "@helm/api-client-ts";
 import styles from "../destinations/destinations.module.css";
 
 export type ConfirmationState = {
@@ -9,42 +9,237 @@ export type ConfirmationState = {
   error: string | null;
 };
 
-const labels = { flights: "Flights", stay: "Stay", activities: "Activities" };
+const labels: Record<DemoBookingService["kind"], string> = {
+  flights: "Flights",
+  domestic_flights: "Domestic flights",
+  stay: "Accommodation",
+  activity: "Activity",
+  transfers: "Airport transfers",
+};
+
+const statusLabels = {
+  pending: "Pending",
+  confirmed: "Confirmed",
+  needs_attention: "Needs attention",
+} as const;
+
+function serviceTitle(service: DemoBookingService): string {
+  if (service.kind === "activity") {
+    const name = typeof service.details.activityName === "string"
+      ? service.details.activityName
+      : service.activitySlug;
+    return name ? `Activity · ${name}` : labels.activity;
+  }
+  return labels[service.kind];
+}
+
+function defaultDetails(service: DemoBookingService): Record<string, string> {
+  const details = service.details ?? {};
+  const read = (key: string) =>
+    typeof details[key] === "string" ? String(details[key]) : "";
+  switch (service.kind) {
+    case "flights":
+    case "domestic_flights":
+      return {
+        airline: read("airline"),
+        flightNumber: read("flightNumber"),
+        departureAt: read("departureAt"),
+        arrivalAt: read("arrivalAt"),
+        bookingReference: read("bookingReference"),
+      };
+    case "stay":
+      return {
+        property: read("property"),
+        room: read("room"),
+        checkInAt: read("checkInAt"),
+        checkOutAt: read("checkOutAt"),
+        reservationReference: read("reservationReference"),
+      };
+    case "activity":
+      return {
+        activityName: read("activityName") || service.activitySlug || "",
+        time: read("time"),
+        meetingPoint: read("meetingPoint"),
+        provider: read("provider"),
+      };
+    case "transfers":
+      return {
+        pickup: read("pickup"),
+        dropoff: read("dropoff"),
+        pickupAt: read("pickupAt"),
+        providerContact: read("providerContact"),
+        confirmationReference: read("confirmationReference"),
+      };
+  }
+}
+
+function fieldDefs(
+  kind: DemoBookingService["kind"],
+): Array<{ key: string; label: string }> {
+  switch (kind) {
+    case "flights":
+    case "domestic_flights":
+      return [
+        { key: "airline", label: "Airline" },
+        { key: "flightNumber", label: "Flight number" },
+        { key: "departureAt", label: "Departure (ISO)" },
+        { key: "arrivalAt", label: "Arrival (ISO)" },
+        { key: "bookingReference", label: "Booking reference" },
+      ];
+    case "stay":
+      return [
+        { key: "property", label: "Property" },
+        { key: "room", label: "Room" },
+        { key: "checkInAt", label: "Check-in (ISO)" },
+        { key: "checkOutAt", label: "Checkout (ISO)" },
+        { key: "reservationReference", label: "Reservation reference" },
+      ];
+    case "activity":
+      return [
+        { key: "activityName", label: "Activity name" },
+        { key: "time", label: "Time" },
+        { key: "meetingPoint", label: "Meeting point" },
+        { key: "provider", label: "Provider" },
+      ];
+    case "transfers":
+      return [
+        { key: "pickup", label: "Pickup" },
+        { key: "dropoff", label: "Drop-off" },
+        { key: "pickupAt", label: "Pickup time (ISO)" },
+        { key: "providerContact", label: "Provider contact" },
+        { key: "confirmationReference", label: "Confirmation reference" },
+      ];
+  }
+}
 
 export function BookingConfirmations({
   booking,
-  confirmAction,
+  updateAction,
+  uploadAction,
 }: {
   booking: StaffDemoTripBooking;
-  confirmAction: (state: ConfirmationState, form: FormData) => Promise<ConfirmationState>;
+  updateAction: (state: ConfirmationState, form: FormData) => Promise<ConfirmationState>;
+  uploadAction: (state: ConfirmationState, form: FormData) => Promise<ConfirmationState>;
 }) {
-  const [state, submit, pending] = useActionState(confirmAction, { booking, error: null });
+  const [updateState, submitUpdate, updating] = useActionState(updateAction, {
+    booking,
+    error: null,
+  });
+  const [uploadState, submitUpload, uploading] = useActionState(uploadAction, {
+    booking,
+    error: null,
+  });
+  const display =
+    uploadState.booking !== booking && !updating
+      ? uploadState.booking
+      : updateState.booking;
+  const error = updateState.error || uploadState.error;
+  const [openId, setOpenId] = useState<string | null>(display.services[0]?.id ?? null);
+  const busy = updating || uploading;
 
   return (
     <section className={styles.panel}>
-      <h2>{state.booking.title || "Demo booking"}</h2>
-      <p><code>{state.booking.id}</code></p>
-      <p>Created <time dateTime={state.booking.createdAt}>{state.booking.createdAt}</time></p>
+      <h2>{display.title || "Demo booking"}</h2>
+      <p><code>{display.id}</code></p>
+      <p>Created <time dateTime={display.createdAt}>{display.createdAt}</time></p>
       <p role="status">
-        {pending ? "Confirming service…" : state.booking.status === "confirmed" ? "Confirmed" : "Pending confirmation"}
+        {busy
+          ? "Saving checklist…"
+          : display.status === "confirmed"
+            ? "Trip ready"
+            : "Booking in progress"}
       </p>
-      {state.error && <p role="alert" className={styles.errorBox}>{state.error}</p>}
-      <form action={submit}>
-        <ul>
-          {state.booking.services.map(({ kind, confirmedAt }) => (
-            <li key={kind}>
-              {labels[kind]}{" "}
-              {confirmedAt ? (
-                <time dateTime={confirmedAt}>Confirmed {confirmedAt}</time>
-              ) : (
-                <button className={styles.secondaryButton} name="kind" value={kind} disabled={pending}>
-                  Confirm {labels[kind].toLowerCase()}
+      <p>
+        Quote total {display.quote.totalEgp} {display.quote.currency} ·{" "}
+        {display.quote.travelerCount} travelers · {display.quote.nights} nights
+      </p>
+      {error && <p role="alert" className={styles.errorBox}>{error}</p>}
+      <ul>
+        {display.services.map((service) => {
+          const defaults = defaultDetails(service);
+          const open = openId === service.id;
+          return (
+            <li key={service.id} style={{ marginBottom: 16 }}>
+              <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+                <strong>{serviceTitle(service)}</strong>
+                <span>{statusLabels[service.status]}</span>
+                {service.attentionNote ? (
+                  <span role="status">Traveler note: {service.attentionNote}</span>
+                ) : null}
+                {service.document.available ? (
+                  <span>Document: {service.document.fileName}</span>
+                ) : null}
+                <button
+                  type="button"
+                  className={styles.secondaryButton}
+                  onClick={() => setOpenId(open ? null : service.id)}
+                >
+                  {open ? "Hide" : "Edit"}
                 </button>
-              )}
+              </div>
+              {open ? (
+                <div style={{ marginTop: 8 }}>
+                  <form action={submitUpdate}>
+                    <input type="hidden" name="serviceId" value={service.id} />
+                    {fieldDefs(service.kind).map((field) => (
+                      <label key={field.key} className={styles.field}>
+                        <span>{field.label}</span>
+                        <input
+                          className={styles.input}
+                          name={`detail_${field.key}`}
+                          defaultValue={defaults[field.key] ?? ""}
+                          required
+                        />
+                      </label>
+                    ))}
+                    <label className={styles.field}>
+                      <span>Status</span>
+                      <select
+                        className={styles.input}
+                        name="status"
+                        defaultValue={
+                          service.status === "pending" ? "confirmed" : service.status
+                        }
+                      >
+                        <option value="pending">Pending</option>
+                        <option value="confirmed">Confirmed</option>
+                        <option value="needs_attention">Needs attention</option>
+                      </select>
+                    </label>
+                    <label className={styles.field}>
+                      <span>Needs attention note</span>
+                      <input
+                        className={styles.input}
+                        name="attentionNote"
+                        defaultValue={service.attentionNote ?? ""}
+                      />
+                    </label>
+                    <button className={styles.button} type="submit" disabled={busy}>
+                      Save service
+                    </button>
+                  </form>
+                  <form action={submitUpload} style={{ marginTop: 8 }}>
+                    <input type="hidden" name="serviceId" value={service.id} />
+                    <label className={styles.field}>
+                      <span>Ticket / voucher</span>
+                      <input
+                        className={styles.input}
+                        type="file"
+                        name="file"
+                        accept=".pdf,image/jpeg,image/png,image/webp"
+                        required
+                      />
+                    </label>
+                    <button className={styles.secondaryButton} type="submit" disabled={busy}>
+                      Upload document
+                    </button>
+                  </form>
+                </div>
+              ) : null}
             </li>
-          ))}
-        </ul>
-      </form>
+          );
+        })}
+      </ul>
     </section>
   );
 }

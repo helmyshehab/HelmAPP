@@ -319,11 +319,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         days: days,
         createBooking: () => _createDemoBooking(quote),
         confirmDemoService: widget.allowDemoStaffConfirmation
-            ? (id, kind) => widget.apiClient.confirmDemoBookingService(
-                  accessToken: widget.auth.session!.accessToken,
-                  bookingId: id,
-                  kind: kind,
-                )
+            ? (bookingId, service) => _confirmDemoService(bookingId, service)
             : null,
       ),
     );
@@ -354,6 +350,58 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       _quoteError = 'This quote is no longer current. Request a new quote.';
     });
     return null;
+  }
+
+  Future<DemoTripBooking> _confirmDemoService(
+    String bookingId,
+    DemoBookingService service,
+  ) {
+    return widget.apiClient.updateDemoBookingService(
+      accessToken: widget.auth.session!.accessToken,
+      bookingId: bookingId,
+      serviceId: service.id,
+      status: 'confirmed',
+      details: _demoConfirmDetails(service),
+    );
+  }
+
+  Map<String, dynamic> _demoConfirmDetails(DemoBookingService service) {
+    switch (service.kind) {
+      case 'flights':
+      case 'domestic_flights':
+        return {
+          'airline': 'Demo Air',
+          'flightNumber': 'DA100',
+          'departureAt': '2026-12-01T08:00:00.000Z',
+          'arrivalAt': '2026-12-01T20:00:00.000Z',
+          'bookingReference': 'DEMO-FLIGHT',
+        };
+      case 'stay':
+        return {
+          'property': 'Demo stay',
+          'room': 'Garden room',
+          'checkInAt': '2026-12-01T14:00:00.000Z',
+          'checkOutAt': '2026-12-03T11:00:00.000Z',
+          'reservationReference': 'DEMO-STAY',
+        };
+      case 'activity':
+        return {
+          'activityName': service.activitySlug ?? 'Demo activity',
+          'time': '09:00',
+          'meetingPoint': 'Hotel lobby',
+          'provider': 'Demo provider',
+        };
+      case 'transfers':
+        return {
+          'pickup': 'Airport',
+          'dropoff': 'Hotel',
+          'pickupAt': '2026-12-01T21:00:00.000Z',
+          'providerContact': '+62-000',
+          'confirmationReference': 'DEMO-XFER',
+        };
+      default:
+        return Map<String, dynamic>.from(service.details);
+    }
   }
 
   void _restoreSelections({
@@ -390,6 +438,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
 
   TripDemoEstimate get _estimate {
     final answers = _plan.answers;
+    final ubudTransfer = _supportsDemoQuote ? ubudDemoAirportTransferTotalEgp : null;
     return calculateTripDemoEstimate(
       travelerCount: answers.travelerCount!,
       nights: answers.nights!,
@@ -400,6 +449,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         for (final slug in _includedActivitySlugs)
           demoActivityRateForSlug(slug) ?? 0,
       ],
+      airportTransfersTotalEgp: ubudTransfer,
     );
   }
 
@@ -990,7 +1040,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
             FilledButton(
               key: const Key('trip-preview-save'),
               onPressed: _saving ? null : () => _saveDraft(),
-              child: Text(_saving ? 'Saving…' : 'Save draft'),
+              child: Text(_saving ? 'Saving…' : 'Save for later'),
             ),
             if (_draftId != null) ...[
               const SizedBox(height: 8),
@@ -1153,7 +1203,7 @@ class _TripReview extends StatelessWidget {
             FilledButton(
               key: const Key('trip-demo-checkout'),
               onPressed: onCheckout,
-              child: const Text('Try demo checkout'),
+              child: const Text('Continue to payment'),
             ),
           ],
         ],

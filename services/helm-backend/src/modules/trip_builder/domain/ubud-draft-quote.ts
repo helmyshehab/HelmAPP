@@ -1,12 +1,25 @@
 import { z } from 'zod';
 import { AppException } from '../../../common/errors/app.exception';
 
-export const ubudQuoteRateVersion = 'ubud-demo-v1';
+export const ubudQuoteRateVersion = 'ubud-demo-v2';
+
+/**
+ * Demo-only airport transfer group total (EGP). Test fixture for simulated
+ * checkout — not production pricing inventory.
+ */
+export const UBUD_DEMO_AIRPORT_TRANSFER_TOTAL_EGP = 1500;
 
 const flightRates = {
   'economy-example': 18500,
   'flexible-example': 26500,
 };
+
+/** Flights that also include a domestic-flight checklist line in paid bookings. */
+const flightsWithDomestic = new Set<keyof typeof flightRates>(['flexible-example']);
+
+export function ubudFlightIncludesDomestic(flightId: string): boolean {
+  return flightsWithDomestic.has(flightId as keyof typeof flightRates);
+}
 
 const stayRates = {
   'ubud-swasti-eco-cottages': 4500,
@@ -74,6 +87,7 @@ export function calculateUbudDraftQuote(constraints: unknown) {
   const flightTotalEgp = flightRates[selections.flightId] * answers.travelerCount;
   const lodgingTotalEgp = stayRates[selections.hotelSlug] * answers.nights;
   const activitiesTotalEgp = included.reduce((sum, slug) => sum + activityRates[slug], 0) * answers.travelerCount;
+  const transferTotalEgp = UBUD_DEMO_AIRPORT_TRANSFER_TOTAL_EGP;
   return {
     currency: 'EGP' as const,
     source: 'demo' as const,
@@ -83,7 +97,8 @@ export function calculateUbudDraftQuote(constraints: unknown) {
     flightTotalEgp,
     lodgingTotalEgp,
     activitiesTotalEgp,
-    totalEgp: flightTotalEgp + lodgingTotalEgp + activitiesTotalEgp,
+    transferTotalEgp,
+    totalEgp: flightTotalEgp + lodgingTotalEgp + activitiesTotalEgp + transferTotalEgp,
   };
 }
 

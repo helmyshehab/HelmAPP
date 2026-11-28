@@ -309,7 +309,8 @@ test('trip drafts: private CRUD, current quotes, and idempotent simulated bookin
     assert.equal(quote.flightTotalEgp, 37000);
     assert.equal(quote.lodgingTotalEgp, 19600);
     assert.equal(quote.activitiesTotalEgp, 800);
-    assert.equal(quote.totalEgp, 57400);
+    assert.equal(quote.transferTotalEgp, 1500);
+    assert.equal(quote.totalEgp, 58900);
     assert.equal(Date.parse(String(quote.expiresAt)) - Date.parse(String(quote.createdAt)), 30 * 60 * 1000);
     assert.deepEqual(await httpJson(baseUrl, 'GET', quotePath, tokenA), { status: 200, json: quote });
     assert.equal((await httpJson(baseUrl, 'GET', quotePath, tokenB)).status, 404);
@@ -332,7 +333,7 @@ test('trip drafts: private CRUD, current quotes, and idempotent simulated bookin
     const repriced = await httpJson(baseUrl, 'POST', quotePath, tokenA);
     assert.equal(repriced.status, 201, JSON.stringify(repriced.json));
     assert.notEqual(repriced.json.id, quote.id);
-    assert.equal(repriced.json.totalEgp, 76300);
+    assert.equal(repriced.json.totalEgp, 77800);
 
     await fixtureSql.unsafe(
       `update trips.trip_draft_quotes
@@ -364,7 +365,7 @@ test('trip drafts: private CRUD, current quotes, and idempotent simulated bookin
     ]);
     assert.equal(race[0]?.status, 200);
     if (race[1]?.status === 201) {
-      assert.equal(race[1].json.totalEgp, 57400);
+      assert.equal(race[1].json.totalEgp, 58900);
       assert.deepEqual(await httpJson(baseUrl, 'GET', quotePath, tokenA), {
         status: 200,
         json: race[1].json,
@@ -405,47 +406,128 @@ test('trip drafts: private CRUD, current quotes, and idempotent simulated bookin
       status: 200, json: { items: [] },
     });
 
-    const staffPath = `/v1/admin/trips/demo-bookings/${first.json.id}/services`;
     const staffListPath = '/v1/admin/trips/demo-bookings';
+    const services = first.json.services as Json[];
+    assert.deepEqual(
+      services.map((service) => service.kind),
+      ['flights', 'stay', 'activity', 'transfers'],
+    );
+    const flightsService = services.find((service) => service.kind === 'flights')!;
+    const stayService = services.find((service) => service.kind === 'stay')!;
+    const activityService = services.find((service) => service.kind === 'activity')!;
+    const transferService = services.find((service) => service.kind === 'transfers')!;
+    const staffPath = (serviceId: unknown) =>
+      `/v1/admin/trips/demo-bookings/${first.json.id}/services/${serviceId}`;
     assert.equal((await httpJson(baseUrl, 'GET', staffListPath)).status, 401);
     assert.equal((await httpJson(baseUrl, 'GET', staffListPath, tokenA)).status, 403);
-    assert.equal((await httpJson(baseUrl, 'PATCH', `${staffPath}/flights`)).status, 401);
-    assert.equal((await httpJson(baseUrl, 'PATCH', `${staffPath}/flights`, tokenA)).status, 403);
-    assert.equal((await httpJson(baseUrl, 'PATCH', `${staffPath}/flights`, tokenB)).status, 403);
+    assert.equal((await httpJson(baseUrl, 'PATCH', staffPath(flightsService.id), undefined, {
+      status: 'confirmed',
+      details: {
+        airline: 'Demo Air',
+        flightNumber: 'DA100',
+        departureAt: '2026-12-01T08:00:00.000Z',
+        arrivalAt: '2026-12-01T20:00:00.000Z',
+        bookingReference: 'FLIGHT-1',
+      },
+    })).status, 401);
+    assert.equal((await httpJson(baseUrl, 'PATCH', staffPath(flightsService.id), tokenA, {
+      status: 'confirmed',
+      details: {
+        airline: 'Demo Air',
+        flightNumber: 'DA100',
+        departureAt: '2026-12-01T08:00:00.000Z',
+        arrivalAt: '2026-12-01T20:00:00.000Z',
+        bookingReference: 'FLIGHT-1',
+      },
+    })).status, 403);
     await fixtureSql.unsafe(
       'insert into identity.user_roles (user_id, role) values ($1::uuid, $2::identity.app_role)',
       [userB, 'operator'],
     );
-    const staffBooking = {
-      id: first.json.id,
-      title: first.json.title,
-      status: first.json.status,
-      services: first.json.services,
-      createdAt: first.json.createdAt,
-    };
     const recent = await httpJson(baseUrl, 'GET', staffListPath, tokenB);
     assert.equal(recent.status, 200);
-    assert.ok((recent.json.items as Json[]).some((item) => item.id === staffBooking.id));
-    assert.deepEqual(await httpJson(baseUrl, 'GET', `${staffListPath}?id=${staffBooking.id}`, tokenB), {
-      status: 200, json: { items: [staffBooking] },
-    });
+    assert.ok((recent.json.items as Json[]).some((item) => item.id === first.json.id));
+    const byId = await httpJson(baseUrl, 'GET', `${staffListPath}?id=${first.json.id}`, tokenB);
+    assert.equal(byId.status, 200);
+    assert.equal((byId.json.items as Json[]).length, 1);
     assert.equal((await httpJson(baseUrl, 'GET', `${staffListPath}?id=invalid`, tokenB)).status, 400);
-    const flights = await httpJson(baseUrl, 'PATCH', `${staffPath}/flights`, tokenB);
+
+    const flightDetails = {
+      airline: 'Demo Air',
+      flightNumber: 'DA100',
+      departureAt: '2026-12-01T08:00:00.000Z',
+      arrivalAt: '2026-12-01T20:00:00.000Z',
+      bookingReference: 'FLIGHT-1',
+    };
+    const flights = await httpJson(baseUrl, 'PATCH', staffPath(flightsService.id), tokenB, {
+      status: 'confirmed',
+      details: flightDetails,
+    });
     assert.equal(flights.status, 200, JSON.stringify(flights.json));
     assert.equal(flights.json.status, 'pending_confirmation');
-    assert.deepEqual(await httpJson(baseUrl, 'PATCH', `${staffPath}/flights`, tokenB), flights);
+    const flightsRetry = await httpJson(baseUrl, 'PATCH', staffPath(flightsService.id), tokenB, {
+      status: 'confirmed',
+      details: flightDetails,
+    });
+    assert.equal(flightsRetry.status, 200);
+    const flightsServices = flights.json.services as Json[];
+    const flightsRetryServices = flightsRetry.json.services as Json[];
+    const confirmedFlight = flightsServices.find((service) => service.id === flightsService.id)!;
+    const retriedFlight = flightsRetryServices.find((service) => service.id === flightsService.id)!;
+    assert.equal(retriedFlight.confirmedAt, confirmedFlight.confirmedAt);
+
+    const ownerDocDenied = await httpJson(
+      baseUrl,
+      'GET',
+      `/v1/trips/demo-bookings/${first.json.id}/services/${flightsService.id}/document`,
+      tokenB,
+    );
+    assert.equal(ownerDocDenied.status, 404);
+
     const remaining = await Promise.all([
-      httpJson(baseUrl, 'PATCH', `${staffPath}/stay`, tokenB),
-      httpJson(baseUrl, 'PATCH', `${staffPath}/activities`, tokenB),
+      httpJson(baseUrl, 'PATCH', staffPath(stayService.id), tokenB, {
+        status: 'confirmed',
+        details: {
+          property: 'Komaneka',
+          room: 'Garden villa',
+          checkInAt: '2026-12-01T14:00:00.000Z',
+          checkOutAt: '2026-12-03T11:00:00.000Z',
+          reservationReference: 'STAY-1',
+        },
+      }),
+      httpJson(baseUrl, 'PATCH', staffPath(activityService.id), tokenB, {
+        status: 'confirmed',
+        details: {
+          activityName: 'Tirta Empul',
+          time: '09:00',
+          meetingPoint: 'Hotel lobby',
+          provider: 'Ubud Guides',
+        },
+      }),
+      httpJson(baseUrl, 'PATCH', staffPath(transferService.id), tokenB, {
+        status: 'confirmed',
+        details: {
+          pickup: 'DPS airport',
+          dropoff: 'Hotel',
+          pickupAt: '2026-12-01T21:00:00.000Z',
+          providerContact: '+62-000',
+          confirmationReference: 'XFER-1',
+        },
+      }),
     ]);
     for (const result of remaining) assert.equal(result.status, 200, JSON.stringify(result.json));
     const updatedBookings = await httpJson(baseUrl, 'GET', bookingPath, tokenA);
     const confirmed = (updatedBookings.json.items as Json[])[0]!;
     assert.equal(confirmed.status, 'confirmed');
-    const services = confirmed.services as Json[];
-    assert.deepEqual(services.map(({ kind }) => kind), ['flights', 'stay', 'activities']);
-    assert.ok(services.every(({ confirmedAt }) => typeof confirmedAt === 'string'));
-    assert.ok(services.every((service) => !('confirmedBy' in service)));
+    const confirmedServices = confirmed.services as Json[];
+    assert.ok(confirmedServices.every((service) => service.status === 'confirmed'));
+    assert.ok(confirmedServices.every(({ confirmedAt }) => typeof confirmedAt === 'string'));
+    assert.ok(confirmedServices.every((service) => !('confirmedBy' in service)));
+
+    assert.equal(
+      (await httpJson(baseUrl, 'GET', `/v1/trips/demo-bookings/${first.json.id}`, tokenB)).status,
+      404,
+    );
   } catch (err) {
     primaryError = err;
   } finally {

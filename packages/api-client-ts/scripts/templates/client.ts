@@ -20,6 +20,9 @@ export type DemoTripBookingList = components["schemas"]["DemoTripBookingList"];
 export type StaffDemoTripBooking = components["schemas"]["StaffDemoTripBooking"];
 export type StaffDemoTripBookingList = components["schemas"]["StaffDemoTripBookingList"];
 export type CreateDemoTripBookingRequest = components["schemas"]["CreateDemoTripBookingRequest"];
+export type UpdateDemoBookingServiceRequest =
+  components["schemas"]["UpdateDemoBookingServiceRequest"];
+export type BookingDocumentDownload = components["schemas"]["BookingDocumentDownload"];
 export type CreateTripRequestRequest = components["schemas"]["CreateTripRequestRequest"];
 export type UpdateTripRequestRequest = components["schemas"]["UpdateTripRequestRequest"];
 export type TripRequest = components["schemas"]["TripRequest"];
@@ -205,20 +208,56 @@ export function createHelmClient(options: HelmClientOptions) {
       if (!res.ok) throw new Error(`listStaffDemoTripBookings failed: ${res.status}`);
       return (await res.json()) as StaffDemoTripBookingList;
     },
-    async confirmDemoBookingService(
+    async updateDemoBookingService(
       id: string,
-      kind: DemoBookingService["kind"],
+      serviceId: string,
+      body: UpdateDemoBookingServiceRequest,
       accessToken?: string,
     ): Promise<DemoTripBooking> {
       const token = accessToken ?? options.accessToken;
-      if (!token) throw new Error("confirmDemoBookingService requires an access token");
-      const path = `/v1/admin/trips/demo-bookings/${encodeURIComponent(id)}/services/${encodeURIComponent(kind)}`;
+      if (!token) throw new Error("updateDemoBookingService requires an access token");
+      const path = `/v1/admin/trips/demo-bookings/${encodeURIComponent(id)}/services/${encodeURIComponent(serviceId)}`;
       const res = await fetchImpl(`${base}${path}`, {
         method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`updateDemoBookingService failed: ${res.status}`);
+      return (await res.json()) as DemoTripBooking;
+    },
+    async uploadDemoBookingServiceDocument(
+      id: string,
+      serviceId: string,
+      file: Blob,
+      fileName?: string,
+      accessToken?: string,
+    ): Promise<DemoTripBooking> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("uploadDemoBookingServiceDocument requires an access token");
+      const form = new FormData();
+      form.append("file", file, fileName ?? "document");
+      const path = `/v1/admin/trips/demo-bookings/${encodeURIComponent(id)}/services/${encodeURIComponent(serviceId)}/document`;
+      const res = await fetchImpl(`${base}${path}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+      if (!res.ok) throw new Error(`uploadDemoBookingServiceDocument failed: ${res.status}`);
+      return (await res.json()) as DemoTripBooking;
+    },
+    async getStaffDemoBookingServiceDocument(
+      id: string,
+      serviceId: string,
+      accessToken?: string,
+    ): Promise<BookingDocumentDownload> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("getStaffDemoBookingServiceDocument requires an access token");
+      const path = `/v1/admin/trips/demo-bookings/${encodeURIComponent(id)}/services/${encodeURIComponent(serviceId)}/document`;
+      const res = await fetchImpl(`${base}${path}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!res.ok) throw new Error(`confirmDemoBookingService failed: ${res.status}`);
-      return (await res.json()) as DemoTripBooking;
+      if (!res.ok) throw new Error(`getStaffDemoBookingServiceDocument failed: ${res.status}`);
+      return (await res.json()) as BookingDocumentDownload;
     },
     async listDemoTripBookings(accessToken?: string): Promise<DemoTripBookingList> {
       const token = accessToken ?? options.accessToken;
@@ -228,6 +267,29 @@ export function createHelmClient(options: HelmClientOptions) {
       });
       if (!res.ok) throw new Error(`listDemoTripBookings failed: ${res.status}`);
       return (await res.json()) as DemoTripBookingList;
+    },
+    async getDemoTripBooking(id: string, accessToken?: string): Promise<DemoTripBooking> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("getDemoTripBooking requires an access token");
+      const res = await fetchImpl(`${base}/v1/trips/demo-bookings/${encodeURIComponent(id)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`getDemoTripBooking failed: ${res.status}`);
+      return (await res.json()) as DemoTripBooking;
+    },
+    async getDemoBookingServiceDocument(
+      id: string,
+      serviceId: string,
+      accessToken?: string,
+    ): Promise<BookingDocumentDownload> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("getDemoBookingServiceDocument requires an access token");
+      const path = `/v1/trips/demo-bookings/${encodeURIComponent(id)}/services/${encodeURIComponent(serviceId)}/document`;
+      const res = await fetchImpl(`${base}${path}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`getDemoBookingServiceDocument failed: ${res.status}`);
+      return (await res.json()) as BookingDocumentDownload;
     },
     async createDemoTripBooking(
       body: CreateDemoTripBookingRequest,

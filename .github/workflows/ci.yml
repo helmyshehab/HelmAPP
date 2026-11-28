@@ -145,6 +145,7 @@ jobs:
           grep -F 'SKIP supabase-only migration: 20261128120000_private_place_cover_storage.sql' "$out"
           grep -F 'SKIP supabase-only migration: 20261128130000_private_destination_cover_storage.sql' "$out"
           grep -F 'SKIP supabase-only migration: 20261128140000_package_cover_storage.sql' "$out"
+          grep -F 'SKIP supabase-only migration: 20261128151000_booking_documents_storage.sql' "$out"
       - name: Assert seed destinations exist and no fake storage tables
         env:
           PGPASSWORD: postgres
@@ -158,6 +159,9 @@ jobs:
           # Plain Postgres must get packages.package_media from the foundation migration.
           package_media="$(psql -h 127.0.0.1 -U postgres -d postgres -Atc "select coalesce(to_regclass('packages.package_media')::text, '')")"
           test "$package_media" = "packages.package_media"
+          # Plain Postgres must get booking service checklist rows from the foundation migration.
+          booking_services="$(psql -h 127.0.0.1 -U postgres -d postgres -Atc "select coalesce(to_regclass('bookings.demo_booking_services')::text, '')")"
+          test "$booking_services" = "bookings.demo_booking_services"
           # Plain Postgres must not invent storage.* stubs.
           buckets="$(psql -h 127.0.0.1 -U postgres -d postgres -Atc "select coalesce(to_regclass('storage.buckets')::text, '')")"
           objects="$(psql -h 127.0.0.1 -U postgres -d postgres -Atc "select coalesce(to_regclass('storage.objects')::text, '')")"
