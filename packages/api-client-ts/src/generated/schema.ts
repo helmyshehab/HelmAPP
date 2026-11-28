@@ -200,7 +200,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/trips/demo-bookings/{id}/services/{kind}": {
+    "/v1/admin/trips/demo-bookings/{id}/services/{serviceId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -214,10 +214,28 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Confirm a demo booking service as staff
-         * @description Requires a database-backed operator or administrator role. Repeating a confirmation preserves its original timestamp.
+         * Update a demo booking service checklist item as staff
+         * @description Requires a database-backed operator or administrator role. Confirming requires service-specific details. Retrying the same confirmed payload preserves the original confirmedAt timestamp.
          */
-        patch: operations["confirmDemoBookingService"];
+        patch: operations["updateDemoBookingService"];
+        trace?: never;
+    };
+    "/v1/admin/trips/demo-bookings/{id}/services/{serviceId}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Issue a short-lived signed download URL for staff */
+        get: operations["getStaffDemoBookingServiceDocument"];
+        put?: never;
+        /** Upload a private ticket or voucher for a booking service */
+        post: operations["uploadDemoBookingServiceDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/trips/demo-bookings": {
@@ -235,6 +253,40 @@ export interface paths {
          * @description The first successful checkout saves a snapshot. Retrying the same draft and quote returns that booking, even after the quote itself expires.
          */
         post: operations["createDemoTripBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trips/demo-bookings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one simulated booking owned by the caller */
+        get: operations["getDemoTripBooking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trips/demo-bookings/{id}/services/{serviceId}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Issue a short-lived signed URL for a confirmed service to the booking owner */
+        get: operations["getDemoBookingServiceDocument"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1137,17 +1189,52 @@ export interface components {
             /** @enum {string} */
             status: "pending_confirmation" | "confirmed";
             services: components["schemas"]["DemoBookingService"][];
+            quote: components["schemas"]["TripDraftQuote"];
+            constraints: {
+                [key: string]: unknown;
+            };
             /** Format: date-time */
             createdAt: string;
         };
         StaffDemoTripBookingList: {
             items: components["schemas"]["StaffDemoTripBooking"][];
         };
+        DemoBookingServiceDocument: {
+            available: boolean;
+            fileName: string | null;
+            contentType: string | null;
+        };
+        /** @description Traveler views include booking details and documents only after staff confirm that service. */
         DemoBookingService: {
+            /** Format: uuid */
+            id: string;
             /** @enum {string} */
-            kind: "flights" | "stay" | "activities";
+            kind: "flights" | "domestic_flights" | "stay" | "activity" | "transfers";
+            activitySlug: string | null;
+            /** @enum {string} */
+            status: "pending" | "confirmed" | "needs_attention";
+            details: {
+                [key: string]: unknown;
+            };
+            attentionNote: string | null;
+            document: components["schemas"]["DemoBookingServiceDocument"];
             /** Format: date-time */
             confirmedAt: string | null;
+        };
+        UpdateDemoBookingServiceRequest: {
+            /** @enum {string} */
+            status: "pending" | "confirmed" | "needs_attention";
+            details?: {
+                [key: string]: unknown;
+            };
+            attentionNote?: string | null;
+        };
+        BookingDocumentDownload: {
+            /** Format: uri */
+            url: string;
+            expiresInSeconds: number;
+            fileName: string;
+            contentType: string;
         };
         DemoTripBookingList: {
             items: components["schemas"]["DemoTripBooking"][];
@@ -1167,6 +1254,7 @@ export interface components {
             flightTotalEgp: number;
             lodgingTotalEgp: number;
             activitiesTotalEgp: number;
+            transferTotalEgp: number;
             totalEgp: number;
             /** Format: date-time */
             createdAt: string;
@@ -2245,19 +2333,83 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    confirmDemoBookingService: {
+    updateDemoBookingService: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 id: string;
-                kind: "flights" | "stay" | "activities";
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDemoBookingServiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Booking with updated service checklist */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoTripBooking"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getStaffDemoBookingServiceDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                serviceId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Booking with updated service confirmations */
+            /** @description Signed document URL */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingDocumentDownload"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    uploadDemoBookingServiceDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Booking with document metadata attached */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2323,10 +2475,57 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
+                content?: never;
+            };
+        };
+    };
+    getDemoTripBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owned demo booking */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["DemoTripBooking"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getDemoBookingServiceDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed document URL */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingDocumentDownload"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     listStaffTripRequests: {

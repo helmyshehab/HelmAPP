@@ -1,6 +1,9 @@
 import Link from "next/link";
 import type { StaffDemoTripBooking } from "@helm/api-client-ts";
-import { BookingConfirmations, type ConfirmationState } from "../../../components/bookings/BookingConfirmations";
+import {
+  BookingConfirmations,
+  type ConfirmationState,
+} from "../../../components/bookings/BookingConfirmations";
 import styles from "../../../components/destinations/destinations.module.css";
 import { createAuthedHelmClient } from "../../../lib/api/helm-client";
 import { requireStaff } from "../../../lib/auth/require-staff";
@@ -8,6 +11,15 @@ import { requireStaff } from "../../../lib/auth/require-staff";
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 export const metadata = { title: "Demo Bookings — Helm Admin" };
+
+function detailsFromForm(form: FormData): Record<string, string> {
+  const details: Record<string, string> = {};
+  for (const [key, value] of form.entries()) {
+    if (!key.startsWith("detail_") || typeof value !== "string") continue;
+    details[key.slice("detail_".length)] = value.trim();
+  }
+  return details;
+}
 
 export default async function DemoBookingsPage({
   searchParams,
@@ -30,19 +42,89 @@ export default async function DemoBookingsPage({
     }
   }
 
-  async function confirmAction(state: ConfirmationState, form: FormData): Promise<ConfirmationState> {
+  async function updateAction(
+    state: ConfirmationState,
+    form: FormData,
+  ): Promise<ConfirmationState> {
     "use server";
     const staff = await requireStaff();
-    const kind = form.get("kind");
-    if (!uuid.test(id) || (kind !== "flights" && kind !== "stay" && kind !== "activities")) {
-      return { ...state, error: "Select a valid booking service." };
+    const serviceId = String(form.get("serviceId") ?? "");
+    const status = String(form.get("status") ?? "");
+    const attentionNoteRaw = form.get("attentionNote");
+    const attentionNote =
+      typeof attentionNoteRaw === "string" ? attentionNoteRaw.trim() : "";
+    if (
+      !uuid.test(id) ||
+      !uuid.test(serviceId) ||
+      (status !== "pending" && status !== "confirmed" && status !== "needs_attention")
+    ) {
+      return { ...state, error: "Select a valid booking service and status." };
     }
     try {
       const client = createAuthedHelmClient(staff.accessToken);
-      const { title, status, services, createdAt } = await client.confirmDemoBookingService(id, kind);
-      return { booking: { id, title, status, services, createdAt }, error: null };
+      const booking = await client.updateDemoBookingService(id, serviceId, {
+        status,
+        details: detailsFromForm(form),
+        attentionNote: attentionNote || null,
+      });
+      return {
+        booking: {
+          id: booking.id,
+          title: booking.title,
+          status: booking.status,
+          services: booking.services,
+          quote: booking.quote,
+          constraints: booking.constraints,
+          createdAt: booking.createdAt,
+        },
+        error: null,
+      };
+    } catch (error) {
+      if (error instanceof Error && /failed:\s*(400|422)\b/.test(error.message)) {
+        return {
+          ...state,
+          error: status === "needs_attention"
+            ? "Enter a traveler note and check the service details."
+            : "Complete all service fields. Dates need a time and offset, for example 2026-12-01T15:00:00+08:00.",
+        };
+      }
+      return { ...state, error: "Could not update this service. Try again." };
+    }
+  }
+
+  async function uploadAction(
+    state: ConfirmationState,
+    form: FormData,
+  ): Promise<ConfirmationState> {
+    "use server";
+    const staff = await requireStaff();
+    const serviceId = String(form.get("serviceId") ?? "");
+    const file = form.get("file");
+    if (!uuid.test(id) || !uuid.test(serviceId) || !(file instanceof File) || file.size <= 0) {
+      return { ...state, error: "Choose a document file to upload." };
+    }
+    try {
+      const client = createAuthedHelmClient(staff.accessToken);
+      const booking = await client.uploadDemoBookingServiceDocument(
+        id,
+        serviceId,
+        file,
+        file.name,
+      );
+      return {
+        booking: {
+          id: booking.id,
+          title: booking.title,
+          status: booking.status,
+          services: booking.services,
+          quote: booking.quote,
+          constraints: booking.constraints,
+          createdAt: booking.createdAt,
+        },
+        error: null,
+      };
     } catch {
-      return { ...state, error: "Could not confirm this service. Try again." };
+      return { ...state, error: "Could not upload this document. Try again." };
     }
   }
 
@@ -62,12 +144,23 @@ export default async function DemoBookingsPage({
       ) : items.length === 0 ? (
         <p className={styles.empty}>{id ? "No demo booking matches that ID." : "No demo bookings yet."}</p>
       ) : id ? (
-        <BookingConfirmations key={items[0]!.id} booking={items[0]!} confirmAction={confirmAction} />
+        <BookingConfirmations
+          key={items[0]!.id}
+          booking={items[0]!}
+          updateAction={updateAction}
+          uploadAction={uploadAction}
+        />
       ) : (
         <div className={styles.tableWrap}>
           <table className={styles.table}>
             <caption>Recent demo bookings</caption>
-            <thead><tr><th scope="col">Booking</th><th scope="col">Status</th><th scope="col">Created</th></tr></thead>
+            <thead>
+              <tr>
+                <th scope="col">Booking</th>
+                <th scope="col">Status</th>
+                <th scope="col">Created</th>
+              </tr>
+            </thead>
             <tbody>
               {items.map((booking) => (
                 <tr key={booking.id}>
@@ -76,8 +169,12 @@ export default async function DemoBookingsPage({
                       {booking.title || "Demo booking"} <code>{booking.id}</code>
                     </Link>
                   </td>
-                  <td>{booking.status === "confirmed" ? "Confirmed" : "Pending confirmation"}</td>
-                  <td><time dateTime={booking.createdAt}>{booking.createdAt}</time></td>
+                  <td>
+                    {booking.status === "confirmed" ? "Trip ready" : "Booking in progress"}
+                  </td>
+                  <td>
+                    <time dateTime={booking.createdAt}>{booking.createdAt}</time>
+                  </td>
                 </tr>
               ))}
             </tbody>

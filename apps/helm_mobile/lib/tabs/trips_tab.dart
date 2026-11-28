@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 import 'package:http/http.dart' as http;
 
@@ -176,26 +177,296 @@ class _TripsTabState extends State<TripsTab> {
   }
 
   Widget _bookingCard(DemoTripBooking booking) {
-    final confirmed = booking.status == 'confirmed';
-    final snapshot =
-        confirmed ? tryParseUbudTripPreviewDraft(booking.constraints) : null;
-    final count =
-        booking.services.where((service) => service.confirmedAt != null).length;
+    final tripReady = booking.status == 'confirmed';
+    final confirmedCount =
+        booking.services.where((service) => service.status == 'confirmed').length;
     return Card(
       key: Key('trips-demo-booking-${booking.id}'),
       child: ListTile(
-        key: confirmed ? const Key('trips-confirmed-demo') : null,
+        key: tripReady ? const Key('trips-confirmed-demo') : null,
         leading: const Icon(Icons.map_outlined),
         title: Text(booking.title ?? 'Ubud demo trip'),
         subtitle: Text(
-          '${confirmed ? 'Demo bookings confirmed' : 'Awaiting confirmation · $count of ${booking.services.length} services confirmed'}\n'
+          '${tripReady ? 'Trip ready' : 'Booking in progress'} · '
+          '$confirmedCount of ${booking.services.length} services confirmed\n'
           '${formatDemoEgp(booking.quote.totalEgp)}',
         ),
-        trailing: snapshot != null ? const Icon(Icons.chevron_right) : null,
-        onTap:
-            snapshot == null ? null : () => widget.onOpenTrip?.call(snapshot),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _openBookingDetail(context, booking),
       ),
     );
+  }
+
+  Future<void> _openBookingDetail(
+    BuildContext context,
+    DemoTripBooking booking,
+  ) async {
+    final session = widget.auth.session;
+    if (session == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _BookingDetailScreen(
+          booking: booking,
+          api: _api,
+          auth: widget.auth,
+          accessToken: session.accessToken,
+          onOpenTrip: widget.onOpenTrip,
+        ),
+      ),
+    );
+  }
+}
+
+class _BookingDetailScreen extends StatefulWidget {
+  const _BookingDetailScreen({
+    required this.booking,
+    required this.api,
+    required this.auth,
+    required this.accessToken,
+    this.onOpenTrip,
+  });
+
+  final DemoTripBooking booking;
+  final HelmApiClient api;
+  final TravelerAuth auth;
+  final String accessToken;
+  final ValueChanged<TripPreviewDraftSnapshot>? onOpenTrip;
+
+  @override
+  State<_BookingDetailScreen> createState() => _BookingDetailScreenState();
+}
+
+class _BookingDetailScreenState extends State<_BookingDetailScreen> {
+  late DemoTripBooking _booking;
+  String? _docError;
+  bool _openingDoc = false;
+  late int _generation;
+  DialogRoute<void>? _documentRoute;
+
+  @override
+  void initState() {
+    super.initState();
+    _booking = widget.booking;
+    _generation = widget.auth.authGeneration;
+    widget.auth.sessionListenable.addListener(_onAuthChanged);
+  }
+
+  void _onAuthChanged() {
+    if (!mounted || _generation == widget.auth.authGeneration) return;
+    _generation = widget.auth.authGeneration;
+    final navigator = Navigator.of(context);
+    final document = _documentRoute;
+    if (document != null && document.isActive) {
+      document.navigator?.removeRoute(document);
+    }
+    final booking = ModalRoute.of(context);
+    if (booking != null && booking.isActive) navigator.removeRoute(booking);
+  }
+
+  @override
+  void dispose() {
+    widget.auth.sessionListenable.removeListener(_onAuthChanged);
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    final booking = await widget.api.getDemoTripBooking(
+      accessToken: widget.accessToken,
+      bookingId: _booking.id,
+    );
+    if (!mounted) return;
+    setState(() => _booking = booking);
+  }
+
+  Future<void> _openDocument(DemoBookingService service) async {
+    if (_openingDoc ||
+        service.status != 'confirmed' ||
+        !service.document.available) {
+      return;
+    }
+    final generation = _generation;
+    setState(() {
+      _openingDoc = true;
+      _docError = null;
+    });
+    try {
+      final download = await widget.api.getDemoBookingServiceDocument(
+        accessToken: widget.accessToken,
+        bookingId: _booking.id,
+        serviceId: service.id,
+      );
+      if (!mounted || generation != _generation) return;
+      final image = download.contentType.startsWith('image/')
+          ? NetworkImage(download.url)
+          : null;
+      final navigator = Navigator.of(context, rootNavigator: true);
+      final route = DialogRoute<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          key: Key('trips-doc-dialog-${service.id}'),
+          title: Text(download.fileName),
+          content: image == null
+              ? const Text('Copy the link to open this document in your browser.')
+              : SizedBox(
+                  width: 520,
+                  height: MediaQuery.sizeOf(dialogContext).height * 0.55,
+                  child: InteractiveViewer(
+                    child: Image(
+                      key: Key('trips-doc-image-${service.id}'),
+                      image: image,
+                      fit: BoxFit.contain,
+                      semanticLabel: download.fileName,
+                      frameBuilder: (context, child, frame, synchronous) =>
+                          synchronous || frame != null
+                              ? child
+                              : const Center(child: CircularProgressIndicator()),
+                      errorBuilder: (context, error, stackTrace) => const Center(
+                        child: Text('Could not display this image. Close and try again.'),
+                      ),
+                    ),
+                  ),
+                ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                try {
+                  await Clipboard.setData(ClipboardData(text: download.url));
+                } catch (_) {
+                  if (dialogContext.mounted) {
+                    ScaffoldMessenger.maybeOf(dialogContext)?.showSnackBar(
+                      const SnackBar(content: Text('Could not copy the document link.')),
+                    );
+                  }
+                  return;
+                }
+                if (!dialogContext.mounted) return;
+                final messenger = ScaffoldMessenger.maybeOf(dialogContext);
+                Navigator.of(dialogContext).pop();
+                messenger?.showSnackBar(
+                  const SnackBar(content: Text('Document link copied.')),
+                );
+              },
+              child: const Text('Copy link'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+      _documentRoute = route;
+      try {
+        await navigator.push(route);
+      } finally {
+        _documentRoute = null;
+        if (image != null) await image.evict();
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _docError = 'Could not open this document.');
+      }
+    } finally {
+      if (mounted) setState(() => _openingDoc = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tripReady = _booking.status == 'confirmed';
+    final snapshot = tryParseUbudTripPreviewDraft(_booking.constraints);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_booking.title ?? 'Trip booking'),
+        actions: [
+          IconButton(
+            onPressed: _refresh,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh booking',
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            tripReady ? 'Trip ready' : 'Booking in progress',
+            key: const Key('trips-booking-status'),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          Text(formatDemoEgp(_booking.quote.totalEgp)),
+          const SizedBox(height: 16),
+          for (final service in _booking.services) ...[
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(_serviceLabel(service)),
+              subtitle: Text(_serviceSubtitle(service)),
+              trailing: service.status == 'confirmed' &&
+                      service.document.available
+                  ? TextButton(
+                      key: Key('trips-open-doc-${service.id}'),
+                      onPressed: _openingDoc ? null : () => _openDocument(service),
+                      child: const Text('Open ticket'),
+                    )
+                  : null,
+            ),
+            if (service.status == 'confirmed' && service.details.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(left: 16, bottom: 12),
+                child: Text(
+                  service.details.entries
+                      .map((e) => '${e.key}: ${e.value}')
+                      .join('\n'),
+                  key: Key('trips-service-details-${service.id}'),
+                ),
+              ),
+          ],
+          if (_docError != null) Text(_docError!),
+          const SizedBox(height: 16),
+          FilledButton(
+            key: const Key('trips-open-trip-mode'),
+            onPressed: tripReady && snapshot != null
+                ? () => widget.onOpenTrip?.call(snapshot)
+                : null,
+            child: const Text('Open Trip Mode'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _serviceLabel(DemoBookingService service) {
+  switch (service.kind) {
+    case 'flights':
+      return 'Flights';
+    case 'domestic_flights':
+      return 'Domestic flights';
+    case 'stay':
+      return 'Accommodation';
+    case 'activity':
+      final name = service.details['activityName'] as String? ??
+          service.activitySlug ??
+          'Activity';
+      return 'Activity · $name';
+    case 'transfers':
+      return 'Airport transfers';
+    default:
+      return service.kind;
+  }
+}
+
+String _serviceSubtitle(DemoBookingService service) {
+  switch (service.status) {
+    case 'confirmed':
+      return 'Confirmed';
+    case 'needs_attention':
+      final note = service.attentionNote;
+      return note == null || note.isEmpty
+          ? 'Needs attention'
+          : 'Needs attention · $note';
+    default:
+      return 'Pending';
   }
 }
 

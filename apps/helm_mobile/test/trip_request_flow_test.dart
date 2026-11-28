@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'published_ubud_fixture.dart';
+import 'support/test_network_images.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -83,7 +84,7 @@ Future<void> _tapPreviewKey(WidgetTester tester, Key key) async {
 
 void main() {
   testWidgets(
-    'saved draft can request a trip and then shows status',
+    'saving a draft offers payment without submitting a request or booking',
     (tester) async {
       final calls = <String>[];
       final api = HelmApiClient(
@@ -104,11 +105,6 @@ void main() {
           }
           if (path == '/v1/trips/requests' && request.method == 'GET') {
             return _json({'items': <Map<String, dynamic>>[]});
-          }
-          if (path == '/v1/trips/requests' && request.method == 'POST') {
-            final body = jsonDecode(request.body) as Map<String, dynamic>;
-            expect(body['draftId'], _draftId);
-            return _json(_requestJson(), status: 201);
           }
           if (path == '/v1/trips/drafts' && request.method == 'POST') {
             final body = jsonDecode(request.body) as Map<String, dynamic>;
@@ -142,19 +138,13 @@ void main() {
 
       expect(find.byKey(const Key('trip-preview-request')), findsNothing);
       await _tapPreviewKey(tester, const Key('trip-preview-save'));
-      expect(find.byKey(const Key('trip-preview-request')), findsOneWidget);
-
-      await _tapPreviewKey(tester, const Key('trip-preview-request'));
       expect(find.byKey(const Key('trip-preview-request')), findsNothing);
-      expect(
-        find.byKey(const Key('trip-preview-request-status')),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Submitted'), findsOneWidget);
+      expect(find.byKey(const Key('trip-demo-checkout')), findsOneWidget);
       expect(
         calls.where((call) => call.contains('/v1/trips/requests')),
-        ['POST /v1/trips/requests'],
+        isEmpty,
       );
+      expect(calls.where((call) => call.contains('/v1/trips/demo-bookings')), isEmpty);
 
       await tester.pumpWidget(const SizedBox());
       auth.dispose();
@@ -208,16 +198,63 @@ void main() {
     },
   );
 
-  testWidgets('Trips tab shows submitted itinerary and status', (tester) async {
+  testWidgets('Trips shows legacy bookings alongside submitted requests', (tester) async {
     final api = HelmApiClient(
       baseUrl: 'https://api.test',
       httpClient: MockClient((request) async {
         final path = request.url.path;
         if (path == '/v1/trips/demo-bookings') {
-          return _json({'items': <Map<String, dynamic>>[]});
+          return _json({
+            'items': [
+              {
+                'id': 'legacy-booking',
+                'draftId': _draftId,
+                'title': 'Legacy Ubud booking',
+                'status': 'pending_confirmation',
+                'services': [
+                  {
+                    'id': 'stay-service',
+                    'kind': 'stay',
+                    'status': 'confirmed',
+                    'details': {'property': 'Demo lodge'},
+                    'document': {
+                      'available': true,
+                      'fileName': 'voucher.png',
+                      'contentType': 'image/png',
+                    },
+                  },
+                ],
+                'quote': {
+                  'id': 'legacy-quote',
+                  'draftId': _draftId,
+                  'currency': 'EGP',
+                  'source': 'demo',
+                  'rateVersion': 'legacy',
+                  'travelerCount': 1,
+                  'nights': 2,
+                  'flightTotalEgp': 1000,
+                  'lodgingTotalEgp': 2000,
+                  'activitiesTotalEgp': 0,
+                  'totalEgp': 3000,
+                  'createdAt': '2026-01-01T00:00:00.000Z',
+                  'expiresAt': '2026-01-01T00:30:00.000Z',
+                },
+                'constraints': <String, dynamic>{},
+                'createdAt': '2026-01-01T00:00:00.000Z',
+              },
+            ],
+          });
         }
         if (path == '/v1/trips/requests') {
           return _json({'items': [_requestJson()]});
+        }
+        if (path.endsWith('/stay-service/document')) {
+          return _json({
+            'url': 'https://storage.test/voucher/signed',
+            'expiresInSeconds': 300,
+            'fileName': 'voucher.png',
+            'contentType': 'image/png',
+          });
         }
         return http.Response('unexpected ${request.method} $path', 500);
       }),
@@ -233,6 +270,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('trips-request-$_requestId')), findsOneWidget);
+    expect(find.text('Legacy Ubud booking'), findsOneWidget);
+    expect(find.textContaining('3000 EGP'), findsOneWidget);
     expect(find.textContaining('Submitted'), findsWidgets);
 
     await tester.tap(find.byKey(const Key('trips-request-$_requestId')));
@@ -240,6 +279,23 @@ void main() {
     expect(find.byKey(const Key('trips-request-status')), findsOneWidget);
     expect(find.textContaining('Submitted'), findsWidgets);
     expect(find.textContaining('ubud-village-hotel'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('trips-demo-booking-legacy-booking')));
+    await tester.pumpAndSettle();
+    await withTestNetworkImages(() async {
+      await tester.tap(find.byKey(const Key('trips-open-doc-stay-service')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('voucher.png'), findsOneWidget);
+      expect(find.byKey(const Key('trips-doc-image-stay-service')), findsOneWidget);
+      expect(find.text('https://storage.test/voucher/signed'), findsNothing);
+      auth.setSession(null);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('trips-doc-dialog-stay-service')), findsNothing);
+      expect(find.text('Open ticket'), findsNothing);
+    });
 
     await tester.pumpWidget(const SizedBox());
     auth.dispose();

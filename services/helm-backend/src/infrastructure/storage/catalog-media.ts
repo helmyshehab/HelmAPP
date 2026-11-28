@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { AppException } from '../../common/errors/app.exception';
 import {
+  BOOKING_DOCUMENTS_BUCKET,
   CATALOG_COVER_MAX_BYTES,
   CATALOG_COVER_MIME_TYPES,
   CATALOG_MEDIA_BUCKET,
@@ -205,9 +206,10 @@ export function assertCatalogMediaBucket(bucket: string): string {
     trimmed !== CATALOG_MEDIA_BUCKET
     && trimmed !== PLACE_COVER_BUCKET
     && trimmed !== PACKAGE_COVER_BUCKET
+    && trimmed !== BOOKING_DOCUMENTS_BUCKET
   ) {
     throw AppException.validation(
-      `Unsupported catalog storage bucket: ${bucket}`,
+      `Unsupported storage bucket: ${bucket}`,
     );
   }
   return trimmed;

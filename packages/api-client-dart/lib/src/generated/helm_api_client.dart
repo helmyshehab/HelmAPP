@@ -211,6 +211,7 @@ class TripDraftQuote {
     required this.flightTotalEgp,
     required this.lodgingTotalEgp,
     required this.activitiesTotalEgp,
+    required this.transferTotalEgp,
     required this.totalEgp,
     required this.createdAt,
     required this.expiresAt,
@@ -226,6 +227,7 @@ class TripDraftQuote {
   final int flightTotalEgp;
   final int lodgingTotalEgp;
   final int activitiesTotalEgp;
+  final int transferTotalEgp;
   final int totalEgp;
   final String createdAt;
   final String expiresAt;
@@ -241,22 +243,87 @@ class TripDraftQuote {
         flightTotalEgp: json['flightTotalEgp'] as int,
         lodgingTotalEgp: json['lodgingTotalEgp'] as int,
         activitiesTotalEgp: json['activitiesTotalEgp'] as int,
+        transferTotalEgp: json['transferTotalEgp'] as int? ?? 0,
         totalEgp: json['totalEgp'] as int,
         createdAt: json['createdAt'] as String,
         expiresAt: json['expiresAt'] as String,
       );
 }
 
-class DemoBookingService {
-  const DemoBookingService({required this.kind, required this.confirmedAt});
+class DemoBookingServiceDocument {
+  const DemoBookingServiceDocument({
+    required this.available,
+    required this.fileName,
+    required this.contentType,
+  });
 
+  final bool available;
+  final String? fileName;
+  final String? contentType;
+
+  factory DemoBookingServiceDocument.fromJson(Map<String, dynamic> json) =>
+      DemoBookingServiceDocument(
+        available: json['available'] as bool,
+        fileName: json['fileName'] as String?,
+        contentType: json['contentType'] as String?,
+      );
+}
+
+class DemoBookingService {
+  const DemoBookingService({
+    required this.id,
+    required this.kind,
+    required this.activitySlug,
+    required this.status,
+    required this.details,
+    required this.attentionNote,
+    required this.document,
+    required this.confirmedAt,
+  });
+
+  final String id;
   final String kind;
+  final String? activitySlug;
+  final String status;
+  final Map<String, dynamic> details;
+  final String? attentionNote;
+  final DemoBookingServiceDocument document;
   final String? confirmedAt;
 
   factory DemoBookingService.fromJson(Map<String, dynamic> json) =>
       DemoBookingService(
+        id: json['id'] as String,
         kind: json['kind'] as String,
+        activitySlug: json['activitySlug'] as String?,
+        status: json['status'] as String,
+        details: Map<String, dynamic>.from(json['details'] as Map? ?? const {}),
+        attentionNote: json['attentionNote'] as String?,
+        document: DemoBookingServiceDocument.fromJson(
+          json['document'] as Map<String, dynamic>,
+        ),
         confirmedAt: json['confirmedAt'] as String?,
+      );
+}
+
+class BookingDocumentDownload {
+  const BookingDocumentDownload({
+    required this.url,
+    required this.expiresInSeconds,
+    required this.fileName,
+    required this.contentType,
+  });
+
+  final String url;
+  final int expiresInSeconds;
+  final String fileName;
+  final String contentType;
+
+  factory BookingDocumentDownload.fromJson(Map<String, dynamic> json) =>
+      BookingDocumentDownload(
+        url: json['url'] as String,
+        expiresInSeconds: json['expiresInSeconds'] as int,
+        fileName: json['fileName'] as String,
+        contentType: json['contentType'] as String,
       );
 }
 
@@ -266,6 +333,8 @@ class StaffDemoTripBooking {
     required this.title,
     required this.status,
     required this.services,
+    required this.quote,
+    required this.constraints,
     required this.createdAt,
   });
 
@@ -273,6 +342,8 @@ class StaffDemoTripBooking {
   final String? title;
   final String status;
   final List<DemoBookingService> services;
+  final TripDraftQuote quote;
+  final Map<String, dynamic> constraints;
   final String createdAt;
 
   factory StaffDemoTripBooking.fromJson(Map<String, dynamic> json) =>
@@ -283,10 +354,11 @@ class StaffDemoTripBooking {
         services: (json['services'] as List<dynamic>)
             .map((item) => DemoBookingService.fromJson(item as Map<String, dynamic>))
             .toList(),
+        quote: TripDraftQuote.fromJson(json['quote'] as Map<String, dynamic>),
+        constraints: Map<String, dynamic>.from(json['constraints'] as Map),
         createdAt: json['createdAt'] as String,
       );
 }
-
 class DemoTripBooking {
   const DemoTripBooking({
     required this.id,
@@ -517,19 +589,31 @@ class HelmApiClient {
         .toList();
   }
 
-  Future<DemoTripBooking> confirmDemoBookingService({
+  Future<DemoTripBooking> updateDemoBookingService({
     required String accessToken,
     required String bookingId,
-    required String kind,
+    required String serviceId,
+    required String status,
+    Map<String, dynamic>? details,
+    String? attentionNote,
   }) async {
     final id = Uri.encodeComponent(bookingId);
-    final service = Uri.encodeComponent(kind);
+    final service = Uri.encodeComponent(serviceId);
+    final body = <String, dynamic>{
+      'status': status,
+      if (details != null) 'details': details,
+      if (attentionNote != null) 'attentionNote': attentionNote,
+    };
     final res = await _http.patch(
       _u('/v1/admin/trips/demo-bookings/$id/services/$service'),
-      headers: {'Authorization': 'Bearer $accessToken'},
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(body),
     );
     if (res.statusCode != 200) {
-      throw Exception('confirmDemoBookingService failed: ${res.statusCode}');
+      throw Exception('updateDemoBookingService failed: ${res.statusCode}');
     }
     return DemoTripBooking.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
@@ -548,6 +632,40 @@ class HelmApiClient {
     return (data['items'] as List<dynamic>)
         .map((item) => DemoTripBooking.fromJson(item as Map<String, dynamic>))
         .toList();
+  }
+
+  Future<DemoTripBooking> getDemoTripBooking({
+    required String accessToken,
+    required String bookingId,
+  }) async {
+    final id = Uri.encodeComponent(bookingId);
+    final res = await _http.get(
+      _u('/v1/trips/demo-bookings/$id'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode != 200) {
+      throw Exception('getDemoTripBooking failed: ${res.statusCode}');
+    }
+    return DemoTripBooking.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  Future<BookingDocumentDownload> getDemoBookingServiceDocument({
+    required String accessToken,
+    required String bookingId,
+    required String serviceId,
+  }) async {
+    final id = Uri.encodeComponent(bookingId);
+    final service = Uri.encodeComponent(serviceId);
+    final res = await _http.get(
+      _u('/v1/trips/demo-bookings/$id/services/$service/document'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode != 200) {
+      throw Exception('getDemoBookingServiceDocument failed: ${res.statusCode}');
+    }
+    return BookingDocumentDownload.fromJson(
+      jsonDecode(res.body) as Map<String, dynamic>,
+    );
   }
 
   Future<DemoTripBooking?> createDemoTripBooking({

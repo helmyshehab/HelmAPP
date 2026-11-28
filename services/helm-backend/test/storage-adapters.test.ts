@@ -5,6 +5,7 @@ import { MockStorageAdapter } from '../src/infrastructure/adapters/mock/mock-sto
 import { SupabaseStorageAdapter } from '../src/infrastructure/adapters/supabase/supabase-storage.adapter';
 import { loadEnv } from '../src/infrastructure/config/env';
 import {
+  BOOKING_DOCUMENTS_BUCKET,
   CATALOG_MEDIA_BUCKET,
 } from '../src/infrastructure/ports/storage.port';
 
@@ -149,4 +150,45 @@ test('loadEnv requires service role for STORAGE_PROVIDER=supabase', () => {
     SUPABASE_JWT_SECRET: 'test-only-helm-jwt-secret-min-32-chars!!',
   });
   assert.equal(env.STORAGE_PROVIDER, 'mock');
+});
+
+test('SupabaseStorageAdapter uploads, signs, and removes private booking documents', async () => {
+  const base = 'https://example.supabase.co';
+  const path = 'booking/service/ticket';
+  const calls: string[] = [];
+  const storage = new SupabaseStorageAdapter(loadEnv({
+    NODE_ENV: 'test',
+    SUPABASE_JWT_SECRET: 'test-only-helm-jwt-secret-min-32-chars!!',
+    SUPABASE_URL: base,
+    SUPABASE_SERVICE_ROLE_KEY: 'service-role-test-key',
+    STORAGE_PROVIDER: 'supabase',
+  }));
+  storage.replaceFetchForTests(async (url, init) => {
+    calls.push(`${init?.method} ${url}`);
+    assert.equal(init?.headers?.Authorization, 'Bearer service-role-test-key');
+    return {
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      text: async () => '',
+      json: async () => ({ signedURL: `/object/sign/${BOOKING_DOCUMENTS_BUCKET}/${path}?token=test` }),
+    };
+  });
+
+  await storage.uploadPrivateObject({
+    bucket: BOOKING_DOCUMENTS_BUCKET,
+    path,
+    body: new TextEncoder().encode('%PDF-1.7'),
+    contentType: 'application/pdf',
+  });
+  const signed = await storage.createSignedDownloadUrl(path, 60, BOOKING_DOCUMENTS_BUCKET);
+  await storage.removeObject(BOOKING_DOCUMENTS_BUCKET, path);
+
+  assert.equal(signed, `${base}/storage/v1/object/sign/booking-documents/${path}?token=test`);
+  assert.throws(() => storage.publicObjectUrl(BOOKING_DOCUMENTS_BUCKET, path), AppException);
+  assert.deepEqual(calls, [
+    `POST ${base}/storage/v1/object/booking-documents/${path}`,
+    `POST ${base}/storage/v1/object/sign/booking-documents/${path}`,
+    `DELETE ${base}/storage/v1/object/booking-documents`,
+  ]);
 });
