@@ -306,17 +306,14 @@ export class DemoTripBookingsService {
           `);
         }
       } else if (input.status === 'needs_attention') {
+        // Traveler-facing update only — do not require confirmation details yet.
         const note = (input.attentionNote ?? '').trim();
         if (!note) {
           throw AppException.validation('Needs attention requires a note visible to the traveler');
         }
-        const details = input.details
-          ? parseServiceDetails(current.kind, input.details)
-          : (current.details ?? {});
         await tx.execute(sql`
           update bookings.demo_booking_services
           set status = 'needs_attention',
-              details = ${JSON.stringify(details)}::jsonb,
               attention_note = ${note},
               confirmed_at = null,
               confirmed_by = null,

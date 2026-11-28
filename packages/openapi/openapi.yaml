@@ -2319,7 +2319,10 @@ components:
         contentType: {type: string, nullable: true}
     DemoBookingService:
       type: object
-      description: Traveler views include booking details and documents only after staff confirm that service.
+      description: |
+        Traveler views include confirmation details and documents only after staff
+        confirm that service. `attentionNote` is the traveler-visible update when
+        status is `needs_attention` (not an internal staff note).
       required: [id, kind, activitySlug, status, details, attentionNote, document, confirmedAt]
       properties:
         id: {type: string, format: uuid}
@@ -2331,7 +2334,12 @@ components:
         details:
           type: object
           additionalProperties: true
-        attentionNote: {type: string, nullable: true}
+        attentionNote:
+          type: string
+          nullable: true
+          description: |
+            Traveler-facing explanation when status is `needs_attention`.
+            Shown in Trips. Never use this field for internal-only staff notes.
         document:
           $ref: "#/components/schemas/DemoBookingServiceDocument"
         confirmedAt: {type: string, format: date-time, nullable: true}
@@ -2344,7 +2352,14 @@ components:
         details:
           type: object
           additionalProperties: true
-        attentionNote: {type: string, maxLength: 2000, nullable: true}
+          description: Required when confirming. Ignored when marking needs_attention.
+        attentionNote:
+          type: string
+          maxLength: 2000
+          nullable: true
+          description: |
+            Required traveler-facing update when status is `needs_attention`.
+            Cleared when the service returns to pending or confirmed.
     BookingDocumentDownload:
       type: object
       required: [url, expiresInSeconds, fileName, contentType]
