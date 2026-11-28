@@ -19,7 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: feat/booking-support-inbox
+          # Pin traveler app bits to the green CI commit; workflow file may be newer.
+          ref: 81a4a4da1f6124ca39ece964db39c13fde6f7b36
 
       - name: Require staging Supabase secrets
         env:
