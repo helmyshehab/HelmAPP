@@ -63,6 +63,12 @@ class TripPreviewDraftSnapshot {
   Map<String, dynamic> toConstraints() {
     final amenities = answers.amenities.toList()..sort();
     final included = includedActivitySlugs.toList()..sort();
+    final interestNames = answers.resolvedInterests.map((e) => e.name).toList()
+      ..sort();
+    final budgetCats =
+        answers.budgetCategories.map((e) => e.name).toList()..sort();
+    final mustSee = answers.mustSeePlaces.toList()..sort();
+    final transport = answers.transportPreferences.toList()..sort();
     return {
       'kind': constraintKind,
       'version': constraintKind == tripPreviewConstraintKind
@@ -72,9 +78,47 @@ class TripPreviewDraftSnapshot {
         'budgetEgp': answers.budgetEgp,
         'destination': answers.destination.name,
         'travelerCount': answers.travelerCount,
-        'lifestyle': answers.lifestyle.name,
+        'lifestyle': answers.resolvedLifestyle.name,
         'nights': answers.nights,
         'amenities': amenities,
+        if (answers.departureCity != null &&
+            answers.departureCity!.trim().isNotEmpty)
+          'departureCity': answers.departureCity!.trim(),
+        'dateMode': answers.dateMode.name,
+        if (answers.exactStartDate != null)
+          'exactStartDate': answers.exactStartDate!.toIso8601String(),
+        if (answers.exactEndDate != null)
+          'exactEndDate': answers.exactEndDate!.toIso8601String(),
+        if (answers.flexibleStartDate != null)
+          'flexibleStartDate': answers.flexibleStartDate!.toIso8601String(),
+        if (answers.flexibleEndDate != null)
+          'flexibleEndDate': answers.flexibleEndDate!.toIso8601String(),
+        if (answers.preferredMonth != null)
+          'preferredMonth': answers.preferredMonth,
+        if (answers.arrivalTimeMinutes != null)
+          'arrivalTimeMinutes': answers.arrivalTimeMinutes,
+        if (answers.departureTimeMinutes != null)
+          'departureTimeMinutes': answers.departureTimeMinutes,
+        'adultCount': answers.resolvedAdultCount,
+        'childCount': answers.childCount,
+        'childAges': answers.childAges,
+        'budgetKind': answers.budgetKind.name,
+        'budgetCategories': budgetCats,
+        'interests': interestNames,
+        'pace': answers.pace.name,
+        'nothingSpecific': answers.nothingSpecific,
+        'mustSeePlaces': mustSee,
+        'fixedReservations': answers.reservationItems.isNotEmpty
+            ? answers.reservationItems.map((e) => e.displayLabel).join('; ')
+            : answers.fixedReservations,
+        'reservationItems': [
+          for (final item in answers.reservationItems) item.toJson(),
+        ],
+        'dietaryNeeds': answers.dietaryNeeds,
+        'accessibilityNeeds': answers.accessibilityNeeds,
+        if (answers.maxDriveTimeHours != null)
+          'maxDriveTimeHours': answers.maxDriveTimeHours,
+        'transportPreferences': transport,
       },
       'selections': {
         'flightId': flightId,
@@ -173,13 +217,106 @@ TripPreviewDraftSnapshot? tryParseTripPreviewDraft(
     }
   }
 
-  final answers = TripAnswers(
-    budgetEgp: budget,
-    destination: destination,
-    travelerCount: travelers,
-    lifestyle: lifestyle,
-    nights: nights,
-    amenities: amenities,
+  final interests = _parseInterests(answersMap['interests'], lifestyle);
+  final pace = _parsePace(answersMap['pace']) ?? TripPace.balanced;
+  final budgetKind =
+      _parseBudgetKind(answersMap['budgetKind']) ?? TripBudgetKind.target;
+  final budgetCategories = _parseBudgetCategories(answersMap['budgetCategories']);
+  final dateMode =
+      _parseDateMode(answersMap['dateMode']) ?? TripDateMode.nightsOnly;
+  final adultCount = answersMap['adultCount'];
+  final childCount = answersMap['childCount'];
+  final childAges = <int>[];
+  final agesRaw = answersMap['childAges'];
+  if (agesRaw is List) {
+    for (final age in agesRaw) {
+      if (age is int) childAges.add(age);
+    }
+  }
+  final mustSee = <String>{};
+  final mustSeeRaw = answersMap['mustSeePlaces'];
+  if (mustSeeRaw is List) {
+    for (final item in mustSeeRaw) {
+      if (item is String && item.isNotEmpty) mustSee.add(item);
+    }
+  }
+  final transport = <String>{};
+  final transportRaw = answersMap['transportPreferences'];
+  if (transportRaw is List) {
+    for (final item in transportRaw) {
+      if (item is String && tripTransportPreferenceOptions.contains(item)) {
+        transport.add(item);
+      }
+    }
+  }
+  final fixedReservations = answersMap['fixedReservations'] is String
+      ? answersMap['fixedReservations'] as String
+      : '';
+  final reservationItems = <TripFixedReservation>[];
+  final reservationRaw = answersMap['reservationItems'];
+  if (reservationRaw is List) {
+    for (final item in reservationRaw) {
+      final parsed = TripFixedReservation.fromJson(item);
+      if (parsed != null) reservationItems.add(parsed);
+    }
+  }
+  final dietaryNeeds = answersMap['dietaryNeeds'] is String
+      ? answersMap['dietaryNeeds'] as String
+      : '';
+  final accessibilityNeeds = answersMap['accessibilityNeeds'] is String
+      ? answersMap['accessibilityNeeds'] as String
+      : '';
+  final nothingSpecificRaw = answersMap['nothingSpecific'];
+  final nothingSpecific = nothingSpecificRaw is bool
+      ? nothingSpecificRaw
+      : mustSee.isEmpty &&
+          fixedReservations.trim().isEmpty &&
+          reservationItems.isEmpty &&
+          dietaryNeeds.trim().isEmpty &&
+          accessibilityNeeds.trim().isEmpty;
+  final departureCity = answersMap['departureCity'];
+
+  final answers = normalizeTripAnswers(
+    TripAnswers(
+      budgetEgp: budget,
+      destination: destination,
+      travelerCount: travelers,
+      lifestyle: lifestyle,
+      nights: nights,
+      amenities: amenities,
+      departureCity: departureCity is String ? departureCity : null,
+      dateMode: dateMode,
+      exactStartDate: _parseDate(answersMap['exactStartDate']),
+      exactEndDate: _parseDate(answersMap['exactEndDate']),
+      flexibleStartDate: _parseDate(answersMap['flexibleStartDate']),
+      flexibleEndDate: _parseDate(answersMap['flexibleEndDate']),
+      preferredMonth: answersMap['preferredMonth'] is int
+          ? answersMap['preferredMonth'] as int
+          : null,
+      arrivalTimeMinutes: answersMap['arrivalTimeMinutes'] is int
+          ? answersMap['arrivalTimeMinutes'] as int
+          : null,
+      departureTimeMinutes: answersMap['departureTimeMinutes'] is int
+          ? answersMap['departureTimeMinutes'] as int
+          : null,
+      adultCount: adultCount is int ? adultCount : travelers,
+      childCount: childCount is int ? childCount : 0,
+      childAges: childAges,
+      budgetKind: budgetKind,
+      budgetCategories: budgetCategories,
+      interests: interests,
+      pace: pace,
+      nothingSpecific: nothingSpecific,
+      mustSeePlaces: mustSee,
+      fixedReservations: fixedReservations,
+      reservationItems: reservationItems,
+      dietaryNeeds: dietaryNeeds,
+      accessibilityNeeds: accessibilityNeeds,
+      maxDriveTimeHours: answersMap['maxDriveTimeHours'] is int
+          ? answersMap['maxDriveTimeHours'] as int
+          : null,
+      transportPreferences: transport,
+    ),
   );
   if (!validateTripAnswers(answers).isValid) return null;
 
@@ -273,7 +410,9 @@ TripPreviewPlan planFromTripPreviewDraft(TripPreviewDraftSnapshot snapshot) {
   if (snapshot.dayStopSlugs.isEmpty) return planned;
 
   final roleBySlug = <String, String>{};
+  final noteByDay = <int, String?>{};
   for (final day in planned.days) {
+    noteByDay[day.dayNumber] = day.note;
     for (final stop in day.stops) {
       roleBySlug.putIfAbsent(stop.place.slug, () => stop.roleLabel);
     }
@@ -292,11 +431,13 @@ TripPreviewPlan planFromTripPreviewDraft(TripPreviewDraftSnapshot snapshot) {
         ),
       );
     }
+    final dayNumber = i + 1;
     rebuiltDays.add(
       TripPreviewDay(
-        dayNumber: i + 1,
-        title: 'Day ${i + 1}',
+        dayNumber: dayNumber,
+        title: 'Day $dayNumber',
         stops: List.unmodifiable(stops),
+        note: noteByDay[dayNumber],
       ),
     );
   }
@@ -341,6 +482,10 @@ TripPreviewPlan _planFromIstanbulSnapshot(TripPreviewDraftSnapshot snapshot) {
       'Travelers: ${snapshot.answers.travelerCount} (group size noted for planning)',
       'Demo quote and checkout are available for Ubud only right now.',
     ],
+    uncertainties: const [
+      'Istanbul packages use a stored itinerary; preference ranking is not '
+          're-planned in this demo.',
+    ],
   );
 }
 
@@ -358,4 +503,69 @@ TripLifestyle? _parseLifestyle(Object? raw) {
     if (value.name == raw) return value;
   }
   return null;
+}
+
+Set<TripInterest> _parseInterests(Object? raw, TripLifestyle lifestyle) {
+  final interests = <TripInterest>{};
+  if (raw is List) {
+    for (final item in raw) {
+      if (item is! String) continue;
+      for (final value in TripInterest.values) {
+        if (value.name == item) interests.add(value);
+      }
+    }
+  }
+  if (interests.isEmpty) {
+    interests.add(interestFromLifestyle(lifestyle));
+  }
+  return interests.take(3).toSet();
+}
+
+TripPace? _parsePace(Object? raw) {
+  if (raw is! String) return null;
+  for (final value in TripPace.values) {
+    if (value.name == raw) return value;
+  }
+  return null;
+}
+
+TripBudgetKind? _parseBudgetKind(Object? raw) {
+  if (raw is! String) return null;
+  for (final value in TripBudgetKind.values) {
+    if (value.name == raw) return value;
+  }
+  return null;
+}
+
+Set<TripBudgetCategory> _parseBudgetCategories(Object? raw) {
+  final categories = <TripBudgetCategory>{};
+  if (raw is List) {
+    for (final item in raw) {
+      if (item is! String) continue;
+      for (final value in TripBudgetCategory.values) {
+        if (value.name == item) categories.add(value);
+      }
+    }
+  }
+  if (categories.isEmpty) {
+    return {
+      TripBudgetCategory.flights,
+      TripBudgetCategory.stays,
+      TripBudgetCategory.activities,
+    };
+  }
+  return categories;
+}
+
+TripDateMode? _parseDateMode(Object? raw) {
+  if (raw is! String) return null;
+  for (final value in TripDateMode.values) {
+    if (value.name == raw) return value;
+  }
+  return null;
+}
+
+DateTime? _parseDate(Object? raw) {
+  if (raw is! String || raw.isEmpty) return null;
+  return DateTime.tryParse(raw);
 }

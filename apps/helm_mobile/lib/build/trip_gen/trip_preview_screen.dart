@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
@@ -410,7 +411,11 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
 
   TripDemoEstimate get _estimate {
     final answers = _plan.answers;
-    final ubudTransfer = _supportsDemoQuote ? ubudDemoAirportTransferTotalEgp : null;
+    final cats = answers.budgetCategories;
+    // Airport-transfer example stays in the demo total when quoting Ubud;
+    // covered-subtotal inclusion still depends on the local-transport category.
+    final ubudTransfer =
+        _supportsDemoQuote ? ubudDemoAirportTransferTotalEgp : null;
     return calculateTripDemoEstimate(
       travelerCount: answers.travelerCount!,
       nights: answers.nights!,
@@ -422,6 +427,8 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
           demoActivityRateForSlug(slug) ?? 0,
       ],
       airportTransfersTotalEgp: ubudTransfer,
+      coveredCategories: cats,
+      budgetKind: answers.budgetKind,
     );
   }
 
@@ -588,11 +595,22 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
 
     final previous = _plan.answers;
     final keepItinerary = previous.nights == updated.nights &&
-        previous.lifestyle == updated.lifestyle &&
-        previous.destination == updated.destination;
+        previous.resolvedLifestyle == updated.resolvedLifestyle &&
+        previous.destination == updated.destination &&
+        previous.pace == updated.pace &&
+        setEquals(previous.resolvedInterests, updated.resolvedInterests) &&
+        previous.arrivalTimeMinutes == updated.arrivalTimeMinutes &&
+        previous.departureTimeMinutes == updated.departureTimeMinutes &&
+        previous.childCount == updated.childCount &&
+        listEquals(previous.childAges, updated.childAges) &&
+        setEquals(previous.mustSeePlaces, updated.mustSeePlaces) &&
+        listEquals(previous.reservationItems, updated.reservationItems) &&
+        previous.fixedReservations == updated.fixedReservations;
+    // Budget amount/kind refresh estimate + feasibility without forcing a
+    // day rebuild when the trip shape is unchanged.
     final nextPlan = _publishedPlan(planDemoTrip(updated));
     setState(() {
-      if (keepItinerary) {
+      if (keepItinerary && nextPlan.isFeasible && _plan.days.isNotEmpty) {
         _plan = nextPlan.withDays(_plan.days);
       } else {
         final previousStops = previewPlaceSlugs(_plan);
@@ -801,6 +819,60 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       );
     }
 
+    if (!_plan.isFeasible) {
+      final theme = Theme.of(context);
+      return Scaffold(
+        appBar: AppBar(title: const Text('Trip preview')),
+        body: SingleChildScrollView(
+          key: const Key('trip-preview'),
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                _plan.destinationName,
+                key: const Key('trip-preview-destination'),
+                style: theme.textTheme.headlineMedium,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'No feasible trip',
+                key: const Key('trip-preview-conflict-title'),
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _plan.planningConflict!,
+                key: const Key('trip-preview-conflict'),
+                style: theme.textTheme.bodyMedium,
+              ),
+              if (_plan.uncertainties.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Text('Planning notes', style: theme.textTheme.titleSmall),
+                const SizedBox(height: 8),
+                ..._plan.uncertainties.map(
+                  (line) => Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      '• $line',
+                      key: Key('trip-preview-uncertainty-$line'),
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 24),
+              FilledButton(
+                key: const Key('trip-preview-edit'),
+                onPressed: _editAnswers,
+                child: const Text('Revise answers'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     if (_publishedSlugs == null || _availableHotels.isEmpty) {
       final message = _catalogFailed
           ? 'Could not load published places.'
@@ -827,6 +899,9 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     final quote = _currentQuote;
     final travelers = _plan.answers.travelerCount!;
     final nights = _plan.answers.nights!;
+    final interestSummary = _plan.answers.resolvedInterests
+        .map(interestLabel)
+        .join(', ');
 
     return Scaffold(
       appBar: AppBar(
@@ -846,7 +921,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
             const SizedBox(height: 4),
             Text(
               '${_plan.days.length} day${_plan.days.length == 1 ? '' : 's'} · '
-              '${lifestyleLabel(_plan.answers.lifestyle)} · '
+              '$interestSummary · ${paceLabel(_plan.answers.pace)} · '
               '$travelers traveler${travelers == 1 ? '' : 's'}',
               style: theme.textTheme.titleSmall,
             ),
@@ -856,6 +931,21 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
                 'Surprise me resolved to Ubud for this demo preview.',
                 key: const Key('trip-preview-surprise'),
                 style: theme.textTheme.bodySmall,
+              ),
+            ],
+            if (_plan.uncertainties.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(
+                'Could not verify',
+                key: const Key('trip-preview-uncertainty-title'),
+                style: theme.textTheme.titleSmall,
+              ),
+              const SizedBox(height: 8),
+              ..._plan.uncertainties.map(
+                (line) => Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text('• $line', style: theme.textTheme.bodyMedium),
+                ),
               ),
             ],
             const SizedBox(height: 20),
@@ -1177,11 +1267,42 @@ class _EstimateCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final vs = estimate.amountOverBudgetEgp;
-    final vsLabel = estimate.isOnBudget
-        ? 'Matches the questionnaire budget.'
-        : estimate.isOverBudget
-            ? '${formatDemoEgp(vs)} over the questionnaire budget.'
-            : '${formatDemoEgp(-vs)} under the questionnaire budget.';
+    final coveredLabels = estimate.coveredCategories
+        .map(budgetCategoryLabel)
+        .join(', ');
+    final incompleteLabels = {
+      ...estimate.unpricedCoveredCategories.map(budgetCategoryLabel),
+      ...estimate.partiallyEstimatedCoveredCategories.map(budgetCategoryLabel),
+    }.join(', ');
+    final String vsLabel;
+    if (estimate.knownCostsExceedBudget) {
+      final overPrefix = estimate.budgetKind == TripBudgetKind.firmCap
+          ? '${formatDemoEgp(vs)} over the firm cap for known covered costs'
+          : '${formatDemoEgp(vs)} over the questionnaire budget for known '
+              'covered costs';
+      vsLabel = estimate.canConfirmAgainstBudget
+          ? '$overPrefix ($coveredLabels).'
+          : '$overPrefix ($coveredLabels). Remaining covered costs are still '
+              'incomplete in this demo: $incompleteLabels.';
+    } else if (!estimate.canConfirmAgainstBudget) {
+      final partialNote = estimate.hasPartiallyEstimatedCoveredCategories
+          ? ' Local transport includes the known airport-transfer example, '
+              'but other rides are unpriced.'
+          : '';
+      vsLabel = estimate.budgetKind == TripBudgetKind.firmCap
+          ? 'Cannot confirm within the firm cap — covered costs are '
+              'incomplete in this demo: $incompleteLabels.$partialNote'
+          : 'Budget comparison is incomplete — covered costs are incomplete '
+              'in this demo: $incompleteLabels.$partialNote';
+    } else if (estimate.isOnBudget) {
+      vsLabel = estimate.budgetKind == TripBudgetKind.firmCap
+          ? 'Covered demo costs match the firm cap ($coveredLabels).'
+          : 'Covered demo costs match the questionnaire budget ($coveredLabels).';
+    } else {
+      vsLabel = estimate.budgetKind == TripBudgetKind.firmCap
+          ? '${formatDemoEgp(-vs)} under the firm cap for $coveredLabels.'
+          : '${formatDemoEgp(-vs)} under the questionnaire budget for $coveredLabels.';
+    }
 
     return Card(
       key: const Key('trip-preview-estimate'),
@@ -1198,6 +1319,15 @@ class _EstimateCard extends StatelessWidget {
               key: const Key('trip-preview-estimate-total'),
               style: theme.textTheme.headlineSmall,
             ),
+            if (estimate.coveredTotalEgp != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Covered categories total: '
+                '${formatDemoEgp(estimate.coveredTotalEgp!)}',
+                key: const Key('trip-preview-estimate-covered-total'),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ],
             const SizedBox(height: 8),
             Text(
               vsLabel,
@@ -1227,8 +1357,8 @@ class _EstimateCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               'Excluded from this demo estimate: taxes and fees, local '
-              'transportation within the city, meals and drinks not listed '
-              'as priced activities, '
+              'transportation within the city beyond the airport-transfer '
+              'example, meals and drinks not listed as priced activities, '
               'travel insurance, tips, and any live booking or inventory costs.',
               style: theme.textTheme.bodySmall,
             ),
@@ -1417,6 +1547,14 @@ class _DayCard extends StatelessWidget {
               day.title,
               style: Theme.of(context).textTheme.titleMedium,
             ),
+            if (day.note != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                day.note!,
+                key: Key('trip-preview-day-note-${day.dayNumber}'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
             const SizedBox(height: 12),
             if (day.stops.isEmpty)
               Text(

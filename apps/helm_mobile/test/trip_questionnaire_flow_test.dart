@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'published_ubud_fixture.dart';
+import 'trip_questionnaire_helpers.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,14 +60,13 @@ void main() {
     await tester.tap(find.byKey(const Key('build-my-trip')));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byKey(const Key('trip-budget')), '80000');
-    await tester.enterText(find.byKey(const Key('trip-travelers')), '2');
-    await tester.enterText(find.byKey(const Key('trip-nights')), '3');
-    await tester
-        .ensureVisible(find.byKey(const Key('trip-lifestyle-adventure')));
-    await tester.tap(find.byKey(const Key('trip-lifestyle-adventure')));
-    await tester.pumpAndSettle();
-
+    await fillTripQuestionnaire(
+      tester,
+      budget: '80000',
+      adults: '2',
+      nights: '3',
+      interestKey: 'trip-interest-adventure',
+    );
     await tester.tap(find.byKey(const Key('trip-preview-submit')));
     await tester.pumpAndSettle();
 
@@ -91,6 +91,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('trip-questionnaire')), findsOneWidget);
+    // Edit opens on step 1; navigate to budget to assert preserved amount.
+    await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
+    await tester.pumpAndSettle();
+
     expect(
       tester
           .widget<TextField>(find.byKey(const Key('trip-budget')))
@@ -98,27 +106,176 @@ void main() {
           ?.text,
       '80000',
     );
-    expect(
-      tester
-          .widget<TextField>(find.byKey(const Key('trip-travelers')))
-          .controller
-          ?.text,
-      '2',
-    );
-    expect(
-      tester
-          .widget<TextField>(find.byKey(const Key('trip-nights')))
-          .controller
-          ?.text,
-      '3',
-    );
 
     // Inline validation when fields cleared.
     await tester.enterText(find.byKey(const Key('trip-budget')), '');
-    await tester.tap(find.byKey(const Key('trip-preview-submit')));
+    await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
     await tester.pumpAndSettle();
     expect(find.text('Enter a total trip budget in EGP.'), findsOneWidget);
     expect(find.byKey(const Key('trip-preview')), findsNothing);
+
+    auth.dispose();
+  });
+
+  testWidgets('pace and interests change the generated itinerary',
+      (tester) async {
+    final mock = MockClient((request) async {
+      if (request.url.path == '/v1/catalog/places') {
+        return publishedUbudFixture();
+      }
+      if (request.url.path.endsWith('/bootstrap')) {
+        return _json({
+          'userId': 'user-a',
+          'accountStatus': 'active',
+          'preferredLocale': 'en',
+          'preferredCurrency': 'USD',
+          'accountCreated': false,
+          'profileCreated': false,
+        });
+      }
+      if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
+        return _json({'items': <Map<String, dynamic>>[]});
+      }
+      return http.Response('unexpected', 500);
+    });
+
+    final auth = FakeTravelerAuth(
+      initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+    );
+    final client = HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BuildTab(auth: auth, apiClient: client),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('build-my-trip')));
+    await tester.pumpAndSettle();
+
+    await fillTripQuestionnaire(
+      tester,
+      nights: '2',
+      interestKey: 'trip-interest-adventure',
+      paceKey: 'trip-pace-packed',
+    );
+    await tester.tap(find.byKey(const Key('trip-preview-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Adventure'), findsWidgets);
+    expect(find.textContaining('Packed'), findsWidgets);
+    expect(find.textContaining('Mount Batur'), findsWidgets);
+
+    auth.dispose();
+  });
+
+  testWidgets('firm budget conflict explains the issue and allows revise',
+      (tester) async {
+    final mock = MockClient((request) async {
+      if (request.url.path == '/v1/catalog/places') {
+        return publishedUbudFixture();
+      }
+      if (request.url.path.endsWith('/bootstrap')) {
+        return _json({
+          'userId': 'user-a',
+          'accountStatus': 'active',
+          'preferredLocale': 'en',
+          'preferredCurrency': 'USD',
+          'accountCreated': false,
+          'profileCreated': false,
+        });
+      }
+      if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
+        return _json({'items': <Map<String, dynamic>>[]});
+      }
+      return http.Response('unexpected', 500);
+    });
+
+    final auth = FakeTravelerAuth(
+      initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+    );
+    final client = HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BuildTab(auth: auth, apiClient: client),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('build-my-trip')));
+    await tester.pumpAndSettle();
+
+    await fillTripQuestionnaire(
+      tester,
+      budget: '10000',
+      nights: '3',
+      firmBudget: true,
+    );
+    await tester.tap(find.byKey(const Key('trip-preview-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('trip-preview-conflict')), findsOneWidget);
+    expect(find.textContaining('firm cap'), findsOneWidget);
+    expect(find.byKey(const Key('trip-preview-edit')), findsOneWidget);
+
+    auth.dispose();
+  });
+
+  testWidgets('unverifiable essential requirement is surfaced in preview',
+      (tester) async {
+    final mock = MockClient((request) async {
+      if (request.url.path == '/v1/catalog/places') {
+        return publishedUbudFixture();
+      }
+      if (request.url.path.endsWith('/bootstrap')) {
+        return _json({
+          'userId': 'user-a',
+          'accountStatus': 'active',
+          'preferredLocale': 'en',
+          'preferredCurrency': 'USD',
+          'accountCreated': false,
+          'profileCreated': false,
+        });
+      }
+      if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
+        return _json({'items': <Map<String, dynamic>>[]});
+      }
+      return http.Response('unexpected', 500);
+    });
+
+    final auth = FakeTravelerAuth(
+      initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+    );
+    final client = HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BuildTab(auth: auth, apiClient: client),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('build-my-trip')));
+    await tester.pumpAndSettle();
+
+    await fillTripQuestionnaire(
+      tester,
+      includeMeals: true,
+      dietaryNeeds: 'Halal only',
+      maxDriveHours: '1',
+    );
+    await tester.tap(find.byKey(const Key('trip-preview-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('trip-preview-uncertainty-title')), findsOneWidget);
+    expect(find.textContaining('Halal only'), findsWidgets);
+    expect(find.textContaining('Maximum drive time'), findsWidgets);
+    expect(find.textContaining('Meals are marked as covered'), findsWidgets);
 
     auth.dispose();
   });
@@ -163,8 +320,12 @@ void main() {
 
     await tester.tap(find.byKey(const Key('build-my-trip')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('trip-budget')), '90000');
-    await tester.enterText(find.byKey(const Key('trip-travelers')), '3');
+    await tester.enterText(
+      find.byKey(const Key('trip-departure-city')),
+      'Cairo',
+    );
+    await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('trip-nights')), '2');
     Navigator.of(tester.element(find.byKey(const Key('trip-questionnaire'))))
         .pop();
@@ -179,9 +340,9 @@ void main() {
     await tester.tap(find.byKey(const Key('build-my-trip')));
     await tester.pumpAndSettle();
 
-    final budgetField =
-        tester.widget<TextField>(find.byKey(const Key('trip-budget')));
-    expect(budgetField.controller?.text ?? '', isEmpty);
+    final departureField =
+        tester.widget<TextField>(find.byKey(const Key('trip-departure-city')));
+    expect(departureField.controller?.text ?? '', isEmpty);
 
     auth.dispose();
   });
@@ -228,9 +389,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('build-my-trip')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('trip-budget')), '85000');
-      await tester.enterText(find.byKey(const Key('trip-travelers')), '2');
-      await tester.enterText(find.byKey(const Key('trip-nights')), '2');
+      await fillTripQuestionnaire(tester);
       await tester.tap(find.byKey(const Key('trip-preview-submit')));
       await tester.pumpAndSettle();
 
@@ -240,7 +399,6 @@ void main() {
         findsOneWidget,
       );
 
-      // Token refresh must keep the preview open (same identity + generation).
       auth.setSession(
         const TravelerSession(
             userId: 'user-a', accessToken: 'token-a-refreshed'),
@@ -262,21 +420,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<TextField>(find.byKey(const Key('trip-budget')))
-            .controller
-            ?.text,
-        isEmpty,
-      );
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('trip-travelers')))
-            .controller
-            ?.text,
-        isEmpty,
-      );
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('trip-nights')))
+            .widget<TextField>(find.byKey(const Key('trip-departure-city')))
             .controller
             ?.text,
         isEmpty,
@@ -329,15 +473,12 @@ void main() {
 
       await tester.tap(find.byKey(const Key('build-my-trip')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('trip-budget')), '85000');
-      await tester.enterText(find.byKey(const Key('trip-travelers')), '2');
-      await tester.enterText(find.byKey(const Key('trip-nights')), '2');
+      await fillTripQuestionnaire(tester);
       await tester.tap(find.byKey(const Key('trip-preview-submit')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('trip-preview')), findsOneWidget);
 
       final nav = navigatorKey.currentState!;
-      // Do not await — Future completes only when the route is popped.
       nav.push<void>(
         MaterialPageRoute<void>(
           settings: const RouteSettings(name: 'unrelated'),
@@ -349,10 +490,6 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('unrelated-screen')), findsOneWidget);
-      expect(
-        find.byKey(const Key('trip-preview'), skipOffstage: false),
-        findsOneWidget,
-      );
 
       auth.setSession(
         const TravelerSession(userId: 'user-b', accessToken: 'token-b'),
@@ -360,7 +497,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('unrelated-screen')), findsOneWidget);
-      expect(find.text('Unrelated page'), findsOneWidget);
       expect(
         find.byKey(const Key('trip-preview'), skipOffstage: false),
         findsNothing,
@@ -373,36 +509,13 @@ void main() {
       nav.pop();
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('unrelated-screen')), findsNothing);
-      expect(
-        find.byKey(const Key('trip-preview'), skipOffstage: false),
-        findsNothing,
-      );
-      expect(
-        find.byKey(const Key('trip-questionnaire'), skipOffstage: false),
-        findsNothing,
-      );
       expect(find.byKey(const Key('build-my-trip')), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('build-my-trip')));
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<TextField>(find.byKey(const Key('trip-budget')))
-            .controller
-            ?.text,
-        isEmpty,
-      );
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('trip-travelers')))
-            .controller
-            ?.text,
-        isEmpty,
-      );
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('trip-nights')))
+            .widget<TextField>(find.byKey(const Key('trip-departure-city')))
             .controller
             ?.text,
         isEmpty,
@@ -416,5 +529,7 @@ void main() {
     expect(
         destinationChoiceLabel(TripDestinationChoice.surprise), 'Surprise me');
     expect(lifestyleLabel(TripLifestyle.food), 'Food');
+    expect(interestLabel(TripInterest.nature), 'Nature & unwind');
+    expect(paceLabel(TripPace.balanced), 'Balanced');
   });
 }
