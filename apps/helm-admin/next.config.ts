@@ -6,8 +6,8 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@helm/api-client-ts"],
   experimental: {
     serverActions: {
-      // Cover files can be 5 MiB. Allow room for multipart form metadata.
-      bodySizeLimit: "6mb",
+      // Booking documents can be 10 MiB. Allow room for multipart metadata.
+      bodySizeLimit: "11mb",
     },
   },
   // A lockfile above this repo would otherwise be chosen as the workspace root.
