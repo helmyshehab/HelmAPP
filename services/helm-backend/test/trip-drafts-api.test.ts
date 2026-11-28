@@ -104,6 +104,7 @@ test('trip drafts: private CRUD, current quotes, and idempotent simulated bookin
     process.env.AI_PROVIDER = 'mock';
     process.env.PAYMENT_PROVIDER = 'mock';
     process.env.FLIGHT_PROVIDER = 'mock';
+    process.env.STORAGE_PROVIDER = 'mock';
     process.env.NOTIFY_PROVIDER = 'console';
 
     const { NestFactory } = await import('@nestjs/core');
@@ -459,12 +460,40 @@ test('trip drafts: private CRUD, current quotes, and idempotent simulated bookin
       arrivalAt: '2026-12-01T20:00:00.000Z',
       bookingReference: 'FLIGHT-1',
     };
+    const travelerDocumentPath = `${bookingPath}/${first.json.id}/services/${flightsService.id}/document`;
+    const staffDocumentPath = `${staffPath(flightsService.id)}/document`;
+    const voucher = new FormData();
+    voucher.append('file', new Blob(['%PDF-1.4\nTest voucher'], { type: 'application/pdf' }), 'ticket.pdf');
+    const upload = await fetch(`${baseUrl}${staffDocumentPath}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenB}` },
+      body: voucher,
+    });
+    assert.equal(upload.status, 201);
+    assert.equal((await httpJson(baseUrl, 'GET', staffDocumentPath, tokenB)).status, 200);
+    assert.equal((await httpJson(baseUrl, 'GET', travelerDocumentPath, tokenA)).status, 404);
+
+    const ownerBeforeConfirmation = await httpJson(baseUrl, 'GET', bookingPath, tokenA);
+    assert.equal(ownerBeforeConfirmation.status, 200);
+    const pending = ((ownerBeforeConfirmation.json.items as Json[])[0]!.services as Json[])
+      .find((service) => service.id === flightsService.id)!;
+    assert.equal(pending.status, 'pending');
+    assert.deepEqual(pending.document, { available: false, fileName: null, contentType: null });
+
     const flights = await httpJson(baseUrl, 'PATCH', staffPath(flightsService.id), tokenB, {
       status: 'confirmed',
       details: flightDetails,
     });
     assert.equal(flights.status, 200, JSON.stringify(flights.json));
     assert.equal(flights.json.status, 'pending_confirmation');
+    const ownerAfterConfirmation = await httpJson(baseUrl, 'GET', `${bookingPath}/${first.json.id}`, tokenA);
+    assert.equal(ownerAfterConfirmation.status, 200);
+    const released = (ownerAfterConfirmation.json.services as Json[])
+      .find((service) => service.id === flightsService.id)!;
+    assert.deepEqual(released.details, flightDetails);
+    assert.deepEqual(released.document, { available: true, fileName: 'ticket.pdf', contentType: 'application/pdf' });
+    assert.equal(ownerAfterConfirmation.json.status, 'pending_confirmation');
+    assert.equal((await httpJson(baseUrl, 'GET', travelerDocumentPath, tokenA)).status, 200);
     const flightsRetry = await httpJson(baseUrl, 'PATCH', staffPath(flightsService.id), tokenB, {
       status: 'confirmed',
       details: flightDetails,
@@ -475,6 +504,21 @@ test('trip drafts: private CRUD, current quotes, and idempotent simulated bookin
     const confirmedFlight = flightsServices.find((service) => service.id === flightsService.id)!;
     const retriedFlight = flightsRetryServices.find((service) => service.id === flightsService.id)!;
     assert.equal(retriedFlight.confirmedAt, confirmedFlight.confirmedAt);
+
+    const reopen = await httpJson(baseUrl, 'PATCH', staffPath(flightsService.id), tokenB, {
+      status: 'pending',
+    });
+    assert.equal(reopen.status, 200);
+    const reopened = await httpJson(baseUrl, 'GET', `${bookingPath}/${first.json.id}`, tokenA);
+    const hidden = (reopened.json.services as Json[]).find((service) => service.id === flightsService.id)!;
+    assert.deepEqual(hidden.details, {});
+    assert.deepEqual(hidden.document, { available: false, fileName: null, contentType: null });
+    assert.equal((await httpJson(baseUrl, 'GET', travelerDocumentPath, tokenA)).status, 404);
+    assert.equal((await httpJson(baseUrl, 'GET', staffDocumentPath, tokenB)).status, 200);
+    assert.equal((await httpJson(baseUrl, 'PATCH', staffPath(flightsService.id), tokenB, {
+      status: 'confirmed',
+      details: flightDetails,
+    })).status, 200);
 
     const ownerDocDenied = await httpJson(
       baseUrl,

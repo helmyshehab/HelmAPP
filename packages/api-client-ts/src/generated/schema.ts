@@ -283,7 +283,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Issue a short-lived signed download URL for the booking owner */
+        /** Issue a short-lived signed URL for a confirmed service to the booking owner */
         get: operations["getDemoBookingServiceDocument"];
         put?: never;
         post?: never;
@@ -1204,6 +1204,7 @@ export interface components {
             fileName: string | null;
             contentType: string | null;
         };
+        /** @description Traveler views include booking details and documents only after staff confirm that service. */
         DemoBookingService: {
             /** Format: uuid */
             id: string;

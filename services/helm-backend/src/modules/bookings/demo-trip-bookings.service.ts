@@ -185,13 +185,21 @@ export class DemoTripBookingsService {
 
   private async hydrate(
     header: Omit<DemoTripBooking, 'services' | 'status'>,
-    tx?: DbExecutor,
+    { tx, asStaff = false }: { tx?: DbExecutor; asStaff?: boolean } = {},
   ): Promise<DemoTripBooking> {
     const services = await this.loadServices(header.id, tx);
     return {
       ...header,
       quote: { ...header.quote, transferTotalEgp: header.quote.transferTotalEgp ?? 0 },
-      services,
+      services: services.map((service) =>
+        asStaff || service.status === 'confirmed'
+          ? service
+          : {
+              ...service,
+              details: {},
+              document: { available: false, fileName: null, contentType: null },
+            },
+      ),
       status: bookingStatus(services),
     };
   }
@@ -230,7 +238,7 @@ export class DemoTripBookingsService {
     `);
     const items: StaffDemoTripBooking[] = [];
     for (const row of rows) {
-      const full = await this.hydrate(row);
+      const full = await this.hydrate(row, { asStaff: true });
       items.push({
         id: full.id,
         title: full.title,
@@ -333,7 +341,7 @@ export class DemoTripBookingsService {
         where id = ${bookingId}::uuid
       `);
       if (!headers[0]) throw AppException.notFound('Demo booking not found');
-      return this.hydrate(headers[0], tx);
+      return this.hydrate(headers[0], { tx, asStaff: true });
     });
   }
 
@@ -406,7 +414,7 @@ export class DemoTripBookingsService {
         where id = ${bookingId}::uuid
       `);
       if (!headers[0]) throw AppException.notFound('Demo booking not found');
-      return this.hydrate(headers[0], tx);
+      return this.hydrate(headers[0], { tx, asStaff: true });
     });
   }
 
@@ -422,12 +430,14 @@ export class DemoTripBookingsService {
       document_file_name: string | null;
       document_content_type: string | null;
       owner_id: string;
+      status: DemoBookingServiceStatus;
     }>(sql`
       select
         s.document_bucket,
         s.document_path,
         s.document_file_name,
         s.document_content_type,
+        s.status,
         b.user_id::text as owner_id
       from bookings.demo_booking_services s
       join bookings.demo_trip_bookings b on b.id = s.booking_id
@@ -437,6 +447,9 @@ export class DemoTripBookingsService {
     if (!row) throw AppException.notFound('Demo booking service not found');
     if (!opts.asStaff && row.owner_id !== opts.userId) {
       throw AppException.notFound('Demo booking service not found');
+    }
+    if (!opts.asStaff && row.status !== 'confirmed') {
+      throw AppException.notFound('Booking document not found');
     }
     if (!row.document_bucket || !row.document_path || !row.document_file_name || !row.document_content_type) {
       throw AppException.notFound('Booking document not found');
@@ -469,7 +482,7 @@ export class DemoTripBookingsService {
         where user_id = ${userId}::uuid and draft_id = ${draftId}::uuid
           and quote_id = ${quoteId}::uuid
       `);
-      if (existing[0]) return this.hydrate(existing[0], tx);
+      if (existing[0]) return this.hydrate(existing[0], { tx });
 
       const booked = await tx.execute<Omit<DemoTripBooking, 'services' | 'status'>>(sql`
         insert into bookings.demo_trip_bookings (
@@ -515,7 +528,7 @@ export class DemoTripBookingsService {
         `);
       }
 
-      return this.hydrate(booked[0], tx);
+      return this.hydrate(booked[0], { tx });
     });
   }
 }

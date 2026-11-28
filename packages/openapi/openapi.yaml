@@ -477,7 +477,7 @@ paths:
   /v1/trips/demo-bookings/{id}/services/{serviceId}/document:
     get:
       operationId: getDemoBookingServiceDocument
-      summary: Issue a short-lived signed download URL for the booking owner
+      summary: Issue a short-lived signed URL for a confirmed service to the booking owner
       tags: [trips]
       security:
         - bearerAuth: []
@@ -2319,6 +2319,7 @@ components:
         contentType: {type: string, nullable: true}
     DemoBookingService:
       type: object
+      description: Traveler views include booking details and documents only after staff confirm that service.
       required: [id, kind, activitySlug, status, details, attentionNote, document, confirmedAt]
       properties:
         id: {type: string, format: uuid}
