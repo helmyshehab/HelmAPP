@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:helm_api_client/helm_api_client.dart';
 
 import '../../theme/helm_tokens.dart';
 import '../../theme/helm_typography.dart';
+import 'departure_city_picker.dart';
 import 'trip_answers.dart';
 import 'trip_egp_input.dart';
 
@@ -12,7 +14,7 @@ class TripQuestionnaireBudgetStep extends StatelessWidget {
     super.key,
     required this.answers,
     required this.budgetController,
-    required this.departureController,
+    required this.apiClient,
     required this.onAnswersChanged,
     required this.onBudgetTextChanged,
     required this.onDepartureChanged,
@@ -26,7 +28,7 @@ class TripQuestionnaireBudgetStep extends StatelessWidget {
   static const Key estimateLimitsKey = Key('trip-budget-estimate-limits');
   static const Key kindTargetKey = Key('trip-budget-kind-target');
   static const Key kindFirmKey = Key('trip-budget-kind-firm');
-  static const Key departureCityKey = Key('trip-departure-city');
+  static const Key departureCityKey = DepartureCityPicker.fieldKey;
 
   /// UI flexibility labels (planner keeps [budgetKindLabel] wording).
   static String flexibilityLabel(TripBudgetKind kind) {
@@ -55,10 +57,10 @@ class TripQuestionnaireBudgetStep extends StatelessWidget {
 
   final TripAnswers answers;
   final TextEditingController budgetController;
-  final TextEditingController departureController;
+  final HelmApiClient apiClient;
   final ValueChanged<TripAnswers> onAnswersChanged;
   final VoidCallback onBudgetTextChanged;
-  final VoidCallback onDepartureChanged;
+  final ValueChanged<DepartureCitySelection?> onDepartureChanged;
   final String? budgetError;
   final String? departureError;
   final String? stepError;
@@ -84,8 +86,7 @@ class TripQuestionnaireBudgetStep extends StatelessWidget {
     final travelers = answers.resolvedTravelerCount.clamp(1, 20);
     final budget = TripEgpInput.parse(budgetController.text);
     final perTraveler = budget == null ? null : budget ~/ travelers;
-    final showDeparture =
-        answers.budgetCategories.contains(TripBudgetCategory.flights);
+    final showDeparture = tripAnswersNeedDepartureCity(answers);
     final surfaceError = budgetError ?? stepError;
 
     return Column(
@@ -182,16 +183,15 @@ class TripQuestionnaireBudgetStep extends StatelessWidget {
         ),
         if (showDeparture) ...[
           const SizedBox(height: HelmSpacing.md),
-          TextField(
-            key: departureCityKey,
-            controller: departureController,
-            decoration: InputDecoration(
-              labelText: 'Departure city',
-              border: const OutlineInputBorder(),
-              helperText: 'Needed for flight planning in this budget.',
-              errorText: departureError,
-            ),
-            onChanged: (_) => onDepartureChanged(),
+          DepartureCityPicker(
+            apiClient: apiClient,
+            selectedId: answers.departureCityId,
+            selectedLabel: answers.departureCity,
+            errorText: departureError,
+            helperText:
+                'Needed for flight planning. Cairo is the primary Egypt-outbound '
+                'market in this demo catalog.',
+            onSelectionChanged: onDepartureChanged,
           ),
         ],
         const SizedBox(height: HelmSpacing.lg),

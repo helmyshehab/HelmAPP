@@ -74,6 +74,11 @@ void main() {
     final parsed = tryParseUbudTripPreviewDraft(snapshot.toConstraints());
     expect(parsed, isNotNull);
     expect(parsed!.answers.dietaryNeeds, 'Halal only');
+    expect(parsed.answers.departureCity, 'Cairo, Egypt');
+    expect(
+      parsed.answers.departureCityId,
+      'c3333333-3333-3333-3333-333333333333',
+    );
     expect(parsed.answers.reservationItems, hasLength(1));
     expect(parsed.answers.reservationItems.first.name, 'Temple ceremony');
 

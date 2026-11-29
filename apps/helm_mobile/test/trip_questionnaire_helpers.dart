@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:helm_mobile/build/trip_gen/departure_city_picker.dart';
 import 'package:helm_mobile/build/trip_gen/trip_questionnaire_when_step.dart';
 import 'package:helm_mobile/build/trip_gen/trip_questionnaire_who_step.dart';
+import 'package:helm_mobile/geo/geo_city_fixtures.dart';
 
 /// Sets nights via the WHEN stepper (Flexible / By month).
 Future<void> setTripQuestionnaireNights(
@@ -95,6 +97,24 @@ Future<void> setTripQuestionnaireParty(
   );
 }
 
+/// Selects an active geo city from the Q4 departure picker.
+Future<void> selectTripDepartureCity(
+  WidgetTester tester, {
+  required String query,
+  required String cityId,
+}) async {
+  final field = find.byKey(DepartureCityPicker.fieldKey);
+  await tester.ensureVisible(field);
+  await tester.enterText(field, query);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+  await tester.pump(); // finish geo lookup without waiting on progress animation
+  final option = find.byKey(Key('trip-departure-city-option-$cityId'));
+  await tester.ensureVisible(option);
+  await tester.tap(option);
+  await tester.pump();
+}
+
 /// Walks the six-step Build questionnaire to the final submit button.
 ///
 /// Leaves the tester on the last step with required fields filled.
@@ -114,11 +134,7 @@ Future<void> fillTripQuestionnaire(
   String? accessibilityNeeds,
   String? maxDriveHours,
 }) async {
-  // Step 1 — destination + departure
-  await tester.enterText(
-    find.byKey(const Key('trip-departure-city')),
-    departureCity,
-  );
+  // Step 1 — destination (departure city is selected on the budget step)
   await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
   await tester.pumpAndSettle();
 
@@ -136,7 +152,7 @@ Future<void> fillTripQuestionnaire(
   await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
   await tester.pumpAndSettle();
 
-  // Step 4 — budget
+  // Step 4 — budget + verified departure city
   await tester.enterText(find.byKey(const Key('trip-budget')), budget);
   if (includeMeals) {
     final meals = find.byKey(const Key('trip-budget-category-meals'));
@@ -149,6 +165,13 @@ Future<void> fillTripQuestionnaire(
     await tester.ensureVisible(firm);
     await tester.tap(firm);
     await tester.pumpAndSettle();
+  }
+  if (find.byKey(DepartureCityPicker.fieldKey).evaluate().isNotEmpty) {
+    await selectTripDepartureCity(
+      tester,
+      query: departureCity,
+      cityId: seedCairoCityId,
+    );
   }
   await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
   await tester.pumpAndSettle();

@@ -1,3 +1,5 @@
+import 'geo_cities_fixture.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_api_client/helm_api_client.dart';
@@ -6,6 +8,7 @@ import 'package:helm_mobile/auth/traveler_session.dart';
 import 'package:helm_mobile/build/trip_gen/trip_answers.dart';
 import 'package:helm_mobile/build/trip_gen/trip_questionnaire_screen.dart';
 import 'package:helm_mobile/build/trip_gen/trip_questionnaire_who_step.dart';
+import 'package:helm_mobile/geo/geo_city_fixtures.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -29,9 +32,11 @@ void main() {
     addTearDown(auth.dispose);
     final client = HelmApiClient(
       baseUrl: 'https://api.test',
-      httpClient: MockClient(
-        (_) async => http.Response('unexpected', 500),
-      ),
+      httpClient: MockClient((request) async {
+        final geo = maybeGeoFixtureResponse(request);
+        if (geo != null) return geo;
+        return http.Response('unexpected', 500);
+      }),
     );
 
     final popped = <TripAnswers?>[null];
@@ -143,6 +148,7 @@ void main() {
         childCount: 0,
         nights: 3,
         departureCity: 'Cairo',
+        departureCityId: seedCairoCityId,
         interests: {TripInterest.culture},
         pace: TripPace.balanced,
       ),
