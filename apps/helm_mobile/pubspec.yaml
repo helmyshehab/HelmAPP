@@ -28,6 +28,8 @@ flutter:
     - fonts/licenses/Fraunces-OFL.txt
     - fonts/licenses/Outfit-OFL.txt
     - fonts/licenses/IBMPlexSansArabic-OFL.txt
+    # Build landing editorial hero (+ LICENSE.txt).
+    - assets/build/
   fonts:
     - family: Fraunces
       fonts:

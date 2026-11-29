@@ -528,7 +528,10 @@ void main() {
       expect(find.byKey(const Key('build-draft-list')), findsOneWidget);
       expect(listPhase, greaterThanOrEqualTo(2));
 
-      await tester.tap(find.byKey(Key('build-draft-$_draftId')));
+      final reopenCard = find.byKey(Key('build-draft-$_draftId'));
+      await tester.ensureVisible(reopenCard);
+      await tester.pumpAndSettle();
+      await tester.tap(reopenCard);
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('trip-preview')), findsOneWidget);
@@ -715,7 +718,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const Key('build-draft-list')),
-        matching: find.byType(ListTile),
+        matching: find.byKey(Key('build-draft-$_draftId')),
       ),
       findsOneWidget,
     );
@@ -903,7 +906,10 @@ void main() {
       expect(
           find.byKey(const Key('build-draft-$titleDraftIdA')), findsOneWidget);
 
-      await tester.tap(find.byKey(Key('build-draft-$_draftId')));
+      final previewCard = find.byKey(Key('build-draft-$_draftId'));
+      await tester.ensureVisible(previewCard);
+      await tester.pumpAndSettle();
+      await tester.tap(previewCard);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('trip-preview')), findsOneWidget);
 
@@ -925,7 +931,10 @@ void main() {
       expect(
           find.byKey(const Key('build-draft-$titleDraftIdB')), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('build-draft-$titleDraftIdB')));
+      final legacyCard = find.byKey(const Key('build-draft-$titleDraftIdB'));
+      await tester.ensureVisible(legacyCard);
+      await tester.pumpAndSettle();
+      await tester.tap(legacyCard);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('draft-title-field')), findsOneWidget);
       expect(
@@ -1071,7 +1080,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const Key('build-draft-list')),
-          matching: find.byType(ListTile),
+          matching: find.byKey(Key('build-draft-$_draftId')),
         ),
         findsOneWidget,
       );
