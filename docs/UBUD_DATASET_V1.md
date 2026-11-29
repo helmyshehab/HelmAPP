@@ -187,7 +187,7 @@ These exist in the editorial JSON (or brief) but are **not** first-class import 
 7. `why_visit` / `best_for` as dedicated columns  
 8. `curated_needs_verification` as a DB enum (lifecycle stays `draft`)  
 
-**Apply-time geo prerequisite:** default `supabase/seed.sql` does **not** include country `ID` or currency `IDR`. Import apply will fail until `geo.countries` / `pricing.currencies` are provisioned. This dataset does **not** change migrations to force that.
+**Apply-time geo prerequisite:** country `ID` and currency `IDR` are provisioned by `supabase/migrations/20261130120000_bootstrap_indonesia_idr.sql` and local `supabase/seed.sql`. Staging already has both. See `docs/BALI_CATALOG_READINESS.md` for dry-run expectations before apply.
 
 ---
 
@@ -329,11 +329,12 @@ The validator asserts:
 
 ## How to import (manual, not automatic)
 
-1. Ensure `ID` / `IDR` exist in geo/pricing.  
-2. `POST /v1/admin/catalog/import` with body `{ "dryRun": true, "payload": <ubud-curated-v1.json> }`.  
-3. Review preview.  
+1. Ensure `ID` / `IDR` exist in geo/pricing (migration/seed or staging).  
+2. `POST /v1/admin/catalog/import` with body `{ "dryRun": true, "payload": <ubud-curated-v1.json> }` (`updateIfExists: false`).  
+3. Review exact create / skip / update counts (existing Ubud rows should skip).  
 4. Apply only with administrator role and explicit approval (`dryRun: false`).  
-5. Lifecycle remains **draft** until staff verify / publish through normal admin flows.
+5. Lifecycle remains **draft** until staff verify / publish through normal admin flows.  
+6. Full Bali checklist: `docs/BALI_CATALOG_READINESS.md`.
 
 ---
 

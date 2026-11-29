@@ -193,7 +193,7 @@ pnpm dataset:uluwatu:validate
 
 ## Apply prerequisite
 
-Default `supabase/seed.sql` does **not** include country `ID` or currency `IDR`. Import apply will fail until those exist. This dataset does not change seed/migrations.
+Country `ID` and currency `IDR` are provisioned by `20261130120000_bootstrap_indonesia_idr.sql` / seed (already on staging). Dry-run before apply — see `docs/BALI_CATALOG_READINESS.md`. Do not publish without staff verification (Uluwatu remediation notes above).
 
 ---
 
