@@ -209,7 +209,7 @@ class _TripsTabState extends State<TripsTab> {
     if (session == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => _BookingDetailScreen(
+        builder: (_) => BookingDetailScreen(
           booking: booking,
           api: _api,
           auth: widget.auth,
@@ -221,8 +221,10 @@ class _TripsTabState extends State<TripsTab> {
   }
 }
 
-class _BookingDetailScreen extends StatefulWidget {
-  const _BookingDetailScreen({
+/// Trip Brief for a paid demo booking — shared by Trips and Explore resume.
+class BookingDetailScreen extends StatefulWidget {
+  const BookingDetailScreen({
+    super.key,
     required this.booking,
     required this.api,
     required this.auth,
@@ -237,10 +239,10 @@ class _BookingDetailScreen extends StatefulWidget {
   final ValueChanged<TripPreviewDraftSnapshot>? onOpenTrip;
 
   @override
-  State<_BookingDetailScreen> createState() => _BookingDetailScreenState();
+  State<BookingDetailScreen> createState() => _BookingDetailScreenState();
 }
 
-class _BookingDetailScreenState extends State<_BookingDetailScreen> {
+class _BookingDetailScreenState extends State<BookingDetailScreen> {
   late DemoTripBooking _booking;
   String? _docError;
   bool _openingDoc = false;

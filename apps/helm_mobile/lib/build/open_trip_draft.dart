@@ -1,0 +1,53 @@
+import 'package:flutter/material.dart';
+import 'package:helm_api_client/helm_api_client.dart';
+
+import '../auth/traveler_session.dart';
+import 'draft_editor_screen.dart';
+import 'trip_gen/trip_answers.dart';
+import 'trip_gen/trip_flow_routes.dart';
+import 'trip_gen/trip_preview_draft.dart';
+import 'trip_gen/trip_preview_screen.dart';
+
+/// Reopens an exact private draft through the existing Build preview or editor.
+Future<void> openTripDraft({
+  required BuildContext context,
+  required TripDraft draft,
+  required TravelerAuth auth,
+  required HelmApiClient apiClient,
+  required String ownerUserId,
+  bool allowDemoStaffConfirmation = false,
+  ValueChanged<TripAnswers>? onAnswersChanged,
+}) async {
+  final snapshot = tryParseUbudTripPreviewDraft(draft.constraints);
+  if (snapshot != null) {
+    final plan = planFromUbudTripPreviewDraft(snapshot);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: tripPreviewRouteName),
+        builder: (_) => TripPreviewScreen(
+          plan: plan,
+          auth: auth,
+          apiClient: apiClient,
+          draftId: draft.id,
+          initialFlightId: snapshot.flightId,
+          initialHotelSlug: snapshot.hotelSlug,
+          initialIncludedActivitySlugs: snapshot.includedActivitySlugs,
+          allowDemoStaffConfirmation: allowDemoStaffConfirmation,
+          onAnswersChanged: onAnswersChanged,
+        ),
+      ),
+    );
+    return;
+  }
+
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => DraftEditorScreen(
+        apiClient: apiClient,
+        auth: auth,
+        draftId: draft.id,
+        ownerUserId: ownerUserId,
+      ),
+    ),
+  );
+}

@@ -231,7 +231,10 @@ class _HelmShellState extends State<HelmShell> {
     final tabs = <Widget>[
       DiscoverTab(
         apiClient: widget.apiClient,
+        auth: widget.auth,
         onBuildTrip: _requestBuildDestination,
+        onOpenTrip: _openTripMode,
+        allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
       ),
       BuildTab(
         key: _buildTabKey,
