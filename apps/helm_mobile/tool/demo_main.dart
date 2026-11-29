@@ -43,7 +43,6 @@ Future<void> main() async {
           auth: auth,
           themeController: themeController,
           apiClient: api,
-          allowDemoStaffConfirmation: true,
         ),
       ),
     ),
@@ -215,6 +214,7 @@ class _DemoApi {
         final services = booking['services'] as List<Map<String, dynamic>>;
         for (final service in services) {
           if (service['kind'] != segments[6]) continue;
+          service['status'] = 'confirmed';
           service['confirmedAt'] ??= DateTime.now().toUtc().toIso8601String();
           if (services.every((item) => item['confirmedAt'] != null)) {
             booking['status'] = 'confirmed';
@@ -259,7 +259,13 @@ class _DemoApi {
               'stay',
               if ((quote['activitiesTotalEgp'] as int) > 0) 'activities'
             ])
-              {'kind': kind, 'confirmedAt': null},
+              {
+                'id': 'demo-booking-${bookings.length + 1}-$kind',
+                'kind': kind,
+                'status': 'pending_confirmation',
+                'document': {'available': false},
+                'confirmedAt': null,
+              },
           ],
           'quote': quote,
           'constraints': draft['constraints'],
