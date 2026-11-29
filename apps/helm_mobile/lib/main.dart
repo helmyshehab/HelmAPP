@@ -56,6 +56,7 @@ class _HelmAppState extends State<HelmApp> {
       builder: (context, _) {
         return MaterialApp(
           title: HelmWordmark.label,
+          debugShowCheckedModeBanner: false,
           theme: HelmTheme.light(),
           darkTheme: HelmTheme.dark(),
           themeMode: widget.themeController.mode,
@@ -177,21 +178,24 @@ class _HelmShellState extends State<HelmShell> {
 
     final scaler = MediaQuery.textScalerOf(context);
     final fontSize = Theme.of(context).textTheme.titleLarge?.fontSize ?? 22;
-    // The title slot is the screen width minus the toolbar's middle insets.
-    // One line keeps the compact bar; two lines grow it, including diacritics.
     final themeController = widget.themeController;
-    // Appearance action occupies the trailing slot; keep the lockup math honest.
-    final trailingReserve =
-        themeController == null ? 0.0 : HelmTheme.minTapTarget.width;
+    // Header A: equal leading/trailing 48dp slots keep the bilingual lockup
+    // optically centered when the appearance toggle is present.
+    final sideSlot = HelmTheme.minTapTarget.width;
+    final balancedHeader = themeController != null;
     final titleSlot =
         HelmWordmark.titleSlotWidth(MediaQuery.sizeOf(context).width) -
-            trailingReserve;
+            (balancedHeader ? 2 * sideSlot : 0);
 
     final previewLabel = BuildInfo.previewLabel;
     final previewBarHeight = previewLabel.isEmpty ? 0.0 : 22.0;
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        centerTitle: true,
+        leadingWidth: balancedHeader ? sideSlot : 0,
+        leading: balancedHeader ? const SizedBox.shrink() : null,
         toolbarHeight: HelmWordmark.toolbarHeight(
               maxWidth: titleSlot,
               fontSize: fontSize,
@@ -203,7 +207,7 @@ class _HelmShellState extends State<HelmShell> {
         title: MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: scaler),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
               const HelmWordmark(),
@@ -212,13 +216,21 @@ class _HelmShellState extends State<HelmShell> {
                   previewLabel,
                   key: const Key('helm-preview-commit'),
                   style: Theme.of(context).textTheme.labelSmall,
+                  textAlign: TextAlign.center,
                 ),
             ],
           ),
         ),
         actions: [
-          if (themeController != null)
-            HelmAppearanceMenu(controller: themeController),
+          if (balancedHeader)
+            SizedBox(
+              key: const Key('helm-header-trailing-slot'),
+              width: sideSlot,
+              height: sideSlot,
+              child: Center(
+                child: HelmAppearanceMenu(controller: themeController),
+              ),
+            ),
         ],
       ),
       body: tabs[index],

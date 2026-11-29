@@ -29,9 +29,9 @@ Search and browsing stay usable when the globe cannot load. Essential actions ha
 
 ## Flutter navigation
 
-Traveler shell uses five equally weighted tabs (Explore, Build, Packages, Trips, Profile) in a floating bottom `NavigationBar` (Phase 2A). Preserve tab index, Build handoffs, root-route pushes, and theme state across appearance changes.
+Traveler shell uses five equally weighted tabs (Explore, Build, Packages, Trips, Profile) in a floating bottom `NavigationBar` (Phase 2A) and Header A (Phase 2B): centered bilingual wordmark with balanced side slots and the existing sun/moon appearance toggle. Preserve tab index, Build handoffs, root-route pushes, and theme state across appearance changes.
 
-Approved later steps (each needs its own implementation approval): Header A centered wordmark; hide the bar during focused planning/checkout; optional hide of nonfunctional placeholder tabs. Until those steps are approved and started, leave the five tabs and current header layout in place.
+Approved later steps (each needs its own implementation approval): hide the bar during focused planning/checkout; optional hide of nonfunctional placeholder tabs. Until those steps are approved and started, leave the five tabs in place.
 
 New navigation exposes implemented functionality only. Add a destination when its backend-supported experience exists.
 

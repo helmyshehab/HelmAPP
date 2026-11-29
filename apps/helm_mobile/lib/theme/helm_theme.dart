@@ -4,6 +4,7 @@ import 'helm_colors.dart';
 import 'helm_floating_nav_bar.dart';
 import 'helm_tokens.dart';
 import 'helm_typography.dart';
+import 'helm_wordmark.dart';
 
 /// HELM light and dark [ThemeData]; the app picks one from the system mode.
 abstract final class HelmTheme {
@@ -112,6 +113,23 @@ abstract final class HelmTheme {
       textTheme: textTheme,
       primaryTextTheme: textTheme,
       dividerTheme: DividerThemeData(color: scheme.outlineVariant),
+      appBarTheme: AppBarTheme(
+        backgroundColor: scheme.surface,
+        foregroundColor: scheme.onSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        shadowColor: Colors.transparent,
+        centerTitle: true,
+        titleSpacing: HelmSpacing.sm,
+        toolbarHeight: HelmWordmark.materialToolbarHeight,
+        iconTheme: IconThemeData(color: scheme.onSurface, size: 24),
+        actionsIconTheme: IconThemeData(color: scheme.onSurface, size: 24),
+        titleTextStyle: textTheme.titleLarge?.copyWith(color: scheme.onSurface),
+        shape: Border(
+          bottom: BorderSide(color: scheme.outlineVariant),
+        ),
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: _filledButtonStyle(scheme, controlShape),
       ),

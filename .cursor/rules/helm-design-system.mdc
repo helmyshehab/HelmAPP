@@ -71,6 +71,12 @@ Approved scale: 4, 8, 12, 16, 24, 32, 48 dp. Standard screen padding: 20 dp (`He
 - Five equally weighted destinations with outlined icons and Outfit 12 dp labels.
 - Semantic active pill (`primaryContainer` / `onPrimaryContainer`), ~200 ms selection transition.
 
+## Flutter traveler header (Phase 2B / Header A)
+
+- Centered bilingual `HelmWordmark` with balanced 48 dp leading/trailing slots when the appearance toggle is shown.
+- Semantic surface (`ColorScheme.surface`), no elevation or surface tint; subtle `outlineVariant` bottom divider.
+- Trailing single-tap sun/moon toggle remains 48 dp. Hide the Flutter debug banner in app and demo presentation.
+
 ## Components and styling
 
 Use soft, refined radii on buttons, cards, inputs, bottom sheets, and the floating navigation chrome. Every interactive control has a clear primary, secondary, disabled, loading, hover, and focus treatment. Traveler surfaces stay spacious. Admin stays denser and still accessible.

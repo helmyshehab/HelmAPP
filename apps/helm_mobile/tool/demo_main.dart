@@ -28,6 +28,7 @@ Future<void> main() async {
       listenable: themeController,
       builder: (context, _) => MaterialApp(
         title: 'HELM local demo',
+        debugShowCheckedModeBanner: false,
         theme: HelmTheme.light(),
         darkTheme: HelmTheme.dark(),
         themeMode: themeController.mode,

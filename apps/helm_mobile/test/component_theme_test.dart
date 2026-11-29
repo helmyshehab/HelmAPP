@@ -192,6 +192,18 @@ void main() {
           scheme.onPrimaryContainer,
         );
       });
+
+      test('app bar uses surface, no elevation, and subtle bottom divider', () {
+        final bar = theme.appBarTheme;
+        expect(bar.backgroundColor, scheme.surface);
+        expect(bar.foregroundColor, scheme.onSurface);
+        expect(bar.elevation, 0);
+        expect(bar.scrolledUnderElevation, 0);
+        expect(bar.centerTitle, isTrue);
+        expect(bar.surfaceTintColor, Colors.transparent);
+        final shape = bar.shape! as Border;
+        expect(shape.bottom.color, scheme.outlineVariant);
+      });
     });
   }
 
