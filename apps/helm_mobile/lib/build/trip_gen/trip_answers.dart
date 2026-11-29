@@ -546,10 +546,18 @@ bool tripAnswersNeedDepartureCity(TripAnswers answers) {
       answers.budgetCategories.contains(TripBudgetCategory.flights);
 }
 
+/// Strict gate for new/edited questionnaire input. Does not run inside
+/// [validateTripAnswers] so legacy label-only drafts still deserialize.
 String? departureCityError(TripAnswers answers) {
   if (!tripAnswersNeedDepartureCity(answers)) return null;
-  final city = answers.departureCity?.trim() ?? '';
-  if (city.isNotEmpty) return null;
+  final id = answers.departureCityId?.trim() ?? '';
+  final label = answers.departureCity?.trim() ?? '';
+  if (id.isNotEmpty && label.isNotEmpty) return null;
+  if (label.isNotEmpty && id.isEmpty) {
+    return answers.destination == TripDestinationChoice.surprise
+        ? 'Select a departure city from the list so Surprise me can plan around flights.'
+        : 'Select a departure city from the list for flight planning.';
+  }
   return answers.destination == TripDestinationChoice.surprise
       ? 'Add a departure city so Surprise me can plan around flights.'
       : 'Add a departure city for flight planning.';

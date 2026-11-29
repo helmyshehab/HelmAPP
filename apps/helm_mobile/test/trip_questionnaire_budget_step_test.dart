@@ -1,12 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:helm_api_client/helm_api_client.dart';
 import 'package:helm_mobile/build/trip_gen/trip_answers.dart';
 import 'package:helm_mobile/build/trip_gen/trip_egp_input.dart';
 import 'package:helm_mobile/build/trip_gen/trip_questionnaire_budget_step.dart';
 import 'package:helm_mobile/theme/helm_theme.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'geo_cities_fixture.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  HelmApiClient geoClient() => HelmApiClient(
+        baseUrl: 'https://api.test',
+        httpClient: MockClient((request) async {
+          final geo = maybeGeoFixtureResponse(request);
+          if (geo != null) return geo;
+          return http.Response('unexpected', 500);
+        }),
+      );
 
   for (final (name, theme) in <(String, ThemeData)>[
     ('light', HelmTheme.light()),
@@ -15,7 +29,6 @@ void main() {
     testWidgets('budget step layout and derived average in $name',
         (tester) async {
       final budget = TextEditingController(text: TripEgpInput.format(85000));
-      final departure = TextEditingController(text: 'Cairo');
       var answers = const TripAnswers(
         budgetEgp: 85000,
         adultCount: 2,
@@ -32,9 +45,21 @@ void main() {
                   child: TripQuestionnaireBudgetStep(
                     answers: answers,
                     budgetController: budget,
-                    departureController: departure,
+                    apiClient: geoClient(),
                     onBudgetTextChanged: () {},
-                    onDepartureChanged: () {},
+                    onDepartureChanged: (selection) {
+                      setState(() {
+                        answers = selection == null
+                            ? answers.copyWith(
+                                clearDepartureCity: true,
+                                clearDepartureCityId: true,
+                              )
+                            : answers.copyWith(
+                                departureCity: selection.label,
+                                departureCityId: selection.id,
+                              );
+                      });
+                    },
                     onAnswersChanged: (next) {
                       setState(() => answers = next);
                     },
@@ -69,15 +94,12 @@ void main() {
       expect(answers.budgetKind, TripBudgetKind.firmCap);
 
       budget.dispose();
-      departure.dispose();
     });
   }
 
   testWidgets('narrow width keeps two-column coverage cards', (tester) async {
     final budget = TextEditingController();
-    final departure = TextEditingController();
     addTearDown(budget.dispose);
-    addTearDown(departure.dispose);
 
     await tester.binding.setSurfaceSize(const Size(320, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -90,9 +112,9 @@ void main() {
             child: TripQuestionnaireBudgetStep(
               answers: const TripAnswers(adultCount: 1, travelerCount: 1),
               budgetController: budget,
-              departureController: departure,
+              apiClient: geoClient(),
               onBudgetTextChanged: () {},
-              onDepartureChanged: () {},
+              onDepartureChanged: (_) {},
               onAnswersChanged: (_) {},
             ),
           ),

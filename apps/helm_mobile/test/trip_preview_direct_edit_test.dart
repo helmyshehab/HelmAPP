@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'geo_cities_fixture.dart';
 import 'published_ubud_fixture.dart';
 
 import 'package:flutter/material.dart';
@@ -94,6 +95,8 @@ void main() {
     'fit reasons, budget coverage, and edit pace regenerate while cancel keeps plan',
     (tester) async {
       final mock = MockClient((request) async {
+        final geo = maybeGeoFixtureResponse(request);
+        if (geo != null) return geo;
         if (request.url.path == '/v1/catalog/places') {
           return publishedUbudFixture();
         }
@@ -268,6 +271,8 @@ void main() {
   testWidgets('edit budget and edit reservations open the matching steps',
       (tester) async {
     final mock = MockClient((request) async {
+      final geo = maybeGeoFixtureResponse(request);
+      if (geo != null) return geo;
       if (request.url.path == '/v1/catalog/places') {
         return publishedUbudFixture();
       }
@@ -352,6 +357,8 @@ void main() {
       final constraints = snapshot.toConstraints();
 
       final mock = MockClient((request) async {
+        final geo = maybeGeoFixtureResponse(request);
+        if (geo != null) return geo;
         if (request.url.path == '/v1/catalog/places') {
           return publishedUbudFixture();
         }

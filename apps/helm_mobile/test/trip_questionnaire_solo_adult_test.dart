@@ -1,3 +1,5 @@
+import 'geo_cities_fixture.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_api_client/helm_api_client.dart';
@@ -29,9 +31,11 @@ void main() {
     addTearDown(auth.dispose);
     final client = HelmApiClient(
       baseUrl: 'https://api.test',
-      httpClient: MockClient(
-        (_) async => http.Response('unexpected', 500),
-      ),
+      httpClient: MockClient((request) async {
+        final geo = maybeGeoFixtureResponse(request);
+        if (geo != null) return geo;
+        return http.Response('unexpected', 500);
+      }),
     );
 
     final popped = <TripAnswers?>[null];

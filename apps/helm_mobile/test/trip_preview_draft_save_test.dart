@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'geo_cities_fixture.dart';
 import 'published_ubud_fixture.dart';
 import 'trip_questionnaire_helpers.dart';
 
@@ -209,6 +210,8 @@ void main() {
       Map<String, dynamic>? booking;
 
       final mock = MockClient((request) async {
+        final geo = maybeGeoFixtureResponse(request);
+        if (geo != null) return geo;
         if (request.url.path == '/v1/catalog/places') {
           return publishedUbudFixture();
         }
@@ -653,6 +656,8 @@ void main() {
     var patchCalls = 0;
 
     final mock = MockClient((request) async {
+      final geo = maybeGeoFixtureResponse(request);
+      if (geo != null) return geo;
       if (request.url.path == '/v1/catalog/places') {
         return publishedUbudFixture();
       }
@@ -738,6 +743,8 @@ void main() {
     Map<String, dynamic>? storedConstraints;
 
     final mock = MockClient((request) async {
+      final geo = maybeGeoFixtureResponse(request);
+      if (geo != null) return geo;
       if (request.url.path == '/v1/catalog/places') {
         return publishedUbudFixture();
       }
@@ -826,6 +833,8 @@ void main() {
       ).toConstraints();
 
       final mock = MockClient((request) async {
+        final geo = maybeGeoFixtureResponse(request);
+        if (geo != null) return geo;
         if (request.url.path == '/v1/catalog/places') {
           return publishedUbudFixture();
         }
@@ -966,6 +975,8 @@ void main() {
       var dropNextCreateResponse = true;
 
       final mock = MockClient((request) async {
+        final geo = maybeGeoFixtureResponse(request);
+        if (geo != null) return geo;
         if (request.url.path == '/v1/catalog/places') {
           return publishedUbudFixture();
         }

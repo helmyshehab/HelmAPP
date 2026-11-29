@@ -63,7 +63,6 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
   late final TextEditingController _adultsController;
   late final TextEditingController _childrenController;
   late final TextEditingController _nightsController;
-  late final TextEditingController _departureController;
   late final TextEditingController _dietaryController;
   late final TextEditingController _accessibilityController;
   late final TextEditingController _maxDriveController;
@@ -100,9 +99,6 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     );
     _nightsController = TextEditingController(
       text: initial.nights?.toString() ?? '',
-    );
-    _departureController = TextEditingController(
-      text: initial.departureCity ?? '',
     );
     _dietaryController = TextEditingController(text: initial.dietaryNeeds);
     _accessibilityController =
@@ -150,7 +146,6 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     _adultsController.dispose();
     _childrenController.dispose();
     _nightsController.dispose();
-    _departureController.dispose();
     _dietaryController.dispose();
     _accessibilityController.dispose();
     _maxDriveController.dispose();
@@ -211,9 +206,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         lifestyle: lifestyleFromInterest(interests.first),
         nights: int.tryParse(_nightsController.text.trim()) ?? _answers.nights,
         amenities: {..._answers.amenities},
-        departureCity: _departureController.text.trim().isEmpty
-            ? null
-            : _departureController.text.trim(),
+        departureCity: _answers.departureCity,
         departureCityId: _answers.departureCityId,
         dateMode: _answers.dateMode,
         exactStartDate: _answers.exactStartDate,
@@ -269,7 +262,6 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     _adultsController.text = hydrated.resolvedAdultCount.toString();
     _childrenController.text = hydrated.childCount.toString();
     _nightsController.text = hydrated.nights?.toString() ?? '';
-    _departureController.text = hydrated.departureCity ?? '';
     _dietaryController.text = hydrated.dietaryNeeds;
     _accessibilityController.text = hydrated.accessibilityNeeds;
     _maxDriveController.text = hydrated.maxDriveTimeHours?.toString() ?? '';
@@ -292,7 +284,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     String? error;
     switch (_step) {
       case 0:
-        error = departureCityError(answers);
+        error = null;
       case 1:
         final validation = validateTripAnswers(answers);
         error = validation.nightsError ?? validation.datesError;
@@ -675,10 +667,6 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
   }
 
   Widget _destinationStep(ThemeData theme) {
-    final showDeparture = tripAnswersNeedDepartureCity(_answers) ||
-        _answers.destination == TripDestinationChoice.surprise;
-    final scheme = theme.colorScheme;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -694,41 +682,6 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
           selected: _answers.destination,
           onSelected: _selectDestination,
         ),
-        if (showDeparture) ...[
-          const SizedBox(height: HelmSpacing.lg),
-          Row(
-            children: [
-              Icon(
-                Icons.flight_takeoff_rounded,
-                size: 18,
-                color: scheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: HelmSpacing.sm),
-              Expanded(
-                child: Text(
-                  'Where are you departing from?',
-                  style: TextStyle(
-                    color: scheme.onSurfaceVariant,
-                    fontFamily: HelmFonts.outfit,
-                    fontSize: HelmTypeSize.bodySmall,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: HelmSpacing.sm),
-          TextField(
-            key: const Key('trip-departure-city'),
-            controller: _departureController,
-            decoration: const InputDecoration(
-              labelText: 'Departure city',
-              border: OutlineInputBorder(),
-              helperText: 'Used when flights or Surprise me need a home base.',
-            ),
-            onChanged: (_) => _persistAnswers(),
-          ),
-        ],
       ],
     );
   }
@@ -782,7 +735,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     return TripQuestionnaireBudgetStep(
       answers: _answers,
       budgetController: _budgetController,
-      departureController: _departureController,
+      apiClient: widget.apiClient,
       budgetError: _validation?.budgetError,
       departureError: departureCityError(_answers),
       stepError: _stepError,
@@ -790,8 +743,18 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         setState(() {});
         _persistAnswers();
       },
-      onDepartureChanged: () {
-        setState(() {});
+      onDepartureChanged: (selection) {
+        setState(() {
+          _answers = selection == null
+              ? _answers.copyWith(
+                  clearDepartureCity: true,
+                  clearDepartureCityId: true,
+                )
+              : _answers.copyWith(
+                  departureCity: selection.label,
+                  departureCityId: selection.id,
+                );
+        });
         _persistAnswers();
       },
       onAnswersChanged: (next) {

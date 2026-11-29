@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'geo_cities_fixture.dart';
 import 'published_ubud_fixture.dart';
 import 'trip_questionnaire_helpers.dart';
 
@@ -102,6 +103,8 @@ void main() {
     final api = HelmApiClient(
       baseUrl: 'https://api.test',
       httpClient: MockClient((request) async {
+        final geo = maybeGeoFixtureResponse(request);
+        if (geo != null) return geo;
         if (request.url.path == '/v1/catalog/places') {
           return publishedUbudFixture();
         }
@@ -201,6 +204,8 @@ void main() {
     'preview estimate updates when flight hotel and activity change',
     (tester) async {
       final mock = MockClient((request) async {
+        final geo = maybeGeoFixtureResponse(request);
+        if (geo != null) return geo;
         if (request.url.path == '/v1/catalog/places') {
           return publishedUbudFixture();
         }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'geo_cities_fixture.dart';
 import 'published_ubud_fixture.dart';
 import 'trip_questionnaire_helpers.dart';
 
@@ -24,6 +25,8 @@ void main() {
   testWidgets('questionnaire to preview preserves answers on edit',
       (tester) async {
     final mock = MockClient((request) async {
+      final geo = maybeGeoFixtureResponse(request);
+      if (geo != null) return geo;
       if (request.url.path == '/v1/catalog/places') {
         return publishedUbudFixture();
       }
@@ -130,6 +133,8 @@ void main() {
   testWidgets('pace and interests change the generated itinerary',
       (tester) async {
     final mock = MockClient((request) async {
+      final geo = maybeGeoFixtureResponse(request);
+      if (geo != null) return geo;
       if (request.url.path == '/v1/catalog/places') {
         return publishedUbudFixture();
       }
@@ -184,6 +189,8 @@ void main() {
   testWidgets('firm budget conflict explains the issue and allows revise',
       (tester) async {
     final mock = MockClient((request) async {
+      final geo = maybeGeoFixtureResponse(request);
+      if (geo != null) return geo;
       if (request.url.path == '/v1/catalog/places') {
         return publishedUbudFixture();
       }
@@ -238,6 +245,8 @@ void main() {
   testWidgets('unverifiable essential requirement is surfaced in preview',
       (tester) async {
     final mock = MockClient((request) async {
+      final geo = maybeGeoFixtureResponse(request);
+      if (geo != null) return geo;
       if (request.url.path == '/v1/catalog/places') {
         return publishedUbudFixture();
       }
@@ -294,6 +303,8 @@ void main() {
       (tester) async {
     var listCalls = 0;
     final mock = MockClient((request) async {
+      final geo = maybeGeoFixtureResponse(request);
+      if (geo != null) return geo;
       if (request.url.path == '/v1/catalog/places') {
         return publishedUbudFixture();
       }
@@ -330,10 +341,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('build-my-trip')));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('trip-departure-city')),
-      'Cairo',
-    );
+    expect(find.byKey(const Key('trip-departure-city')), findsNothing);
     await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
     await tester.pumpAndSettle();
     await setTripQuestionnaireNights(tester, 2);
@@ -349,10 +357,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('build-my-trip')));
     await tester.pumpAndSettle();
-
-    final departureField =
-        tester.widget<TextField>(find.byKey(const Key('trip-departure-city')));
-    expect(departureField.controller?.text ?? '', isEmpty);
+    expect(find.byKey(const Key('trip-departure-city')), findsNothing);
 
     auth.dispose();
   });
@@ -361,6 +366,8 @@ void main() {
     'account switch while preview is open closes Build screens and resets questionnaire',
     (tester) async {
       final mock = MockClient((request) async {
+        final geo = maybeGeoFixtureResponse(request);
+        if (geo != null) return geo;
         if (request.url.path == '/v1/catalog/places') {
           return publishedUbudFixture();
         }
@@ -428,13 +435,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('build-my-trip')));
       await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('trip-departure-city')))
-            .controller
-            ?.text,
-        isEmpty,
-      );
+      expect(find.byKey(const Key('trip-departure-city')), findsNothing);
 
       auth.dispose();
     },
@@ -445,6 +446,8 @@ void main() {
     (tester) async {
       final navigatorKey = GlobalKey<NavigatorState>();
       final mock = MockClient((request) async {
+        final geo = maybeGeoFixtureResponse(request);
+        if (geo != null) return geo;
         if (request.url.path == '/v1/catalog/places') {
           return publishedUbudFixture();
         }
@@ -523,13 +526,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('build-my-trip')));
       await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('trip-departure-city')))
-            .controller
-            ?.text,
-        isEmpty,
-      );
+      expect(find.byKey(const Key('trip-departure-city')), findsNothing);
 
       auth.dispose();
     },
