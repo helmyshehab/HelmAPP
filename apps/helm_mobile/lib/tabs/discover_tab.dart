@@ -29,6 +29,8 @@ class DiscoverTab extends StatefulWidget {
     this.auth,
     this.onBuildTrip,
     this.onOpenTrip,
+    this.onExitToExplore,
+    this.onViewBookingInTrips,
     this.allowDemoStaffConfirmation = false,
   });
 
@@ -43,6 +45,12 @@ class DiscoverTab extends StatefulWidget {
 
   /// Opens Trip Mode from a confirmed booking’s Trip Brief (Explore resume).
   final ValueChanged<TripPreviewDraftSnapshot>? onOpenTrip;
+
+  /// Shell: leave Build overlays and select Explore.
+  final VoidCallback? onExitToExplore;
+
+  /// Shell: leave Build overlays, select Trips, open Trip Brief.
+  final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
 
   final bool allowDemoStaffConfirmation;
 
@@ -187,6 +195,8 @@ class _DiscoverTabState extends State<DiscoverTab> {
           apiClient: _client,
           ownerUserId: session.userId,
           allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
+          onExitToExplore: widget.onExitToExplore,
+          onViewBookingInTrips: widget.onViewBookingInTrips,
         );
         if (mounted) await _loadContinueTrip();
     }

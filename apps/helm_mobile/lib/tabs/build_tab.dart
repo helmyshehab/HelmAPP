@@ -28,6 +28,8 @@ class BuildTab extends StatefulWidget {
     this.onInitialPackageConsumed,
     this.onInitialOpenQuestionnaireConsumed,
     this.onRequestSignIn,
+    this.onExitToExplore,
+    this.onViewBookingInTrips,
     this.allowDemoStaffConfirmation = false,
   });
 
@@ -48,6 +50,12 @@ class BuildTab extends StatefulWidget {
 
   /// Opens Profile with a new-journey handoff (or starts Build when signed in).
   final VoidCallback? onRequestSignIn;
+
+  /// Shell: leave Build overlays and select Explore.
+  final VoidCallback? onExitToExplore;
+
+  /// Shell: leave Build overlays, select Trips, open Trip Brief.
+  final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
 
   final bool allowDemoStaffConfirmation;
 
@@ -219,6 +227,8 @@ class _BuildTabState extends State<BuildTab> {
           initialHotelSlug: snapshot.hotelSlug,
           initialIncludedActivitySlugs: snapshot.includedActivitySlugs,
           allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
+          onExitToExplore: widget.onExitToExplore,
+          onViewBookingInTrips: widget.onViewBookingInTrips,
           onAnswersChanged: (next) {
             _tripAnswers = next;
           },
@@ -251,6 +261,8 @@ class _BuildTabState extends State<BuildTab> {
           apiClient: _client,
           initialAnswers: _tripAnswers,
           allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
+          onExitToExplore: widget.onExitToExplore,
+          onViewBookingInTrips: widget.onViewBookingInTrips,
           onAnswersChanged: (next) {
             _tripAnswers = next;
           },
@@ -340,6 +352,8 @@ class _BuildTabState extends State<BuildTab> {
       apiClient: _client,
       ownerUserId: ownerUserId,
       allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
+      onExitToExplore: widget.onExitToExplore,
+      onViewBookingInTrips: widget.onViewBookingInTrips,
       onAnswersChanged: (next) {
         _tripAnswers = next;
       },

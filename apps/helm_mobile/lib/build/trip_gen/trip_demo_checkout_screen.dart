@@ -14,6 +14,8 @@ class TripDemoCheckoutScreen extends StatefulWidget {
     required this.days,
     required this.createBooking,
     this.confirmDemoService,
+    this.onExitToExplore,
+    this.onViewBookingInTrips,
   });
 
   final String tripLabel;
@@ -25,6 +27,12 @@ class TripDemoCheckoutScreen extends StatefulWidget {
     String bookingId,
     DemoBookingService service,
   )? confirmDemoService;
+
+  /// Shell: leave Build overlays and select Explore (before payment completes).
+  final VoidCallback? onExitToExplore;
+
+  /// Shell: clear checkout stack, open Trips Trip Brief for this booking.
+  final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
 
   @override
   State<TripDemoCheckoutScreen> createState() => _TripDemoCheckoutScreenState();
@@ -81,6 +89,27 @@ class _TripDemoCheckoutScreenState extends State<TripDemoCheckoutScreen> {
     }
   }
 
+  void _backToExplore() {
+    if (_checkingQuote || _booking != null) return;
+    final exit = widget.onExitToExplore;
+    if (exit != null) {
+      exit();
+      return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
+  void _viewInTrips() {
+    final booking = _booking;
+    if (booking == null) return;
+    final open = widget.onViewBookingInTrips;
+    if (open != null) {
+      open(booking);
+      return;
+    }
+    Navigator.of(context).pop(booking);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_showTripMode) {
@@ -93,51 +122,61 @@ class _TripDemoCheckoutScreenState extends State<TripDemoCheckoutScreen> {
     final textTheme = Theme.of(context).textTheme;
     final quote = widget.quote;
     final booking = _booking;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Payment')),
-      body: booking != null
-          ? _buildBookingProgress(context, booking)
-          : ListView(
-              padding: const EdgeInsets.all(24),
-              children: [
-                Text(widget.tripLabel, style: textTheme.titleLarge),
-                const SizedBox(height: 8),
-                Text(
-                  '${quote.nights} ${quote.nights == 1 ? 'night' : 'nights'} · '
-                  '${quote.travelerCount} ${quote.travelerCount == 1 ? 'traveler' : 'travelers'}',
-                  key: const Key('trip-demo-checkout-summary'),
-                ),
-                const SizedBox(height: 16),
-                Text('Itemized total', style: textTheme.labelLarge),
-                Text(
-                  formatDemoEgp(quote.totalEgp),
-                  key: const Key('trip-demo-checkout-total'),
-                  style: textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 12),
-                Text('Flights · ${formatDemoEgp(quote.flightTotalEgp)}'),
-                Text('Stay · ${formatDemoEgp(quote.lodgingTotalEgp)}'),
-                Text('Activities · ${formatDemoEgp(quote.activitiesTotalEgp)}'),
-                Text(
-                  'Airport transfers · ${formatDemoEgp(quote.transferTotalEgp)}',
-                  key: const Key('trip-demo-checkout-transfers'),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Simulated payment saves a staff booking snapshot. No card details or charge are involved. Your draft stays editable if payment fails or is canceled.',
-                ),
-                const SizedBox(height: 24),
-                if (_quoteError != null)
-                  Text(_quoteError!,
-                      key: const Key('trip-checkout-quote-error')),
-                FilledButton(
-                  onPressed: _checkingQuote ? null : _simulatePayment,
-                  child: Text(_checkingQuote
-                      ? 'Processing…'
-                      : 'Simulate payment'),
-                ),
-              ],
-            ),
+    return PopScope(
+      canPop: !_checkingQuote,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Payment')),
+        body: booking != null
+            ? _buildBookingProgress(context, booking)
+            : ListView(
+                padding: const EdgeInsets.all(24),
+                children: [
+                  Text(widget.tripLabel, style: textTheme.titleLarge),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${quote.nights} ${quote.nights == 1 ? 'night' : 'nights'} · '
+                    '${quote.travelerCount} ${quote.travelerCount == 1 ? 'traveler' : 'travelers'}',
+                    key: const Key('trip-demo-checkout-summary'),
+                  ),
+                  const SizedBox(height: 16),
+                  Text('Itemized total', style: textTheme.labelLarge),
+                  Text(
+                    formatDemoEgp(quote.totalEgp),
+                    key: const Key('trip-demo-checkout-total'),
+                    style: textTheme.headlineSmall,
+                  ),
+                  const SizedBox(height: 12),
+                  Text('Flights · ${formatDemoEgp(quote.flightTotalEgp)}'),
+                  Text('Stay · ${formatDemoEgp(quote.lodgingTotalEgp)}'),
+                  Text(
+                      'Activities · ${formatDemoEgp(quote.activitiesTotalEgp)}'),
+                  Text(
+                    'Airport transfers · ${formatDemoEgp(quote.transferTotalEgp)}',
+                    key: const Key('trip-demo-checkout-transfers'),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Simulated payment saves a staff booking snapshot. No card details or charge are involved. Your draft stays editable if payment fails or is canceled.',
+                  ),
+                  const SizedBox(height: 24),
+                  if (_quoteError != null)
+                    Text(_quoteError!,
+                        key: const Key('trip-checkout-quote-error')),
+                  FilledButton(
+                    onPressed: _checkingQuote ? null : _simulatePayment,
+                    child: Text(_checkingQuote
+                        ? 'Processing…'
+                        : 'Simulate payment'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    key: const Key('trip-checkout-back-to-explore'),
+                    onPressed: _checkingQuote ? null : _backToExplore,
+                    child: const Text('Back to Explore'),
+                  ),
+                ],
+              ),
+      ),
     );
   }
 
@@ -183,6 +222,13 @@ class _TripDemoCheckoutScreenState extends State<TripDemoCheckoutScreen> {
         if (_confirmationError != null) Text(_confirmationError!),
         const SizedBox(height: 16),
         FilledButton(
+          key: const Key('trip-checkout-view-in-trips'),
+          onPressed: _viewInTrips,
+          child: const Text('View in Trips'),
+        ),
+        const SizedBox(height: 8),
+        FilledButton(
+          key: const Key('trip-checkout-open-trip-mode'),
           onPressed:
               tripReady ? () => setState(() => _showTripMode = true) : null,
           child: const Text('Open Trip Mode'),
