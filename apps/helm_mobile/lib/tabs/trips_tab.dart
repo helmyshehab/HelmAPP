@@ -92,7 +92,8 @@ class _TripsTabState extends State<TripsTab> {
   @override
   Widget build(BuildContext context) {
     if (widget.auth.session == null) {
-      return const Center(child: Text('Sign in from Build to see your trips.'));
+      return const Center(
+          child: Text('Sign in from Profile to see your trips.'));
     }
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_failed) {

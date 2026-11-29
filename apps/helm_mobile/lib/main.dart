@@ -101,6 +101,7 @@ class _HelmShellState extends State<HelmShell> {
   int index = 0;
   TripDestinationChoice? _buildDestination;
   TripPreviewDraftSnapshot? _buildPackageSnapshot;
+  bool _openQuestionnaire = false;
   PendingBuildHandoff? _pendingHandoff;
   final GlobalKey _buildTabKey = GlobalKey();
   Route<void>? _tripModeRoute;
@@ -141,6 +142,8 @@ class _HelmShellState extends State<HelmShell> {
           _pendingHandoff = null;
           _buildDestination = handoff.destination;
           _buildPackageSnapshot = handoff.packageSnapshot;
+          _openQuestionnaire =
+              handoff.kind == PendingBuildHandoffKind.newJourney;
           index = _buildIndex;
         });
       }
@@ -183,8 +186,24 @@ class _HelmShellState extends State<HelmShell> {
     });
   }
 
-  void _openProfileForSignIn() {
-    setState(() => index = _profileIndex);
+  void _requestNewJourney() {
+    if (widget.auth.session != null) {
+      setState(() {
+        _pendingHandoff = null;
+        _buildDestination = null;
+        _buildPackageSnapshot = null;
+        _openQuestionnaire = true;
+        index = _buildIndex;
+      });
+      return;
+    }
+    setState(() {
+      _buildDestination = null;
+      _buildPackageSnapshot = null;
+      _openQuestionnaire = false;
+      _pendingHandoff = const PendingBuildHandoff.newJourney();
+      index = _profileIndex;
+    });
   }
 
   void _cancelBuildHandoff() {
@@ -242,11 +261,15 @@ class _HelmShellState extends State<HelmShell> {
         apiClient: widget.apiClient,
         initialDestination: _buildDestination,
         initialPackageSnapshot: _buildPackageSnapshot,
+        initialOpenQuestionnaire: _openQuestionnaire,
         onInitialPackageConsumed: () {
           // Avoid setState during the handoff push so BuildTab is not disposed.
           _buildPackageSnapshot = null;
         },
-        onRequestSignIn: _openProfileForSignIn,
+        onInitialOpenQuestionnaireConsumed: () {
+          _openQuestionnaire = false;
+        },
+        onRequestSignIn: _requestNewJourney,
         allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
       ),
       PackagesTab(
@@ -337,6 +360,7 @@ class _HelmShellState extends State<HelmShell> {
             if (value != index) {
               _buildDestination = null;
               _buildPackageSnapshot = null;
+              _openQuestionnaire = false;
               // Leaving Profile/Build without signing in cancels a guest handoff.
               if (_pendingHandoff != null &&
                   widget.auth.session == null &&
