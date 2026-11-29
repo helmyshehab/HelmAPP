@@ -7,8 +7,10 @@ import 'package:helm_api_client/helm_api_client.dart';
 import 'package:helm_mobile/auth/fake_traveler_auth.dart';
 import 'package:helm_mobile/main.dart';
 import 'package:helm_mobile/tabs/discover_tab.dart';
+import 'package:helm_mobile/theme/helm_appearance_menu.dart';
 import 'package:helm_mobile/theme/helm_colors.dart';
 import 'package:helm_mobile/theme/helm_theme.dart';
+import 'package:helm_mobile/theme/helm_theme_controller.dart';
 import 'package:helm_mobile/theme/helm_typography.dart';
 import 'package:helm_mobile/theme/helm_wordmark.dart';
 import 'package:http/http.dart' as http;
@@ -395,8 +397,107 @@ void main() {
     await tester.pumpWidget(HelmApp());
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.themeMode, ThemeMode.system);
+    expect(app.debugShowCheckedModeBanner, isFalse);
     expect(app.title, HelmWordmark.label);
     expect(find.byType(HelmWordmark), findsOneWidget);
     expect(find.byType(DiscoverTab), findsOneWidget);
+  });
+
+  Future<void> expectCenteredHeader(WidgetTester tester, Size surface) async {
+    await _setSurface(tester, surface);
+    final controller = HelmThemeController.memory();
+    final auth = FakeTravelerAuth();
+    addTearDown(auth.dispose);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: HelmTheme.light(),
+        home: HelmShell(
+          auth: auth,
+          themeController: controller,
+          apiClient: _emptyClient(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final shellWidth =
+        MediaQuery.sizeOf(tester.element(find.byType(HelmShell))).width;
+    final wordmark = tester.getRect(find.byType(HelmWordmark));
+    final trailing =
+        tester.getRect(find.byKey(const Key('helm-header-trailing-slot')));
+    final appBar = tester.getRect(find.byType(AppBar));
+
+    expect(shellWidth, surface.width);
+    expect(find.byKey(HelmAppearanceMenu.buttonKey), findsOneWidget);
+    expect(trailing.width, closeTo(HelmTheme.minTapTarget.width, 0.5));
+    expect(trailing.height, closeTo(HelmTheme.minTapTarget.height, 0.5));
+    expect(
+      (wordmark.left + wordmark.right) / 2,
+      closeTo(shellWidth / 2, 2),
+    );
+    expect(trailing.right, closeTo(appBar.right, 1));
+    // Mirror: leading reserved width equals trailing slot.
+    expect(
+      wordmark.left - appBar.left,
+      closeTo(appBar.right - wordmark.right, 3),
+    );
+    expect(tester.takeException(), isNull);
+  }
+
+  testWidgets('Header A centers wordmark between balanced 48dp slots',
+      (tester) async {
+    await expectCenteredHeader(tester, _phoneSurface);
+  });
+
+  for (final width in const <double>[320, 1440]) {
+    testWidgets(
+        'Header A centers wordmark at ${width.toInt()}dp',
+        (tester) async {
+      await expectCenteredHeader(tester, Size(width, 900));
+    });
+  }
+
+  testWidgets('Header A keeps centered lockup under large text and RTL',
+      (tester) async {
+    await _setSurface(tester, _phoneSurface);
+    final controller = HelmThemeController.memory();
+    addTearDown(controller.dispose);
+    final auth = FakeTravelerAuth();
+    addTearDown(auth.dispose);
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: _phoneSurface,
+          textScaler: TextScaler.linear(1.6),
+        ),
+        child: MaterialApp(
+          theme: HelmTheme.light(),
+          builder: (context, child) => Directionality(
+            textDirection: TextDirection.rtl,
+            child: child!,
+          ),
+          home: HelmShell(
+            auth: auth,
+            themeController: controller,
+            apiClient: _emptyClient(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final shellWidth =
+        MediaQuery.sizeOf(tester.element(find.byType(HelmShell))).width;
+    final wordmark = tester.getRect(find.byType(HelmWordmark));
+    expect(find.byKey(HelmAppearanceMenu.buttonKey), findsOneWidget);
+    expect(
+      (wordmark.left + wordmark.right) / 2,
+      closeTo(shellWidth / 2, 4),
+    );
+    _expectInside(wordmark, tester.getRect(find.byType(AppBar)));
+    expect(tester.takeException(), isNull);
   });
 }

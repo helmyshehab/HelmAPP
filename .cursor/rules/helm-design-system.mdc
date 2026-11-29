@@ -61,11 +61,25 @@ Arabic runs use `lang="ar"` and RTL direction. Keep diacritics visible and line 
 
 ## Spacing
 
-Approved scale: 4, 8, 12, 16, 24, 32, 48 dp. Standard screen padding: 20 dp (`HelmSpacing.screen`). Soft radii remain 8 / 12 / 16 / 24 (sheet).
+Approved scale: 4, 8, 12, 16, 24, 32, 48 dp. Standard screen padding: 20 dp (`HelmSpacing.screen`). Soft radii remain 8 / 12 / 16 / 24 (sheet). Floating traveler navigation uses 26 dp radius (`HelmRadius.navBar`).
+
+## Flutter traveler navigation (Phase 2A)
+
+- Floating solid `NavigationBar` in reserved scaffold bottom space (no body overlap).
+- 16 dp side margins, bottom safe-area inset plus 8–12 dp margin, centered max width 560 dp.
+- Base height 72 dp; grow with large text. Touch targets at least 48 dp.
+- Five equally weighted destinations with outlined icons and Outfit 12 dp labels.
+- Semantic active pill (`primaryContainer` / `onPrimaryContainer`), ~200 ms selection transition.
+
+## Flutter traveler header (Phase 2B / Header A)
+
+- Centered bilingual `HelmWordmark` with balanced 48 dp leading/trailing slots when the appearance toggle is shown.
+- Semantic surface (`ColorScheme.surface`), no elevation or surface tint; subtle `outlineVariant` bottom divider.
+- Trailing single-tap sun/moon toggle remains 48 dp. Hide the Flutter debug banner in app and demo presentation.
 
 ## Components and styling
 
-Use soft, refined radii on buttons, cards, inputs, and bottom sheets. Every interactive control has a clear primary, secondary, disabled, loading, hover, and focus treatment. Traveler surfaces stay spacious. Admin stays denser and still accessible.
+Use soft, refined radii on buttons, cards, inputs, bottom sheets, and the floating navigation chrome. Every interactive control has a clear primary, secondary, disabled, loading, hover, and focus treatment. Traveler surfaces stay spacious. Admin stays denser and still accessible.
 
 Share token names across Next.js and Flutter. Implement them in the platform's current system:
 

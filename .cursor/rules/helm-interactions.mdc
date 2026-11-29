@@ -29,7 +29,9 @@ Search and browsing stay usable when the globe cannot load. Essential actions ha
 
 ## Flutter navigation
 
-Approved future UI step, not part of rule setup: hide the four nonfunctional placeholder tabs — Build, Packages, Trips, and Profile — in a later, separately approved implementation. Leave them in place until that step is approved and started.
+Traveler shell uses five equally weighted tabs (Explore, Build, Packages, Trips, Profile) in a floating bottom `NavigationBar` (Phase 2A) and Header A (Phase 2B): centered bilingual wordmark with balanced side slots and the existing sun/moon appearance toggle. Preserve tab index, Build handoffs, root-route pushes, and theme state across appearance changes.
+
+Approved later steps (each needs its own implementation approval): hide the bar during focused planning/checkout; optional hide of nonfunctional placeholder tabs. Until those steps are approved and started, leave the five tabs in place.
 
 New navigation exposes implemented functionality only. Add a destination when its backend-supported experience exists.
 
@@ -50,7 +52,7 @@ Use short cinematic motion, restrained easing, and responsive transitions. Honor
 
 ## Accessibility
 
-Visible keyboard focus. Semantic controls. Readable contrast on the real surface. Touch targets at least 44px on traveler UI. Accessible names. Logical keyboard and reading order. RTL where Arabic is shown. Loading, error, empty, and unavailable states stay usable.
+Visible keyboard focus. Semantic controls. Readable contrast on the real surface. Touch targets at least 48 dp on traveler Flutter chrome (legacy web guidance remains 44px until migrated). Accessible names. Logical keyboard and reading order. RTL where Arabic is shown. Loading, error, empty, and unavailable states stay usable. Keep the last scrollable list item clear of the floating navigation by reserving bottom layout space.
 
 ## Backend integrity
 

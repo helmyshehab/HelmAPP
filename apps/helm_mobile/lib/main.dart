@@ -17,6 +17,7 @@ import 'tabs/packages_tab.dart';
 import 'tabs/profile_tab.dart';
 import 'tabs/trips_tab.dart';
 import 'theme/helm_appearance_menu.dart';
+import 'theme/helm_floating_nav_bar.dart';
 import 'theme/helm_theme.dart';
 import 'theme/helm_theme_controller.dart';
 import 'theme/helm_wordmark.dart';
@@ -58,6 +59,7 @@ class _HelmAppState extends State<HelmApp> {
       builder: (context, _) {
         return MaterialApp(
           title: HelmWordmark.label,
+          debugShowCheckedModeBanner: false,
           theme: HelmTheme.light(),
           darkTheme: HelmTheme.dark(),
           themeMode: widget.themeController.mode,
@@ -265,21 +267,24 @@ class _HelmShellState extends State<HelmShell> {
 
     final scaler = MediaQuery.textScalerOf(context);
     final fontSize = Theme.of(context).textTheme.titleLarge?.fontSize ?? 22;
-    // The title slot is the screen width minus the toolbar's middle insets.
-    // One line keeps the compact bar; two lines grow it, including diacritics.
     final themeController = widget.themeController;
-    // Appearance action occupies the trailing slot; keep the lockup math honest.
-    final trailingReserve =
-        themeController == null ? 0.0 : HelmTheme.minTapTarget.width;
+    // Header A: equal leading/trailing 48dp slots keep the bilingual lockup
+    // optically centered when the appearance toggle is present.
+    final sideSlot = HelmTheme.minTapTarget.width;
+    final balancedHeader = themeController != null;
     final titleSlot =
         HelmWordmark.titleSlotWidth(MediaQuery.sizeOf(context).width) -
-            trailingReserve;
+            (balancedHeader ? 2 * sideSlot : 0);
 
     final previewLabel = BuildInfo.previewLabel;
     final previewBarHeight = previewLabel.isEmpty ? 0.0 : 22.0;
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        centerTitle: true,
+        leadingWidth: balancedHeader ? sideSlot : 0,
+        leading: balancedHeader ? const SizedBox.shrink() : null,
         toolbarHeight: HelmWordmark.toolbarHeight(
               maxWidth: titleSlot,
               fontSize: fontSize,
@@ -291,7 +296,7 @@ class _HelmShellState extends State<HelmShell> {
         title: MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: scaler),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
               const HelmWordmark(),
@@ -300,54 +305,68 @@ class _HelmShellState extends State<HelmShell> {
                   previewLabel,
                   key: const Key('helm-preview-commit'),
                   style: Theme.of(context).textTheme.labelSmall,
+                  textAlign: TextAlign.center,
                 ),
             ],
           ),
         ),
         actions: [
-          if (themeController != null)
-            HelmAppearanceMenu(controller: themeController),
+          if (balancedHeader)
+            SizedBox(
+              key: const Key('helm-header-trailing-slot'),
+              width: sideSlot,
+              height: sideSlot,
+              child: Center(
+                child: HelmAppearanceMenu(controller: themeController),
+              ),
+            ),
         ],
       ),
       body: tabs[index],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (value) => setState(() {
-          if (value != index) {
-            _buildDestination = null;
-            _buildPackageSnapshot = null;
-            // Leaving Profile/Build without signing in cancels a guest handoff.
-            if (_pendingHandoff != null &&
-                widget.auth.session == null &&
-                value != _profileIndex &&
-                value != _buildIndex) {
-              _pendingHandoff = null;
+      bottomNavigationBar: HelmFloatingNavBar(
+        child: NavigationBar(
+          selectedIndex: index,
+          animationDuration: HelmFloatingNav.animationDuration,
+          height: HelmFloatingNav.heightFor(
+            MediaQuery.textScalerOf(context),
+          ),
+          onDestinationSelected: (value) => setState(() {
+            if (value != index) {
+              _buildDestination = null;
+              _buildPackageSnapshot = null;
+              // Leaving Profile/Build without signing in cancels a guest handoff.
+              if (_pendingHandoff != null &&
+                  widget.auth.session == null &&
+                  value != _profileIndex &&
+                  value != _buildIndex) {
+                _pendingHandoff = null;
+              }
             }
-          }
-          index = value;
-        }),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.explore_outlined),
-            label: 'Explore',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.auto_awesome_outlined),
-            label: 'Build',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.card_travel_outlined),
-            label: 'Packages',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.map_outlined),
-            label: 'Trips',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            label: 'Profile',
-          ),
-        ],
+            index = value;
+          }),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.explore_outlined),
+              label: 'Explore',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.auto_awesome_outlined),
+              label: 'Build',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.card_travel_outlined),
+              label: 'Packages',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.map_outlined),
+              label: 'Trips',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline),
+              label: 'Profile',
+            ),
+          ],
+        ),
       ),
     );
   }
