@@ -301,6 +301,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
+      actions: read
       contents: read
       pages: write
       id-token: write
@@ -345,10 +346,42 @@ jobs:
             --dart-define=HELM_SUPABASE_URL="$HELM_SUPABASE_URL" \
             --dart-define=HELM_SUPABASE_ANON_KEY="$HELM_SUPABASE_ANON_KEY" \
             --dart-define=HELM_GIT_SHA="${GITHUB_SHA}"
+      # Attempt-unique name avoids "0 artifacts" races on upload visibility and
+      # "2 artifacts" collisions when a main run is re-run (prior attempt retained).
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: apps/helm_mobile/build/web
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Wait for Pages artifact visibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          # Attempt 1 of run 46288535794 uploaded successfully then deploy listed
+          # 0 artifacts ~0.75s later — Artifacts API eventual consistency.
+          deadline=$((SECONDS + 60))
+          while true; do
+            count="$(gh api \
+              "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" \
+              --jq "[.artifacts[] | select(.name == \"${PAGES_ARTIFACT_NAME}\" and .expired == false)] | length")"
+            echo "Artifacts named ${PAGES_ARTIFACT_NAME}: ${count}"
+            if [ "${count}" = "1" ]; then
+              exit 0
+            fi
+            if [ "${count}" != "0" ]; then
+              echo "::error::Expected exactly one artifact named ${PAGES_ARTIFACT_NAME}, found ${count}."
+              exit 1
+            fi
+            if [ "${SECONDS}" -ge "${deadline}" ]; then
+              echo "::error::Timed out waiting for artifact ${PAGES_ARTIFACT_NAME}. Upload may have failed or is not yet visible."
+              exit 1
+            fi
+            sleep 3
+          done
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
