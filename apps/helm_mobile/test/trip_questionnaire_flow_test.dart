@@ -336,7 +336,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('trip-nights')), '2');
+    await setTripQuestionnaireNights(tester, 2);
     Navigator.of(tester.element(find.byKey(const Key('trip-questionnaire'))))
         .pop();
     await tester.pumpAndSettle();

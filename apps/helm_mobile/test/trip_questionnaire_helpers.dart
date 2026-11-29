@@ -1,5 +1,39 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:helm_mobile/build/trip_gen/trip_questionnaire_when_step.dart';
+
+/// Sets nights via the WHEN stepper (Flexible / By month).
+Future<void> setTripQuestionnaireNights(
+  WidgetTester tester,
+  int nights,
+) async {
+  final target = nights.clamp(
+    TripQuestionnaireWhenStep.minNights,
+    TripQuestionnaireWhenStep.maxNights,
+  );
+  // Flexible segment shows the nights stepper by default.
+  final flexible = find.byKey(TripQuestionnaireWhenStep.segmentFlexibleKey);
+  if (flexible.evaluate().isNotEmpty) {
+    await tester.tap(flexible);
+    await tester.pumpAndSettle();
+  }
+
+  int current() {
+    final text = tester
+        .widget<Text>(find.byKey(TripQuestionnaireWhenStep.nightsValueKey))
+        .data;
+    return int.tryParse(text ?? '') ?? 0;
+  }
+
+  while (current() < target) {
+    await tester.tap(find.byKey(TripQuestionnaireWhenStep.nightsIncrementKey));
+    await tester.pumpAndSettle();
+  }
+  while (current() > target) {
+    await tester.tap(find.byKey(TripQuestionnaireWhenStep.nightsDecrementKey));
+    await tester.pumpAndSettle();
+  }
+}
 
 /// Walks the six-step Build questionnaire to the final submit button.
 ///
@@ -29,7 +63,7 @@ Future<void> fillTripQuestionnaire(
   await tester.pumpAndSettle();
 
   // Step 2 — when
-  await tester.enterText(find.byKey(const Key('trip-nights')), nights);
+  await setTripQuestionnaireNights(tester, int.parse(nights));
   await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
   await tester.pumpAndSettle();
 

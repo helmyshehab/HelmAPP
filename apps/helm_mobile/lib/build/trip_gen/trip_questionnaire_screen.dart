@@ -13,6 +13,7 @@ import 'trip_planner.dart';
 import 'trip_preview_screen.dart';
 import 'trip_questionnaire_destination_step.dart';
 import 'trip_questionnaire_progress.dart';
+import 'trip_questionnaire_when_step.dart';
 
 /// Collects Build trip answers and opens a local Trip preview.
 class TripQuestionnaireScreen extends StatefulWidget {
@@ -375,20 +376,6 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     }
   }
 
-  Future<void> _pickDate({
-    required DateTime? current,
-    required ValueChanged<DateTime> onPicked,
-  }) async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: current ?? now.add(const Duration(days: 30)),
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 365 * 2)),
-    );
-    if (picked != null) onPicked(picked);
-  }
-
   Future<void> _pickTime({
     required int? currentMinutes,
     required ValueChanged<int?> onPicked,
@@ -600,7 +587,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       case 0:
         return _destinationStep(theme);
       case 1:
-        return _whenStep(theme);
+        return _whenStep();
       case 2:
         return _whoStep(theme);
       case 3:
@@ -723,232 +710,19 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     _persistAnswers();
   }
 
-  Widget _whenStep(ThemeData theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _stepIntro(
-          theme,
-          'When can you travel?',
-          'Choose exact dates, a flexible window, or a preferred month.',
-        ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: TripDateMode.values.map((mode) {
-            return ChoiceChip(
-              key: Key('trip-date-mode-${mode.name}'),
-              label: Text(dateModeLabel(mode)),
-              selected: _answers.dateMode == mode,
-              onSelected: (_) {
-                setState(() {
-                  _answers = _answers.copyWith(dateMode: mode);
-                });
-                _persistAnswers();
-              },
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: HelmSpacing.lg),
-        if (_answers.dateMode == TripDateMode.nightsOnly ||
-            _answers.dateMode == TripDateMode.flexibleRange ||
-            _answers.dateMode == TripDateMode.preferredMonth)
-          TextField(
-            key: const Key('trip-nights'),
-            controller: _nightsController,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: InputDecoration(
-              labelText: 'Nights',
-              border: const OutlineInputBorder(),
-              errorText: _validation?.nightsError,
-            ),
-            onChanged: (_) => _persistAnswers(),
-          ),
-        if (_answers.dateMode == TripDateMode.exactDates) ...[
-          ListTile(
-            key: const Key('trip-exact-start'),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Arrival date'),
-            subtitle: Text(
-              _answers.exactStartDate == null
-                  ? 'Choose date'
-                  : _answers.exactStartDate!.toIso8601String().split('T').first,
-            ),
-            onTap: () => _pickDate(
-              current: _answers.exactStartDate,
-              onPicked: (date) {
-                setState(() {
-                  _answers = _answers.copyWith(exactStartDate: date);
-                  if (_answers.exactEndDate != null) {
-                    final nights =
-                        _answers.exactEndDate!.difference(date).inDays;
-                    if (nights > 0) {
-                      _nightsController.text = nights.toString();
-                    }
-                  }
-                });
-                _persistAnswers();
-              },
-            ),
-          ),
-          ListTile(
-            key: const Key('trip-exact-end'),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Departure date'),
-            subtitle: Text(
-              _answers.exactEndDate == null
-                  ? 'Choose date'
-                  : _answers.exactEndDate!.toIso8601String().split('T').first,
-            ),
-            onTap: () => _pickDate(
-              current: _answers.exactEndDate,
-              onPicked: (date) {
-                setState(() {
-                  _answers = _answers.copyWith(exactEndDate: date);
-                  if (_answers.exactStartDate != null) {
-                    final nights =
-                        date.difference(_answers.exactStartDate!).inDays;
-                    if (nights > 0) {
-                      _nightsController.text = nights.toString();
-                    }
-                  }
-                });
-                _persistAnswers();
-              },
-            ),
-          ),
-        ],
-        if (_answers.dateMode == TripDateMode.flexibleRange) ...[
-          ListTile(
-            key: const Key('trip-flexible-start'),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Earliest date'),
-            subtitle: Text(
-              _answers.flexibleStartDate == null
-                  ? 'Choose date'
-                  : _answers.flexibleStartDate!
-                      .toIso8601String()
-                      .split('T')
-                      .first,
-            ),
-            onTap: () => _pickDate(
-              current: _answers.flexibleStartDate,
-              onPicked: (date) {
-                setState(() {
-                  _answers = _answers.copyWith(flexibleStartDate: date);
-                });
-                _persistAnswers();
-              },
-            ),
-          ),
-          ListTile(
-            key: const Key('trip-flexible-end'),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Latest date'),
-            subtitle: Text(
-              _answers.flexibleEndDate == null
-                  ? 'Choose date'
-                  : _answers.flexibleEndDate!
-                      .toIso8601String()
-                      .split('T')
-                      .first,
-            ),
-            onTap: () => _pickDate(
-              current: _answers.flexibleEndDate,
-              onPicked: (date) {
-                setState(() {
-                  _answers = _answers.copyWith(flexibleEndDate: date);
-                });
-                _persistAnswers();
-              },
-            ),
-          ),
-        ],
-        if (_answers.dateMode == TripDateMode.preferredMonth) ...[
-          Text('Preferred month', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<int>(
-            key: const Key('trip-preferred-month'),
-            value: _answers.preferredMonth,
-            decoration: const InputDecoration(border: OutlineInputBorder()),
-            items: [
-              for (var m = 1; m <= 12; m++)
-                DropdownMenuItem(value: m, child: Text(_monthName(m))),
-            ],
-            onChanged: (value) {
-              setState(() {
-                _answers = _answers.copyWith(preferredMonth: value);
-              });
-              _persistAnswers();
-            },
-          ),
-        ],
-        const SizedBox(height: HelmSpacing.lg),
-        Text(
-          'Booked arrival / departure times (optional)',
-          style: theme.textTheme.titleSmall,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Helps leave room on travel days.',
-          style: theme.textTheme.bodySmall,
-        ),
-        ListTile(
-          key: const Key('trip-arrival-time'),
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Arrival time'),
-          subtitle: Text(formatTripTimeMinutes(_answers.arrivalTimeMinutes)),
-          trailing: _answers.arrivalTimeMinutes == null
-              ? null
-              : IconButton(
-                  key: const Key('trip-arrival-time-clear'),
-                  icon: const Icon(Icons.clear),
-                  onPressed: () {
-                    setState(() {
-                      _answers = _answers.copyWith(clearArrivalTime: true);
-                    });
-                    _persistAnswers();
-                  },
-                ),
-          onTap: () => _pickTime(
-            currentMinutes: _answers.arrivalTimeMinutes,
-            onPicked: (minutes) {
-              setState(() {
-                _answers = _answers.copyWith(arrivalTimeMinutes: minutes);
-              });
-              _persistAnswers();
-            },
-          ),
-        ),
-        ListTile(
-          key: const Key('trip-departure-time'),
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Departure time'),
-          subtitle: Text(formatTripTimeMinutes(_answers.departureTimeMinutes)),
-          trailing: _answers.departureTimeMinutes == null
-              ? null
-              : IconButton(
-                  key: const Key('trip-departure-time-clear'),
-                  icon: const Icon(Icons.clear),
-                  onPressed: () {
-                    setState(() {
-                      _answers = _answers.copyWith(clearDepartureTime: true);
-                    });
-                    _persistAnswers();
-                  },
-                ),
-          onTap: () => _pickTime(
-            currentMinutes: _answers.departureTimeMinutes,
-            onPicked: (minutes) {
-              setState(() {
-                _answers = _answers.copyWith(departureTimeMinutes: minutes);
-              });
-              _persistAnswers();
-            },
-          ),
-        ),
-      ],
+  Widget _whenStep() {
+    return TripQuestionnaireWhenStep(
+      answers: _answers,
+      nightsError: _validation?.nightsError,
+      datesError: _validation?.datesError,
+      onAnswersChanged: (next) {
+        setState(() {
+          _answers = next;
+          final nights = next.nights;
+          _nightsController.text = nights?.toString() ?? '';
+        });
+        _persistAnswers(next);
+      },
     );
   }
 
@@ -1521,21 +1295,4 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     _persistAnswers();
   }
 
-  String _monthName(int month) {
-    const names = [
-      'January',
-      'February',
-      'March',
-      'April',
-      'May',
-      'June',
-      'July',
-      'August',
-      'September',
-      'October',
-      'November',
-      'December',
-    ];
-    return names[month - 1];
-  }
 }
