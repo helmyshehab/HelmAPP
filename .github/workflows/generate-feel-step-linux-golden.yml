@@ -1,0 +1,46 @@
+# Linux baseline for the feel-step golden.
+# Matches the Flutter mobile CI job: ubuntu-latest and Flutter 3.27.4.
+# Uploads the PNG for review. Does not commit or push.
+#
+# The push trigger is temporary so this branch can run before the file exists
+# on the default branch. It only fires when this workflow file changes.
+# Remove it once workflow_dispatch is available from main.
+name: Generate feel-step Linux golden
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/build-landing
+    paths:
+      - .github/workflows/generate-feel-step-linux-golden.yml
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    name: Generate Linux feel-step golden
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FLUTTER_VERSION: "3.27.4"
+    defaults:
+      run:
+        working-directory: apps/helm_mobile
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Flutter
+        run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
+      - run: flutter pub get
+      - name: Update only the feel-step golden
+        run: flutter test --update-goldens --no-pub test/trip_questionnaire_feel_images_render_test.dart
+      - name: Upload Linux golden for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: feel-step-linux-golden-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/helm_mobile/test/goldens/linux/feel_step_interest_photos.png
+          if-no-files-found: error
