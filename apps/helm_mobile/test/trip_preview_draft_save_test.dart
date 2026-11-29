@@ -787,7 +787,7 @@ void main() {
 
     await _tapPreviewKey(tester, const Key('trip-preview-save'));
     expect(find.byKey(const Key('trip-preview-save-error')), findsOneWidget);
-    expect(find.textContaining('Draft saved'), findsNothing);
+    expect(find.textContaining('Trip saved'), findsNothing);
     expect(_estimateTotal(tester), editedTotal);
     expect(createCalls, 1);
     expect(storedConstraints, isNull);
@@ -795,7 +795,10 @@ void main() {
     await _tapPreviewKey(tester, const Key('trip-preview-save'));
     expect(createCalls, 2);
     expect(find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
-    expect(find.text('Draft saved.'), findsOneWidget);
+    expect(
+      find.text('Trip saved. Reopen it anytime from the Trips tab.'),
+      findsOneWidget,
+    );
     expect(_estimateTotal(tester), editedTotal);
     expect(storedConstraints, isNotNull);
 

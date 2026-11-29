@@ -800,6 +800,110 @@ UbudDemoPlace? _takeUnused(
   return null;
 }
 
+/// Up to three short reasons the itinerary reflects the traveler's answers.
+///
+/// Only mentions outcomes the plan actually delivers. Empty when nothing
+/// meaningful can be claimed from the generated days.
+List<String> tripFitReasons(TripPreviewPlan plan) {
+  if (!plan.isFeasible || plan.days.isEmpty) return const [];
+
+  final reasons = <String>[];
+  final answers = plan.answers;
+
+  void addReason(String reason) {
+    if (reasons.length >= 3) return;
+    if (reasons.contains(reason)) return;
+    reasons.add(reason);
+  }
+
+  // Timed reservations that actually blocked a day role.
+  for (final day in plan.days) {
+    for (final reservation in _reservationsForDay(answers, day.dayNumber)) {
+      final blocked = _rolesBlockedByReservation(reservation);
+      if (blocked.isEmpty) continue;
+      final roles = blocked.toList();
+      final roleLabel = roles.length == 1
+          ? roles.first
+          : '${roles.sublist(0, roles.length - 1).join(', ')} and ${roles.last}';
+      addReason(
+        '$roleLabel on Day ${day.dayNumber} left open for '
+        '${reservation.name.trim()}.',
+      );
+    }
+  }
+
+  // Interests that appear in scheduled stops.
+  final scheduledSlugs = {
+    for (final day in plan.days)
+      for (final stop in day.stops) stop.place.slug,
+  };
+  final scheduledBySlug = <String, String>{
+    for (final day in plan.days)
+      for (final stop in day.stops) stop.place.slug: stop.place.nameEn,
+  };
+  for (final interest in answers.resolvedInterests) {
+    final poolSlugs = {
+      for (final place in _daytimePoolForInterest(interest)) place.slug,
+      for (final place in _eveningPoolForInterest(interest)) place.slug,
+    };
+    final matches = [
+      for (final slug in scheduledSlugs)
+        if (poolSlugs.contains(slug)) scheduledBySlug[slug]!,
+    ];
+    if (matches.isEmpty) continue;
+    final example = matches.length == 1
+        ? matches.first
+        : '${matches.first} and ${matches[1]}';
+    addReason(
+      '${interestLabel(interest)} shows up in stops like $example.',
+    );
+  }
+
+  // Lighter arrival / travel-day shaping that the itinerary kept.
+  for (final day in plan.days) {
+    final note = day.note ?? '';
+    if (day.dayNumber == 1 &&
+        (note.contains('light first day') ||
+            note.contains('morning left open for travel'))) {
+      addReason('Day 1 stays lighter around your arrival.');
+      break;
+    }
+  }
+
+  // Relaxed pace with deliberately open time on a day.
+  if (answers.pace == TripPace.relaxed) {
+    for (final day in plan.days) {
+      final note = day.note ?? '';
+      if (note.contains('Open time kept for a slower day') ||
+          day.stops.length <= 1) {
+        addReason(
+          'Relaxed pace keeps space open on Day ${day.dayNumber}.',
+        );
+        break;
+      }
+    }
+  }
+
+  // Must-sees that landed on the itinerary.
+  if (!answers.nothingSpecific) {
+    final includedMustSees = <String>[];
+    for (final label in answers.mustSeePlaces) {
+      final slug = tripMustSeeSlugByLabel[label];
+      if (slug != null && scheduledSlugs.contains(slug)) {
+        includedMustSees.add(label);
+      }
+    }
+    if (includedMustSees.isNotEmpty) {
+      final example = includedMustSees.length == 1
+          ? includedMustSees.first
+          : '${includedMustSees.first} and ${includedMustSees[1]}';
+      addReason('Must-see $example is on the itinerary.');
+    }
+  }
+
+  return List.unmodifiable(reasons.take(3));
+}
+
 /// Exposed for tests — every recommended place must exist in the demo catalog.
 Set<String> previewPlaceSlugs(TripPreviewPlan plan) {
   final slugs = <String>{plan.staySuggestion.slug};

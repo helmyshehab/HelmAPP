@@ -212,6 +212,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
             stops: List.unmodifiable(
               day.stops.where((stop) => _isPublished(stop.place.slug)),
             ),
+            note: day.note,
           ),
       ]);
 
@@ -576,7 +577,11 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     );
   }
 
-  Future<void> _editAnswers() async {
+  static const _paceEditStep = 4;
+  static const _budgetEditStep = 3;
+  static const _reservationsEditStep = 5;
+
+  Future<void> _editAnswers({int initialStep = 0}) async {
     if (_cleared || _saving) return;
 
     final updated = await Navigator.of(context).push<TripAnswers>(
@@ -588,6 +593,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
           initialAnswers: _plan.answers,
           onAnswersChanged: (_) {},
           returnAnswersOnSubmit: true,
+          initialStep: initialStep,
         ),
       ),
     );
@@ -724,7 +730,8 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       if (!mounted || !_isAuthCurrent(generation) || _cleared) return;
       setState(() {
         _draftId = saved.id;
-        _saveMessage = 'Draft saved.';
+        _saveMessage =
+            'Trip saved. Reopen it anytime from the Trips tab.';
       });
       widget.onDraftIdChanged?.call(saved.id);
       if (shouldRequestQuote) {
@@ -902,6 +909,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     final interestSummary = _plan.answers.resolvedInterests
         .map(interestLabel)
         .join(', ');
+    final fitReasons = tripFitReasons(_plan);
 
     return Scaffold(
       appBar: AppBar(
@@ -924,6 +932,16 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
               '$interestSummary · ${paceLabel(_plan.answers.pace)} · '
               '$travelers traveler${travelers == 1 ? '' : 's'}',
               style: theme.textTheme.titleSmall,
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('trip-preview-edit-pace'),
+                onPressed: _saving
+                    ? null
+                    : () => _editAnswers(initialStep: _paceEditStep),
+                child: const Text('Edit pace'),
+              ),
             ),
             if (_plan.surpriseResolvedToUbud) ...[
               const SizedBox(height: 8),
@@ -948,8 +966,13 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
                 ),
               ),
             ],
-            const SizedBox(height: 20),
-            _EstimateCard(estimate: estimate),
+            const SizedBox(height: 12),
+            _EstimateCard(
+              estimate: estimate,
+              onEditBudget: _saving
+                  ? null
+                  : () => _editAnswers(initialStep: _budgetEditStep),
+            ),
             const SizedBox(height: 20),
             Text('Example flights', style: theme.textTheme.titleSmall),
             const SizedBox(height: 4),
@@ -1014,6 +1037,16 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
                 child: Text('• $line', style: theme.textTheme.bodyMedium),
               ),
             ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('trip-preview-edit-reservations'),
+                onPressed: _saving
+                    ? null
+                    : () => _editAnswers(initialStep: _reservationsEditStep),
+                child: const Text('Edit reservations'),
+              ),
+            ),
             const SizedBox(height: 8),
             Text(
               'Place details below come from the ${_plan.destinationName} catalog. '
@@ -1021,6 +1054,25 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
               'confirmed rates or amenity inventory.',
               style: theme.textTheme.bodySmall,
             ),
+            if (fitReasons.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Text(
+                'Why this fits your trip',
+                key: const Key('trip-preview-fit-title'),
+                style: theme.textTheme.titleSmall,
+              ),
+              const SizedBox(height: 8),
+              ...fitReasons.asMap().entries.map(
+                (entry) => Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    '• ${entry.value}',
+                    key: Key('trip-preview-fit-reason-${entry.key}'),
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
             ..._plan.days.map(
               (day) => _DayCard(
@@ -1100,7 +1152,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
             FilledButton(
               key: const Key('trip-preview-save'),
               onPressed: _saving ? null : () => _saveDraft(),
-              child: Text(_saving ? 'Saving…' : 'Save for later'),
+              child: Text(_saving ? 'Saving…' : 'Save trip'),
             ),
             if (_supportsDemoQuote) ...[
               const SizedBox(height: 8),
@@ -1259,9 +1311,13 @@ class _TripReview extends StatelessWidget {
 }
 
 class _EstimateCard extends StatelessWidget {
-  const _EstimateCard({required this.estimate});
+  const _EstimateCard({
+    required this.estimate,
+    this.onEditBudget,
+  });
 
   final TripDemoEstimate estimate;
+  final VoidCallback? onEditBudget;
 
   @override
   Widget build(BuildContext context) {
@@ -1270,9 +1326,17 @@ class _EstimateCard extends StatelessWidget {
     final coveredLabels = estimate.coveredCategories
         .map(budgetCategoryLabel)
         .join(', ');
+    final unpricedLabels = estimate.unpricedCoveredCategories
+        .map(budgetCategoryLabel)
+        .toList()
+      ..sort();
+    final partialLabels = estimate.partiallyEstimatedCoveredCategories
+        .map(budgetCategoryLabel)
+        .toList()
+      ..sort();
     final incompleteLabels = {
-      ...estimate.unpricedCoveredCategories.map(budgetCategoryLabel),
-      ...estimate.partiallyEstimatedCoveredCategories.map(budgetCategoryLabel),
+      ...unpricedLabels,
+      ...partialLabels,
     }.join(', ');
     final String vsLabel;
     if (estimate.knownCostsExceedBudget) {
@@ -1322,10 +1386,28 @@ class _EstimateCard extends StatelessWidget {
             if (estimate.coveredTotalEgp != null) ...[
               const SizedBox(height: 4),
               Text(
-                'Covered categories total: '
+                'Estimated covered subtotal: '
                 '${formatDemoEgp(estimate.coveredTotalEgp!)}',
                 key: const Key('trip-preview-estimate-covered-total'),
                 style: theme.textTheme.bodyMedium,
+              ),
+            ],
+            if (unpricedLabels.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Fully unpriced covered categories: '
+                '${unpricedLabels.join(', ')}.',
+                key: const Key('trip-preview-estimate-unpriced'),
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            if (partialLabels.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Partially estimated: ${partialLabels.join(', ')}'
+                '${estimate.partiallyEstimatedCoveredCategories.contains(TripBudgetCategory.localTransport) && estimate.airportTransfersTotalEgp != null ? ' (airport transfer estimate only; other local rides unpriced)' : ''}.',
+                key: const Key('trip-preview-estimate-partial'),
+                style: theme.textTheme.bodySmall,
               ),
             ],
             const SizedBox(height: 8),
@@ -1362,6 +1444,15 @@ class _EstimateCard extends StatelessWidget {
               'travel insurance, tips, and any live booking or inventory costs.',
               style: theme.textTheme.bodySmall,
             ),
+            if (onEditBudget != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  key: const Key('trip-preview-edit-budget'),
+                  onPressed: onEditBudget,
+                  child: const Text('Edit budget'),
+                ),
+              ),
           ],
         ),
       ),

@@ -18,6 +18,7 @@ class TripQuestionnaireScreen extends StatefulWidget {
     required this.initialAnswers,
     required this.onAnswersChanged,
     this.returnAnswersOnSubmit = false,
+    this.initialStep = 0,
     this.draftId,
     this.onDraftIdChanged,
     this.allowDemoStaffConfirmation = false,
@@ -30,6 +31,10 @@ class TripQuestionnaireScreen extends StatefulWidget {
 
   /// When true, a valid submit pops [TripAnswers] instead of opening preview.
   final bool returnAnswersOnSubmit;
+
+  /// 0-based questionnaire step to open on (clamped to the valid range).
+  /// Used for direct edits from Trip preview (pace, budget, reservations).
+  final int initialStep;
 
   /// Optional draft id when continuing an already-saved preview.
   final String? draftId;
@@ -57,7 +62,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
   late List<TextEditingController> _childAgeControllers;
   TripAnswersValidation? _validation;
   String? _stepError;
-  int _step = 0;
+  late int _step;
   late int _boundGeneration;
   late String? _boundUserId;
   late String? _draftId;
@@ -98,6 +103,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         TextEditingController(text: age.toString()),
     ];
     _syncChildAgeControllers(initial.childCount);
+    _step = widget.initialStep.clamp(0, _stepCount - 1);
     _boundGeneration = widget.auth.authGeneration;
     _boundUserId = widget.auth.session?.userId;
     _draftId = widget.draftId;
@@ -286,6 +292,13 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     _preview();
   }
 
+  /// From preview direct-edit / return-answers mode, submit without walking
+  /// every remaining step when the current step is valid.
+  void _updatePreviewFromEdit() {
+    if (!_validateCurrentStep()) return;
+    _preview();
+  }
+
   void _goBack() {
     if (_step == 0) {
       Navigator.of(context).maybePop();
@@ -295,6 +308,10 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       _step -= 1;
       _stepError = null;
     });
+  }
+
+  void _cancelEdit() {
+    Navigator.of(context).maybePop();
   }
 
   Future<void> _preview() async {
@@ -382,13 +399,17 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final editingFromPreview = widget.returnAnswersOnSubmit;
+    final onLastStep = _step == _stepCount - 1;
+    final showUpdatePreview = editingFromPreview || onLastStep;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Build my trip'),
         leading: IconButton(
           key: const Key('trip-questionnaire-back'),
           icon: const Icon(Icons.arrow_back),
-          onPressed: _goBack,
+          onPressed: editingFromPreview ? _cancelEdit : _goBack,
         ),
       ),
       body: Column(
@@ -432,17 +453,31 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
                   child: const Text('Back'),
                 ),
               if (_step > 0) const SizedBox(width: 12),
+              if (editingFromPreview && !onLastStep) ...[
+                Expanded(
+                  child: OutlinedButton(
+                    key: const Key('trip-questionnaire-next'),
+                    onPressed: _goNext,
+                    child: const Text('Continue'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
               Expanded(
                 child: FilledButton(
                   key: Key(
-                    _step == _stepCount - 1
+                    showUpdatePreview
                         ? 'trip-preview-submit'
                         : 'trip-questionnaire-next',
                   ),
-                  onPressed: _goNext,
+                  onPressed: showUpdatePreview
+                      ? (editingFromPreview
+                          ? _updatePreviewFromEdit
+                          : _goNext)
+                      : _goNext,
                   child: Text(
-                    _step == _stepCount - 1
-                        ? (widget.returnAnswersOnSubmit
+                    showUpdatePreview
+                        ? (editingFromPreview
                             ? 'Update preview'
                             : 'See trip preview')
                         : 'Continue',
