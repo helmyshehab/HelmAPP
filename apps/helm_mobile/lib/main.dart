@@ -213,6 +213,50 @@ class _HelmShellState extends State<HelmShell> {
     });
   }
 
+  /// Clears Build overlay routes and selects Explore.
+  void _goToExplore() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() {
+      _pendingHandoff = null;
+      _buildDestination = null;
+      _buildPackageSnapshot = null;
+      _openQuestionnaire = false;
+      index = _exploreIndex;
+    });
+  }
+
+  /// Clears Build/checkout overlays, selects Trips, and opens Trip Brief.
+  void _goToTripsAndOpenBooking(DemoTripBooking booking) {
+    final session = widget.auth.session;
+    if (session == null) return;
+    final api = widget.apiClient ??
+        HelmApiClient(baseUrl: ApiConfig.apiBaseUrl);
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() {
+      _pendingHandoff = null;
+      _buildDestination = null;
+      _buildPackageSnapshot = null;
+      _openQuestionnaire = false;
+      index = _tripsIndex;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final current = widget.auth.session;
+      if (current == null) return;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => BookingDetailScreen(
+            booking: booking,
+            api: api,
+            auth: widget.auth,
+            accessToken: current.accessToken,
+            onOpenTrip: _openTripMode,
+          ),
+        ),
+      );
+    });
+  }
+
   Future<void> _openTripMode(TripPreviewDraftSnapshot snapshot) async {
     if (widget.auth.session == null || _tripModeRoute != null) return;
     final trip = planFromUbudTripPreviewDraft(snapshot);
@@ -253,6 +297,8 @@ class _HelmShellState extends State<HelmShell> {
         auth: widget.auth,
         onBuildTrip: _requestBuildDestination,
         onOpenTrip: _openTripMode,
+        onExitToExplore: _goToExplore,
+        onViewBookingInTrips: _goToTripsAndOpenBooking,
         allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
       ),
       BuildTab(
@@ -270,6 +316,8 @@ class _HelmShellState extends State<HelmShell> {
           _openQuestionnaire = false;
         },
         onRequestSignIn: _requestNewJourney,
+        onExitToExplore: _goToExplore,
+        onViewBookingInTrips: _goToTripsAndOpenBooking,
         allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
       ),
       PackagesTab(

@@ -16,6 +16,8 @@ Future<void> openTripDraft({
   required HelmApiClient apiClient,
   required String ownerUserId,
   bool allowDemoStaffConfirmation = false,
+  VoidCallback? onExitToExplore,
+  ValueChanged<DemoTripBooking>? onViewBookingInTrips,
   ValueChanged<TripAnswers>? onAnswersChanged,
 }) async {
   final snapshot = tryParseUbudTripPreviewDraft(draft.constraints);
@@ -33,6 +35,8 @@ Future<void> openTripDraft({
           initialHotelSlug: snapshot.hotelSlug,
           initialIncludedActivitySlugs: snapshot.includedActivitySlugs,
           allowDemoStaffConfirmation: allowDemoStaffConfirmation,
+          onExitToExplore: onExitToExplore,
+          onViewBookingInTrips: onViewBookingInTrips,
           onAnswersChanged: onAnswersChanged,
         ),
       ),

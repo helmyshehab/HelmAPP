@@ -442,9 +442,23 @@ void main() {
       expect(find.text('Payment complete'), findsOneWidget);
       expect(checkoutAttempts, 2);
       expect(createCalls, 1);
+      expect(find.text('0 of 4 services confirmed'), findsOneWidget);
+      final checkoutScrollable = find
+          .descendant(
+            of: find.byType(TripDemoCheckoutScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       final openTripMode =
           find.widgetWithText(FilledButton, 'Open Trip Mode');
-      expect(find.text('0 of 4 services confirmed'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Open Trip Mode'),
+        200,
+        scrollable: checkoutScrollable,
+      );
+      expect(find.byKey(const Key('trip-checkout-view-in-trips')),
+          findsOneWidget);
+      expect(openTripMode, findsOneWidget);
       expect(tester.widget<FilledButton>(openTripMode).onPressed, isNull);
 
       Future<void> confirmService(String serviceId) async {

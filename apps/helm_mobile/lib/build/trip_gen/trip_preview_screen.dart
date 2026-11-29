@@ -38,6 +38,8 @@ class TripPreviewScreen extends StatefulWidget {
     this.initialIncludedActivitySlugs,
     this.onAnswersChanged,
     this.onDraftIdChanged,
+    this.onExitToExplore,
+    this.onViewBookingInTrips,
     this.allowDemoStaffConfirmation = false,
   });
 
@@ -54,6 +56,13 @@ class TripPreviewScreen extends StatefulWidget {
 
   final ValueChanged<TripAnswers>? onAnswersChanged;
   final ValueChanged<String>? onDraftIdChanged;
+
+  /// Shell: leave Build overlays and select Explore.
+  final VoidCallback? onExitToExplore;
+
+  /// Shell: leave Build overlays, select Trips, open Trip Brief.
+  final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
+
   final bool allowDemoStaffConfirmation;
 
   @override
@@ -93,11 +102,16 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
   String? _createReplayTitle;
   Map<String, dynamic>? _createReplayConstraints;
 
+  /// True when local edits are not reflected in a successful save (or never saved).
+  late bool _hasUnsavedEdits;
+
   @override
   void initState() {
     super.initState();
     _plan = widget.plan;
     _draftId = widget.draftId;
+    // Reopened drafts start clean; new / package previews need a save first.
+    _hasUnsavedEdits = widget.draftId == null;
     _boundUserId = widget.auth.session?.userId;
     _boundGeneration = widget.auth.authGeneration;
     _restoreSelections(
@@ -288,6 +302,8 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         confirmDemoService: widget.allowDemoStaffConfirmation
             ? (bookingId, service) => _confirmDemoService(bookingId, service)
             : null,
+        onExitToExplore: widget.onExitToExplore,
+        onViewBookingInTrips: widget.onViewBookingInTrips,
       ),
     );
     _checkoutRoute = route;
@@ -296,6 +312,52 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     } finally {
       _checkoutRoute = null;
     }
+  }
+
+  void _markUnsaved() {
+    _hasUnsavedEdits = true;
+    _saveMessage = null;
+  }
+
+  void _exitToExplore() {
+    final exit = widget.onExitToExplore;
+    if (exit != null) {
+      exit();
+      return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
+  Future<void> _backToExplore() async {
+    if (_cleared || _saving || _requestingQuote) return;
+    if (!_hasUnsavedEdits) {
+      _exitToExplore();
+      return;
+    }
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const Key('trip-preview-leave-dialog'),
+        title: const Text('Leave without saving?'),
+        content: const Text(
+          'You have unsaved edits on this trip. Leave for Explore, or stay to keep editing.',
+        ),
+        actions: [
+          TextButton(
+            key: const Key('trip-preview-leave-stay'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Stay'),
+          ),
+          TextButton(
+            key: const Key('trip-preview-leave-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Leave'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || leave != true || _cleared) return;
+    _exitToExplore();
   }
 
   Future<void> _continueToPayment() async {
@@ -436,7 +498,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
   void _selectFlight(String id) {
     setState(() {
       _flightId = id;
-      _saveMessage = null;
+      _markUnsaved();
     });
   }
 
@@ -444,21 +506,21 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     if (!_isPublished(slug)) return;
     setState(() {
       _hotelSlug = slug;
-      _saveMessage = null;
+      _markUnsaved();
     });
   }
 
   void _removeActivity(String slug) {
     setState(() {
       _includedActivitySlugs.remove(slug);
-      _saveMessage = null;
+      _markUnsaved();
     });
   }
 
   void _restoreActivity(String slug) {
     setState(() {
       _includedActivitySlugs.add(slug);
-      _saveMessage = null;
+      _markUnsaved();
     });
   }
 
@@ -479,7 +541,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
             existing,
       ]);
       _includedActivitySlugs.remove(slug);
-      _saveMessage = null;
+      _markUnsaved();
     });
   }
 
@@ -500,7 +562,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
           else
             existing,
       ]);
-      _saveMessage = null;
+      _markUnsaved();
     });
   }
 
@@ -529,7 +591,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       ]);
       _includedActivitySlugs.add(place.slug);
       _activityPickerDay = null;
-      _saveMessage = null;
+      _markUnsaved();
     });
   }
 
@@ -631,7 +693,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         _plan = nextPlan;
         _activityPickerDay = null;
       }
-      _saveMessage = null;
+      _markUnsaved();
     });
     widget.onAnswersChanged?.call(updated);
   }
@@ -730,6 +792,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       if (!mounted || !_isAuthCurrent(generation) || _cleared) return;
       setState(() {
         _draftId = saved.id;
+        _hasUnsavedEdits = false;
         _saveMessage =
             'Trip saved. Reopen it anytime from the Trips tab.';
       });
@@ -1102,7 +1165,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
                       fromDay: day.dayNumber,
                       toDay: targetDay,
                     );
-                    _saveMessage = null;
+                    _markUnsaved();
                   });
                 },
               ),
@@ -1176,6 +1239,13 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
               key: const Key('trip-preview-edit'),
               onPressed: _saving ? null : _editAnswers,
               child: const Text('Edit answers'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              key: const Key('trip-preview-back-to-explore'),
+              onPressed:
+                  _saving || _requestingQuote ? null : _backToExplore,
+              child: const Text('Back to Explore'),
             ),
           ],
         ),
