@@ -17,11 +17,15 @@ class SuggestedRouteScreen extends StatefulWidget {
     super.key,
     required this.answers,
     required this.apiClient,
+    this.primaryLodgingSlug,
     this.initialProposal,
   });
 
   final TripAnswers answers;
   final HelmApiClient apiClient;
+
+  /// Lodging slug already chosen by the planner / preview primary hotel.
+  final String? primaryLodgingSlug;
   final SuggestedRouteProposal? initialProposal;
 
   @override
@@ -42,7 +46,8 @@ class _SuggestedRouteScreenState extends State<SuggestedRouteScreen> {
   void initState() {
     super.initState();
     final nights = widget.answers.nights ?? 0;
-    _preferSplit = widget.initialProposal?.splitStay ?? true;
+    _preferSplit = widget.initialProposal?.splitStay ??
+        recommendsSplitByDefault(nights);
     _firstNightCount = widget.initialProposal?.overnightStops.isNotEmpty == true
         ? widget.initialProposal!.overnightStops.first.nightCount
         : defaultFirstStayNightCount(nights);
@@ -89,6 +94,7 @@ class _SuggestedRouteScreenState extends State<SuggestedRouteScreen> {
     _proposal = buildSuggestedRoute(
       answers: widget.answers,
       publishedSlugs: published,
+      primaryLodgingSlug: widget.primaryLodgingSlug,
       preferSplit: _preferSplit,
       firstNightCount: _firstNightCount,
       secondAreaLabel: _secondArea,

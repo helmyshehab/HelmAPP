@@ -50,15 +50,15 @@ class SuggestedRouteProposal {
       overnightStops.isEmpty ? 1 : overnightStops.length;
 }
 
-String _primaryLodgingSlug(TripAnswers answers) {
-  // Prefer the demo village hotel when present in published set; caller filters.
-  return 'ubud-village-hotel';
-}
+/// Recommend a split only when the trip is long enough for two meaningful stays.
+bool recommendsSplitByDefault(int nights) => nights >= 4;
 
 List<SuggestedDayVisit> _suggestedDayVisits({
   required Set<String> publishedSlugs,
   required Set<TripInterest> interests,
+  required bool includeInterAreaDayVisits,
 }) {
+  if (!includeInterAreaDayVisits) return const [];
   final visits = <SuggestedDayVisit>[];
   void maybeAdd(UbudDemoPlace place, String area) {
     if (!publishedSlugs.contains(place.slug)) return;
@@ -116,7 +116,8 @@ String _explanation({
 SuggestedRouteProposal buildSuggestedRoute({
   required TripAnswers answers,
   required Set<String> publishedSlugs,
-  bool preferSplit = true,
+  String? primaryLodgingSlug,
+  bool? preferSplit,
   int? firstNightCount,
   String? secondAreaLabel,
   String? secondLodgingSlug,
@@ -124,22 +125,25 @@ SuggestedRouteProposal buildSuggestedRoute({
 }) {
   final nights = answers.nights ?? 0;
   final interests = answers.resolvedInterests;
-  final primaryLodging = _primaryLodgingSlug(answers);
-  final primaryPublished = publishedSlugs.contains(primaryLodging);
-  final lodgingSlug = primaryPublished
-      ? primaryLodging
-      : publishedSlugs.isEmpty
-          ? primaryLodging
-          : () {
-              for (final hotel in [
-                'ubud-village-hotel',
-                'ubud-capella-ubud',
-                ...demoHotelOptions.map((h) => h.slug),
-              ]) {
-                if (publishedSlugs.contains(hotel)) return hotel;
-              }
-              return primaryLodging;
-            }();
+  final wantSplit = preferSplit ?? recommendsSplitByDefault(nights);
+  final preferredPrimary = (primaryLodgingSlug ?? '').trim();
+  final lodgingSlug = () {
+    if (preferredPrimary.isNotEmpty &&
+        (publishedSlugs.isEmpty || publishedSlugs.contains(preferredPrimary))) {
+      return preferredPrimary;
+    }
+    for (final hotel in [
+      if (preferredPrimary.isNotEmpty) preferredPrimary,
+      'ubud-village-hotel',
+      'ubud-capella-ubud',
+      ...demoHotelOptions.map((h) => h.slug),
+    ]) {
+      if (publishedSlugs.isEmpty || publishedSlugs.contains(hotel)) {
+        return hotel;
+      }
+    }
+    return preferredPrimary.isNotEmpty ? preferredPrimary : 'ubud-village-hotel';
+  }();
 
   final secondaryOptions = baliSecondaryOvernightStayOptions()
       .where((option) => publishedSlugs.contains(option.lodgingSlug))
@@ -158,12 +162,16 @@ SuggestedRouteProposal buildSuggestedRoute({
         'Route suggestions use the places that are live in the catalog.';
   }
 
+  final willSplit = wantSplit && canSplit;
   final dayVisits = _suggestedDayVisits(
     publishedSlugs: publishedSlugs,
     interests: interests,
+    // Inter-area day visits belong on multi-base routes; single-area stays
+    // keep the Ubud planner itinerary intact (and checkout-compatible).
+    includeInterAreaDayVisits: willSplit,
   );
 
-  if (!preferSplit || !canSplit) {
+  if (!willSplit) {
     final single = <OvernightStop>[
       OvernightStop(
         id: 'seg-ubud',
@@ -331,6 +339,7 @@ SuggestedRouteProposal rebalanceSuggestedRoute({
   return buildSuggestedRoute(
     answers: answers,
     publishedSlugs: publishedSlugs,
+    primaryLodgingSlug: first.lodgingSlug,
     preferSplit: true,
     firstNightCount: firstNights,
     secondAreaLabel: second.areaLabel,

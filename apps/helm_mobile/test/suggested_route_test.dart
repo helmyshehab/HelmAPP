@@ -37,12 +37,32 @@ void main() {
     'ubud-donna',
   };
 
+  test('short trips recommend a single area by default', () {
+    final proposal = buildSuggestedRoute(
+      answers: _sixNight().copyWith(nights: 2),
+      publishedSlugs: {
+        ...publishedWithSplit,
+        'ubud-komaneka-bisma',
+      },
+      primaryLodgingSlug: 'ubud-komaneka-bisma',
+    );
+    expect(recommendsSplitByDefault(2), isFalse);
+    expect(proposal.splitStay, isFalse);
+    expect(proposal.canSplit, isTrue);
+    expect(proposal.overnightStops.single.lodgingSlug, 'ubud-komaneka-bisma');
+    expect(
+      proposal.dayVisits.where((v) => v.kind == 'dayVisit'),
+      isEmpty,
+    );
+  });
+
   test('six-night split defaults to 3+3 Ubud then Uluwatu with move day 4', () {
     final proposal = buildSuggestedRoute(
       answers: _sixNight(),
       publishedSlugs: publishedWithSplit,
-      preferSplit: true,
+      primaryLodgingSlug: 'ubud-village-hotel',
     );
+    expect(recommendsSplitByDefault(6), isTrue);
 
     expect(proposal.canSplit, isTrue);
     expect(proposal.splitStay, isTrue);

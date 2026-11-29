@@ -378,7 +378,8 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       return;
     }
 
-    // Early route decision (single vs split) before full Trip Preview.
+    // Plan first so Suggested Route reuses the same primary lodging as preview.
+    var plan = planDemoTrip(answers);
     SuggestedRouteProposal? routeProposal;
     if (answers.destination == TripDestinationChoice.ubud &&
         (answers.nights ?? 0) >= 1) {
@@ -388,6 +389,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
           builder: (_) => SuggestedRouteScreen(
             answers: answers,
             apiClient: widget.apiClient,
+            primaryLodgingSlug: plan.staySuggestion.slug,
           ),
         ),
       );
@@ -395,7 +397,6 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       if (routeProposal == null) return;
     }
 
-    var plan = planDemoTrip(answers);
     if (!mounted) return;
     final overnightStops =
         routeProposal?.overnightStops ?? const <OvernightStop>[];
@@ -409,6 +410,9 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         plan = applyOvernightLabelsToPlan(plan, overnightStops);
       }
     }
+    final primaryHotelSlug = overnightStops.isNotEmpty
+        ? overnightStops.first.lodgingSlug
+        : plan.staySuggestion.slug;
     final route = MaterialPageRoute<void>(
       settings: const RouteSettings(name: tripPreviewRouteName),
       builder: (_) => TripPreviewScreen(
@@ -416,6 +420,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         auth: widget.auth,
         apiClient: widget.apiClient,
         draftId: _draftId,
+        initialHotelSlug: primaryHotelSlug,
         initialOvernightStops:
             overnightStops.length > 1 ? overnightStops : const [],
         onAnswersChanged: _updateFromPreview,

@@ -479,7 +479,9 @@ void main() {
       await tester.tap(openTripMode);
       await tester.pumpAndSettle();
       expect(find.text('Demo Trip Mode'), findsOneWidget);
+      // Short trips stay single-area by default; Trip Mode uses day.title + of N.
       expect(find.text('Day 1 of 2'), findsOneWidget);
+      expect(find.textContaining('Base:'), findsNothing);
       expect(
           tester
               .widget<TextButton>(
