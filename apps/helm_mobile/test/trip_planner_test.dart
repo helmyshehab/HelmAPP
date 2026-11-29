@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_mobile/build/trip_gen/trip_answers.dart';
+import 'package:helm_mobile/build/trip_gen/trip_demo_pricing.dart';
 import 'package:helm_mobile/build/trip_gen/trip_planner.dart';
 import 'package:helm_mobile/build/trip_gen/ubud_demo_catalog.dart';
 
@@ -7,14 +8,46 @@ TripAnswers _valid({
   int nights = 3,
   TripLifestyle lifestyle = TripLifestyle.culture,
   TripDestinationChoice destination = TripDestinationChoice.ubud,
+  TripPace pace = TripPace.packed,
+  Set<TripInterest>? interests,
+  TripBudgetKind budgetKind = TripBudgetKind.target,
+  int budgetEgp = 75000,
+  int travelerCount = 2,
+  int childCount = 0,
+  List<int> childAges = const [],
+  int? arrivalTimeMinutes,
+  int? departureTimeMinutes,
+  Set<String> mustSeePlaces = const {},
+  bool nothingSpecific = true,
+  String dietaryNeeds = '',
+  int? maxDriveTimeHours,
+  Set<TripBudgetCategory> budgetCategories = const {
+    TripBudgetCategory.flights,
+    TripBudgetCategory.stays,
+    TripBudgetCategory.activities,
+  },
 }) {
   return TripAnswers(
-    budgetEgp: 75000,
+    budgetEgp: budgetEgp,
     destination: destination,
-    travelerCount: 2,
+    travelerCount: travelerCount,
+    adultCount: travelerCount - childCount,
+    childCount: childCount,
+    childAges: childAges,
     lifestyle: lifestyle,
+    interests: interests ?? {interestFromLifestyle(lifestyle)},
+    pace: pace,
     nights: nights,
     amenities: const {'Pool'},
+    departureCity: 'Cairo',
+    budgetKind: budgetKind,
+    budgetCategories: budgetCategories,
+    arrivalTimeMinutes: arrivalTimeMinutes,
+    departureTimeMinutes: departureTimeMinutes,
+    nothingSpecific: nothingSpecific,
+    mustSeePlaces: mustSeePlaces,
+    dietaryNeeds: dietaryNeeds,
+    maxDriveTimeHours: maxDriveTimeHours,
   );
 }
 
@@ -27,7 +60,7 @@ void main() {
     expect(five.days.map((d) => d.dayNumber).toList(), [1, 2, 3, 4, 5]);
   });
 
-  test('lifestyle changes recommended places', () {
+  test('lifestyle / interests change recommended places', () {
     final culture = planDemoTrip(_valid(lifestyle: TripLifestyle.culture));
     final adventure = planDemoTrip(_valid(lifestyle: TripLifestyle.adventure));
     final cultureSlugs = previewPlaceSlugs(culture);
@@ -35,6 +68,17 @@ void main() {
     expect(cultureSlugs.contains('ubud-tirta-empul'), isTrue);
     expect(adventureSlugs.contains('ubud-mount-batur-sunrise-trek'), isTrue);
     expect(cultureSlugs, isNot(equals(adventureSlugs)));
+  });
+
+  test('pace changes stops per full day', () {
+    final relaxed = planDemoTrip(
+      _valid(nights: 2, pace: TripPace.relaxed, lifestyle: TripLifestyle.food),
+    );
+    final packed = planDemoTrip(
+      _valid(nights: 2, pace: TripPace.packed, lifestyle: TripLifestyle.food),
+    );
+    expect(relaxed.days.first.stops.length, lessThanOrEqualTo(1));
+    expect(packed.days.first.stops.length, greaterThan(relaxed.days.first.stops.length));
   });
 
   test('does not repeat day stops while unused options remain', () {
@@ -53,6 +97,20 @@ void main() {
         .toList();
     expect(baturStops, isNotEmpty);
     expect(baturStops.every((stop) => stop.roleLabel == 'Morning'), isTrue);
+  });
+
+  test('partial travel days shrink first and last day capacity', () {
+    final plan = planDemoTrip(
+      _valid(
+        nights: 3,
+        arrivalTimeMinutes: 17 * 60,
+        departureTimeMinutes: 9 * 60,
+      ),
+    );
+    expect(plan.days.first.stops.length, lessThanOrEqualTo(1));
+    expect(plan.days.first.note, contains('Arrival'));
+    expect(plan.days.last.stops, isEmpty);
+    expect(plan.days.last.note, contains('Departure'));
   });
 
   test('longer itineraries leave open time instead of repeating stops', () {
@@ -97,11 +155,250 @@ void main() {
     );
   });
 
+  test('firm budget below demo floor returns a planning conflict', () {
+    final plan = planDemoTrip(
+      _valid(
+        budgetEgp: 10000,
+        budgetKind: TripBudgetKind.firmCap,
+        nights: 3,
+      ),
+    );
+    expect(plan.isFeasible, isFalse);
+    expect(plan.planningConflict, contains('firm cap'));
+    expect(plan.days, isEmpty);
+  });
+
+  test('unverifiable essential requirements surface as uncertainties', () {
+    final plan = planDemoTrip(
+      _valid(
+        dietaryNeeds: 'Gluten free',
+        maxDriveTimeHours: 1,
+        nothingSpecific: false,
+        budgetCategories: {
+          TripBudgetCategory.flights,
+          TripBudgetCategory.stays,
+          TripBudgetCategory.meals,
+          TripBudgetCategory.activities,
+        },
+      ),
+    );
+    expect(plan.isFeasible, isTrue);
+    expect(
+      plan.uncertainties.any((line) => line.contains('Gluten free')),
+      isTrue,
+    );
+    expect(
+      plan.uncertainties.any((line) => line.contains('Maximum drive time')),
+      isTrue,
+    );
+    expect(
+      plan.uncertainties.any((line) => line.contains('Meals')),
+      isTrue,
+    );
+  });
+
+  test('young children filter age-gated adventure must-sees into a conflict',
+      () {
+    final plan = planDemoTrip(
+      _valid(
+        lifestyle: TripLifestyle.adventure,
+        childCount: 1,
+        travelerCount: 2,
+        childAges: const [5],
+        nothingSpecific: false,
+        mustSeePlaces: const {'Mount Batur Sunrise Trek'},
+      ),
+    );
+    expect(plan.isFeasible, isFalse);
+    expect(plan.planningConflict, contains('Mount Batur'));
+  });
+
+  test('structured reservation blocks overlapping day roles', () {
+    final plan = planDemoTrip(
+      TripAnswers(
+        budgetEgp: 90000,
+        destination: TripDestinationChoice.ubud,
+        travelerCount: 2,
+        adultCount: 2,
+        lifestyle: TripLifestyle.culture,
+        interests: {TripInterest.culture},
+        pace: TripPace.packed,
+        nights: 3,
+        departureCity: 'Cairo',
+        nothingSpecific: false,
+        reservationItems: const [
+          TripFixedReservation(
+            name: 'Spa booking',
+            dayNumber: 2,
+            startTimeMinutes: 13 * 60,
+            endTimeMinutes: 15 * 60,
+          ),
+        ],
+      ),
+    );
+    expect(plan.isFeasible, isTrue);
+    final day2 = plan.days.firstWhere((day) => day.dayNumber == 2);
+    expect(day2.note, contains('Spa booking'));
+    expect(day2.stops.any((stop) => stop.roleLabel == 'Afternoon'), isFalse);
+  });
+
+  test('incomplete reservation is flagged and does not block time', () {
+    final plan = planDemoTrip(
+      TripAnswers(
+        budgetEgp: 90000,
+        destination: TripDestinationChoice.ubud,
+        travelerCount: 2,
+        adultCount: 2,
+        lifestyle: TripLifestyle.culture,
+        interests: {TripInterest.culture},
+        pace: TripPace.packed,
+        nights: 2,
+        departureCity: 'Cairo',
+        fixedReservations: 'Dinner at Locavore',
+      ),
+    );
+    expect(plan.isFeasible, isTrue);
+    expect(
+      plan.uncertainties.any((line) => line.contains('Dinner at Locavore')),
+      isTrue,
+    );
+    expect(
+      plan.days.every((day) => day.stops.isNotEmpty || day.note == null || !day.note!.contains('Reserved:')),
+      isTrue,
+    );
+  });
+
+  test('reservation conflicting with arrival window is rejected', () {
+    final plan = planDemoTrip(
+      TripAnswers(
+        budgetEgp: 90000,
+        destination: TripDestinationChoice.ubud,
+        travelerCount: 2,
+        adultCount: 2,
+        lifestyle: TripLifestyle.culture,
+        interests: {TripInterest.culture},
+        pace: TripPace.packed,
+        nights: 3,
+        departureCity: 'Cairo',
+        arrivalTimeMinutes: 16 * 60,
+        nothingSpecific: false,
+        reservationItems: const [
+          TripFixedReservation(
+            name: 'Early lunch',
+            dayNumber: 1,
+            startTimeMinutes: 12 * 60,
+            endTimeMinutes: 14 * 60,
+          ),
+        ],
+      ),
+    );
+    expect(plan.isFeasible, isFalse);
+    expect(plan.planningConflict, contains('Early lunch'));
+    expect(plan.planningConflict, contains('arrival'));
+  });
+
+  test('firm budget with unpriced covered meals does not claim under-cap', () {
+    final answers = _valid(
+      budgetEgp: 200000,
+      budgetKind: TripBudgetKind.firmCap,
+      budgetCategories: {
+        TripBudgetCategory.flights,
+        TripBudgetCategory.stays,
+        TripBudgetCategory.meals,
+        TripBudgetCategory.activities,
+      },
+    );
+    final plan = planDemoTrip(answers);
+    expect(plan.isFeasible, isTrue);
+    expect(
+      plan.uncertainties.any((line) => line.contains('firm cap')),
+      isTrue,
+    );
+    final estimate = calculateTripDemoEstimate(
+      travelerCount: answers.resolvedTravelerCount,
+      nights: answers.nights!,
+      budgetEgp: answers.budgetEgp!,
+      flight: demoFlightOptions.first,
+      hotelTier: DemoHotelTier.base,
+      selectedActivityRatesPerTraveler: const [0],
+      coveredCategories: answers.budgetCategories,
+      budgetKind: answers.budgetKind,
+    );
+    expect(estimate.canConfirmAgainstBudget, isFalse);
+    expect(estimate.isUnderBudget, isFalse);
+    expect(estimate.isOnBudget, isFalse);
+  });
+
   test('validateTripAnswers rejects incomplete inputs', () {
     final invalid = validateTripAnswers(const TripAnswers());
     expect(invalid.isValid, isFalse);
     expect(invalid.budgetError, isNotNull);
     expect(invalid.travelersError, isNotNull);
     expect(invalid.nightsError, isNotNull);
+  });
+
+  test('fit reasons mention reservation blocks, interests, and lighter arrival',
+      () {
+    final plan = planDemoTrip(
+      TripAnswers(
+        budgetEgp: 90000,
+        destination: TripDestinationChoice.ubud,
+        travelerCount: 2,
+        adultCount: 2,
+        lifestyle: TripLifestyle.culture,
+        interests: {TripInterest.culture},
+        pace: TripPace.relaxed,
+        nights: 3,
+        departureCity: 'Cairo',
+        arrivalTimeMinutes: 17 * 60,
+        nothingSpecific: false,
+        reservationItems: const [
+          TripFixedReservation(
+            name: 'Spa booking',
+            dayNumber: 2,
+            startTimeMinutes: 13 * 60,
+            endTimeMinutes: 15 * 60,
+          ),
+        ],
+      ),
+    );
+
+    expect(plan.isFeasible, isTrue);
+    final day2 = plan.days.firstWhere((day) => day.dayNumber == 2);
+    expect(day2.stops.any((stop) => stop.roleLabel == 'Afternoon'), isFalse);
+
+    final reasons = tripFitReasons(plan);
+    expect(reasons, isNotEmpty);
+    expect(reasons.length, lessThanOrEqualTo(3));
+    expect(
+      reasons.any((line) =>
+          line.contains('Spa booking') && line.contains('Day 2')),
+      isTrue,
+    );
+    expect(
+      reasons.any((line) => line.contains('Day 1 stays lighter')),
+      isTrue,
+    );
+    expect(
+      reasons.any((line) => line.contains('Culture')),
+      isTrue,
+    );
+  });
+
+  test('fit reasons stay empty when the plan has no meaningful outcomes', () {
+    final plan = planDemoTrip(
+      _valid(nights: 1, pace: TripPace.packed),
+    );
+    // A one-night packed day still usually reflects interests; only assert
+    // the helper never invents unverifiable claims.
+    final reasons = tripFitReasons(plan);
+    expect(reasons.length, lessThanOrEqualTo(3));
+    expect(
+      reasons.any((line) =>
+          line.toLowerCase().contains('accessib') ||
+          line.toLowerCase().contains('budget fit') ||
+          line.toLowerCase().contains('live price')),
+      isFalse,
+    );
   });
 }

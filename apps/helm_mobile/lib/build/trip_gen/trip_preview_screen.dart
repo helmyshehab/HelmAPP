@@ -2,15 +2,18 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
 import '../../auth/traveler_session.dart';
 import '../../discover/place_list_item.dart';
+import '../../widgets/helm_editorial_row.dart';
 import '../draft_title_patch.dart';
 import 'istanbul_demo_catalog.dart';
 import 'trip_answers.dart';
 import 'trip_demo_checkout_screen.dart';
+import 'trip_demo_mode_screen.dart';
 import 'trip_demo_pricing.dart';
 import 'trip_flow_routes.dart';
 import 'trip_planner.dart';
@@ -74,14 +77,14 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
   String? _quoteError;
   Timer? _quoteExpiration;
   bool _requestingQuote = false;
-  bool _submittingRequest = false;
-  String? _requestError;
   String? _requestStatus;
   bool _cleared = false;
   Set<String>? _publishedSlugs;
+  Map<String, PlaceListItem> _publishedPlacesBySlug = const {};
   bool _catalogFailed = false;
   int? _activityPickerDay;
   Route<void>? _checkoutRoute;
+  Route<void>? _tripModeRoute;
 
   /// Stable owner-scoped create key until the first create succeeds.
   String? _createClientRequestKey;
@@ -123,40 +126,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         }
       }
     } catch (_) {
-      // Request status is optional until the traveler submits.
-    }
-  }
-
-  Future<void> _submitTripRequest() async {
-    if (!canStartMutation(_saving || _submittingRequest) || _cleared) return;
-    final session = widget.auth.session;
-    final draftId = _draftId;
-    if (session == null || session.userId != _boundUserId || draftId == null) {
-      return;
-    }
-    final generation = widget.auth.authGeneration;
-    setState(() {
-      _submittingRequest = true;
-      _requestError = null;
-    });
-    try {
-      final request = await widget.apiClient.createTripRequest(
-        accessToken: session.accessToken,
-        draftId: draftId,
-      );
-      if (!mounted || !_isAuthCurrent(generation) || _cleared) return;
-      setState(() {
-        _requestStatus = request.status;
-        _saveMessage =
-            'Trip requested. You can keep editing this private draft.';
-      });
-    } catch (error) {
-      if (!mounted || !_isAuthCurrent(generation) || _cleared) return;
-      setState(() => _requestError = error.toString());
-    } finally {
-      if (mounted && _isAuthCurrent(generation) && !_cleared) {
-        setState(() => _submittingRequest = false);
-      }
+      // Legacy request status is optional on the booking preview.
     }
   }
 
@@ -165,10 +135,12 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       setState(() {
         _catalogFailed = false;
         _publishedSlugs = null;
+        _publishedPlacesBySlug = const {};
       });
     }
     try {
       final slugs = <String>{};
+      final bySlug = <String, PlaceListItem>{};
       var offset = 0;
       while (true) {
         final page =
@@ -177,7 +149,10 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
           limit: 100,
           offset: offset,
         ));
-        slugs.addAll(page.items.map((place) => place.slug));
+        for (final place in page.items) {
+          slugs.add(place.slug);
+          bySlug[place.slug] = place;
+        }
         if (!page.hasMore) break;
         if (page.items.isEmpty || page.offset != offset) {
           throw StateError('Incomplete catalog page');
@@ -187,6 +162,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       if (!mounted || _cleared) return;
       setState(() {
         _publishedSlugs = slugs;
+        _publishedPlacesBySlug = Map.unmodifiable(bySlug);
         if (!slugs.contains(_hotelSlug) && _availableHotels.isNotEmpty) {
           _hotelSlug = _availableHotels.first.slug;
         }
@@ -202,6 +178,29 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
 
   bool _isPublished(String slug) => _publishedSlugs?.contains(slug) ?? false;
 
+  PlaceListItem? _publishedPlace(String slug) =>
+      _publishedPlacesBySlug[slug];
+
+  Widget? _placeCoverThumb(String slug, {Key? key}) {
+    final place = _publishedPlace(slug);
+    final url = place?.coverImageUrl;
+    if (!helmResolvableMediaUrl(url)) return null;
+    return SizedBox(
+      key: key,
+      width: 48,
+      height: 48,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.network(
+          url!.trim(),
+          fit: BoxFit.cover,
+          semanticLabel: place?.availableCoverAlt ?? place?.nameEn,
+          errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+        ),
+      ),
+    );
+  }
+
   List<DemoHotelOption> get _availableHotels =>
       demoHotelOptions.where((option) => _isPublished(option.slug)).toList();
 
@@ -213,6 +212,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
             stops: List.unmodifiable(
               day.stops.where((stop) => _isPublished(stop.place.slug)),
             ),
+            note: day.note,
           ),
       ]);
 
@@ -243,11 +243,32 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       _saveMessage = null;
     });
     final navigator = Navigator.of(context);
+    final tripMode = _tripModeRoute;
+    if (tripMode != null && tripMode.isActive) navigator.removeRoute(tripMode);
     final checkout = _checkoutRoute;
     if (checkout != null && checkout.isActive) navigator.removeRoute(checkout);
     final self = ModalRoute.of(context);
     if (self != null && self.isActive) {
       navigator.removeRoute(self);
+    }
+  }
+
+  Future<void> _openTripModePreview() async {
+    if (_cleared || _tripModeRoute != null) return;
+    final plan = _plan;
+    final route = MaterialPageRoute<void>(
+      builder: (_) => TripDemoModeScreen(
+        destinationName: plan.destinationName,
+        // Current Build day plan, including stops still being edited.
+        days: plan.days,
+        fromBuildPreview: true,
+      ),
+    );
+    _tripModeRoute = route;
+    try {
+      await Navigator.of(context).push(route);
+    } finally {
+      if (identical(_tripModeRoute, route)) _tripModeRoute = null;
     }
   }
 
@@ -265,11 +286,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         days: days,
         createBooking: () => _createDemoBooking(quote),
         confirmDemoService: widget.allowDemoStaffConfirmation
-            ? (id, kind) => widget.apiClient.confirmDemoBookingService(
-                  accessToken: widget.auth.session!.accessToken,
-                  bookingId: id,
-                  kind: kind,
-                )
+            ? (bookingId, service) => _confirmDemoService(bookingId, service)
             : null,
       ),
     );
@@ -279,6 +296,13 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     } finally {
       _checkoutRoute = null;
     }
+  }
+
+  Future<void> _continueToPayment() async {
+    if (_cleared || _saving || _checkoutRoute != null) return;
+    if (_currentQuote == null) await _saveDraft(requestQuote: true);
+    if (!mounted || _cleared) return;
+    await _openDemoCheckout();
   }
 
   Future<DemoTripBooking?> _createDemoBooking(TripDraftQuote quote) async {
@@ -300,6 +324,58 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       _quoteError = 'This quote is no longer current. Request a new quote.';
     });
     return null;
+  }
+
+  Future<DemoTripBooking> _confirmDemoService(
+    String bookingId,
+    DemoBookingService service,
+  ) {
+    return widget.apiClient.updateDemoBookingService(
+      accessToken: widget.auth.session!.accessToken,
+      bookingId: bookingId,
+      serviceId: service.id,
+      status: 'confirmed',
+      details: _demoConfirmDetails(service),
+    );
+  }
+
+  Map<String, dynamic> _demoConfirmDetails(DemoBookingService service) {
+    switch (service.kind) {
+      case 'flights':
+      case 'domestic_flights':
+        return {
+          'airline': 'Demo Air',
+          'flightNumber': 'DA100',
+          'departureAt': '2026-12-01T08:00:00.000Z',
+          'arrivalAt': '2026-12-01T20:00:00.000Z',
+          'bookingReference': 'DEMO-FLIGHT',
+        };
+      case 'stay':
+        return {
+          'property': 'Demo stay',
+          'room': 'Garden room',
+          'checkInAt': '2026-12-01T14:00:00.000Z',
+          'checkOutAt': '2026-12-03T11:00:00.000Z',
+          'reservationReference': 'DEMO-STAY',
+        };
+      case 'activity':
+        return {
+          'activityName': service.activitySlug ?? 'Demo activity',
+          'time': '09:00',
+          'meetingPoint': 'Hotel lobby',
+          'provider': 'Demo provider',
+        };
+      case 'transfers':
+        return {
+          'pickup': 'Airport',
+          'dropoff': 'Hotel',
+          'pickupAt': '2026-12-01T21:00:00.000Z',
+          'providerContact': '+62-000',
+          'confirmationReference': 'DEMO-XFER',
+        };
+      default:
+        return Map<String, dynamic>.from(service.details);
+    }
   }
 
   void _restoreSelections({
@@ -336,6 +412,11 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
 
   TripDemoEstimate get _estimate {
     final answers = _plan.answers;
+    final cats = answers.budgetCategories;
+    // Airport-transfer example stays in the demo total when quoting Ubud;
+    // covered-subtotal inclusion still depends on the local-transport category.
+    final ubudTransfer =
+        _supportsDemoQuote ? ubudDemoAirportTransferTotalEgp : null;
     return calculateTripDemoEstimate(
       travelerCount: answers.travelerCount!,
       nights: answers.nights!,
@@ -346,6 +427,9 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         for (final slug in _includedActivitySlugs)
           demoActivityRateForSlug(slug) ?? 0,
       ],
+      airportTransfersTotalEgp: ubudTransfer,
+      coveredCategories: cats,
+      budgetKind: answers.budgetKind,
     );
   }
 
@@ -478,6 +562,10 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
           ListTile(
             key: Key('trip-catalog-activity-${place.slug}'),
             contentPadding: EdgeInsets.zero,
+            leading: _placeCoverThumb(
+              place.slug,
+              key: Key('trip-catalog-activity-cover-${place.slug}'),
+            ),
             title: Text(place.nameEn),
             subtitle: Text('${place.shortDescriptionEn}\n'
                 'Demo ${formatDemoEgp(demoActivityRateForSlug(place.slug)! * travelers)} for group'),
@@ -489,7 +577,11 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     );
   }
 
-  Future<void> _editAnswers() async {
+  static const _paceEditStep = 4;
+  static const _budgetEditStep = 3;
+  static const _reservationsEditStep = 5;
+
+  Future<void> _editAnswers({int initialStep = 0}) async {
     if (_cleared || _saving) return;
 
     final updated = await Navigator.of(context).push<TripAnswers>(
@@ -501,6 +593,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
           initialAnswers: _plan.answers,
           onAnswersChanged: (_) {},
           returnAnswersOnSubmit: true,
+          initialStep: initialStep,
         ),
       ),
     );
@@ -508,11 +601,22 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
 
     final previous = _plan.answers;
     final keepItinerary = previous.nights == updated.nights &&
-        previous.lifestyle == updated.lifestyle &&
-        previous.destination == updated.destination;
+        previous.resolvedLifestyle == updated.resolvedLifestyle &&
+        previous.destination == updated.destination &&
+        previous.pace == updated.pace &&
+        setEquals(previous.resolvedInterests, updated.resolvedInterests) &&
+        previous.arrivalTimeMinutes == updated.arrivalTimeMinutes &&
+        previous.departureTimeMinutes == updated.departureTimeMinutes &&
+        previous.childCount == updated.childCount &&
+        listEquals(previous.childAges, updated.childAges) &&
+        setEquals(previous.mustSeePlaces, updated.mustSeePlaces) &&
+        listEquals(previous.reservationItems, updated.reservationItems) &&
+        previous.fixedReservations == updated.fixedReservations;
+    // Budget amount/kind refresh estimate + feasibility without forcing a
+    // day rebuild when the trip shape is unchanged.
     final nextPlan = _publishedPlan(planDemoTrip(updated));
     setState(() {
-      if (keepItinerary) {
+      if (keepItinerary && nextPlan.isFeasible && _plan.days.isNotEmpty) {
         _plan = nextPlan.withDays(_plan.days);
       } else {
         final previousStops = previewPlaceSlugs(_plan);
@@ -626,7 +730,8 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       if (!mounted || !_isAuthCurrent(generation) || _cleared) return;
       setState(() {
         _draftId = saved.id;
-        _saveMessage = 'Draft saved.';
+        _saveMessage =
+            'Trip saved. Reopen it anytime from the Trips tab.';
       });
       widget.onDraftIdChanged?.call(saved.id);
       if (shouldRequestQuote) {
@@ -721,6 +826,60 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       );
     }
 
+    if (!_plan.isFeasible) {
+      final theme = Theme.of(context);
+      return Scaffold(
+        appBar: AppBar(title: const Text('Trip preview')),
+        body: SingleChildScrollView(
+          key: const Key('trip-preview'),
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                _plan.destinationName,
+                key: const Key('trip-preview-destination'),
+                style: theme.textTheme.headlineMedium,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'No feasible trip',
+                key: const Key('trip-preview-conflict-title'),
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _plan.planningConflict!,
+                key: const Key('trip-preview-conflict'),
+                style: theme.textTheme.bodyMedium,
+              ),
+              if (_plan.uncertainties.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Text('Planning notes', style: theme.textTheme.titleSmall),
+                const SizedBox(height: 8),
+                ..._plan.uncertainties.map(
+                  (line) => Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      '• $line',
+                      key: Key('trip-preview-uncertainty-$line'),
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 24),
+              FilledButton(
+                key: const Key('trip-preview-edit'),
+                onPressed: _editAnswers,
+                child: const Text('Revise answers'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     if (_publishedSlugs == null || _availableHotels.isEmpty) {
       final message = _catalogFailed
           ? 'Could not load published places.'
@@ -747,6 +906,10 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     final quote = _currentQuote;
     final travelers = _plan.answers.travelerCount!;
     final nights = _plan.answers.nights!;
+    final interestSummary = _plan.answers.resolvedInterests
+        .map(interestLabel)
+        .join(', ');
+    final fitReasons = tripFitReasons(_plan);
 
     return Scaffold(
       appBar: AppBar(
@@ -766,9 +929,19 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
             const SizedBox(height: 4),
             Text(
               '${_plan.days.length} day${_plan.days.length == 1 ? '' : 's'} · '
-              '${lifestyleLabel(_plan.answers.lifestyle)} · '
+              '$interestSummary · ${paceLabel(_plan.answers.pace)} · '
               '$travelers traveler${travelers == 1 ? '' : 's'}',
               style: theme.textTheme.titleSmall,
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('trip-preview-edit-pace'),
+                onPressed: _saving
+                    ? null
+                    : () => _editAnswers(initialStep: _paceEditStep),
+                child: const Text('Edit pace'),
+              ),
             ),
             if (_plan.surpriseResolvedToUbud) ...[
               const SizedBox(height: 8),
@@ -778,8 +951,28 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
                 style: theme.textTheme.bodySmall,
               ),
             ],
-            const SizedBox(height: 20),
-            _EstimateCard(estimate: estimate),
+            if (_plan.uncertainties.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(
+                'Could not verify',
+                key: const Key('trip-preview-uncertainty-title'),
+                style: theme.textTheme.titleSmall,
+              ),
+              const SizedBox(height: 8),
+              ..._plan.uncertainties.map(
+                (line) => Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text('• $line', style: theme.textTheme.bodyMedium),
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            _EstimateCard(
+              estimate: estimate,
+              onEditBudget: _saving
+                  ? null
+                  : () => _editAnswers(initialStep: _budgetEditStep),
+            ),
             const SizedBox(height: 20),
             Text('Example flights', style: theme.textTheme.titleSmall),
             const SizedBox(height: 4),
@@ -844,20 +1037,51 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
                 child: Text('• $line', style: theme.textTheme.bodyMedium),
               ),
             ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('trip-preview-edit-reservations'),
+                onPressed: _saving
+                    ? null
+                    : () => _editAnswers(initialStep: _reservationsEditStep),
+                child: const Text('Edit reservations'),
+              ),
+            ),
             const SizedBox(height: 8),
             Text(
-              'Place details below come from the Ubud catalog. '
+              'Place details below come from the ${_plan.destinationName} catalog. '
               'Demo prices are separate from catalog facts and are not '
               'confirmed rates or amenity inventory.',
               style: theme.textTheme.bodySmall,
             ),
+            if (fitReasons.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Text(
+                'Why this fits your trip',
+                key: const Key('trip-preview-fit-title'),
+                style: theme.textTheme.titleSmall,
+              ),
+              const SizedBox(height: 8),
+              ...fitReasons.asMap().entries.map(
+                (entry) => Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    '• ${entry.value}',
+                    key: Key('trip-preview-fit-reason-${entry.key}'),
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
             ..._plan.days.map(
               (day) => _DayCard(
                 day: day,
+                destinationSlug: _plan.destinationSlug,
                 activityPicker: _activityPicker(day, travelers),
                 includedActivitySlugs: _includedActivitySlugs,
                 travelers: travelers,
+                coverForSlug: _placeCoverThumb,
                 onRemove: _removeActivity,
                 onRestore: _restoreActivity,
                 onRemoveScheduled: _saving
@@ -890,15 +1114,22 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
               includedActivitySlugs: _includedActivitySlugs,
               estimate: estimate,
               quote: quote,
-              quoteError: _quoteError,
               supportsDemoQuote: _supportsDemoQuote,
               requestingQuote: _requestingQuote,
               onRequestQuote: !_supportsDemoQuote || _saving
                   ? null
                   : () => _saveDraft(requestQuote: true),
-              onCheckout: !_supportsDemoQuote || _saving || quote == null
-                  ? null
-                  : _openDemoCheckout,
+            ),
+            const SizedBox(height: 16),
+            _TripCoverage(
+              includesDomesticFlights: _flight.includesDomesticFlights,
+              activities: {
+                for (final day in _plan.days)
+                  for (final stop in day.stops)
+                    if (_includedActivitySlugs.contains(stop.place.slug))
+                      stop.place.nameEn,
+              },
+              onPreviewTripMode: _cleared || _saving ? null : _openTripModePreview,
             ),
             if (_saveError != null) ...[
               const SizedBox(height: 8),
@@ -915,37 +1146,30 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
                 key: const Key('trip-preview-save-success'),
               ),
             ],
+            if (_quoteError case final quoteError?)
+              Text(quoteError, key: const Key('trip-review-quote-error')),
             const SizedBox(height: 8),
             FilledButton(
               key: const Key('trip-preview-save'),
               onPressed: _saving ? null : () => _saveDraft(),
-              child: Text(_saving ? 'Saving…' : 'Save draft'),
+              child: Text(_saving ? 'Saving…' : 'Save trip'),
             ),
-            if (_draftId != null) ...[
+            if (_supportsDemoQuote) ...[
               const SizedBox(height: 8),
-              if (_requestStatus != null)
-                Text(
-                  'Trip request status: ${_requestStatusLabel(_requestStatus!)}',
-                  key: const Key('trip-preview-request-status'),
-                )
-              else
-                FilledButton.tonal(
-                  key: const Key('trip-preview-request'),
-                  onPressed: (_saving || _submittingRequest)
-                      ? null
-                      : _submitTripRequest,
-                  child: Text(
-                    _submittingRequest ? 'Requesting…' : 'Request this trip',
-                  ),
+              FilledButton(
+                key: const Key('trip-demo-checkout'),
+                onPressed: _saving ? null : _continueToPayment,
+                child: Text(
+                  _requestingQuote ? 'Getting quote…' : 'Continue to payment',
                 ),
-              if (_requestError != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _requestError!,
-                  key: const Key('trip-preview-request-error'),
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-              ],
+              ),
+            ],
+            if (_requestStatus case final requestStatus?) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Trip request status: ${_requestStatusLabel(requestStatus)}',
+                key: const Key('trip-preview-request-status'),
+              ),
             ],
             const SizedBox(height: 8),
             OutlinedButton(
@@ -987,9 +1211,7 @@ class _TripReview extends StatelessWidget {
     required this.stay,
     required this.includedActivitySlugs,
     required this.estimate,
-    required this.onCheckout,
     required this.quote,
-    required this.quoteError,
     required this.supportsDemoQuote,
     required this.requestingQuote,
     required this.onRequestQuote,
@@ -1000,9 +1222,7 @@ class _TripReview extends StatelessWidget {
   final UbudDemoPlace stay;
   final Set<String> includedActivitySlugs;
   final TripDemoEstimate estimate;
-  final VoidCallback? onCheckout;
   final TripDraftQuote? quote;
-  final String? quoteError;
   final bool supportsDemoQuote;
   final bool requestingQuote;
   final VoidCallback? onRequestQuote;
@@ -1033,6 +1253,11 @@ class _TripReview extends StatelessWidget {
           const SizedBox(height: 8),
           Text('Stay', style: textTheme.titleSmall),
           Text('${stay.nameEn} · ${formatDemoEgp(estimate.lodgingTotalEgp)}'),
+          if (estimate.airportTransfersTotalEgp case final transferTotal?) ...[
+            const SizedBox(height: 8),
+            Text('Airport transfers', style: textTheme.titleSmall),
+            Text(formatDemoEgp(transferTotal)),
+          ],
           const SizedBox(height: 12),
           Text('Activity estimate', style: textTheme.titleSmall),
           Text(formatDemoEgp(estimate.activitiesTotalEgp)),
@@ -1063,21 +1288,12 @@ class _TripReview extends StatelessWidget {
               ),
               Text(_quoteExpiryLabel(context, currentQuote.expiresAt)),
             ],
-            if (quoteError != null)
-              Text(quoteError!, key: const Key('trip-review-quote-error')),
             OutlinedButton(
               key: const Key('trip-review-request-quote'),
               onPressed: onRequestQuote,
               child: Text(requestingQuote
                   ? 'Getting quote…'
                   : 'Save and get demo quote'),
-            ),
-            if (currentQuote == null)
-              const Text('Get a current quote to try demo checkout.'),
-            FilledButton(
-              key: const Key('trip-demo-checkout'),
-              onPressed: onCheckout,
-              child: const Text('Try demo checkout'),
             ),
           ],
         ],
@@ -1095,19 +1311,62 @@ class _TripReview extends StatelessWidget {
 }
 
 class _EstimateCard extends StatelessWidget {
-  const _EstimateCard({required this.estimate});
+  const _EstimateCard({
+    required this.estimate,
+    this.onEditBudget,
+  });
 
   final TripDemoEstimate estimate;
+  final VoidCallback? onEditBudget;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final vs = estimate.amountOverBudgetEgp;
-    final vsLabel = estimate.isOnBudget
-        ? 'Matches the questionnaire budget.'
-        : estimate.isOverBudget
-            ? '${formatDemoEgp(vs)} over the questionnaire budget.'
-            : '${formatDemoEgp(-vs)} under the questionnaire budget.';
+    final coveredLabels = estimate.coveredCategories
+        .map(budgetCategoryLabel)
+        .join(', ');
+    final unpricedLabels = estimate.unpricedCoveredCategories
+        .map(budgetCategoryLabel)
+        .toList()
+      ..sort();
+    final partialLabels = estimate.partiallyEstimatedCoveredCategories
+        .map(budgetCategoryLabel)
+        .toList()
+      ..sort();
+    final incompleteLabels = {
+      ...unpricedLabels,
+      ...partialLabels,
+    }.join(', ');
+    final String vsLabel;
+    if (estimate.knownCostsExceedBudget) {
+      final overPrefix = estimate.budgetKind == TripBudgetKind.firmCap
+          ? '${formatDemoEgp(vs)} over the firm cap for known covered costs'
+          : '${formatDemoEgp(vs)} over the questionnaire budget for known '
+              'covered costs';
+      vsLabel = estimate.canConfirmAgainstBudget
+          ? '$overPrefix ($coveredLabels).'
+          : '$overPrefix ($coveredLabels). Remaining covered costs are still '
+              'incomplete in this demo: $incompleteLabels.';
+    } else if (!estimate.canConfirmAgainstBudget) {
+      final partialNote = estimate.hasPartiallyEstimatedCoveredCategories
+          ? ' Local transport includes the known airport-transfer example, '
+              'but other rides are unpriced.'
+          : '';
+      vsLabel = estimate.budgetKind == TripBudgetKind.firmCap
+          ? 'Cannot confirm within the firm cap — covered costs are '
+              'incomplete in this demo: $incompleteLabels.$partialNote'
+          : 'Budget comparison is incomplete — covered costs are incomplete '
+              'in this demo: $incompleteLabels.$partialNote';
+    } else if (estimate.isOnBudget) {
+      vsLabel = estimate.budgetKind == TripBudgetKind.firmCap
+          ? 'Covered demo costs match the firm cap ($coveredLabels).'
+          : 'Covered demo costs match the questionnaire budget ($coveredLabels).';
+    } else {
+      vsLabel = estimate.budgetKind == TripBudgetKind.firmCap
+          ? '${formatDemoEgp(-vs)} under the firm cap for $coveredLabels.'
+          : '${formatDemoEgp(-vs)} under the questionnaire budget for $coveredLabels.';
+    }
 
     return Card(
       key: const Key('trip-preview-estimate'),
@@ -1124,6 +1383,33 @@ class _EstimateCard extends StatelessWidget {
               key: const Key('trip-preview-estimate-total'),
               style: theme.textTheme.headlineSmall,
             ),
+            if (estimate.coveredTotalEgp != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Estimated covered subtotal: '
+                '${formatDemoEgp(estimate.coveredTotalEgp!)}',
+                key: const Key('trip-preview-estimate-covered-total'),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ],
+            if (unpricedLabels.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Fully unpriced covered categories: '
+                '${unpricedLabels.join(', ')}.',
+                key: const Key('trip-preview-estimate-unpriced'),
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            if (partialLabels.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Partially estimated: ${partialLabels.join(', ')}'
+                '${estimate.partiallyEstimatedCoveredCategories.contains(TripBudgetCategory.localTransport) && estimate.airportTransfersTotalEgp != null ? ' (airport transfer estimate only; other local rides unpriced)' : ''}.',
+                key: const Key('trip-preview-estimate-partial'),
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
             const SizedBox(height: 8),
             Text(
               vsLabel,
@@ -1145,13 +1431,28 @@ class _EstimateCard extends StatelessWidget {
               'Activities: ${formatDemoEgp(estimate.activitiesTotalEgp)}',
               key: const Key('trip-preview-estimate-activities'),
             ),
+            if (estimate.airportTransfersTotalEgp case final transferTotal?)
+              Text(
+                'Airport transfers: ${formatDemoEgp(transferTotal)}',
+                key: const Key('trip-preview-estimate-airport-transfers'),
+              ),
             const SizedBox(height: 8),
             Text(
-              'Excluded from this demo estimate: taxes and fees, ground '
-              'transfers, meals and drinks not listed as priced activities, '
+              'Excluded from this demo estimate: taxes and fees, local '
+              'transportation within the city beyond the airport-transfer '
+              'example, meals and drinks not listed as priced activities, '
               'travel insurance, tips, and any live booking or inventory costs.',
               style: theme.textTheme.bodySmall,
             ),
+            if (onEditBudget != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  key: const Key('trip-preview-edit-budget'),
+                  onPressed: onEditBudget,
+                  child: const Text('Edit budget'),
+                ),
+              ),
           ],
         ),
       ),
@@ -1211,12 +1512,79 @@ class _HotelTile extends StatelessWidget {
   }
 }
 
+class _TripCoverage extends StatelessWidget {
+  const _TripCoverage({
+    required this.includesDomesticFlights,
+    required this.activities,
+    required this.onPreviewTripMode,
+  });
+
+  final bool includesDomesticFlights;
+  final Set<String> activities;
+  final VoidCallback? onPreviewTripMode;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      key: const Key('trip-preview-coverage'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Inclusions', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            const Text('• International flights'),
+            if (includesDomesticFlights) const Text('• Domestic flights'),
+            const Text('• Accommodation'),
+            const Text('• Airport transfers'),
+            const Text('• Visa assistance'),
+            const Text('• Activities selected in your itinerary'),
+            for (final activity in activities)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 16),
+                child: Text('• $activity'),
+              ),
+            const SizedBox(height: 12),
+            Text('Trip Mode', style: theme.textTheme.titleSmall),
+            const Text(
+              'Your travel companion for your day-by-day itinerary, trip '
+              'alerts, and a chatbot for questions on the go.',
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Preview your current itinerary in Trip Mode without saving or '
+              'checking out. Trip alerts and Travel chat are planned features.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const Key('trip-preview-open-trip-mode'),
+              onPressed: onPreviewTripMode,
+              child: const Text('Preview Trip Mode'),
+            ),
+            const SizedBox(height: 16),
+            Text('Exclusions', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            const Text('• Meals and drinks. See suggestions in each day.'),
+            const Text('• Shopping and personal expenses'),
+            const Text('• Local transportation within the city'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _DayCard extends StatelessWidget {
   const _DayCard({
     required this.day,
+    required this.destinationSlug,
     required this.activityPicker,
     required this.includedActivitySlugs,
     required this.travelers,
+    required this.coverForSlug,
     required this.onRemove,
     required this.onRestore,
     required this.onRemoveScheduled,
@@ -1226,9 +1594,11 @@ class _DayCard extends StatelessWidget {
   });
 
   final TripPreviewDay day;
+  final String destinationSlug;
   final Widget activityPicker;
   final Set<String> includedActivitySlugs;
   final int travelers;
+  final Widget? Function(String slug, {Key? key}) coverForSlug;
   final ValueChanged<String> onRemove;
   final ValueChanged<String> onRestore;
   final ValueChanged<String>? onRemoveScheduled;
@@ -1238,6 +1608,24 @@ class _DayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final diningStops = [
+      for (final stop in day.stops)
+        if (stop.place.category == 'restaurant' ||
+            stop.place.category == 'cafe')
+          stop.place.nameEn,
+    ];
+    const istanbulSuggestions = [
+      'Try simit and Turkish tea.',
+      'Try a bowl of lentil soup and a pide.',
+      'Try grilled köfte or a plate of meze.',
+    ];
+    const ubudSuggestions = [
+      'Try nasi campur with Balinese side dishes.',
+      'Try satay lilit with rice and sambal.',
+      'Try gado-gado with peanut sauce.',
+    ];
+    final suggestions =
+        destinationSlug == 'istanbul' ? istanbulSuggestions : ubudSuggestions;
     return Card(
       key: Key('trip-preview-day-${day.dayNumber}'),
       margin: const EdgeInsets.only(bottom: 12),
@@ -1250,6 +1638,14 @@ class _DayCard extends StatelessWidget {
               day.title,
               style: Theme.of(context).textTheme.titleMedium,
             ),
+            if (day.note != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                day.note!,
+                key: Key('trip-preview-day-note-${day.dayNumber}'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
             const SizedBox(height: 12),
             if (day.stops.isEmpty)
               Text(
@@ -1266,6 +1662,10 @@ class _DayCard extends StatelessWidget {
                   stop: stop,
                   included: includedActivitySlugs.contains(stop.place.slug),
                   travelers: travelers,
+                  cover: coverForSlug(
+                    stop.place.slug,
+                    key: Key('trip-stop-cover-${stop.place.slug}'),
+                  ),
                   onRemove: onRemove,
                   onRestore: onRestore,
                   onRemoveScheduled: onRemoveScheduled,
@@ -1281,6 +1681,17 @@ class _DayCard extends StatelessWidget {
                 );
               }),
             activityPicker,
+            const SizedBox(height: 12),
+            Text(
+              'Food suggestions',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            Text(
+              diningStops.isEmpty
+                  ? suggestions[(day.dayNumber - 1) % suggestions.length]
+                  : diningStops.join(', '),
+              key: Key('trip-preview-day-${day.dayNumber}-food'),
+            ),
           ],
         ),
       ),
@@ -1294,6 +1705,7 @@ class _StopBlock extends StatelessWidget {
     required this.stop,
     required this.included,
     required this.travelers,
+    required this.cover,
     required this.onRemove,
     required this.onRestore,
     required this.onRemoveScheduled,
@@ -1307,6 +1719,7 @@ class _StopBlock extends StatelessWidget {
   final TripPreviewStop stop;
   final bool included;
   final int travelers;
+  final Widget? cover;
   final ValueChanged<String> onRemove;
   final ValueChanged<String> onRestore;
   final ValueChanged<String>? onRemoveScheduled;
@@ -1331,6 +1744,10 @@ class _StopBlock extends StatelessWidget {
         children: [
           Row(
             children: [
+              if (cover != null) ...[
+                cover!,
+                const SizedBox(width: 12),
+              ],
               Expanded(
                 child: Text(
                   stop.roleLabel == TripPreviewStop.unscheduledRole

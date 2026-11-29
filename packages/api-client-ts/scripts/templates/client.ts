@@ -20,6 +20,14 @@ export type DemoTripBookingList = components["schemas"]["DemoTripBookingList"];
 export type StaffDemoTripBooking = components["schemas"]["StaffDemoTripBooking"];
 export type StaffDemoTripBookingList = components["schemas"]["StaffDemoTripBookingList"];
 export type CreateDemoTripBookingRequest = components["schemas"]["CreateDemoTripBookingRequest"];
+export type UpdateDemoBookingServiceRequest =
+  components["schemas"]["UpdateDemoBookingServiceRequest"];
+export type BookingDocumentDownload = components["schemas"]["BookingDocumentDownload"];
+export type SupportMessage = components["schemas"]["SupportMessage"];
+export type SupportThreadSummary = components["schemas"]["SupportThreadSummary"];
+export type SupportThreadDetail = components["schemas"]["SupportThreadDetail"];
+export type SupportThreadList = components["schemas"]["SupportThreadList"];
+export type PostSupportMessageRequest = components["schemas"]["PostSupportMessageRequest"];
 export type CreateTripRequestRequest = components["schemas"]["CreateTripRequestRequest"];
 export type UpdateTripRequestRequest = components["schemas"]["UpdateTripRequestRequest"];
 export type TripRequest = components["schemas"]["TripRequest"];
@@ -36,13 +44,20 @@ export type TripDraftItineraryItem = components["schemas"]["TripDraftItineraryIt
 export type DestinationListResponse = components["schemas"]["DestinationListResponse"];
 export type DestinationPublic = components["schemas"]["DestinationPublic"];
 export type DestinationCoverPublic = components["schemas"]["DestinationCoverPublic"];
+export type PlaceCoverPublic = components["schemas"]["PlaceCoverPublic"];
+export type CatalogCoverPublic = components["schemas"]["CatalogCoverPublic"];
 export type UpdateDestinationCoverAltRequest =
   components["schemas"]["UpdateDestinationCoverAltRequest"];
+export type UpdatePlaceCoverAltRequest =
+  components["schemas"]["UpdatePlaceCoverAltRequest"];
+export type UpdatePackageCoverAltRequest =
+  components["schemas"]["UpdatePackageCoverAltRequest"];
 export type PlaceListResponse = components["schemas"]["PlaceListResponse"];
 export type PlacePublic = components["schemas"]["PlacePublic"];
 export type CategoryListResponse = components["schemas"]["CategoryListResponse"];
 export type TagListResponse = components["schemas"]["TagListResponse"];
 export type PlaceAdminSummary = components["schemas"]["PlaceAdminSummary"];
+export type PlaceAdmin = components["schemas"]["PlaceAdmin"];
 export type CatalogImportResult = components["schemas"]["CatalogImportResult"];
 export type CatalogImportRunStatus = components["schemas"]["CatalogImportRunStatus"];
 export type CatalogImportRunListItem = components["schemas"]["CatalogImportRunListItem"];
@@ -198,20 +213,56 @@ export function createHelmClient(options: HelmClientOptions) {
       if (!res.ok) throw new Error(`listStaffDemoTripBookings failed: ${res.status}`);
       return (await res.json()) as StaffDemoTripBookingList;
     },
-    async confirmDemoBookingService(
+    async updateDemoBookingService(
       id: string,
-      kind: DemoBookingService["kind"],
+      serviceId: string,
+      body: UpdateDemoBookingServiceRequest,
       accessToken?: string,
     ): Promise<DemoTripBooking> {
       const token = accessToken ?? options.accessToken;
-      if (!token) throw new Error("confirmDemoBookingService requires an access token");
-      const path = `/v1/admin/trips/demo-bookings/${encodeURIComponent(id)}/services/${encodeURIComponent(kind)}`;
+      if (!token) throw new Error("updateDemoBookingService requires an access token");
+      const path = `/v1/admin/trips/demo-bookings/${encodeURIComponent(id)}/services/${encodeURIComponent(serviceId)}`;
       const res = await fetchImpl(`${base}${path}`, {
         method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`updateDemoBookingService failed: ${res.status}`);
+      return (await res.json()) as DemoTripBooking;
+    },
+    async uploadDemoBookingServiceDocument(
+      id: string,
+      serviceId: string,
+      file: Blob,
+      fileName?: string,
+      accessToken?: string,
+    ): Promise<DemoTripBooking> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("uploadDemoBookingServiceDocument requires an access token");
+      const form = new FormData();
+      form.append("file", file, fileName ?? "document");
+      const path = `/v1/admin/trips/demo-bookings/${encodeURIComponent(id)}/services/${encodeURIComponent(serviceId)}/document`;
+      const res = await fetchImpl(`${base}${path}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+      if (!res.ok) throw new Error(`uploadDemoBookingServiceDocument failed: ${res.status}`);
+      return (await res.json()) as DemoTripBooking;
+    },
+    async getStaffDemoBookingServiceDocument(
+      id: string,
+      serviceId: string,
+      accessToken?: string,
+    ): Promise<BookingDocumentDownload> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("getStaffDemoBookingServiceDocument requires an access token");
+      const path = `/v1/admin/trips/demo-bookings/${encodeURIComponent(id)}/services/${encodeURIComponent(serviceId)}/document`;
+      const res = await fetchImpl(`${base}${path}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!res.ok) throw new Error(`confirmDemoBookingService failed: ${res.status}`);
-      return (await res.json()) as DemoTripBooking;
+      if (!res.ok) throw new Error(`getStaffDemoBookingServiceDocument failed: ${res.status}`);
+      return (await res.json()) as BookingDocumentDownload;
     },
     async listDemoTripBookings(accessToken?: string): Promise<DemoTripBookingList> {
       const token = accessToken ?? options.accessToken;
@@ -221,6 +272,29 @@ export function createHelmClient(options: HelmClientOptions) {
       });
       if (!res.ok) throw new Error(`listDemoTripBookings failed: ${res.status}`);
       return (await res.json()) as DemoTripBookingList;
+    },
+    async getDemoTripBooking(id: string, accessToken?: string): Promise<DemoTripBooking> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("getDemoTripBooking requires an access token");
+      const res = await fetchImpl(`${base}/v1/trips/demo-bookings/${encodeURIComponent(id)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`getDemoTripBooking failed: ${res.status}`);
+      return (await res.json()) as DemoTripBooking;
+    },
+    async getDemoBookingServiceDocument(
+      id: string,
+      serviceId: string,
+      accessToken?: string,
+    ): Promise<BookingDocumentDownload> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("getDemoBookingServiceDocument requires an access token");
+      const path = `/v1/trips/demo-bookings/${encodeURIComponent(id)}/services/${encodeURIComponent(serviceId)}/document`;
+      const res = await fetchImpl(`${base}${path}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`getDemoBookingServiceDocument failed: ${res.status}`);
+      return (await res.json()) as BookingDocumentDownload;
     },
     async createDemoTripBooking(
       body: CreateDemoTripBookingRequest,
@@ -235,6 +309,96 @@ export function createHelmClient(options: HelmClientOptions) {
       });
       if (!res.ok) throw new Error(`createDemoTripBooking failed: ${res.status}`);
       return (await res.json()) as DemoTripBooking;
+    },
+    async listSupportThreads(accessToken?: string): Promise<SupportThreadList> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("listSupportThreads requires an access token");
+      const res = await fetchImpl(`${base}/v1/support/threads`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`listSupportThreads failed: ${res.status}`);
+      return (await res.json()) as SupportThreadList;
+    },
+    async getSupportThread(threadId: string, accessToken?: string): Promise<SupportThreadDetail> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("getSupportThread requires an access token");
+      const res = await fetchImpl(
+        `${base}/v1/support/threads/${encodeURIComponent(threadId)}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      if (!res.ok) throw new Error(`getSupportThread failed: ${res.status}`);
+      return (await res.json()) as SupportThreadDetail;
+    },
+    async getSupportThreadByBooking(
+      bookingId: string,
+      accessToken?: string,
+    ): Promise<SupportThreadDetail> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("getSupportThreadByBooking requires an access token");
+      const res = await fetchImpl(
+        `${base}/v1/support/threads/by-booking/${encodeURIComponent(bookingId)}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      if (!res.ok) throw new Error(`getSupportThreadByBooking failed: ${res.status}`);
+      return (await res.json()) as SupportThreadDetail;
+    },
+    async postSupportMessageByBooking(
+      bookingId: string,
+      body: PostSupportMessageRequest,
+      accessToken?: string,
+    ): Promise<SupportThreadDetail> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("postSupportMessageByBooking requires an access token");
+      const res = await fetchImpl(
+        `${base}/v1/support/threads/by-booking/${encodeURIComponent(bookingId)}/messages`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
+      if (!res.ok) throw new Error(`postSupportMessageByBooking failed: ${res.status}`);
+      return (await res.json()) as SupportThreadDetail;
+    },
+    async listStaffSupportThreads(): Promise<SupportThreadList> {
+      if (!options.accessToken) throw new Error("listStaffSupportThreads requires an access token");
+      const res = await fetchImpl(`${base}/v1/admin/support/threads`, {
+        cache: "no-store",
+        headers: { Authorization: `Bearer ${options.accessToken}` },
+      });
+      if (!res.ok) throw new Error(`listStaffSupportThreads failed: ${res.status}`);
+      return (await res.json()) as SupportThreadList;
+    },
+    async getStaffSupportThread(threadId: string): Promise<SupportThreadDetail> {
+      if (!options.accessToken) throw new Error("getStaffSupportThread requires an access token");
+      const res = await fetchImpl(
+        `${base}/v1/admin/support/threads/${encodeURIComponent(threadId)}`,
+        {
+          cache: "no-store",
+          headers: { Authorization: `Bearer ${options.accessToken}` },
+        },
+      );
+      if (!res.ok) throw new Error(`getStaffSupportThread failed: ${res.status}`);
+      return (await res.json()) as SupportThreadDetail;
+    },
+    async postStaffSupportMessage(
+      threadId: string,
+      body: PostSupportMessageRequest,
+    ): Promise<SupportThreadDetail> {
+      if (!options.accessToken) throw new Error("postStaffSupportMessage requires an access token");
+      const res = await fetchImpl(
+        `${base}/v1/admin/support/threads/${encodeURIComponent(threadId)}/messages`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${options.accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(body),
+        },
+      );
+      if (!res.ok) throw new Error(`postStaffSupportMessage failed: ${res.status}`);
+      return (await res.json()) as SupportThreadDetail;
     },
     async listStaffTripRequests(id?: string): Promise<StaffTripRequestList> {
       if (!options.accessToken) throw new Error("listStaffTripRequests requires an access token");
@@ -513,6 +677,53 @@ export function createHelmClient(options: HelmClientOptions) {
       if (!res.ok) throw new Error(`adminPublishPackage failed: ${res.status}`);
       return (await res.json()) as PackageAdmin;
     },
+    async adminUploadPackageCover(
+      id: string,
+      input: {
+        file: Blob;
+        altTextEn: string;
+        altTextAr?: string;
+        fileName?: string;
+      },
+    ): Promise<PackageAdmin> {
+      const form = new FormData();
+      form.append("file", input.file, input.fileName ?? "cover");
+      form.append("altTextEn", input.altTextEn);
+      if (input.altTextAr !== undefined) {
+        form.append("altTextAr", input.altTextAr);
+      }
+      const headers = new Headers();
+      if (options.accessToken) {
+        headers.set("Authorization", `Bearer ${options.accessToken}`);
+      }
+      const path = `/v1/admin/packages/${encodeURIComponent(id)}/cover`;
+      const res = await fetchImpl(`${base}${path}`, {
+        method: "POST",
+        headers,
+        body: form,
+      });
+      if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
+      return (await res.json()) as PackageAdmin;
+    },
+    async adminUpdatePackageCoverAlt(
+      id: string,
+      body: UpdatePackageCoverAltRequest,
+    ): Promise<PackageAdmin> {
+      return sendJson<PackageAdmin>(
+        `/v1/admin/packages/${encodeURIComponent(id)}/cover`,
+        { method: "PATCH", body: JSON.stringify(body) },
+      );
+    },
+    async adminDeletePackageCover(id: string): Promise<PackageAdmin> {
+      const headers = new Headers();
+      if (options.accessToken) {
+        headers.set("Authorization", `Bearer ${options.accessToken}`);
+      }
+      const path = `/v1/admin/packages/${encodeURIComponent(id)}/cover`;
+      const res = await fetchImpl(`${base}${path}`, { method: "DELETE", headers });
+      if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
+      return (await res.json()) as PackageAdmin;
+    },
     async adminListCatalogDestinations(params?: {
       q?: string;
       country?: string;
@@ -658,6 +869,58 @@ export function createHelmClient(options: HelmClientOptions) {
         method: "POST",
         body: JSON.stringify(body),
       });
+    },
+    async adminGetCatalogPlace(id: string): Promise<PlaceAdmin> {
+      return getJson<PlaceAdmin>(
+        `/v1/admin/catalog/places/${encodeURIComponent(id)}`,
+      );
+    },
+    async adminUploadPlaceCover(
+      id: string,
+      input: {
+        file: Blob;
+        altTextEn: string;
+        altTextAr?: string;
+        fileName?: string;
+      },
+    ): Promise<PlaceAdmin> {
+      const form = new FormData();
+      form.append("file", input.file, input.fileName ?? "cover");
+      form.append("altTextEn", input.altTextEn);
+      if (input.altTextAr !== undefined) {
+        form.append("altTextAr", input.altTextAr);
+      }
+      const headers = new Headers();
+      if (options.accessToken) {
+        headers.set("Authorization", `Bearer ${options.accessToken}`);
+      }
+      const path = `/v1/admin/catalog/places/${encodeURIComponent(id)}/cover`;
+      const res = await fetchImpl(`${base}${path}`, {
+        method: "POST",
+        headers,
+        body: form,
+      });
+      if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
+      return (await res.json()) as PlaceAdmin;
+    },
+    async adminUpdatePlaceCoverAlt(
+      id: string,
+      body: UpdatePlaceCoverAltRequest,
+    ): Promise<PlaceAdmin> {
+      return sendJson<PlaceAdmin>(
+        `/v1/admin/catalog/places/${encodeURIComponent(id)}/cover`,
+        { method: "PATCH", body: JSON.stringify(body) },
+      );
+    },
+    async adminDeletePlaceCover(id: string): Promise<PlaceAdmin> {
+      const headers = new Headers();
+      if (options.accessToken) {
+        headers.set("Authorization", `Bearer ${options.accessToken}`);
+      }
+      const path = `/v1/admin/catalog/places/${encodeURIComponent(id)}/cover`;
+      const res = await fetchImpl(`${base}${path}`, { method: "DELETE", headers });
+      if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
+      return (await res.json()) as PlaceAdmin;
     },
     async adminTransitionCatalogPlace(
       id: string,

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:helm_mobile/build/trip_gen/trip_answers.dart';
 import 'package:helm_mobile/build/trip_gen/trip_demo_pricing.dart';
 
 void main() {
@@ -19,6 +20,7 @@ void main() {
     expect(estimate.flightTotalEgp, 18500 * 3);
     expect(estimate.lodgingTotalEgp, demoHotelBaseRateEgpPerNight * 4);
     expect(estimate.activitiesTotalEgp, (2200 + 350) * 3);
+    expect(estimate.airportTransfersTotalEgp, isNull);
     expect(
       estimate.totalEgp,
       estimate.flightTotalEgp +
@@ -26,6 +28,21 @@ void main() {
           estimate.activitiesTotalEgp,
     );
     expect(estimate.totalEgp, 55500 + 18000 + 7650);
+  });
+
+  test('a priced airport transfer is added once for the group', () {
+    final estimate = calculateTripDemoEstimate(
+      travelerCount: 3,
+      nights: 4,
+      budgetEgp: 120000,
+      flight: economy,
+      hotelTier: DemoHotelTier.base,
+      selectedActivityRatesPerTraveler: const [],
+      airportTransfersTotalEgp: 1500,
+    );
+
+    expect(estimate.airportTransfersTotalEgp, 1500);
+    expect(estimate.totalEgp, 55500 + 18000 + 1500);
   });
 
   test('removing then restoring an activity changes the total correctly', () {
@@ -110,4 +127,63 @@ void main() {
       },
     );
   });
+
+  test(
+    'firm cap with local transport keeps airport transfer but leaves cap unconfirmed',
+    () {
+      const covered = {
+        TripBudgetCategory.flights,
+        TripBudgetCategory.stays,
+        TripBudgetCategory.activities,
+        TripBudgetCategory.localTransport,
+      };
+
+      final underKnown = calculateTripDemoEstimate(
+        travelerCount: 2,
+        nights: 2,
+        budgetEgp: 200000,
+        flight: economy,
+        hotelTier: DemoHotelTier.base,
+        selectedActivityRatesPerTraveler: const [350],
+        airportTransfersTotalEgp: ubudDemoAirportTransferTotalEgp,
+        coveredCategories: covered,
+        budgetKind: TripBudgetKind.firmCap,
+      );
+
+      expect(underKnown.airportTransfersTotalEgp, 1500);
+      expect(
+        underKnown.coveredTotalEgp,
+        underKnown.flightTotalEgp +
+            underKnown.lodgingTotalEgp +
+            underKnown.activitiesTotalEgp +
+            1500,
+      );
+      expect(
+        underKnown.partiallyEstimatedCoveredCategories,
+        contains(TripBudgetCategory.localTransport),
+      );
+      expect(underKnown.canConfirmAgainstBudget, isFalse);
+      expect(underKnown.isUnderBudget, isFalse);
+      expect(underKnown.isOnBudget, isFalse);
+      expect(underKnown.knownCostsExceedBudget, isFalse);
+
+      final overKnown = calculateTripDemoEstimate(
+        travelerCount: 2,
+        nights: 2,
+        budgetEgp: 10000,
+        flight: economy,
+        hotelTier: DemoHotelTier.base,
+        selectedActivityRatesPerTraveler: const [350],
+        airportTransfersTotalEgp: ubudDemoAirportTransferTotalEgp,
+        coveredCategories: covered,
+        budgetKind: TripBudgetKind.firmCap,
+      );
+
+      expect(overKnown.coveredTotalEgp, greaterThan(10000));
+      expect(overKnown.canConfirmAgainstBudget, isFalse);
+      expect(overKnown.knownCostsExceedBudget, isTrue);
+      expect(overKnown.isOverBudget, isTrue);
+      expect(overKnown.amountOverBudgetEgp, overKnown.coveredTotalEgp! - 10000);
+    },
+  );
 }

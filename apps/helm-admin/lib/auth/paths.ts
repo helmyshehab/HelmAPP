@@ -8,6 +8,7 @@ const STAFF_PREFIXES = [
   "/packages",
   "/import",
   "/demo-bookings",
+  "/support-inbox",
   "/trip-requests",
 ] as const;
 

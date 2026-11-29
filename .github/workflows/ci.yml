@@ -88,6 +88,8 @@ jobs:
       - run: pnpm --filter @helm/api-client-ts build
       - run: pnpm --filter helm-web typecheck
       - run: pnpm --filter helm-admin typecheck
+      - run: pnpm --filter helm-web test
+      - run: pnpm --filter helm-admin test
 
   mobile-flutter:
     name: Flutter mobile analysis and tests
@@ -140,6 +142,10 @@ jobs:
           out="$(mktemp)"
           ./scripts/apply-migrations.sh | tee "$out"
           grep -F 'SKIP supabase-only migration: 20261126160000_catalog_media_storage_bucket.sql' "$out"
+          grep -F 'SKIP supabase-only migration: 20261128120000_private_place_cover_storage.sql' "$out"
+          grep -F 'SKIP supabase-only migration: 20261128130000_private_destination_cover_storage.sql' "$out"
+          grep -F 'SKIP supabase-only migration: 20261128140000_package_cover_storage.sql' "$out"
+          grep -F 'SKIP supabase-only migration: 20261128151000_booking_documents_storage.sql' "$out"
       - name: Assert seed destinations exist and no fake storage tables
         env:
           PGPASSWORD: postgres
@@ -150,6 +156,12 @@ jobs:
           test "$count" -ge 1
           markets=$(psql -h 127.0.0.1 -U postgres -d postgres -Atc "select count(*) from markets.markets where code='EG_OUTBOUND'")
           test "$markets" -eq 1
+          # Plain Postgres must get packages.package_media from the foundation migration.
+          package_media="$(psql -h 127.0.0.1 -U postgres -d postgres -Atc "select coalesce(to_regclass('packages.package_media')::text, '')")"
+          test "$package_media" = "packages.package_media"
+          # Plain Postgres must get booking service checklist rows from the foundation migration.
+          booking_services="$(psql -h 127.0.0.1 -U postgres -d postgres -Atc "select coalesce(to_regclass('bookings.demo_booking_services')::text, '')")"
+          test "$booking_services" = "bookings.demo_booking_services"
           # Plain Postgres must not invent storage.* stubs.
           buckets="$(psql -h 127.0.0.1 -U postgres -d postgres -Atc "select coalesce(to_regclass('storage.buckets')::text, '')")"
           objects="$(psql -h 127.0.0.1 -U postgres -d postgres -Atc "select coalesce(to_regclass('storage.objects')::text, '')")"
@@ -195,6 +207,16 @@ jobs:
           grep -E '^# tests 1$' "$out"
           grep -E '^# pass 1$' "$out"
           grep -E '^# fail 0$' "$out"
+          grep -E '^# skipped 0$' "$out"
+      - name: Catalog details and cover visibility (must not skip)
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          pnpm --filter @helm/helm-backend exec node --import tsx --test \
+            test/catalog-public-details.test.ts test/destination-cover-db.integration.test.ts | tee "$out"
+          grep -E '^# pass 2$' "$out"
           grep -E '^# skipped 0$' "$out"
       - name: Customer profile bootstrap Nest HTTP (must not skip)
         env:

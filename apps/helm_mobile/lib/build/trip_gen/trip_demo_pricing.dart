@@ -4,6 +4,7 @@
 /// inventory, booking rates, or verified amenity pricing.
 library;
 
+import 'trip_answers.dart';
 import 'ubud_demo_catalog.dart';
 
 /// Example flight options (rate is EGP per traveler for the whole trip).
@@ -12,11 +13,13 @@ class DemoFlightOption {
     required this.id,
     required this.label,
     required this.rateEgpPerTraveler,
+    this.includesDomesticFlights = false,
   });
 
   final String id;
   final String label;
   final int rateEgpPerTraveler;
+  final bool includesDomesticFlights;
 }
 
 const demoFlightOptions = <DemoFlightOption>[
@@ -29,8 +32,13 @@ const demoFlightOptions = <DemoFlightOption>[
     id: 'flexible-example',
     label: 'Example flexible round-trip',
     rateEgpPerTraveler: 26500,
+    includesDomesticFlights: true,
   ),
 ];
+
+/// Demo-only airport transfer group total. Mirrors the server Ubud test fixture;
+/// not production pricing.
+const ubudDemoAirportTransferTotalEgp = 1500;
 
 DemoFlightOption? demoFlightById(String id) {
   for (final option in demoFlightOptions) {
@@ -114,31 +122,83 @@ bool isPricedDemoActivity(UbudDemoPlace place) =>
 int? demoActivityRateForSlug(String slug) =>
     demoActivityRateEgpPerTraveler[slug];
 
+/// Budget categories the demo estimate can price completely.
+const fullyPricedDemoBudgetCategories = <TripBudgetCategory>{
+  TripBudgetCategory.flights,
+  TripBudgetCategory.stays,
+  TripBudgetCategory.activities,
+};
+
+/// Kept for callers that only need “has any demo price signal.”
+const pricedDemoBudgetCategories = <TripBudgetCategory>{
+  ...fullyPricedDemoBudgetCategories,
+  TripBudgetCategory.localTransport,
+};
+
 class TripDemoEstimate {
   const TripDemoEstimate({
     required this.flightTotalEgp,
     required this.lodgingTotalEgp,
     required this.activitiesTotalEgp,
+    this.airportTransfersTotalEgp,
     required this.totalEgp,
     required this.budgetEgp,
+    this.coveredTotalEgp,
+    this.coveredCategories = const {},
+    this.unpricedCoveredCategories = const {},
+    this.partiallyEstimatedCoveredCategories = const {},
+    this.budgetKind = TripBudgetKind.target,
   });
 
   final int flightTotalEgp;
   final int lodgingTotalEgp;
   final int activitiesTotalEgp;
+  final int? airportTransfersTotalEgp;
   final int totalEgp;
   final int budgetEgp;
 
-  /// Positive when the estimate exceeds the questionnaire budget.
-  int get amountOverBudgetEgp => totalEgp - budgetEgp;
+  /// Sum of known demo amounts for categories the traveler marked as covered.
+  /// Includes the airport-transfer example when local transport is covered.
+  final int? coveredTotalEgp;
+  final Set<TripBudgetCategory> coveredCategories;
 
-  bool get isOverBudget => amountOverBudgetEgp > 0;
-  bool get isUnderBudget => amountOverBudgetEgp < 0;
-  bool get isOnBudget => amountOverBudgetEgp == 0;
+  /// Covered categories with no demo price at all (e.g. meals).
+  final Set<TripBudgetCategory> unpricedCoveredCategories;
+
+  /// Covered categories with only a partial demo price (e.g. local transport
+  /// beyond the known airport-transfer example).
+  final Set<TripBudgetCategory> partiallyEstimatedCoveredCategories;
+  final TripBudgetKind budgetKind;
+
+  int get comparisonTotalEgp => coveredTotalEgp ?? totalEgp;
+
+  /// Positive when known covered costs exceed the questionnaire budget.
+  int get amountOverBudgetEgp => comparisonTotalEgp - budgetEgp;
+
+  bool get hasUnpricedCoveredCategories =>
+      unpricedCoveredCategories.isNotEmpty;
+
+  bool get hasPartiallyEstimatedCoveredCategories =>
+      partiallyEstimatedCoveredCategories.isNotEmpty;
+
+  /// True only when every covered category is fully priced in this demo.
+  bool get canConfirmAgainstBudget =>
+      !hasUnpricedCoveredCategories &&
+      !hasPartiallyEstimatedCoveredCategories;
+
+  /// Known covered costs already exceed the budget/cap.
+  bool get knownCostsExceedBudget => amountOverBudgetEgp > 0;
+
+  bool get isOverBudget => knownCostsExceedBudget;
+  bool get isUnderBudget =>
+      canConfirmAgainstBudget && amountOverBudgetEgp < 0;
+  bool get isOnBudget =>
+      canConfirmAgainstBudget && amountOverBudgetEgp == 0;
 }
 
 /// Plain Dart estimate:
-/// flight×travelers + lodging×nights + Σ(activity×travelers).
+/// Flight and activities are per traveler, lodging is per night, and airport
+/// transfers are a group total when a rate is available.
 TripDemoEstimate calculateTripDemoEstimate({
   required int travelerCount,
   required int nights,
@@ -146,6 +206,13 @@ TripDemoEstimate calculateTripDemoEstimate({
   required DemoFlightOption flight,
   required DemoHotelTier hotelTier,
   required Iterable<int> selectedActivityRatesPerTraveler,
+  int? airportTransfersTotalEgp,
+  Set<TripBudgetCategory> coveredCategories = const {
+    TripBudgetCategory.flights,
+    TripBudgetCategory.stays,
+    TripBudgetCategory.activities,
+  },
+  TripBudgetKind budgetKind = TripBudgetKind.target,
 }) {
   final flightTotal = flight.rateEgpPerTraveler * travelerCount;
   final lodgingTotal = demoHotelRateEgpPerNight(hotelTier) * nights;
@@ -153,13 +220,48 @@ TripDemoEstimate calculateTripDemoEstimate({
   for (final rate in selectedActivityRatesPerTraveler) {
     activitiesTotal += rate * travelerCount;
   }
-  final total = flightTotal + lodgingTotal + activitiesTotal;
+  final transferTotal = airportTransfersTotalEgp ?? 0;
+  final total = flightTotal + lodgingTotal + activitiesTotal + transferTotal;
+
+  final unpriced = coveredCategories
+      .where((c) =>
+          c != TripBudgetCategory.localTransport &&
+          !fullyPricedDemoBudgetCategories.contains(c))
+      .toSet();
+  final partial = <TripBudgetCategory>{
+    if (coveredCategories.contains(TripBudgetCategory.localTransport))
+      TripBudgetCategory.localTransport,
+  };
+
+  var covered = 0;
+  if (coveredCategories.contains(TripBudgetCategory.flights)) {
+    covered += flightTotal;
+  }
+  if (coveredCategories.contains(TripBudgetCategory.stays)) {
+    covered += lodgingTotal;
+  }
+  if (coveredCategories.contains(TripBudgetCategory.activities)) {
+    covered += activitiesTotal;
+  }
+  // Local transport: keep the known airport-transfer example in the subtotal
+  // while remaining in-destination rides stay unpriced.
+  if (coveredCategories.contains(TripBudgetCategory.localTransport) &&
+      airportTransfersTotalEgp != null) {
+    covered += airportTransfersTotalEgp;
+  }
+
   return TripDemoEstimate(
     flightTotalEgp: flightTotal,
     lodgingTotalEgp: lodgingTotal,
     activitiesTotalEgp: activitiesTotal,
+    airportTransfersTotalEgp: airportTransfersTotalEgp,
     totalEgp: total,
     budgetEgp: budgetEgp,
+    coveredTotalEgp: covered,
+    coveredCategories: coveredCategories,
+    unpricedCoveredCategories: unpriced,
+    partiallyEstimatedCoveredCategories: partial,
+    budgetKind: budgetKind,
   );
 }
 

@@ -200,7 +200,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/trips/demo-bookings/{id}/services/{kind}": {
+    "/v1/admin/trips/demo-bookings/{id}/services/{serviceId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -214,10 +214,28 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Confirm a demo booking service as staff
-         * @description Requires a database-backed operator or administrator role. Repeating a confirmation preserves its original timestamp.
+         * Update a demo booking service checklist item as staff
+         * @description Requires a database-backed operator or administrator role. Confirming requires service-specific details. Retrying the same confirmed payload preserves the original confirmedAt timestamp.
          */
-        patch: operations["confirmDemoBookingService"];
+        patch: operations["updateDemoBookingService"];
+        trace?: never;
+    };
+    "/v1/admin/trips/demo-bookings/{id}/services/{serviceId}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Issue a short-lived signed download URL for staff */
+        get: operations["getStaffDemoBookingServiceDocument"];
+        put?: never;
+        /** Upload a private ticket or voucher for a booking service */
+        post: operations["uploadDemoBookingServiceDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/trips/demo-bookings": {
@@ -235,6 +253,166 @@ export interface paths {
          * @description The first successful checkout saves a snapshot. Retrying the same draft and quote returns that booking, even after the quote itself expires.
          */
         post: operations["createDemoTripBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trips/demo-bookings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one simulated booking owned by the caller */
+        get: operations["getDemoTripBooking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trips/demo-bookings/{id}/services/{serviceId}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Issue a short-lived signed URL for a confirmed service to the booking owner */
+        get: operations["getDemoBookingServiceDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/support/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List booking support conversations owned by the caller */
+        get: operations["listSupportThreads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/support/threads/by-booking/{bookingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open the support conversation for a booking owned by the caller */
+        get: operations["getSupportThreadByBooking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/support/threads/by-booking/{bookingId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a traveler support message for a booking (creates the thread on first send)
+         * @description Creates the booking's support thread if missing. Retries with the same
+         *     clientRequestKey return the existing message and thread without duplicates.
+         */
+        post: operations["postSupportMessageByBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/support/threads/{threadId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one support conversation owned by the caller */
+        get: operations["getSupportThread"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/support/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List booking support conversations for staff */
+        get: operations["listStaffSupportThreads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/support/threads/{threadId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open a support conversation for staff */
+        get: operations["getStaffSupportThread"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/support/threads/{threadId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a staff reply in a support conversation
+         * @description Retries with the same clientRequestKey do not create duplicate messages.
+         */
+        post: operations["postStaffSupportMessage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -460,6 +638,40 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/packages/{id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload or replace a package cover image
+         * @description Administrator / super-administrator only. Multipart upload (`file` + `altTextEn`,
+         *     optional `altTextAr`). JPEG/PNG/WebP, max 5 MiB. Uploads the new storage object
+         *     before an atomic DB cover replacement. Does not change publish_status.
+         *     Concurrent uploads are serialized per package; conflicts return 409.
+         */
+        post: operations["adminUploadPackageCover"];
+        /**
+         * Remove the active package cover
+         * @description Administrator / super-administrator only. Deactivates the active cover link.
+         *     Storage objects are removed only when the media asset has no remaining active
+         *     references. Does not change publish_status.
+         */
+        delete: operations["adminDeletePackageCover"];
+        options?: never;
+        head?: never;
+        /**
+         * Update package cover alt text
+         * @description Administrator / super-administrator only. Updates EN/AR alt text on the active
+         *     cover media asset. Does not change publish_status.
+         */
+        patch: operations["adminUpdatePackageCoverAlt"];
         trace?: never;
     };
     "/v1/destinations": {
@@ -784,6 +996,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/catalog/places/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Staff hydrate of a catalog place (includes media) */
+        get: operations["adminGetCatalogPlace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/places/{id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload or replace a place cover image
+         * @description Administrator / super-administrator only. Multipart upload (`file` + `altTextEn`,
+         *     optional `altTextAr`). JPEG/PNG/WebP, max 5 MiB. Uploads the new storage object
+         *     before an atomic DB cover replacement. Does not change lifecycle or published_at.
+         *     Concurrent uploads are serialized per place; conflicts return 409.
+         */
+        post: operations["adminUploadPlaceCover"];
+        /**
+         * Remove the active place cover
+         * @description Administrator / super-administrator only. Deactivates the active cover link.
+         *     Storage objects are removed only when the media asset has no remaining active
+         *     references. Does not change lifecycle or published_at.
+         */
+        delete: operations["adminDeletePlaceCover"];
+        options?: never;
+        head?: never;
+        /**
+         * Update place cover alt text
+         * @description Administrator / super-administrator only. Updates EN/AR alt text on the active
+         *     cover media asset. Does not change lifecycle or published_at.
+         */
+        patch: operations["adminUpdatePlaceCoverAlt"];
+        trace?: never;
+    };
     "/v1/admin/catalog/places/{id}/transition": {
         parameters: {
             query?: never;
@@ -1052,20 +1315,117 @@ export interface components {
             /** @enum {string} */
             status: "pending_confirmation" | "confirmed";
             services: components["schemas"]["DemoBookingService"][];
+            quote: components["schemas"]["TripDraftQuote"];
+            constraints: {
+                [key: string]: unknown;
+            };
             /** Format: date-time */
             createdAt: string;
         };
         StaffDemoTripBookingList: {
             items: components["schemas"]["StaffDemoTripBooking"][];
         };
+        DemoBookingServiceDocument: {
+            available: boolean;
+            fileName: string | null;
+            contentType: string | null;
+        };
+        /**
+         * @description Traveler views include confirmation details and documents only after staff
+         *     confirm that service. `attentionNote` is the traveler-visible update when
+         *     status is `needs_attention` (not an internal staff note).
+         */
         DemoBookingService: {
+            /** Format: uuid */
+            id: string;
             /** @enum {string} */
-            kind: "flights" | "stay" | "activities";
+            kind: "flights" | "domestic_flights" | "stay" | "activity" | "transfers";
+            activitySlug: string | null;
+            /** @enum {string} */
+            status: "pending" | "confirmed" | "needs_attention";
+            details: {
+                [key: string]: unknown;
+            };
+            /**
+             * @description Traveler-facing explanation when status is `needs_attention`.
+             *     Shown in Trips. Never use this field for internal-only staff notes.
+             */
+            attentionNote: string | null;
+            document: components["schemas"]["DemoBookingServiceDocument"];
             /** Format: date-time */
             confirmedAt: string | null;
         };
+        UpdateDemoBookingServiceRequest: {
+            /** @enum {string} */
+            status: "pending" | "confirmed" | "needs_attention";
+            /** @description Required when confirming. Ignored when marking needs_attention. */
+            details?: {
+                [key: string]: unknown;
+            };
+            /**
+             * @description Required traveler-facing update when status is `needs_attention`.
+             *     Cleared when the service returns to pending or confirmed.
+             */
+            attentionNote?: string | null;
+        };
+        BookingDocumentDownload: {
+            /** Format: uri */
+            url: string;
+            expiresInSeconds: number;
+            fileName: string;
+            contentType: string;
+        };
         DemoTripBookingList: {
             items: components["schemas"]["DemoTripBooking"][];
+        };
+        /** @enum {string} */
+        SupportSenderRole: "traveler" | "staff";
+        SupportMessage: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            threadId: string;
+            /** Format: uuid */
+            senderUserId: string;
+            senderRole: components["schemas"]["SupportSenderRole"];
+            /** @description Display label for the sender (email when available). */
+            senderLabel: string;
+            body: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SupportThreadSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            bookingId: string;
+            bookingTitle: string | null;
+            /** @description Booking reference shown to travelers (the booking UUID in v1). */
+            bookingReference: string;
+            /** Format: uuid */
+            travelerUserId: string;
+            travelerLabel: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            lastMessageAt: string | null;
+            lastMessagePreview: string | null;
+            travelerHasUnread: boolean;
+            staffHasUnread: boolean;
+            messageCount: number;
+        };
+        SupportThreadDetail: components["schemas"]["SupportThreadSummary"] & {
+            messages: components["schemas"]["SupportMessage"][];
+        };
+        SupportThreadList: {
+            items: components["schemas"]["SupportThreadSummary"][];
+        };
+        PostSupportMessageRequest: {
+            body: string;
+            /** @description Client idempotency key for safe send retries. */
+            clientRequestKey: string;
         };
         TripDraftQuote: {
             /** Format: uuid */
@@ -1082,6 +1442,7 @@ export interface components {
             flightTotalEgp: number;
             lodgingTotalEgp: number;
             activitiesTotalEgp: number;
+            transferTotalEgp: number;
             totalEgp: number;
             /** Format: date-time */
             createdAt: string;
@@ -1115,15 +1476,22 @@ export interface components {
         /** @enum {string} */
         PlaceCategory: "accommodation" | "restaurant" | "cafe" | "bar" | "beach_club" | "attraction" | "activity" | "nightlife" | "transport";
         /**
-         * @description Traveler-facing destination cover. URL is server-resolved for a public
-         *     catalog-media object. Never includes storage bucket/path or credentials.
+         * @description Traveler-facing catalog cover. URL is server-resolved for a public
+         *     cover that is eligible for traveler display. The URL expires and can be
+         *     refreshed by fetching the catalog again. Never includes service credentials.
          */
-        DestinationCoverPublic: {
+        CatalogCoverPublic: {
             /** Format: uri */
             url: string;
             altTextEn?: string;
             altTextAr?: string;
         };
+        /** @description Traveler-facing destination cover. Alias of CatalogCoverPublic. */
+        DestinationCoverPublic: components["schemas"]["CatalogCoverPublic"];
+        /** @description Traveler-facing place cover. Alias of CatalogCoverPublic. */
+        PlaceCoverPublic: components["schemas"]["CatalogCoverPublic"];
+        /** @description Traveler-facing package cover. Alias of CatalogCoverPublic. */
+        PackageCoverPublic: components["schemas"]["CatalogCoverPublic"];
         UpdateDestinationCoverAltRequest: {
             altTextEn: string;
             altTextAr?: string | null;
@@ -1152,6 +1520,14 @@ export interface components {
             publishedAt?: string;
             /** Format: date-time */
             updatedAt?: string;
+        };
+        UpdatePlaceCoverAltRequest: {
+            altTextEn: string;
+            altTextAr?: string | null;
+        };
+        UpdatePackageCoverAltRequest: {
+            altTextEn: string;
+            altTextAr?: string | null;
         };
         DestinationListResponse: {
             items: components["schemas"]["DestinationPublic"][];
@@ -1193,9 +1569,17 @@ export interface components {
             isFeatured?: boolean;
             /** @enum {string} */
             status: "published";
+            /**
+             * @description Present only when an active public cover exists. Resolved URL + alt
+             *     text only — never storage bucket/path.
+             */
+            cover?: components["schemas"]["PlaceCoverPublic"];
             /** @description Active public tag slugs (detail responses only; list may omit) */
             tags?: string[];
-            /** @description Present on place detail responses only */
+            /**
+             * @description Present on place detail responses only. Legacy staff-oriented refs
+             *     (bucket/path). Traveler UIs should prefer `cover`.
+             */
             media?: components["schemas"]["PublicMediaRef"][];
             /**
              * @description Category-specific public detail object for the place detail route only.
@@ -1450,8 +1834,13 @@ export interface components {
                 nameAr: string;
             }[];
             sources?: components["schemas"]["DestinationProvenance"][];
-            /** @description Existing media references only (no upload in Step 6) */
+            /** @description Active media references for staff views. */
             media?: components["schemas"]["PublicMediaRef"][];
+            /**
+             * Format: uri
+             * @description Short-lived signed URL for the active destination cover in staff views.
+             */
+            coverPreviewUrl?: string;
         };
         DestinationAdminListResponse: {
             items: components["schemas"]["DestinationAdmin"][];
@@ -1522,6 +1911,33 @@ export interface components {
             id: string;
             slug: string;
             lifecycleStatus: components["schemas"]["LifecycleStatus"];
+        };
+        PlaceAdmin: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            nameEn: string;
+            nameAr: string;
+            category: components["schemas"]["PlaceCategory"];
+            subcategory?: string;
+            shortDescriptionEn?: string;
+            shortDescriptionAr?: string;
+            /** Format: uuid */
+            destinationId?: string;
+            destinationSlug?: string;
+            countryCode?: string;
+            lifecycleStatus: components["schemas"]["LifecycleStatus"];
+            /** Format: date-time */
+            publishedAt?: string | null;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** @description Active media references for staff hydrate (bucket/path allowed) */
+            media?: components["schemas"]["PublicMediaRef"][];
+            /**
+             * Format: uri
+             * @description Short-lived signed URL for the active place cover in staff views.
+             */
+            coverPreviewUrl?: string;
         };
         LifecycleTransitionRequest: {
             to: components["schemas"]["LifecycleStatus"];
@@ -1643,6 +2059,8 @@ export interface components {
             content: {
                 [key: string]: unknown;
             };
+            /** @description Present only when an active public cover exists for a published package */
+            cover?: components["schemas"]["PackageCoverPublic"];
         };
         PackagePublicListResponse: {
             items: components["schemas"]["PackagePublic"][];
@@ -1668,6 +2086,13 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description Active media references for staff hydrate (bucket/path allowed) */
+            media?: components["schemas"]["PublicMediaRef"][];
+            /**
+             * Format: uri
+             * @description Short-lived signed URL for the active package cover in staff views.
+             */
+            coverPreviewUrl?: string;
         };
         PackageAdminListResponse: {
             items: components["schemas"]["PackageAdmin"][];
@@ -2096,19 +2521,83 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    confirmDemoBookingService: {
+    updateDemoBookingService: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 id: string;
-                kind: "flights" | "stay" | "activities";
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDemoBookingServiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Booking with updated service checklist */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoTripBooking"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getStaffDemoBookingServiceDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                serviceId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Booking with updated service confirmations */
+            /** @description Signed document URL */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingDocumentDownload"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    uploadDemoBookingServiceDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Booking with document metadata attached */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2174,10 +2663,232 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
+                content?: never;
+            };
+        };
+    };
+    getDemoTripBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owned demo booking */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["DemoTripBooking"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getDemoBookingServiceDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed document URL */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingDocumentDownload"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSupportThreads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support threads for the traveler, unread staff replies first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportThreadList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getSupportThreadByBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Existing support conversation (marks traveler unread cleared) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportThreadDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    postSupportMessageByBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostSupportMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description Thread after the message was accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportThreadDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getSupportThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support conversation with message history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportThreadDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listStaffSupportThreads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support threads, unread traveler messages first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportThreadList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getStaffSupportThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support conversation with message history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportThreadDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    postStaffSupportMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostSupportMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description Thread after the reply was accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportThreadDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listStaffTripRequests: {
@@ -2609,6 +3320,100 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    adminUploadPackageCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Cover image (JPEG, PNG, or WebP; max 5 MiB)
+                     */
+                    file: string;
+                    altTextEn: string;
+                    altTextAr?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Package with updated cover media */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageAdmin"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    adminDeletePackageCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Package after cover removal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageAdmin"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminUpdatePackageCoverAlt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePackageCoverAltRequest"];
+            };
+        };
+        responses: {
+            /** @description Package with updated cover alt text */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageAdmin"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listDestinations: {
@@ -3165,6 +3970,125 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    adminGetCatalogPlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Place with media references */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceAdmin"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminUploadPlaceCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Cover image (JPEG, PNG, or WebP; max 5 MiB)
+                     */
+                    file: string;
+                    altTextEn: string;
+                    altTextAr?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Place with updated cover media */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceAdmin"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    adminDeletePlaceCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Place with cover removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceAdmin"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminUpdatePlaceCoverAlt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlaceCoverAltRequest"];
+            };
+        };
+        responses: {
+            /** @description Place with updated cover alt text */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceAdmin"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     adminTransitionCatalogPlace: {

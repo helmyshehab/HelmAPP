@@ -2,11 +2,14 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { AppException } from '../../../common/errors/app.exception';
 import {
   STORAGE_PORT,
+  CATALOG_MEDIA_BUCKET,
+  PLACE_COVER_BUCKET,
+  CATALOG_COVER_URL_TTL_SECONDS,
   type StoragePort,
 } from '../../../infrastructure/ports/storage.port';
 import { CATEGORY_GROUPS, isPlaceCategory } from '../domain/categories';
 import { CatalogRepository } from '../infrastructure/catalog.repository';
-import { toPublicDestinationCover } from './destination-cover.mapper';
+import { toPublicCatalogCover, type CatalogCoverRow } from './destination-cover.mapper';
 import {
   assertNoInternalLeak,
   toPublicDestination,
@@ -38,14 +41,13 @@ export class CatalogQueryService {
     const coverById = await this.repo.listPublicDestinationCovers(
       result.items.map((row) => String(row.id)),
     );
-    const items = result.items.map((row) => {
+    const items = await Promise.all(result.items.map(async (row) => {
       const body = toPublicDestination(row) as Record<string, unknown>;
       const coverRow = coverById.get(String(row.id));
-      if (coverRow && this.storage) {
-        body.cover = toPublicDestinationCover(coverRow, this.storage);
-      }
+      const cover = await this.resolveCover(coverRow, CATALOG_MEDIA_BUCKET);
+      if (cover) body.cover = cover;
       return body;
-    });
+    }));
     const response = { ...result, items };
     assertNoInternalLeak(response);
     return response;
@@ -56,9 +58,8 @@ export class CatalogQueryService {
     if (!row) throw AppException.notFound(`Destination not found: ${slug}`);
     const body = toPublicDestination(row) as Record<string, unknown>;
     const coverRow = await this.repo.getActiveDestinationCover(String(row.id));
-    if (coverRow && this.storage) {
-      body.cover = toPublicDestinationCover(coverRow, this.storage);
-    }
+    const cover = await this.resolveCover(coverRow, CATALOG_MEDIA_BUCKET);
+    if (cover) body.cover = cover;
     assertNoInternalLeak(body);
     return body;
   }
@@ -118,7 +119,16 @@ export class CatalogQueryService {
       offset: query.offset ?? 0,
       publicOnly: true,
     });
-    const items = result.items.map((row) => toPublicPlace(row));
+    const coverById = await this.repo.listPublicPlaceCovers(
+      result.items.map((row) => String(row.id)),
+    );
+    const items = await Promise.all(result.items.map(async (row) => {
+      const place = toPublicPlace(row) as Record<string, unknown>;
+      const coverRow = coverById.get(String(row.id));
+      const cover = await this.resolveCover(coverRow, PLACE_COVER_BUCKET);
+      if (cover) place.cover = cover;
+      return place;
+    }));
     const body = { ...result, items };
     assertNoInternalLeak(body);
     return body;
@@ -129,20 +139,37 @@ export class CatalogQueryService {
     if (!row) throw AppException.notFound(`Place not found: ${slug}`);
     const placeId = String(row.id);
     const category = String(row.category);
-    const [media, tags, details] = await Promise.all([
+    const [media, tags, details, coverRow] = await Promise.all([
       this.repo.listPublicMediaForPlace(placeId),
       this.repo.listPublicTagsForPlace(placeId),
       this.repo.getPublicPlaceDetails(placeId, category),
+      this.repo.getActivePlaceCover(placeId),
     ]);
     // List endpoints stay lean — category details only on the detail route.
-    const body = {
+    // Keep legacy media[] (PublicMediaRef) for detail; traveler-safe cover is separate.
+    const body: Record<string, unknown> = {
       ...toPublicPlace(row),
       tags,
       media,
       details: details ?? null,
     };
+    const cover = await this.resolveCover(coverRow, PLACE_COVER_BUCKET);
+    if (cover) body.cover = cover;
     assertNoInternalLeak(body);
     return body;
+  }
+
+  private async resolveCover(row: CatalogCoverRow | null | undefined, bucket: string) {
+    if (!row || !this.storage || row.storageBucket !== bucket) return;
+    try {
+      const url = await this.storage.createSignedDownloadUrl(
+        row.storagePath, CATALOG_COVER_URL_TTL_SECONDS, bucket,
+      );
+      return toPublicCatalogCover(row, url);
+    } catch {
+      // Place discovery remains available when storage signing is unavailable.
+      return undefined;
+    }
   }
 
   listCategories() {

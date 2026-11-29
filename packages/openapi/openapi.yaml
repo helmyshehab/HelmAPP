@@ -296,11 +296,14 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
-  /v1/admin/trips/demo-bookings/{id}/services/{kind}:
+  /v1/admin/trips/demo-bookings/{id}/services/{serviceId}:
     patch:
-      operationId: confirmDemoBookingService
-      summary: Confirm a demo booking service as staff
-      description: Requires a database-backed operator or administrator role. Repeating a confirmation preserves its original timestamp.
+      operationId: updateDemoBookingService
+      summary: Update a demo booking service checklist item as staff
+      description: >
+        Requires a database-backed operator or administrator role. Confirming requires
+        service-specific details. Retrying the same confirmed payload preserves the
+        original confirmedAt timestamp.
       tags: [trips]
       security:
         - bearerAuth: []
@@ -309,19 +312,95 @@ paths:
           in: path
           required: true
           schema: {type: string, format: uuid}
-        - name: kind
+        - name: serviceId
           in: path
           required: true
-          schema: {type: string, enum: [flights, stay, activities]}
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDemoBookingServiceRequest"
       responses:
         "200":
-          description: Booking with updated service confirmations
+          description: Booking with updated service checklist
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/DemoTripBooking"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/admin/trips/demo-bookings/{id}/services/{serviceId}/document:
+    post:
+      operationId: uploadDemoBookingServiceDocument
+      summary: Upload a private ticket or voucher for a booking service
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: serviceId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Booking with document metadata attached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DemoTripBooking"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    get:
+      operationId: getStaffDemoBookingServiceDocument
+      summary: Issue a short-lived signed download URL for staff
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: serviceId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Signed document URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingDocumentDownload"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -372,10 +451,233 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           description: The selected quote is missing, replaced, stale, or expired
+  /v1/trips/demo-bookings/{id}:
+    get:
+      operationId: getDemoTripBooking
+      summary: Get one simulated booking owned by the caller
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Owned demo booking
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DemoTripBooking"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/trips/demo-bookings/{id}/services/{serviceId}/document:
+    get:
+      operationId: getDemoBookingServiceDocument
+      summary: Issue a short-lived signed URL for a confirmed service to the booking owner
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: serviceId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Signed document URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingDocumentDownload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /v1/support/threads:
+    get:
+      operationId: listSupportThreads
+      summary: List booking support conversations owned by the caller
+      tags: [support]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Support threads for the traveler, unread staff replies first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThreadList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/support/threads/by-booking/{bookingId}:
+    get:
+      operationId: getSupportThreadByBooking
+      summary: Open the support conversation for a booking owned by the caller
+      tags: [support]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Existing support conversation (marks traveler unread cleared)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThreadDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/support/threads/by-booking/{bookingId}/messages:
+    post:
+      operationId: postSupportMessageByBooking
+      summary: Send a traveler support message for a booking (creates the thread on first send)
+      description: |
+        Creates the booking's support thread if missing. Retries with the same
+        clientRequestKey return the existing message and thread without duplicates.
+      tags: [support]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostSupportMessageRequest"
+      responses:
+        "200":
+          description: Thread after the message was accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThreadDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/support/threads/{threadId}:
+    get:
+      operationId: getSupportThread
+      summary: Get one support conversation owned by the caller
+      tags: [support]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: threadId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Support conversation with message history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThreadDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/admin/support/threads:
+    get:
+      operationId: listStaffSupportThreads
+      summary: List booking support conversations for staff
+      tags: [support]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Support threads, unread traveler messages first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThreadList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/support/threads/{threadId}:
+    get:
+      operationId: getStaffSupportThread
+      summary: Open a support conversation for staff
+      tags: [support]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: threadId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Support conversation with message history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThreadDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/admin/support/threads/{threadId}/messages:
+    post:
+      operationId: postStaffSupportMessage
+      summary: Send a staff reply in a support conversation
+      description: Retries with the same clientRequestKey do not create duplicate messages.
+      tags: [support]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: threadId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostSupportMessageRequest"
+      responses:
+        "200":
+          description: Thread after the reply was accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportThreadDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/admin/trips/requests:
     get:
       operationId: listStaffTripRequests
@@ -782,6 +1084,113 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /v1/admin/packages/{id}/cover:
+    post:
+      operationId: adminUploadPackageCover
+      summary: Upload or replace a package cover image
+      description: |
+        Administrator / super-administrator only. Multipart upload (`file` + `altTextEn`,
+        optional `altTextAr`). JPEG/PNG/WebP, max 5 MiB. Uploads the new storage object
+        before an atomic DB cover replacement. Does not change publish_status.
+        Concurrent uploads are serialized per package; conflicts return 409.
+      tags: [packages-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PackageId"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, altTextEn]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Cover image (JPEG, PNG, or WebP; max 5 MiB)
+                altTextEn:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                altTextAr:
+                  type: string
+                  maxLength: 500
+      responses:
+        "200":
+          description: Package with updated cover media
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackageAdmin"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    patch:
+      operationId: adminUpdatePackageCoverAlt
+      summary: Update package cover alt text
+      description: |
+        Administrator / super-administrator only. Updates EN/AR alt text on the active
+        cover media asset. Does not change publish_status.
+      tags: [packages-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PackageId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePackageCoverAltRequest"
+      responses:
+        "200":
+          description: Package with updated cover alt text
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackageAdmin"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: adminDeletePackageCover
+      summary: Remove the active package cover
+      description: |
+        Administrator / super-administrator only. Deactivates the active cover link.
+        Storage objects are removed only when the media asset has no remaining active
+        references. Does not change publish_status.
+      tags: [packages-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PackageId"
+      responses:
+        "200":
+          description: Package after cover removal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackageAdmin"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/destinations:
     get:
       operationId: listDestinations
@@ -1389,6 +1798,155 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/admin/catalog/places/{id}:
+    get:
+      operationId: adminGetCatalogPlace
+      summary: Staff hydrate of a catalog place (includes media)
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Place with media references
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaceAdmin"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/admin/catalog/places/{id}/cover:
+    post:
+      operationId: adminUploadPlaceCover
+      summary: Upload or replace a place cover image
+      description: |
+        Administrator / super-administrator only. Multipart upload (`file` + `altTextEn`,
+        optional `altTextAr`). JPEG/PNG/WebP, max 5 MiB. Uploads the new storage object
+        before an atomic DB cover replacement. Does not change lifecycle or published_at.
+        Concurrent uploads are serialized per place; conflicts return 409.
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, altTextEn]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Cover image (JPEG, PNG, or WebP; max 5 MiB)
+                altTextEn:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                altTextAr:
+                  type: string
+                  maxLength: 500
+      responses:
+        "200":
+          description: Place with updated cover media
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaceAdmin"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    patch:
+      operationId: adminUpdatePlaceCoverAlt
+      summary: Update place cover alt text
+      description: |
+        Administrator / super-administrator only. Updates EN/AR alt text on the active
+        cover media asset. Does not change lifecycle or published_at.
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePlaceCoverAltRequest"
+      responses:
+        "200":
+          description: Place with updated cover alt text
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaceAdmin"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: adminDeletePlaceCover
+      summary: Remove the active place cover
+      description: |
+        Administrator / super-administrator only. Deactivates the active cover link.
+        Storage objects are removed only when the media asset has no remaining active
+        references. Does not change lifecycle or published_at.
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Place with cover removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaceAdmin"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/admin/catalog/places/{id}/transition:
     post:
       operationId: adminTransitionCatalogPlace
@@ -1902,7 +2460,7 @@ components:
         createdAt: {type: string, format: date-time}
     StaffDemoTripBooking:
       type: object
-      required: [id, title, status, services, createdAt]
+      required: [id, title, status, services, quote, constraints, createdAt]
       properties:
         id: {type: string, format: uuid}
         title: {type: string, nullable: true}
@@ -1911,6 +2469,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DemoBookingService"
+        quote:
+          $ref: "#/components/schemas/TripDraftQuote"
+        constraints:
+          type: object
+          additionalProperties: true
         createdAt: {type: string, format: date-time}
     StaffDemoTripBookingList:
       type: object
@@ -1920,12 +2483,64 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StaffDemoTripBooking"
+    DemoBookingServiceDocument:
+      type: object
+      required: [available, fileName, contentType]
+      properties:
+        available: {type: boolean}
+        fileName: {type: string, nullable: true}
+        contentType: {type: string, nullable: true}
     DemoBookingService:
       type: object
-      required: [kind, confirmedAt]
+      description: |
+        Traveler views include confirmation details and documents only after staff
+        confirm that service. `attentionNote` is the traveler-visible update when
+        status is `needs_attention` (not an internal staff note).
+      required: [id, kind, activitySlug, status, details, attentionNote, document, confirmedAt]
       properties:
-        kind: {type: string, enum: [flights, stay, activities]}
+        id: {type: string, format: uuid}
+        kind:
+          type: string
+          enum: [flights, domestic_flights, stay, activity, transfers]
+        activitySlug: {type: string, nullable: true}
+        status: {type: string, enum: [pending, confirmed, needs_attention]}
+        details:
+          type: object
+          additionalProperties: true
+        attentionNote:
+          type: string
+          nullable: true
+          description: |
+            Traveler-facing explanation when status is `needs_attention`.
+            Shown in Trips. Never use this field for internal-only staff notes.
+        document:
+          $ref: "#/components/schemas/DemoBookingServiceDocument"
         confirmedAt: {type: string, format: date-time, nullable: true}
+    UpdateDemoBookingServiceRequest:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: {type: string, enum: [pending, confirmed, needs_attention]}
+        details:
+          type: object
+          additionalProperties: true
+          description: Required when confirming. Ignored when marking needs_attention.
+        attentionNote:
+          type: string
+          maxLength: 2000
+          nullable: true
+          description: |
+            Required traveler-facing update when status is `needs_attention`.
+            Cleared when the service returns to pending or confirmed.
+    BookingDocumentDownload:
+      type: object
+      required: [url, expiresInSeconds, fileName, contentType]
+      properties:
+        url: {type: string, format: uri}
+        expiresInSeconds: {type: integer, minimum: 1}
+        fileName: {type: string}
+        contentType: {type: string}
     DemoTripBookingList:
       type: object
       required: [items]
@@ -1934,9 +2549,93 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DemoTripBooking"
+    SupportSenderRole:
+      type: string
+      enum: [traveler, staff]
+    SupportMessage:
+      type: object
+      required: [id, threadId, senderUserId, senderRole, senderLabel, body, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        threadId: {type: string, format: uuid}
+        senderUserId: {type: string, format: uuid}
+        senderRole:
+          $ref: "#/components/schemas/SupportSenderRole"
+        senderLabel:
+          type: string
+          description: Display label for the sender (email when available).
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        createdAt: {type: string, format: date-time}
+    SupportThreadSummary:
+      type: object
+      required:
+        - id
+        - bookingId
+        - bookingTitle
+        - bookingReference
+        - travelerUserId
+        - travelerLabel
+        - createdAt
+        - updatedAt
+        - lastMessageAt
+        - lastMessagePreview
+        - travelerHasUnread
+        - staffHasUnread
+        - messageCount
+      properties:
+        id: {type: string, format: uuid}
+        bookingId: {type: string, format: uuid}
+        bookingTitle: {type: string, nullable: true}
+        bookingReference:
+          type: string
+          description: Booking reference shown to travelers (the booking UUID in v1).
+        travelerUserId: {type: string, format: uuid}
+        travelerLabel: {type: string}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        lastMessageAt: {type: string, format: date-time, nullable: true}
+        lastMessagePreview: {type: string, nullable: true}
+        travelerHasUnread: {type: boolean}
+        staffHasUnread: {type: boolean}
+        messageCount: {type: integer, minimum: 0}
+    SupportThreadDetail:
+      allOf:
+        - $ref: "#/components/schemas/SupportThreadSummary"
+        - type: object
+          required: [messages]
+          properties:
+            messages:
+              type: array
+              items:
+                $ref: "#/components/schemas/SupportMessage"
+    SupportThreadList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupportThreadSummary"
+    PostSupportMessageRequest:
+      type: object
+      additionalProperties: false
+      required: [body, clientRequestKey]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        clientRequestKey:
+          type: string
+          minLength: 8
+          maxLength: 128
+          description: Client idempotency key for safe send retries.
     TripDraftQuote:
       type: object
-      required: [id, draftId, currency, source, rateVersion, travelerCount, nights, flightTotalEgp, lodgingTotalEgp, activitiesTotalEgp, totalEgp, createdAt, expiresAt]
+      required: [id, draftId, currency, source, rateVersion, travelerCount, nights, flightTotalEgp, lodgingTotalEgp, activitiesTotalEgp, transferTotalEgp, totalEgp, createdAt, expiresAt]
       properties:
         id: {type: string, format: uuid}
         draftId: {type: string, format: uuid}
@@ -1948,6 +2647,7 @@ components:
         flightTotalEgp: {type: integer, minimum: 0}
         lodgingTotalEgp: {type: integer, minimum: 0}
         activitiesTotalEgp: {type: integer, minimum: 0}
+        transferTotalEgp: {type: integer, minimum: 0}
         totalEgp: {type: integer, minimum: 0}
         createdAt: {type: string, format: date-time}
         expiresAt: {type: string, format: date-time}
@@ -2028,12 +2728,13 @@ components:
         - activity
         - nightlife
         - transport
-    DestinationCoverPublic:
+    CatalogCoverPublic:
       type: object
       required: [url]
       description: |
-        Traveler-facing destination cover. URL is server-resolved for a public
-        catalog-media object. Never includes storage bucket/path or credentials.
+        Traveler-facing catalog cover. URL is server-resolved for a public
+        cover that is eligible for traveler display. The URL expires and can be
+        refreshed by fetching the catalog again. Never includes service credentials.
       properties:
         url:
           type: string
@@ -2042,6 +2743,21 @@ components:
           type: string
         altTextAr:
           type: string
+    DestinationCoverPublic:
+      allOf:
+        - $ref: "#/components/schemas/CatalogCoverPublic"
+      description: |
+        Traveler-facing destination cover. Alias of CatalogCoverPublic.
+    PlaceCoverPublic:
+      allOf:
+        - $ref: "#/components/schemas/CatalogCoverPublic"
+      description: |
+        Traveler-facing place cover. Alias of CatalogCoverPublic.
+    PackageCoverPublic:
+      allOf:
+        - $ref: "#/components/schemas/CatalogCoverPublic"
+      description: |
+        Traveler-facing package cover. Alias of CatalogCoverPublic.
     UpdateDestinationCoverAltRequest:
       type: object
       required: [altTextEn]
@@ -2101,6 +2817,32 @@ components:
         updatedAt:
           type: string
           format: date-time
+    UpdatePlaceCoverAltRequest:
+      type: object
+      required: [altTextEn]
+      additionalProperties: false
+      properties:
+        altTextEn:
+          type: string
+          minLength: 1
+          maxLength: 500
+        altTextAr:
+          type: string
+          nullable: true
+          maxLength: 500
+    UpdatePackageCoverAltRequest:
+      type: object
+      required: [altTextEn]
+      additionalProperties: false
+      properties:
+        altTextEn:
+          type: string
+          minLength: 1
+          maxLength: 500
+        altTextAr:
+          type: string
+          nullable: true
+          maxLength: 500
     DestinationListResponse:
       type: object
       required: [items, total, limit, offset]
@@ -2179,6 +2921,11 @@ components:
         status:
           type: string
           enum: [published]
+        cover:
+          $ref: "#/components/schemas/PlaceCoverPublic"
+          description: |
+            Present only when an active public cover exists. Resolved URL + alt
+            text only — never storage bucket/path.
         tags:
           type: array
           items:
@@ -2188,7 +2935,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PublicMediaRef"
-          description: Present on place detail responses only
+          description: |
+            Present on place detail responses only. Legacy staff-oriented refs
+            (bucket/path). Traveler UIs should prefer `cover`.
         details:
           nullable: true
           description: |
@@ -2766,9 +3515,13 @@ components:
             $ref: "#/components/schemas/DestinationProvenance"
         media:
           type: array
-          description: Existing media references only (no upload in Step 6)
+          description: Active media references for staff views.
           items:
             $ref: "#/components/schemas/PublicMediaRef"
+        coverPreviewUrl:
+          type: string
+          format: uri
+          description: Short-lived signed URL for the active destination cover in staff views.
     DestinationAdminListResponse:
       type: object
       required: [items, total, limit, offset]
@@ -2920,6 +3673,52 @@ components:
           type: string
         lifecycleStatus:
           $ref: "#/components/schemas/LifecycleStatus"
+    PlaceAdmin:
+      type: object
+      required: [id, slug, nameEn, nameAr, category, lifecycleStatus]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        nameEn:
+          type: string
+        nameAr:
+          type: string
+        category:
+          $ref: "#/components/schemas/PlaceCategory"
+        subcategory:
+          type: string
+        shortDescriptionEn:
+          type: string
+        shortDescriptionAr:
+          type: string
+        destinationId:
+          type: string
+          format: uuid
+        destinationSlug:
+          type: string
+        countryCode:
+          type: string
+        lifecycleStatus:
+          $ref: "#/components/schemas/LifecycleStatus"
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+        media:
+          type: array
+          description: Active media references for staff hydrate (bucket/path allowed)
+          items:
+            $ref: "#/components/schemas/PublicMediaRef"
+        coverPreviewUrl:
+          type: string
+          format: uri
+          description: Short-lived signed URL for the active place cover in staff views.
     LifecycleTransitionRequest:
       type: object
       required: [to]
@@ -3149,6 +3948,10 @@ components:
           type: object
           additionalProperties: true
           description: Validated trip_preview v1 or legacy ubud_trip_preview v1 JSON for Customize in Build
+        cover:
+          allOf:
+            - $ref: "#/components/schemas/PackageCoverPublic"
+          description: Present only when an active public cover exists for a published package
     PackagePublicListResponse:
       type: object
       required: [items]
@@ -3211,6 +4014,15 @@ components:
         updatedAt:
           type: string
           format: date-time
+        media:
+          type: array
+          description: Active media references for staff hydrate (bucket/path allowed)
+          items:
+            $ref: "#/components/schemas/PublicMediaRef"
+        coverPreviewUrl:
+          type: string
+          format: uri
+          description: Short-lived signed URL for the active package cover in staff views.
     PackageAdminListResponse:
       type: object
       required: [items]
@@ -3300,6 +4112,8 @@ tags:
     description: Authenticated identity foundation and customer account/profile bootstrap
   - name: trips
     description: Authenticated private trip drafts and read-only itineraries (owner-scoped)
+  - name: support
+    description: Booking-linked traveler and staff support inbox (plain-text messages)
   - name: packages
     description: Public curated packages travelers can customize in Build
   - name: catalog

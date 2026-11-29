@@ -40,6 +40,94 @@ void main() {
     expect(ubudTripPreviewDraftTitle(answers), 'Ubud trip · 2 nights');
   });
 
+  test('preserves structured reservations and unverifiable needs', () {
+    final answers = TripAnswers(
+      budgetEgp: 90000,
+      destination: TripDestinationChoice.ubud,
+      travelerCount: 2,
+      adultCount: 2,
+      lifestyle: TripLifestyle.culture,
+      interests: {TripInterest.culture},
+      nights: 3,
+      departureCity: 'Cairo',
+      nothingSpecific: false,
+      dietaryNeeds: 'Halal only',
+      reservationItems: const [
+        TripFixedReservation(
+          name: 'Temple ceremony',
+          dayNumber: 2,
+          startTimeMinutes: 10 * 60,
+          endTimeMinutes: 12 * 60,
+        ),
+      ],
+    );
+    final plan = planDemoTrip(answers);
+    expect(plan.uncertainties.any((line) => line.contains('Halal only')), isTrue);
+
+    final snapshot = TripPreviewDraftSnapshot.fromPlan(
+      plan: plan,
+      flightId: 'economy-example',
+      hotelSlug: plan.staySuggestion.slug,
+      includedActivitySlugs: previewPlaceSlugs(plan),
+    );
+    final parsed = tryParseUbudTripPreviewDraft(snapshot.toConstraints());
+    expect(parsed, isNotNull);
+    expect(parsed!.answers.dietaryNeeds, 'Halal only');
+    expect(parsed.answers.reservationItems, hasLength(1));
+    expect(parsed.answers.reservationItems.first.name, 'Temple ceremony');
+
+    final restored = planFromUbudTripPreviewDraft(parsed);
+    expect(
+      restored.uncertainties.any((line) => line.contains('Halal only')),
+      isTrue,
+    );
+    expect(
+      restored.days.any((day) => day.note?.contains('Temple ceremony') == true),
+      isTrue,
+    );
+  });
+
+  test('reads legacy free-text reservations without blocking time', () {
+    final constraints = {
+      'kind': ubudTripPreviewConstraintKind,
+      'version': 1,
+      'answers': {
+        'budgetEgp': 85000,
+        'destination': 'ubud',
+        'travelerCount': 2,
+        'lifestyle': 'culture',
+        'nights': 2,
+        'amenities': <String>[],
+        'fixedReservations': 'Private driver pickup',
+      },
+      'selections': {
+        'flightId': 'economy-example',
+        'hotelSlug': 'ubud-swasti-eco-cottages',
+        'includedActivitySlugs': <String>[],
+      },
+      'itinerary': {
+        'days': [
+          {
+            'dayNumber': 1,
+            'stopSlugs': ['ubud-sacred-monkey-forest'],
+          },
+          {
+            'dayNumber': 2,
+            'stopSlugs': ['ubud-moksa'],
+          },
+        ],
+      },
+    };
+    final parsed = tryParseUbudTripPreviewDraft(constraints);
+    expect(parsed, isNotNull);
+    expect(parsed!.answers.fixedReservations, 'Private driver pickup');
+    final plan = planFromUbudTripPreviewDraft(parsed);
+    expect(
+      plan.uncertainties.any((line) => line.contains('Private driver pickup')),
+      isTrue,
+    );
+  });
+
   test('ignores non-preview drafts and invalid payloads', () {
     expect(tryParseUbudTripPreviewDraft({'party': 2}), isNull);
     expect(

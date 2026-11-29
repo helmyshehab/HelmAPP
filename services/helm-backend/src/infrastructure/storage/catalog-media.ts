@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { AppException } from '../../common/errors/app.exception';
 import {
+  BOOKING_DOCUMENTS_BUCKET,
   CATALOG_COVER_MAX_BYTES,
   CATALOG_COVER_MIME_TYPES,
   CATALOG_MEDIA_BUCKET,
+  PLACE_COVER_BUCKET,
+  PACKAGE_COVER_BUCKET,
   type CatalogCoverMimeType,
 } from '../ports/storage.port';
 
@@ -123,19 +126,14 @@ export function assertSafeStorageSegment(value: string, label: string): string {
   return trimmed.toLowerCase();
 }
 
-/**
- * Safe object path for a destination cover.
- * Shape: destinations/{destinationId}/cover/{objectId}.{ext}
- */
-export function buildDestinationCoverObjectPath(input: {
-  destinationId: string;
+function buildEntityCoverObjectPath(input: {
+  entityFolder: 'destinations' | 'places' | 'packages';
+  entityId: string;
+  entityLabel: string;
   objectId?: string;
   extension: string;
 }): string {
-  const destinationId = assertSafeStorageSegment(
-    input.destinationId,
-    'destinationId',
-  );
+  const entityId = assertSafeStorageSegment(input.entityId, input.entityLabel);
   const objectId = assertSafeStorageSegment(
     input.objectId ?? randomUUID(),
     'objectId',
@@ -145,14 +143,73 @@ export function buildDestinationCoverObjectPath(input: {
     throw AppException.validation('Cover file extension must be jpg, jpeg, png, or webp');
   }
   const normalizedExt = ext === 'jpeg' ? 'jpg' : ext;
-  return `destinations/${destinationId}/cover/${objectId}.${normalizedExt}`;
+  return `${input.entityFolder}/${entityId}/cover/${objectId}.${normalizedExt}`;
+}
+
+/**
+ * Safe object path for a destination cover.
+ * Shape: destinations/{destinationId}/cover/{objectId}.{ext}
+ */
+export function buildDestinationCoverObjectPath(input: {
+  destinationId: string;
+  objectId?: string;
+  extension: string;
+}): string {
+  return buildEntityCoverObjectPath({
+    entityFolder: 'destinations',
+    entityId: input.destinationId,
+    entityLabel: 'destinationId',
+    objectId: input.objectId,
+    extension: input.extension,
+  });
+}
+
+/**
+ * Safe object path for a place cover.
+ * Shape: places/{placeId}/cover/{objectId}.{ext}
+ */
+export function buildPlaceCoverObjectPath(input: {
+  placeId: string;
+  objectId?: string;
+  extension: string;
+}): string {
+  return buildEntityCoverObjectPath({
+    entityFolder: 'places',
+    entityId: input.placeId,
+    entityLabel: 'placeId',
+    objectId: input.objectId,
+    extension: input.extension,
+  });
+}
+
+/**
+ * Safe object path for a package cover.
+ * Shape: packages/{packageId}/cover/{objectId}.{ext}
+ */
+export function buildPackageCoverObjectPath(input: {
+  packageId: string;
+  objectId?: string;
+  extension: string;
+}): string {
+  return buildEntityCoverObjectPath({
+    entityFolder: 'packages',
+    entityId: input.packageId,
+    entityLabel: 'packageId',
+    objectId: input.objectId,
+    extension: input.extension,
+  });
 }
 
 export function assertCatalogMediaBucket(bucket: string): string {
   const trimmed = bucket.trim();
-  if (trimmed !== CATALOG_MEDIA_BUCKET) {
+  if (
+    trimmed !== CATALOG_MEDIA_BUCKET
+    && trimmed !== PLACE_COVER_BUCKET
+    && trimmed !== PACKAGE_COVER_BUCKET
+    && trimmed !== BOOKING_DOCUMENTS_BUCKET
+  ) {
     throw AppException.validation(
-      `Unsupported storage bucket: ${bucket} (expected ${CATALOG_MEDIA_BUCKET})`,
+      `Unsupported storage bucket: ${bucket}`,
     );
   }
   return trimmed;

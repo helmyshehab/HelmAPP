@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'published_ubud_fixture.dart';
+import 'trip_questionnaire_helpers.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,6 +71,18 @@ void main() {
         findsOneWidget);
     expect(find.byKey(const Key('trip-stop-ubud-balinese-cooking-class')),
         findsNothing);
+    final coverage = find.byKey(const Key('trip-preview-coverage'));
+    final transferEstimate = find.byKey(
+      const Key('trip-preview-estimate-airport-transfers'),
+    );
+    expect(transferEstimate, findsOneWidget);
+    expect(find.text('• Airport transfers'), findsOneWidget);
+    expect(coverage, findsOneWidget);
+    expect(find.descendant(of: coverage, matching: find.text('Trip Mode')),
+        findsOneWidget);
+    expect(find.text('• Domestic flights'), findsNothing);
+    expect(find.byKey(const Key('trip-preview-day-1-food')), findsOneWidget);
+    expect(find.byKey(const Key('trip-preview-day-2-food')), findsOneWidget);
     final picker = find.byKey(const Key('trip-day-add-activity-1'));
     await tester.ensureVisible(picker);
     await tester.tap(picker);
@@ -114,13 +127,14 @@ void main() {
             'draftId': draftId,
             'currency': 'EGP',
             'source': 'demo',
-            'rateVersion': 'ubud-demo-v1',
+            'rateVersion': 'ubud-demo-v2',
             'travelerCount': 2,
             'nights': 2,
             'flightTotalEgp': 37000,
             'lodgingTotalEgp': 19600,
             'activitiesTotalEgp': 4400,
-            'totalEgp': 61000,
+            'transferTotalEgp': 1500,
+            'totalEgp': 62500,
             'createdAt': now.toIso8601String(),
             'expiresAt': now.add(const Duration(minutes: 30)).toIso8601String(),
           }, status: 201);
@@ -172,9 +186,9 @@ void main() {
       'POST /v1/trips/drafts/$draftId/quote',
     ]);
     final total = find.byKey(const Key('trip-review-server-quote-total'));
-    expect(tester.widget<Text>(total).data, '61000 EGP');
+    expect(tester.widget<Text>(total).data, '62500 EGP');
     expect(find.textContaining('Expires '), findsOneWidget);
-    expect(_estimateTotal(tester), '60500 EGP');
+    expect(_estimateTotal(tester), '62000 EGP');
 
     await tapVisible(find.byKey(const Key('trip-flight-flexible-example')));
     expect(total, findsNothing);
@@ -224,15 +238,13 @@ void main() {
 
       await tester.tap(find.byKey(const Key('build-my-trip')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('trip-budget')), '85000');
-      await tester.enterText(find.byKey(const Key('trip-travelers')), '2');
-      await tester.enterText(find.byKey(const Key('trip-nights')), '2');
+      await fillTripQuestionnaire(tester);
       await tester.tap(find.byKey(const Key('trip-preview-submit')));
       await tester.pumpAndSettle();
 
       expect(
           find.byKey(const Key('trip-preview-estimate-total')), findsOneWidget);
-      expect(_estimateTotal(tester), '60500 EGP');
+      expect(_estimateTotal(tester), '62000 EGP');
 
       String optionPrice(String key) {
         final tile = tester.widget<RadioListTile<String>>(find.byKey(Key(key)));
@@ -255,13 +267,13 @@ void main() {
       }
 
       await tapPreviewKey(const Key('trip-flight-flexible-example'));
-      expect(_estimateTotal(tester), '76500 EGP');
+      expect(_estimateTotal(tester), '78000 EGP');
       expect(optionPrice('trip-flight-economy-example'),
           contains('37000 EGP for the group · −16000 EGP to trip total'));
 
       await tapPreviewKey(const Key('trip-hotel-ubud-swasti-eco-cottages'));
       // Flexible flight + base lodging for 2 nights.
-      expect(_estimateTotal(tester), '65900 EGP');
+      expect(_estimateTotal(tester), '67400 EGP');
       expect(optionPrice('trip-hotel-ubud-komaneka-bisma'),
           contains('19600 EGP for the stay · +10600 EGP to trip total'));
       expect(optionPrice('trip-hotel-ubud-village-hotel'),
@@ -274,13 +286,13 @@ void main() {
       expect(find.textContaining('long-tailed macaques'), findsOneWidget);
       expect(find.textContaining('Confirm the duration, meeting point'),
           findsOneWidget);
-      expect(_estimateTotal(tester), '65900 EGP');
+      expect(_estimateTotal(tester), '67400 EGP');
       await tapPreviewKey(detailsKey);
       await tapPreviewKey(Key('trip-activity-remove-$activitySlug'));
-      expect(_estimateTotal(tester), '65200 EGP');
+      expect(_estimateTotal(tester), '66700 EGP');
 
       await tapPreviewKey(Key('trip-activity-add-$activitySlug'));
-      expect(_estimateTotal(tester), '65900 EGP');
+      expect(_estimateTotal(tester), '67400 EGP');
 
       await tester.scrollUntilVisible(
         find.byKey(const Key('trip-preview-estimate-total')),

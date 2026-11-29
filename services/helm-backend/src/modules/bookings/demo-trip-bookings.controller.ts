@@ -1,16 +1,39 @@
-import { Body, Controller, Get, Inject, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { Roles } from '../../common/auth/roles.decorator';
 import { AppException } from '../../common/errors/app.exception';
 import { ZodValidationPipe } from '../../common/http/zod-validation.pipe';
 import type { AuthPrincipal } from '../../infrastructure/ports/auth.port';
-import { demoBookingServices, DemoTripBookingsService } from './demo-trip-bookings.service';
+import { BookingDocumentUploadInterceptor } from './booking-document-upload.interceptor';
+import {
+  demoBookingServiceStatuses,
+} from './demo-booking-service-details';
+import { DemoTripBookingsService } from './demo-trip-bookings.service';
 
 const checkoutBody = z.object({
   draftId: z.string().uuid(),
   quoteId: z.string().uuid(),
 }).strict();
+
+const updateServiceBody = z.object({
+  status: z.enum(demoBookingServiceStatuses),
+  details: z.record(z.string(), z.unknown()).optional(),
+  attentionNote: z.string().max(2000).nullable().optional(),
+}).strict();
+
+const uuidParam = z.string().uuid();
 
 @Controller('trips/demo-bookings')
 export class DemoTripBookingsController {
@@ -22,6 +45,18 @@ export class DemoTripBookingsController {
     return this.bookings.list(user.userId);
   }
 
+  @Get(':id')
+  get(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('id') id: string,
+  ) {
+    if (!user) throw AppException.unauthorized();
+    if (!uuidParam.safeParse(id).success) {
+      throw AppException.validation('A booking UUID is required');
+    }
+    return this.bookings.getForOwner(user.userId, id);
+  }
+
   @Post()
   checkout(
     @CurrentUser() user: AuthPrincipal | undefined,
@@ -29,6 +64,24 @@ export class DemoTripBookingsController {
   ) {
     if (!user) throw AppException.unauthorized();
     return this.bookings.checkout(user.userId, body.draftId, body.quoteId);
+  }
+
+  @Get(':id/services/:serviceId/document')
+  document(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('id') id: string,
+    @Param('serviceId') serviceId: string,
+  ) {
+    if (!user) throw AppException.unauthorized();
+    if (!uuidParam.safeParse(id).success || !uuidParam.safeParse(serviceId).success) {
+      throw AppException.validation('A booking UUID and service UUID are required');
+    }
+    return this.bookings.createDocumentDownloadUrl({
+      bookingId: id,
+      serviceId,
+      userId: user.userId,
+      asStaff: false,
+    });
   }
 }
 
@@ -45,18 +98,57 @@ export class DemoTripBookingStaffController {
     return this.bookings.listForStaff(query.id);
   }
 
-  @Patch(':id/services/:kind')
+  @Patch(':id/services/:serviceId')
   @Roles('operator', 'administrator', 'super-administrator')
-  confirmService(
+  updateService(
     @CurrentUser() user: AuthPrincipal | undefined,
     @Param('id') id: string,
-    @Param('kind') kind: string,
+    @Param('serviceId') serviceId: string,
+    @Body(new ZodValidationPipe(updateServiceBody)) body: z.infer<typeof updateServiceBody>,
   ) {
     if (!user) throw AppException.unauthorized();
-    const service = z.enum(demoBookingServices).safeParse(kind);
-    if (!z.string().uuid().safeParse(id).success || !service.success) {
-      throw AppException.validation('A booking UUID and a supported service are required');
+    if (!uuidParam.safeParse(id).success || !uuidParam.safeParse(serviceId).success) {
+      throw AppException.validation('A booking UUID and service UUID are required');
     }
-    return this.bookings.confirmService(id, service.data, user.userId);
+    return this.bookings.updateService(id, serviceId, user.userId, body);
+  }
+
+  @Post(':id/services/:serviceId/document')
+  @Roles('operator', 'administrator', 'super-administrator')
+  @UseInterceptors(BookingDocumentUploadInterceptor())
+  uploadDocument(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('id') id: string,
+    @Param('serviceId') serviceId: string,
+    @UploadedFile()
+    file:
+      | { buffer: Buffer; mimetype: string; originalname: string; size: number }
+      | undefined,
+  ) {
+    if (!user) throw AppException.unauthorized();
+    if (!uuidParam.safeParse(id).success || !uuidParam.safeParse(serviceId).success) {
+      throw AppException.validation('A booking UUID and service UUID are required');
+    }
+    if (!file) throw AppException.validation('A document file is required');
+    return this.bookings.uploadDocument(id, serviceId, user.userId, file);
+  }
+
+  @Get(':id/services/:serviceId/document')
+  @Roles('operator', 'administrator', 'super-administrator')
+  document(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('id') id: string,
+    @Param('serviceId') serviceId: string,
+  ) {
+    if (!user) throw AppException.unauthorized();
+    if (!uuidParam.safeParse(id).success || !uuidParam.safeParse(serviceId).success) {
+      throw AppException.validation('A booking UUID and service UUID are required');
+    }
+    return this.bookings.createDocumentDownloadUrl({
+      bookingId: id,
+      serviceId,
+      userId: user.userId,
+      asStaff: true,
+    });
   }
 }
