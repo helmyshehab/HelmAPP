@@ -47,6 +47,18 @@ const tripPreviewContentSchema = z.object({
     flightId: z.enum(packageFlightIds),
     hotelSlug: z.string().min(1).max(128),
     includedActivitySlugs: z.array(z.string().min(1).max(128)).max(30),
+    overnightStops: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(64),
+          lodgingSlug: z.string().min(1).max(128),
+          fromNight: z.number().int().min(1).max(14),
+          toNight: z.number().int().min(1).max(14),
+          areaLabel: z.string().min(1).max(64).optional(),
+        }),
+      )
+      .max(8)
+      .optional(),
   }),
   itinerary: z.object({
     days: z
@@ -176,7 +188,14 @@ export function requiredPublishedSlugs(
   content: BuildCompatiblePackageContent,
 ): string[] {
   const stops = content.itinerary.days.flatMap((day) => day.stopSlugs);
-  return [...new Set([content.selections.hotelSlug, ...stops])];
+  const overnight =
+    'overnightStops' in content.selections &&
+    Array.isArray(content.selections.overnightStops)
+      ? content.selections.overnightStops.map(
+          (stop: { lodgingSlug: string }) => stop.lodgingSlug,
+        )
+      : [];
+  return [...new Set([content.selections.hotelSlug, ...overnight, ...stops])];
 }
 
 /** Destination slug that must own published hotel/stops for this content. */

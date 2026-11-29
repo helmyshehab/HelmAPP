@@ -226,6 +226,7 @@ class _BuildTabState extends State<BuildTab> {
           initialFlightId: snapshot.flightId,
           initialHotelSlug: snapshot.hotelSlug,
           initialIncludedActivitySlugs: snapshot.includedActivitySlugs,
+          initialOvernightStops: snapshot.overnightStops,
           allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
           onExitToExplore: widget.onExitToExplore,
           onViewBookingInTrips: widget.onViewBookingInTrips,

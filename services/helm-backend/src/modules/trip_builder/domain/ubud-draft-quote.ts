@@ -57,6 +57,19 @@ const draftQuoteInput = z.object({
     flightId: pricedSlug(flightRates),
     hotelSlug: pricedSlug(stayRates),
     includedActivitySlugs: z.array(pricedSlug(activityRates)).max(Object.keys(activityRates).length),
+    // Multi-stop lodging is accepted structurally but not priced here.
+    overnightStops: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(64),
+          lodgingSlug: z.string().min(1).max(128),
+          fromNight: z.number().int().min(1).max(14),
+          toNight: z.number().int().min(1).max(14),
+          areaLabel: z.string().min(1).max(64).optional(),
+        }),
+      )
+      .max(8)
+      .optional(),
   }),
   itinerary: z.object({
     days: z.array(z.object({
@@ -73,6 +86,12 @@ export function calculateUbudDraftQuote(constraints: unknown) {
   }
 
   const { answers, selections, itinerary } = parsed.data;
+  const overnightStops = selections.overnightStops ?? [];
+  if (overnightStops.length > 1) {
+    throw AppException.validation(
+      'Split-stay drafts cannot use the single-hotel demo quote yet',
+    );
+  }
   const stops = itinerary.days.flatMap((day) => day.stopSlugs);
   const scheduledStops = new Set(stops);
   const included = selections.includedActivitySlugs;
