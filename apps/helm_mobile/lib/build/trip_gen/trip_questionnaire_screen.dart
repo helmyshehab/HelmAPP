@@ -88,6 +88,8 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     _budgetController = TextEditingController(
       text: TripEgpInput.format(initial.budgetEgp),
     );
+    // Controller matches the hydrated count before the first frame, including
+    // the solo adult committed for a fresh questionnaire.
     _adultsController = TextEditingController(
       text: initial.resolvedAdultCount > 0
           ? initial.resolvedAdultCount.toString()
@@ -124,13 +126,16 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     final interests = raw.interests.isEmpty
         ? {interestFromLifestyle(raw.lifestyle)}
         : raw.interests;
-    final adults = raw.adultCount ?? raw.travelerCount;
+    // Unanswered party size is a fresh questionnaire. Commit one adult so the
+    // WHO label and Continue read the same count. Explicit restored and
+    // direct-edit counts, including children, are left as given.
+    final adults = raw.adultCount ?? raw.travelerCount ?? 1;
     // Fresh questionnaire starts balanced; saved/edited answers keep pace.
     final fresh = raw.nights == null && raw.travelerCount == null;
     return raw.copyWith(
       interests: interests,
       adultCount: adults,
-      travelerCount: adults == null ? null : adults + raw.childCount,
+      travelerCount: adults + raw.childCount,
       lifestyle: lifestyleFromInterest(interests.first),
       pace: fresh ? TripPace.balanced : raw.pace,
     );
