@@ -468,7 +468,7 @@ void main() {
       expect(find.byKey(const Key('explore-continue-card')), findsOneWidget);
       expect(find.text('Continue your trip'), findsOneWidget);
       expect(find.text('Ubud weekend'), findsOneWidget);
-      expect(find.text('Airport transfers needs your attention.'), findsOneWidget);
+      expect(find.text('Your airport transfer needs attention.'), findsOneWidget);
       expect(find.text('Review trip'), findsOneWidget);
     });
 

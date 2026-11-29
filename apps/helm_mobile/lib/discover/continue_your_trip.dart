@@ -35,9 +35,11 @@ class ContinueYourTripItem {
     ];
     final String body;
     if (serviceLabels.length == 1) {
-      body = '${serviceLabels.first} needs your attention.';
+      body = attention.first.kind == 'transfers'
+          ? 'Your airport transfer needs attention.'
+          : 'Needs your attention: ${serviceLabels.first}.';
     } else if (serviceLabels.length > 1) {
-      body = '${serviceLabels.join(', ')} need your attention.';
+      body = 'Needs your attention: ${serviceLabels.join(', ')}.';
     } else {
       body = 'A service on this trip needs your attention.';
     }
