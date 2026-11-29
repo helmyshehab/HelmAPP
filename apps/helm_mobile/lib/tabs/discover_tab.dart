@@ -2,8 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 import 'package:http/http.dart' as http;
 
+import '../auth/traveler_session.dart';
+import '../build/open_trip_draft.dart';
 import '../build/trip_gen/trip_answers.dart';
+import '../build/trip_gen/trip_preview_draft.dart';
 import '../config/api_config.dart';
+import '../discover/continue_your_trip.dart';
+import '../discover/continue_your_trip_card.dart';
 import '../discover/destination_card.dart';
 import '../discover/destination_list_item.dart';
 import '../discover/destination_overview_screen.dart';
@@ -14,16 +19,32 @@ import '../geo/country_names.dart';
 import '../theme/helm_tokens.dart';
 import '../theme/helm_typography.dart';
 import '../theme/helm_wrapping_text.dart';
+import 'trips_tab.dart';
 
 /// Explore tab — published destination list with overview navigation.
 class DiscoverTab extends StatefulWidget {
-  const DiscoverTab({super.key, this.apiClient, this.onBuildTrip});
+  const DiscoverTab({
+    super.key,
+    this.apiClient,
+    this.auth,
+    this.onBuildTrip,
+    this.onOpenTrip,
+    this.allowDemoStaffConfirmation = false,
+  });
 
   /// Injectable for tests; production uses [ApiConfig.apiBaseUrl].
   final HelmApiClient? apiClient;
 
+  /// When set, signed-in travelers may see a single “Continue your trip” card.
+  final TravelerAuth? auth;
+
   /// Optional handoff into Build (Ubud demo planner) from destination overview.
   final ValueChanged<TripDestinationChoice>? onBuildTrip;
+
+  /// Opens Trip Mode from a confirmed booking’s Trip Brief (Explore resume).
+  final ValueChanged<TripPreviewDraftSnapshot>? onOpenTrip;
+
+  final bool allowDemoStaffConfirmation;
 
   static const int pageSize = 12;
 
@@ -66,6 +87,9 @@ class _DiscoverTabState extends State<DiscoverTab> {
   /// Cached English country names from one `listGeoCountries` pass.
   Map<String, String> _countryNames = const {};
 
+  ContinueYourTripItem? _continueItem;
+  int _continueGeneration = 0;
+
   @override
   void initState() {
     super.initState();
@@ -81,17 +105,100 @@ class _DiscoverTabState extends State<DiscoverTab> {
         httpClient: _ownedHttp,
       );
     }
+    widget.auth?.sessionListenable.addListener(_onAuthChanged);
     _load();
     _loadCountryNames();
+    _loadContinueTrip();
   }
+
+  void _onAuthChanged() => _loadContinueTrip();
 
   @override
   void dispose() {
+    widget.auth?.sessionListenable.removeListener(_onAuthChanged);
     _searchController.dispose();
     if (_ownsHttpClient) {
       _ownedHttp?.close();
     }
     super.dispose();
+  }
+
+  Future<void> _loadContinueTrip() async {
+    final generation = ++_continueGeneration;
+    final auth = widget.auth;
+    final session = auth?.session;
+    if (auth == null || session == null) {
+      if (!mounted || generation != _continueGeneration) return;
+      setState(() => _continueItem = null);
+      return;
+    }
+
+    try {
+      await _client.bootstrapCustomerProfile(accessToken: session.accessToken);
+      final bookings = await _client.listDemoTripBookings(
+        accessToken: session.accessToken,
+      );
+      final drafts = await _client.listTripDrafts(
+        accessToken: session.accessToken,
+      );
+      if (!mounted || generation != _continueGeneration) return;
+      setState(() {
+        _continueItem = selectContinueYourTrip(
+          bookings: bookings,
+          drafts: drafts.items,
+        );
+      });
+    } catch (_) {
+      // Keep Explore usable when resume lookup fails.
+      if (!mounted || generation != _continueGeneration) return;
+      setState(() => _continueItem = null);
+    }
+  }
+
+  Future<void> _openContinueItem(ContinueYourTripItem item) async {
+    final auth = widget.auth;
+    final session = auth?.session;
+    if (auth == null || session == null || !item.hasValidDestination) return;
+
+    switch (item.kind) {
+      case ContinueTripKind.needsAttention:
+      case ContinueTripKind.awaitingConfirmation:
+        final booking = item.booking;
+        if (booking == null) return;
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => BookingDetailScreen(
+              booking: booking,
+              api: _client,
+              auth: auth,
+              accessToken: session.accessToken,
+              onOpenTrip: widget.onOpenTrip,
+            ),
+          ),
+        );
+        if (mounted) await _loadContinueTrip();
+      case ContinueTripKind.draft:
+        final draft = item.draft;
+        if (draft == null) return;
+        await openTripDraft(
+          context: context,
+          draft: draft,
+          auth: auth,
+          apiClient: _client,
+          ownerUserId: session.userId,
+          allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
+        );
+        if (mounted) await _loadContinueTrip();
+    }
+  }
+
+  Widget? _continueCardSlot() {
+    final item = _continueItem;
+    if (item == null || !item.hasValidDestination) return null;
+    return ContinueYourTripCard(
+      item: item,
+      onAction: () => _openContinueItem(item),
+    );
   }
 
   Future<void> _loadCountryNames() async {
@@ -405,6 +512,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
         return _exploreList(
           children: [
             ..._chromeLeading(includeGlobe: false),
+            if (_continueCardSlot() case final continueCard?) continueCard,
             _resultsLoading(),
           ],
         );
@@ -412,6 +520,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
         return _exploreList(
           children: [
             ..._chromeLeading(includeGlobe: false),
+            if (_continueCardSlot() case final continueCard?) continueCard,
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Text(
@@ -468,6 +577,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
           key: const Key('discover-list'),
           children: [
             ..._chromeLeading(includeGlobe: showGlobe),
+            if (_continueCardSlot() case final continueCard?) continueCard,
             _sectionHeader(),
             for (final item in _items) ...[
               if (item != _items.first) const SizedBox(height: 12),

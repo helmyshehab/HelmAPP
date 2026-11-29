@@ -205,11 +205,196 @@ void main() {
     expect(brief.services[0].showContactHelm, isFalse);
     expect(brief.services[1].statusLabel, 'Needs attention');
     expect(brief.services[1].showContactHelm, isTrue);
-    expect(brief.services[1].attentionAction, contains('Confirm pickup time'));
+    expect(brief.services[1].attentionAction, 'Confirm pickup time');
     expect(brief.services[1].lastUpdatedLabel, isNull);
     expect(
       tripBriefSupportStarter(brief.services[1].service),
       'I need help with my airport transfer.',
+    );
+  });
+
+  test('attention action shows the saved note once without added punctuation',
+      () {
+    final withPeriod = DemoBookingService(
+      id: _transferId,
+      kind: 'transfers',
+      activitySlug: null,
+      status: 'needs_attention',
+      details: const {},
+      attentionNote: 'Please send Helm your preferred airport pickup time.',
+      document: _noDoc,
+      confirmedAt: null,
+    );
+    expect(
+      tripBriefAttentionAction(withPeriod),
+      'Please send Helm your preferred airport pickup time.',
+    );
+    expect(tripBriefAttentionAction(withPeriod), isNot(contains('..')));
+  });
+
+  test('attention action falls back when the note is missing', () {
+    final missing = DemoBookingService(
+      id: _transferId,
+      kind: 'transfers',
+      activitySlug: null,
+      status: 'needs_attention',
+      details: const {},
+      attentionNote: null,
+      document: _noDoc,
+      confirmedAt: null,
+    );
+    final blank = DemoBookingService(
+      id: _transferId,
+      kind: 'transfers',
+      activitySlug: null,
+      status: 'needs_attention',
+      details: const {},
+      attentionNote: '   ',
+      document: _noDoc,
+      confirmedAt: null,
+    );
+    expect(
+      tripBriefAttentionAction(missing),
+      'Helm needs a bit more information for this service. Use Contact '
+      'Helm to message the team in the app.',
+    );
+    expect(tripBriefAttentionAction(blank), tripBriefAttentionAction(missing));
+  });
+
+  testWidgets('Trip Brief renders the attention note once with Contact Helm',
+      (tester) async {
+    const note = 'Please send Helm your preferred airport pickup time.';
+    final bookingJson = {
+      'id': _bookingId,
+      'draftId': _draftId,
+      'title': 'Ubud trip · 6 nights',
+      'status': 'pending_confirmation',
+      'services': [
+        {
+          'id': _stayId,
+          'kind': 'stay',
+          'status': 'confirmed',
+          'details': {
+            'property': 'Swasti Eco Cottages',
+            'room': 'Garden room',
+          },
+          'attentionNote': null,
+          'document': {
+            'available': false,
+            'fileName': null,
+            'contentType': null,
+          },
+          'confirmedAt': '2026-11-28T09:00:00.000Z',
+        },
+        {
+          'id': _transferId,
+          'kind': 'transfers',
+          'status': 'needs_attention',
+          'details': <String, dynamic>{},
+          'attentionNote': note,
+          'document': {
+            'available': false,
+            'fileName': null,
+            'contentType': null,
+          },
+          'confirmedAt': null,
+        },
+      ],
+      'quote': {
+        'id': _quoteId,
+        'draftId': _draftId,
+        'currency': 'EGP',
+        'source': 'demo',
+        'rateVersion': 'ubud-demo-v2',
+        'travelerCount': 2,
+        'nights': 6,
+        'flightTotalEgp': 1000,
+        'lodgingTotalEgp': 2000,
+        'activitiesTotalEgp': 0,
+        'transferTotalEgp': 1500,
+        'totalEgp': 4500,
+        'createdAt': '2026-11-28T00:00:00.000Z',
+        'expiresAt': '2026-11-28T01:00:00.000Z',
+      },
+      'constraints': _ubudConstraints(
+        exactStart: '2026-12-10T00:00:00.000Z',
+        exactEnd: '2026-12-16T00:00:00.000Z',
+      ),
+      'createdAt': '2026-11-28T00:00:00.000Z',
+    };
+
+    final auth = FakeTravelerAuth(
+      initial: const TravelerSession(
+        userId: 'user-1',
+        accessToken: 'token',
+        email: 'traveler@example.com',
+      ),
+    );
+    addTearDown(auth.dispose);
+
+    final api = HelmApiClient(
+      baseUrl: 'https://api.test',
+      httpClient: MockClient((request) async {
+        final path = request.url.path;
+        if (path == '/v1/trips/demo-bookings') {
+          return http.Response(
+            jsonEncode({'items': [bookingJson]}),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (path == '/v1/trips/requests') {
+          return http.Response(
+            jsonEncode({'items': <Object>[]}),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (path.endsWith('/demo-bookings/$_bookingId')) {
+          return http.Response(
+            jsonEncode(bookingJson),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        return http.Response('unhandled', 404);
+      }),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TripsTab(auth: auth, apiClient: api),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('trips-demo-booking-$_bookingId')));
+    await tester.pumpAndSettle();
+
+    final detailScroll = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(
+      find.byKey(Key('trips-attention-action-$_transferId')),
+      200,
+      scrollable: detailScroll,
+    );
+    expect(find.text(note), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(Key('trips-attention-action-$_transferId')))
+          .data,
+      note,
+    );
+    expect(find.textContaining('What to do:'), findsNothing);
+    expect(find.textContaining('..'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.byKey(Key('trips-service-get-help-$_transferId')),
+      200,
+      scrollable: detailScroll,
+    );
+    expect(
+      find.byKey(Key('trips-service-get-help-$_transferId')),
+      findsOneWidget,
     );
   });
 
