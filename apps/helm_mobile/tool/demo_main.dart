@@ -75,6 +75,7 @@ class _DemoApi {
   final _draftsByOwner = <String, Map<String, Map<String, dynamic>>>{};
   final _requestsByOwner = <String, Map<String, Map<String, dynamic>>>{};
   final _bookingsByOwner = <String, Map<String, Map<String, dynamic>>>{};
+  final _supportByOwner = <String, Map<String, Map<String, dynamic>>>{};
 
   static List<Map<String, dynamic>> _loadDestinations() {
     const catalog = String.fromEnvironment('HELM_DEMO_DESTINATIONS');
@@ -155,6 +156,77 @@ class _DemoApi {
 
     final drafts = _draftsByOwner.putIfAbsent(session.userId, () => {});
     final segments = request.url.pathSegments;
+    if (path.startsWith('/v1/support/threads')) {
+      final threads = _supportByOwner.putIfAbsent(session.userId, () => {});
+      if (request.method == 'GET' && segments.length == 3) {
+        return _json({'items': threads.values.toList().reversed.toList()});
+      }
+      if (request.method == 'GET' && segments.length == 4) {
+        for (final thread in threads.values) {
+          if (thread['id'] == segments.last) return _json(thread);
+        }
+      }
+      if (segments.length >= 5 && segments[3] == 'by-booking') {
+        final bookingId = segments[4];
+        final bookings = _bookingsByOwner[session.userId]?.values ??
+            const <Map<String, dynamic>>[];
+        for (final booking in bookings) {
+          if (booking['id'] != bookingId) continue;
+          final existing = threads[bookingId];
+          if (request.method == 'GET' && segments.length == 5) {
+            if (existing != null) return _json(existing);
+            break;
+          }
+          if (request.method != 'POST' ||
+              segments.length != 6 ||
+              segments.last != 'messages') {
+            break;
+          }
+          final input = jsonDecode(request.body) as Map<String, dynamic>;
+          final body = (input['body'] as String?)?.trim();
+          final key = input['clientRequestKey'] as String?;
+          if (body == null || body.isEmpty || key == null || key.isEmpty) {
+            return _json({'title': 'A message is required'}, statusCode: 400);
+          }
+          final now = DateTime.now().toUtc().toIso8601String();
+          final thread = existing ??
+              {
+                'id': 'demo-support-$bookingId',
+                'bookingId': bookingId,
+                'bookingTitle': booking['title'],
+                'bookingReference': bookingId,
+                'travelerUserId': session.userId,
+                'travelerLabel': session.email ?? 'Traveler',
+                'createdAt': now,
+                'travelerHasUnread': false,
+                'messages': <Map<String, dynamic>>[],
+              };
+          final messages = thread['messages'] as List<Map<String, dynamic>>;
+          if (messages.any((message) => message['id'] == key)) {
+            return _json(thread);
+          }
+          messages.add({
+            'id': key,
+            'threadId': thread['id'],
+            'senderUserId': session.userId,
+            'senderRole': 'traveler',
+            'senderLabel': thread['travelerLabel'],
+            'body': body,
+            'createdAt': now,
+          });
+          thread.addAll({
+            'updatedAt': now,
+            'lastMessageAt': now,
+            'lastMessagePreview': body,
+            'staffHasUnread': true,
+            'messageCount': messages.length,
+          });
+          threads[bookingId] = thread;
+          return _json(thread);
+        }
+      }
+      return _json({'title': 'Support thread not found'}, statusCode: 404);
+    }
     if (path == _requestPath) {
       final requests = _requestsByOwner.putIfAbsent(session.userId, () => {});
       if (request.method == 'GET') {
