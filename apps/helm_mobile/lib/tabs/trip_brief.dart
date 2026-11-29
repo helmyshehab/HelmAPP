@@ -1,0 +1,576 @@
+import 'package:helm_api_client/helm_api_client.dart';
+
+import '../build/trip_gen/trip_answers.dart';
+import '../build/trip_gen/trip_preview_draft.dart';
+import '../build/trip_gen/trip_planner.dart';
+import 'booking_timeline.dart';
+
+/// Traveler-facing primary CTA on the Trips booking detail (Trip Brief).
+enum TripBriefPrimaryAction {
+  /// Opens the existing Trip Mode / day companion for a confirmed booking.
+  viewItinerary,
+}
+
+/// One substantiated upcoming stop or dated service for the brief header area.
+class TripBriefUpcomingItem {
+  const TripBriefUpcomingItem({
+    required this.title,
+    this.whenLabel,
+    this.locationLabel,
+    this.source = TripBriefUpcomingSource.itinerary,
+  });
+
+  final String title;
+  final String? whenLabel;
+  final String? locationLabel;
+  final TripBriefUpcomingSource source;
+}
+
+enum TripBriefUpcomingSource { itinerary, service }
+
+/// Read-model for the Trips booking detail “Trip Brief & Readiness” layout.
+class TripBrief {
+  const TripBrief({
+    required this.destinationLabel,
+    required this.datesLabel,
+    required this.statusLabel,
+    required this.pendingExplanation,
+    required this.primaryAction,
+    required this.nextUpcoming,
+    required this.itineraryDays,
+    required this.services,
+  });
+
+  /// Destination when constraints/plan can substantiate it; otherwise null.
+  final String? destinationLabel;
+
+  /// Trip dates when answers or confirmed stay details provide them.
+  final String? datesLabel;
+
+  /// Reuses [bookingPhaseLabel].
+  final String statusLabel;
+
+  /// Plain-language note when Helm is handling work and the traveler has no CTA.
+  final String? pendingExplanation;
+
+  /// At most one primary action the traveler can take from this screen.
+  final TripBriefPrimaryAction? primaryAction;
+
+  final TripBriefUpcomingItem? nextUpcoming;
+
+  /// Full itinerary days when a preview snapshot is parseable; empty otherwise.
+  final List<TripPreviewDay> itineraryDays;
+
+  final List<TripBriefService> services;
+}
+
+class TripBriefService {
+  const TripBriefService({
+    required this.service,
+    required this.label,
+    required this.statusLabel,
+    required this.detailLines,
+    this.attentionAction,
+    this.lastUpdatedLabel,
+    this.showContactHelm = false,
+  });
+
+  final DemoBookingService service;
+  final String label;
+  final String statusLabel;
+  final List<String> detailLines;
+  final String? attentionAction;
+  final String? lastUpdatedLabel;
+  final bool showContactHelm;
+}
+
+TripBrief buildTripBrief(
+  DemoTripBooking booking, {
+  DateTime? now,
+  TripPreviewDraftSnapshot? snapshot,
+}) {
+  final resolved = snapshot ?? tryParseTripPreviewDraft(booking.constraints);
+  final plan = resolved == null ? null : planFromTripPreviewDraft(resolved);
+  final clock = now ?? DateTime.now();
+
+  final destination = _destinationLabel(booking, resolved, plan);
+  final dates = _datesLabel(booking, resolved);
+  final needsAttention =
+      booking.services.any((service) => service.status == 'needs_attention');
+  final tripReady = booking.status == 'confirmed';
+  final canViewItinerary = tripReady && resolved != null;
+
+  String? pendingExplanation;
+  if (!tripReady && !needsAttention) {
+    pendingExplanation =
+        'Helm is confirming your remaining services. There is nothing you need '
+        'to do right now — this trip will update when confirmations are ready.';
+  } else if (!tripReady && needsAttention) {
+    pendingExplanation =
+        'Helm is still booking this trip. One or more services below need your '
+        'attention before they can be confirmed.';
+  }
+
+  TripBriefPrimaryAction? primary;
+  if (canViewItinerary) {
+    primary = TripBriefPrimaryAction.viewItinerary;
+  }
+
+  final services = [
+    for (final service in booking.services)
+      if (_includeService(service, booking))
+        TripBriefService(
+          service: service,
+          label: tripBriefServiceLabel(service),
+          statusLabel: tripBriefServiceStatusLabel(service),
+          detailLines: tripBriefServiceDetailLines(service),
+          attentionAction: service.status == 'needs_attention'
+              ? tripBriefAttentionAction(service)
+              : null,
+          lastUpdatedLabel: _lastUpdatedLabel(service),
+          showContactHelm: service.status == 'needs_attention',
+        ),
+  ];
+
+  final itineraryDays = plan == null
+      ? const <TripPreviewDay>[]
+      : demoBookingDays(plan, resolved!.includedActivitySlugs);
+
+  return TripBrief(
+    destinationLabel: destination,
+    datesLabel: dates,
+    statusLabel: bookingPhaseLabel(booking),
+    pendingExplanation: pendingExplanation,
+    primaryAction: primary,
+    nextUpcoming: _nextUpcoming(
+      booking: booking,
+      days: itineraryDays,
+      answers: resolved?.answers,
+      now: clock,
+    ),
+    itineraryDays: itineraryDays,
+    services: services,
+  );
+}
+
+String tripBriefPrimaryActionLabel(TripBriefPrimaryAction action) {
+  switch (action) {
+    case TripBriefPrimaryAction.viewItinerary:
+      return 'View itinerary';
+  }
+}
+
+String tripBriefServiceLabel(DemoBookingService service) {
+  switch (service.kind) {
+    case 'flights':
+      return 'Flights';
+    case 'domestic_flights':
+      return 'Domestic flights';
+    case 'stay':
+      return 'Accommodation';
+    case 'activity':
+      final name = _stringDetail(service.details, 'activityName') ??
+          service.activitySlug ??
+          'Activity';
+      return 'Activity · $name';
+    case 'transfers':
+      return 'Airport transfers';
+    default:
+      return service.kind;
+  }
+}
+
+String tripBriefServiceStatusLabel(DemoBookingService service) {
+  switch (service.status) {
+    case 'confirmed':
+      return 'Confirmed';
+    case 'needs_attention':
+      return 'Needs attention';
+    default:
+      return 'Pending';
+  }
+}
+
+String tripBriefAttentionAction(DemoBookingService service) {
+  final note = service.attentionNote?.trim();
+  if (note == null || note.isEmpty) {
+    return 'Helm needs a bit more information for this service. Use Contact '
+        'Helm to message the team in the app.';
+  }
+  return 'What to do: $note. Use Contact Helm if you still need help.';
+}
+
+String tripBriefSupportStarter(DemoBookingService service) {
+  switch (service.kind) {
+    case 'transfers':
+      return 'I need help with my airport transfer.';
+    case 'stay':
+      return 'I need help with my accommodation.';
+    case 'flights':
+      return 'I need help with my flights.';
+    case 'domestic_flights':
+      return 'I need help with my domestic flights.';
+    case 'activity':
+      final name = _stringDetail(service.details, 'activityName') ??
+          service.activitySlug ??
+          'activity';
+      return 'I need help with my $name.';
+    default:
+      return 'I need help with my ${tripBriefServiceLabel(service).toLowerCase()}.';
+  }
+}
+
+/// Human-readable detail lines from confirmed (or otherwise exposed) service data.
+///
+/// Only emits lines for keys the booking payload actually contains. Does not
+/// invent times, places, or references.
+List<String> tripBriefServiceDetailLines(DemoBookingService service) {
+  if (service.details.isEmpty) return const [];
+  final lines = <String>[];
+
+  void add(String label, String? value) {
+    final trimmed = value?.trim();
+    if (trimmed == null || trimmed.isEmpty) return;
+    lines.add('$label: $trimmed');
+  }
+
+  void addWhen(String label, String? raw) {
+    final formatted = formatTripBriefDateTime(raw);
+    if (formatted == null) return;
+    lines.add('$label: $formatted');
+  }
+
+  switch (service.kind) {
+    case 'flights':
+    case 'domestic_flights':
+      add('Airline', _stringDetail(service.details, 'airline'));
+      add('Flight', _stringDetail(service.details, 'flightNumber'));
+      addWhen('Departs', _stringDetail(service.details, 'departureAt'));
+      addWhen('Arrives', _stringDetail(service.details, 'arrivalAt'));
+      add('Reference', _stringDetail(service.details, 'bookingReference'));
+      break;
+    case 'stay':
+      add('Property', _stringDetail(service.details, 'property'));
+      add('Room', _stringDetail(service.details, 'room'));
+      addWhen('Check-in', _stringDetail(service.details, 'checkInAt'));
+      addWhen('Check-out', _stringDetail(service.details, 'checkOutAt'));
+      add(
+        'Reference',
+        _stringDetail(service.details, 'reservationReference'),
+      );
+      break;
+    case 'activity':
+      add('Activity', _stringDetail(service.details, 'activityName'));
+      add('Time', _stringDetail(service.details, 'time'));
+      add('Meeting point', _stringDetail(service.details, 'meetingPoint'));
+      add('Provider', _stringDetail(service.details, 'provider'));
+      break;
+    case 'transfers':
+      add('Pickup', _stringDetail(service.details, 'pickup'));
+      add('Drop-off', _stringDetail(service.details, 'dropoff'));
+      addWhen('Pickup time', _stringDetail(service.details, 'pickupAt'));
+      add('Contact', _stringDetail(service.details, 'providerContact'));
+      add(
+        'Reference',
+        _stringDetail(service.details, 'confirmationReference'),
+      );
+      break;
+    default:
+      for (final entry in service.details.entries) {
+        final value = entry.value;
+        if (value == null) continue;
+        final text = value.toString().trim();
+        if (text.isEmpty) continue;
+        lines.add('${entry.key}: $text');
+      }
+  }
+
+  return lines;
+}
+
+/// Formats an ISO-8601 timestamp for display in the traveler's local zone.
+///
+/// Returns null when [raw] is missing or not a valid datetime — never fabricates.
+String? formatTripBriefDateTime(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return null;
+  final parsed = DateTime.tryParse(raw.trim());
+  if (parsed == null) return null;
+  final local = parsed.toLocal();
+  final date = _formatDate(local);
+  final time = _formatTime(local);
+  return '$date · $time local';
+}
+
+String? formatTripBriefDateOnly(DateTime? date) {
+  if (date == null) return null;
+  return _formatDate(DateTime(date.year, date.month, date.day));
+}
+
+// --- internals -------------------------------------------------------------
+
+bool _includeService(DemoBookingService service, DemoTripBooking booking) {
+  // Transfers appear only when the booking actually includes that service row.
+  if (service.kind == 'transfers') {
+    return booking.services.any((s) => s.id == service.id && s.kind == 'transfers');
+  }
+  return true;
+}
+
+String? _destinationLabel(
+  DemoTripBooking booking,
+  TripPreviewDraftSnapshot? snapshot,
+  TripPreviewPlan? plan,
+) {
+  if (plan != null) return plan.destinationName;
+  if (snapshot != null) {
+    return destinationChoiceLabel(snapshot.answers.destination);
+  }
+  final title = booking.title?.trim();
+  if (title != null && title.isNotEmpty) {
+    // Title alone is not a reliable destination; leave blank rather than guess.
+  }
+  return null;
+}
+
+String? _datesLabel(
+  DemoTripBooking booking,
+  TripPreviewDraftSnapshot? snapshot,
+) {
+  final answers = snapshot?.answers;
+  if (answers != null) {
+    switch (answers.dateMode) {
+      case TripDateMode.exactDates:
+        final start = formatTripBriefDateOnly(answers.exactStartDate);
+        final end = formatTripBriefDateOnly(answers.exactEndDate);
+        if (start != null && end != null) return '$start – $end';
+        if (start != null) return 'From $start';
+        if (end != null) return 'Until $end';
+        break;
+      case TripDateMode.flexibleRange:
+        final start = formatTripBriefDateOnly(answers.flexibleStartDate);
+        final end = formatTripBriefDateOnly(answers.flexibleEndDate);
+        if (start != null && end != null) {
+          return 'Flexible · $start – $end';
+        }
+        if (start != null) return 'Flexible from $start';
+        if (end != null) return 'Flexible until $end';
+        break;
+      case TripDateMode.preferredMonth:
+        final month = answers.preferredMonth;
+        if (month != null && month >= 1 && month <= 12) {
+          const names = <String>[
+            'January',
+            'February',
+            'March',
+            'April',
+            'May',
+            'June',
+            'July',
+            'August',
+            'September',
+            'October',
+            'November',
+            'December',
+          ];
+          return 'Preferred · ${names[month - 1]}';
+        }
+        break;
+      case TripDateMode.nightsOnly:
+        final nights = answers.nights;
+        if (nights != null) {
+          return '$nights night${nights == 1 ? '' : 's'}';
+        }
+        break;
+    }
+  }
+
+  // Fall back to confirmed stay check-in/out when answers have no dates.
+  for (final service in booking.services) {
+    if (service.kind != 'stay' || service.status != 'confirmed') continue;
+    final checkIn = formatTripBriefDateTime(
+      _stringDetail(service.details, 'checkInAt'),
+    );
+    final checkOut = formatTripBriefDateTime(
+      _stringDetail(service.details, 'checkOutAt'),
+    );
+    if (checkIn != null && checkOut != null) {
+      return '$checkIn → $checkOut';
+    }
+  }
+  return null;
+}
+
+String? _lastUpdatedLabel(DemoBookingService service) {
+  final raw = service.confirmedAt?.trim();
+  if (raw == null || raw.isEmpty) return null;
+  final formatted = formatTripBriefDateTime(raw);
+  if (formatted == null) return null;
+  return 'Updated $formatted';
+}
+
+TripBriefUpcomingItem? _nextUpcoming({
+  required DemoTripBooking booking,
+  required List<TripPreviewDay> days,
+  required TripAnswers? answers,
+  required DateTime now,
+}) {
+  final candidates = <({DateTime at, TripBriefUpcomingItem item})>[];
+
+  for (final service in booking.services) {
+    if (service.status != 'confirmed') continue;
+    final dated = _serviceDatedEvent(service);
+    if (dated == null) continue;
+    candidates.add(dated);
+  }
+
+  final start = answers?.exactStartDate;
+  if (start != null && days.isNotEmpty) {
+    final tripStart = DateTime(start.year, start.month, start.day);
+    for (final day in days) {
+      if (day.stops.isEmpty) continue;
+      final dayDate = tripStart.add(Duration(days: day.dayNumber - 1));
+      final first = day.stops.first;
+      candidates.add((
+        at: dayDate,
+        item: TripBriefUpcomingItem(
+          title: first.place.nameEn,
+          whenLabel: 'Day ${day.dayNumber} · ${_formatDate(dayDate)}',
+          locationLabel: null,
+          source: TripBriefUpcomingSource.itinerary,
+        ),
+      ));
+    }
+  }
+
+  if (candidates.isEmpty) {
+    // Without absolute dates, surface the first itinerary stop as context only
+    // when the trip is not clearly in the past.
+    if (days.isEmpty) return null;
+    final end = answers?.exactEndDate;
+    if (end != null && end.isBefore(DateTime(now.year, now.month, now.day))) {
+      return null;
+    }
+    for (final day in days) {
+      if (day.stops.isEmpty) continue;
+      final first = day.stops.first;
+      return TripBriefUpcomingItem(
+        title: first.place.nameEn,
+        whenLabel: 'Day ${day.dayNumber}',
+        source: TripBriefUpcomingSource.itinerary,
+      );
+    }
+    return null;
+  }
+
+  candidates.sort((a, b) => a.at.compareTo(b.at));
+  final startOfToday = DateTime(now.year, now.month, now.day);
+  for (final candidate in candidates) {
+    if (!candidate.at.isBefore(startOfToday)) return candidate.item;
+  }
+  // All dated items are in the past — do not invent a next action.
+  return null;
+}
+
+({DateTime at, TripBriefUpcomingItem item})? _serviceDatedEvent(
+  DemoBookingService service,
+) {
+  switch (service.kind) {
+    case 'flights':
+    case 'domestic_flights':
+      final raw = _stringDetail(service.details, 'departureAt');
+      final at = _parseDateTime(raw);
+      if (at == null) return null;
+      final airline = _stringDetail(service.details, 'airline');
+      final flight = _stringDetail(service.details, 'flightNumber');
+      final title = [
+        if (airline != null) airline,
+        if (flight != null) flight,
+      ].join(' ');
+      return (
+        at: at,
+        item: TripBriefUpcomingItem(
+          title: title.isEmpty ? tripBriefServiceLabel(service) : title,
+          whenLabel: formatTripBriefDateTime(raw),
+          source: TripBriefUpcomingSource.service,
+        ),
+      );
+    case 'stay':
+      final raw = _stringDetail(service.details, 'checkInAt');
+      final at = _parseDateTime(raw);
+      if (at == null) return null;
+      final property = _stringDetail(service.details, 'property');
+      return (
+        at: at,
+        item: TripBriefUpcomingItem(
+          title: property ?? tripBriefServiceLabel(service),
+          whenLabel: formatTripBriefDateTime(raw),
+          locationLabel: property,
+          source: TripBriefUpcomingSource.service,
+        ),
+      );
+    case 'transfers':
+      final raw = _stringDetail(service.details, 'pickupAt');
+      final at = _parseDateTime(raw);
+      if (at == null) return null;
+      final pickup = _stringDetail(service.details, 'pickup');
+      final dropoff = _stringDetail(service.details, 'dropoff');
+      final route = [
+        if (pickup != null) pickup,
+        if (dropoff != null) dropoff,
+      ].join(' → ');
+      return (
+        at: at,
+        item: TripBriefUpcomingItem(
+          title: route.isEmpty ? tripBriefServiceLabel(service) : route,
+          whenLabel: formatTripBriefDateTime(raw),
+          locationLabel: pickup,
+          source: TripBriefUpcomingSource.service,
+        ),
+      );
+    case 'activity':
+      // Activity "time" is a free-text local clock, not a dated instant.
+      return null;
+    default:
+      return null;
+  }
+}
+
+String? _stringDetail(Map<String, dynamic> details, String key) {
+  final value = details[key];
+  if (value is String) {
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+  return null;
+}
+
+DateTime? _parseDateTime(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return null;
+  return DateTime.tryParse(raw.trim());
+}
+
+String _formatDate(DateTime date) {
+  const months = <String>[
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return '${months[date.month - 1]} ${date.day}, ${date.year}';
+}
+
+String _formatTime(DateTime date) {
+  final hour = date.hour;
+  final minute = date.minute.toString().padLeft(2, '0');
+  final period = hour >= 12 ? 'PM' : 'AM';
+  final hour12 = hour % 12 == 0 ? 12 : hour % 12;
+  return '$hour12:$minute $period';
+}

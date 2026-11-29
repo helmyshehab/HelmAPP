@@ -8,7 +8,9 @@ import '../build/trip_gen/trip_demo_pricing.dart';
 import '../build/trip_gen/trip_preview_draft.dart';
 import '../config/api_config.dart';
 import '../support/support_conversation_page.dart';
+import '../theme/helm_tokens.dart';
 import 'booking_timeline.dart';
+import 'trip_brief.dart';
 
 class TripsTab extends StatefulWidget {
   const TripsTab(
@@ -280,7 +282,7 @@ class _BookingDetailScreenState extends State<_BookingDetailScreen> {
     setState(() => _booking = booking);
   }
 
-  Future<void> _getHelp({DemoBookingService? service}) async {
+  Future<void> _contactHelm({DemoBookingService? service}) async {
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -289,7 +291,8 @@ class _BookingDetailScreenState extends State<_BookingDetailScreen> {
           accessToken: widget.accessToken,
           bookingId: _booking.id,
           bookingTitle: _booking.title,
-          initialDraft: service == null ? '' : _supportStarterForService(service),
+          initialDraft:
+              service == null ? '' : tripBriefSupportStarter(service),
         ),
       ),
     );
@@ -390,8 +393,11 @@ class _BookingDetailScreenState extends State<_BookingDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tripReady = _booking.status == 'confirmed';
-    final snapshot = tryParseUbudTripPreviewDraft(_booking.constraints);
+    final snapshot = tryParseTripPreviewDraft(_booking.constraints);
+    final brief = buildTripBrief(_booking, snapshot: snapshot);
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(_booking.title ?? 'Trip booking'),
@@ -404,79 +410,115 @@ class _BookingDetailScreenState extends State<_BookingDetailScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(HelmSpacing.screen),
         children: [
-          Text(
-            bookingPhaseLabel(_booking),
-            key: const Key('trips-booking-status'),
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          Text(formatDemoEgp(_booking.quote.totalEgp)),
-          const SizedBox(height: 16),
-          BookingTimeline(booking: _booking),
-          const SizedBox(height: 24),
-          Text('Services', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          for (final service in _booking.services) ...[
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(_serviceLabel(service)),
-              subtitle: Text(
-                _serviceSubtitle(service),
-                key: Key('trips-service-status-${service.id}'),
-              ),
-              trailing: service.status == 'confirmed' &&
-                      service.document.available
-                  ? TextButton(
-                      key: Key('trips-open-doc-${service.id}'),
-                      onPressed: _openingDoc ? null : () => _openDocument(service),
-                      child: const Text('Open ticket'),
-                    )
-                  : null,
+          if (brief.destinationLabel != null) ...[
+            Text(
+              brief.destinationLabel!,
+              key: const Key('trips-brief-destination'),
+              style: textTheme.headlineSmall,
             ),
-            if (service.status == 'needs_attention') ...[
-              Padding(
-                padding: const EdgeInsets.only(left: 16, bottom: 4),
-                child: Text(
-                  _attentionAction(service),
-                  key: Key('trips-attention-action-${service.id}'),
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
+            const SizedBox(height: HelmSpacing.xs),
+          ],
+          if (brief.datesLabel != null) ...[
+            Text(
+              brief.datesLabel!,
+              key: const Key('trips-brief-dates'),
+              style: textTheme.bodyLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  key: Key('trips-service-get-help-${service.id}'),
-                  onPressed: () => _getHelp(service: service),
-                  child: const Text('Get help'),
-                ),
+            ),
+            const SizedBox(height: HelmSpacing.sm),
+          ],
+          Text(
+            brief.statusLabel,
+            key: const Key('trips-booking-status'),
+            style: textTheme.titleLarge,
+          ),
+          const SizedBox(height: HelmSpacing.xs),
+          Text(
+            formatDemoEgp(_booking.quote.totalEgp),
+            style: textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          if (brief.pendingExplanation != null) ...[
+            const SizedBox(height: HelmSpacing.md),
+            Text(
+              brief.pendingExplanation!,
+              key: const Key('trips-brief-pending'),
+              style: textTheme.bodyMedium,
+            ),
+          ],
+          if (brief.primaryAction != null) ...[
+            const SizedBox(height: HelmSpacing.lg),
+            FilledButton(
+              key: const Key('trips-open-trip-mode'),
+              onPressed: snapshot == null
+                  ? null
+                  : () => widget.onOpenTrip?.call(snapshot),
+              child: Text(
+                tripBriefPrimaryActionLabel(brief.primaryAction!),
               ),
-            ],
-            if (service.status == 'confirmed' && service.details.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(left: 16, bottom: 12),
-                child: Text(
-                  service.details.entries
-                      .map((e) => '${e.key}: ${e.value}')
-                      .join('\n'),
-                  key: Key('trips-service-details-${service.id}'),
-                ),
-              ),
+            ),
+          ],
+          const SizedBox(height: HelmSpacing.xl),
+          BookingTimeline(booking: _booking),
+          if (brief.nextUpcoming != null) ...[
+            const SizedBox(height: HelmSpacing.xl),
+            Text('Up next', style: textTheme.titleMedium),
+            const SizedBox(height: HelmSpacing.sm),
+            _UpcomingCard(item: brief.nextUpcoming!),
+          ],
+          if (brief.itineraryDays.isNotEmpty) ...[
+            const SizedBox(height: HelmSpacing.lg),
+            ExpansionTile(
+              key: const Key('trips-brief-full-itinerary'),
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: HelmSpacing.md),
+              title: Text('Full itinerary', style: textTheme.titleMedium),
+              children: [
+                for (final day in brief.itineraryDays) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      day.title,
+                      style: textTheme.titleSmall,
+                    ),
+                  ),
+                  if (day.stops.isEmpty)
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('Open time'),
+                    ),
+                  for (final stop in day.stops)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(stop.place.nameEn),
+                    ),
+                  const SizedBox(height: HelmSpacing.md),
+                ],
+              ],
+            ),
+          ],
+          const SizedBox(height: HelmSpacing.xl),
+          Text('Services', style: textTheme.titleMedium),
+          const SizedBox(height: HelmSpacing.sm),
+          for (final item in brief.services) ...[
+            _ServiceBriefTile(
+              item: item,
+              openingDoc: _openingDoc,
+              onOpenDocument: () => _openDocument(item.service),
+              onContactHelm: () => _contactHelm(service: item.service),
+            ),
+            const SizedBox(height: HelmSpacing.md),
           ],
           if (_docError != null) Text(_docError!),
-          const SizedBox(height: 16),
+          const SizedBox(height: HelmSpacing.lg),
           OutlinedButton(
             key: const Key('trips-get-help'),
-            onPressed: () => _getHelp(),
-            child: const Text('Get help'),
-          ),
-          const SizedBox(height: 8),
-          FilledButton(
-            key: const Key('trips-open-trip-mode'),
-            onPressed: tripReady && snapshot != null
-                ? () => widget.onOpenTrip?.call(snapshot)
-                : null,
-            child: const Text('Open Trip Mode'),
+            onPressed: () => _contactHelm(),
+            child: const Text('Contact Helm'),
           ),
         ],
       ),
@@ -484,65 +526,175 @@ class _BookingDetailScreenState extends State<_BookingDetailScreen> {
   }
 }
 
-String _serviceLabel(DemoBookingService service) {
-  switch (service.kind) {
-    case 'flights':
-      return 'Flights';
-    case 'domestic_flights':
-      return 'Domestic flights';
-    case 'stay':
-      return 'Accommodation';
-    case 'activity':
-      final name = service.details['activityName'] as String? ??
-          service.activitySlug ??
-          'Activity';
-      return 'Activity · $name';
-    case 'transfers':
-      return 'Airport transfers';
-    default:
-      return service.kind;
+class _UpcomingCard extends StatelessWidget {
+  const _UpcomingCard({required this.item});
+
+  final TripBriefUpcomingItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      container: true,
+      label: [
+        item.title,
+        if (item.whenLabel != null) item.whenLabel!,
+        if (item.locationLabel != null) item.locationLabel!,
+      ].join(', '),
+      child: Container(
+        key: const Key('trips-brief-up-next'),
+        width: double.infinity,
+        padding: const EdgeInsets.all(HelmSpacing.lg),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(HelmRadius.md),
+          border: Border.all(color: theme.colorScheme.outlineVariant),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(item.title, style: theme.textTheme.titleSmall),
+            if (item.whenLabel != null) ...[
+              const SizedBox(height: HelmSpacing.xs),
+              Text(
+                item.whenLabel!,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            if (item.locationLabel != null &&
+                item.locationLabel != item.title) ...[
+              const SizedBox(height: HelmSpacing.xs),
+              Text(
+                item.locationLabel!,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 
-String _serviceSubtitle(DemoBookingService service) {
-  switch (service.status) {
-    case 'confirmed':
-      return 'Confirmed';
-    case 'needs_attention':
-      final note = service.attentionNote;
-      return note == null || note.isEmpty
-          ? 'Needs attention'
-          : 'Needs attention\n$note';
-    default:
-      return 'Pending';
-  }
-}
+class _ServiceBriefTile extends StatelessWidget {
+  const _ServiceBriefTile({
+    required this.item,
+    required this.openingDoc,
+    required this.onOpenDocument,
+    required this.onContactHelm,
+  });
 
-String _attentionAction(DemoBookingService service) {
-  final note = service.attentionNote?.trim();
-  if (note == null || note.isEmpty) {
-    return 'Helm needs a bit more information for this service. Use Get help to message Helm in the app.';
-  }
-  return 'What to do: follow the update above, then use Get help if you still need Helm.';
-}
+  final TripBriefService item;
+  final bool openingDoc;
+  final VoidCallback onOpenDocument;
+  final VoidCallback onContactHelm;
 
-String _supportStarterForService(DemoBookingService service) {
-  switch (service.kind) {
-    case 'transfers':
-      return 'I need help with my airport transfer.';
-    case 'stay':
-      return 'I need help with my accommodation.';
-    case 'flights':
-      return 'I need help with my flights.';
-    case 'domestic_flights':
-      return 'I need help with my domestic flights.';
-    case 'activity':
-      final name = service.details['activityName'] as String? ??
-          service.activitySlug ??
-          'activity';
-      return 'I need help with my $name.';
-    default:
-      return 'I need help with my ${_serviceLabel(service).toLowerCase()}.';
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final service = item.service;
+    final statusStyle = theme.textTheme.labelLarge?.copyWith(
+      color: theme.colorScheme.onSurface,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final stacked = constraints.maxWidth < 360 ||
+                MediaQuery.textScalerOf(context).scale(14) > 18;
+            final status = Text(
+              item.statusLabel,
+              key: Key('trips-service-status-${service.id}'),
+              textAlign: stacked ? TextAlign.start : TextAlign.end,
+              style: statusStyle,
+            );
+            final label = Text(
+              item.label,
+              style: theme.textTheme.titleSmall,
+            );
+            if (stacked) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  label,
+                  const SizedBox(height: HelmSpacing.xs),
+                  status,
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: label),
+                const SizedBox(width: HelmSpacing.sm),
+                Flexible(child: status),
+              ],
+            );
+          },
+        ),
+        if (service.attentionNote != null &&
+            service.attentionNote!.trim().isNotEmpty &&
+            service.status == 'needs_attention') ...[
+          const SizedBox(height: HelmSpacing.xs),
+          Text(
+            service.attentionNote!.trim(),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        if (item.attentionAction != null) ...[
+          const SizedBox(height: HelmSpacing.xs),
+          Text(
+            item.attentionAction!,
+            key: Key('trips-attention-action-${service.id}'),
+            style: theme.textTheme.bodyMedium,
+          ),
+        ],
+        if (item.detailLines.isNotEmpty) ...[
+          const SizedBox(height: HelmSpacing.sm),
+          Text(
+            item.detailLines.join('\n'),
+            key: Key('trips-service-details-${service.id}'),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        if (item.lastUpdatedLabel != null) ...[
+          const SizedBox(height: HelmSpacing.xs),
+          Text(
+            item.lastUpdatedLabel!,
+            key: Key('trips-service-updated-${service.id}'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        if (service.status == 'confirmed' && service.document.available) ...[
+          const SizedBox(height: HelmSpacing.sm),
+          TextButton(
+            key: Key('trips-open-doc-${service.id}'),
+            onPressed: openingDoc ? null : onOpenDocument,
+            child: const Text('Open ticket'),
+          ),
+        ],
+        if (item.showContactHelm) ...[
+          const SizedBox(height: HelmSpacing.sm),
+          OutlinedButton(
+            key: Key('trips-service-get-help-${service.id}'),
+            onPressed: onContactHelm,
+            child: const Text('Contact Helm'),
+          ),
+        ],
+      ],
+    );
   }
 }
 

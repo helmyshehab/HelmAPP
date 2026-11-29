@@ -1,0 +1,592 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:helm_api_client/helm_api_client.dart';
+import 'package:helm_mobile/auth/fake_traveler_auth.dart';
+import 'package:helm_mobile/auth/traveler_session.dart';
+import 'package:helm_mobile/tabs/trip_brief.dart';
+import 'package:helm_mobile/tabs/trips_tab.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+const _bookingId = '11111111-1111-4111-8111-111111111111';
+const _draftId = '44444444-4444-4444-8444-444444444444';
+const _quoteId = '33333333-3333-4333-8333-333333333333';
+const _stayId = '22222222-2222-4222-8222-222222222222';
+const _transferId = '55555555-5555-4555-8555-555555555555';
+const _flightId = '66666666-6666-4666-8666-666666666666';
+
+DemoBookingServiceDocument get _noDoc => const DemoBookingServiceDocument(
+      available: false,
+      fileName: null,
+      contentType: null,
+    );
+
+Map<String, dynamic> _ubudConstraints({
+  String dateMode = 'exactDates',
+  String? exactStart,
+  String? exactEnd,
+}) =>
+    {
+      'kind': 'ubud_trip_preview',
+      'version': 1,
+      'answers': {
+        'budgetEgp': 85000,
+        'destination': 'ubud',
+        'travelerCount': 2,
+        'lifestyle': 'culture',
+        'nights': 2,
+        'amenities': <String>[],
+        'dateMode': dateMode,
+        if (exactStart != null) 'exactStartDate': exactStart,
+        if (exactEnd != null) 'exactEndDate': exactEnd,
+      },
+      'selections': {
+        'flightId': 'economy-example',
+        'hotelSlug': 'ubud-village-hotel',
+        'includedActivitySlugs': ['ubud-sacred-monkey-forest'],
+      },
+      'itinerary': {
+        'days': [
+          {
+            'dayNumber': 1,
+            'stopSlugs': ['ubud-sacred-monkey-forest'],
+          },
+          {'dayNumber': 2, 'stopSlugs': <String>[]},
+        ],
+      },
+    };
+
+DemoTripBooking _booking({
+  required String status,
+  List<DemoBookingService>? services,
+  Map<String, dynamic>? constraints,
+}) {
+  return DemoTripBooking(
+    id: _bookingId,
+    draftId: _draftId,
+    title: 'Ubud trip',
+    status: status,
+    services: services ??
+        [
+          DemoBookingService(
+            id: _stayId,
+            kind: 'stay',
+            activitySlug: null,
+            status: status == 'confirmed' ? 'confirmed' : 'pending',
+            details: const {},
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: null,
+          ),
+        ],
+    quote: const TripDraftQuote(
+      id: _quoteId,
+      draftId: _draftId,
+      currency: 'EGP',
+      source: 'demo',
+      rateVersion: 'ubud-demo-v2',
+      travelerCount: 2,
+      nights: 2,
+      flightTotalEgp: 1000,
+      lodgingTotalEgp: 2000,
+      activitiesTotalEgp: 0,
+      transferTotalEgp: 1500,
+      totalEgp: 4500,
+      createdAt: '2026-11-28T00:00:00.000Z',
+      expiresAt: '2026-11-28T01:00:00.000Z',
+    ),
+    constraints: constraints ?? const {},
+    createdAt: '2026-11-28T00:00:00.000Z',
+  );
+}
+
+void main() {
+  test('pending confirmation without traveler action explains Helm is handling it',
+      () {
+    final brief = buildTripBrief(
+      _booking(status: 'pending_confirmation'),
+      now: DateTime.utc(2026, 11, 29),
+    );
+    expect(brief.primaryAction, isNull);
+    expect(brief.pendingExplanation, contains('nothing you need to do'));
+    expect(brief.statusLabel, 'Booking in progress');
+  });
+
+  test('confirmed booking with parseable draft offers View itinerary', () {
+    final brief = buildTripBrief(
+      _booking(
+        status: 'confirmed',
+        constraints: _ubudConstraints(
+          exactStart: '2026-12-01T00:00:00.000Z',
+          exactEnd: '2026-12-03T00:00:00.000Z',
+        ),
+        services: [
+          DemoBookingService(
+            id: _stayId,
+            kind: 'stay',
+            activitySlug: null,
+            status: 'confirmed',
+            details: const {
+              'property': 'Demo lodge',
+              'room': 'Garden',
+              'checkInAt': '2026-12-01T14:00:00.000Z',
+              'checkOutAt': '2026-12-03T11:00:00.000Z',
+              'reservationReference': 'STAY-1',
+            },
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: '2026-11-28T12:00:00.000Z',
+          ),
+        ],
+      ),
+      now: DateTime.utc(2026, 11, 29),
+    );
+    expect(brief.primaryAction, TripBriefPrimaryAction.viewItinerary);
+    expect(tripBriefPrimaryActionLabel(brief.primaryAction!), 'View itinerary');
+    expect(brief.destinationLabel, 'Ubud');
+    expect(brief.datesLabel, contains('Dec'));
+    expect(brief.pendingExplanation, isNull);
+    expect(brief.services.single.lastUpdatedLabel, isNotNull);
+    expect(brief.services.single.detailLines, isNotEmpty);
+    expect(
+      brief.services.single.detailLines
+          .any((line) => line.startsWith('Check-in:')),
+      isTrue,
+    );
+  });
+
+  test('mixed confirmed stay and pending transfer keeps statuses distinct', () {
+    final brief = buildTripBrief(
+      _booking(
+        status: 'pending_confirmation',
+        constraints: _ubudConstraints(
+          exactStart: '2026-12-10T00:00:00.000Z',
+          exactEnd: '2026-12-12T00:00:00.000Z',
+        ),
+        services: [
+          DemoBookingService(
+            id: _stayId,
+            kind: 'stay',
+            activitySlug: null,
+            status: 'confirmed',
+            details: const {
+              'property': 'Swasti Eco Cottages',
+              'room': 'Garden room',
+              'checkInAt': '2026-12-10T14:00:00.000Z',
+              'checkOutAt': '2026-12-12T11:00:00.000Z',
+              'reservationReference': 'STAY-OK',
+            },
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: '2026-11-28T09:00:00.000Z',
+          ),
+          DemoBookingService(
+            id: _transferId,
+            kind: 'transfers',
+            activitySlug: null,
+            status: 'needs_attention',
+            details: const {},
+            attentionNote: 'Confirm pickup time',
+            document: _noDoc,
+            confirmedAt: null,
+          ),
+        ],
+      ),
+      now: DateTime.utc(2026, 11, 29),
+    );
+
+    expect(brief.primaryAction, isNull);
+    expect(brief.statusLabel, 'Booking in progress · Needs attention');
+    expect(brief.pendingExplanation, contains('need your attention'));
+    expect(brief.services, hasLength(2));
+    expect(brief.services[0].statusLabel, 'Confirmed');
+    expect(brief.services[0].showContactHelm, isFalse);
+    expect(brief.services[1].statusLabel, 'Needs attention');
+    expect(brief.services[1].showContactHelm, isTrue);
+    expect(brief.services[1].attentionAction, contains('Confirm pickup time'));
+    expect(brief.services[1].lastUpdatedLabel, isNull);
+    expect(
+      tripBriefSupportStarter(brief.services[1].service),
+      'I need help with my airport transfer.',
+    );
+  });
+
+  test('does not fabricate times for incomplete or past itinerary data', () {
+    final incomplete = buildTripBrief(
+      _booking(
+        status: 'pending_confirmation',
+        constraints: _ubudConstraints(dateMode: 'nightsOnly'),
+        services: [
+          DemoBookingService(
+            id: _stayId,
+            kind: 'stay',
+            activitySlug: null,
+            status: 'confirmed',
+            details: const {'property': 'Demo lodge'},
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: null,
+          ),
+        ],
+      ),
+      now: DateTime.utc(2026, 11, 29),
+    );
+    expect(incomplete.datesLabel, '2 nights');
+    expect(
+      incomplete.services.single.detailLines,
+      ['Property: Demo lodge'],
+    );
+    expect(
+      incomplete.services.single.detailLines
+          .any((line) => line.toLowerCase().contains('check-in')),
+      isFalse,
+    );
+
+    final past = buildTripBrief(
+      _booking(
+        status: 'confirmed',
+        constraints: _ubudConstraints(
+          exactStart: '2025-01-01T00:00:00.000Z',
+          exactEnd: '2025-01-03T00:00:00.000Z',
+        ),
+        services: [
+          DemoBookingService(
+            id: _flightId,
+            kind: 'flights',
+            activitySlug: null,
+            status: 'confirmed',
+            details: const {
+              'airline': 'Demo Air',
+              'flightNumber': 'DA100',
+              'departureAt': '2025-01-01T08:00:00.000Z',
+              'arrivalAt': '2025-01-01T20:00:00.000Z',
+              'bookingReference': 'OLD',
+            },
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: '2025-01-01T01:00:00.000Z',
+          ),
+        ],
+      ),
+      now: DateTime.utc(2026, 11, 29),
+    );
+    expect(past.nextUpcoming, isNull);
+  });
+
+  test('formatTripBriefDateTime returns null for invalid input', () {
+    expect(formatTripBriefDateTime(null), isNull);
+    expect(formatTripBriefDateTime(''), isNull);
+    expect(formatTripBriefDateTime('not-a-date'), isNull);
+    expect(formatTripBriefDateTime('2026-12-01T14:00:00.000Z'), contains('Dec'));
+  });
+
+  testWidgets('service statuses remain readable at narrow width and large text',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final bookingJson = {
+      'id': _bookingId,
+      'draftId': _draftId,
+      'title': 'Ubud trip',
+      'status': 'pending_confirmation',
+      'services': [
+        {
+          'id': _stayId,
+          'kind': 'stay',
+          'status': 'confirmed',
+          'details': {
+            'property': 'Swasti Eco Cottages',
+            'room': 'Garden room',
+            'checkInAt': '2026-12-10T14:00:00.000Z',
+            'checkOutAt': '2026-12-12T11:00:00.000Z',
+            'reservationReference': 'STAY-OK',
+          },
+          'attentionNote': null,
+          'document': {
+            'available': false,
+            'fileName': null,
+            'contentType': null,
+          },
+          'confirmedAt': '2026-11-28T09:00:00.000Z',
+        },
+        {
+          'id': _transferId,
+          'kind': 'transfers',
+          'status': 'needs_attention',
+          'details': <String, dynamic>{},
+          'attentionNote': 'Confirm pickup time',
+          'document': {
+            'available': false,
+            'fileName': null,
+            'contentType': null,
+          },
+          'confirmedAt': null,
+        },
+      ],
+      'quote': {
+        'id': _quoteId,
+        'draftId': _draftId,
+        'currency': 'EGP',
+        'source': 'demo',
+        'rateVersion': 'ubud-demo-v2',
+        'travelerCount': 2,
+        'nights': 2,
+        'flightTotalEgp': 1000,
+        'lodgingTotalEgp': 2000,
+        'activitiesTotalEgp': 0,
+        'transferTotalEgp': 1500,
+        'totalEgp': 4500,
+        'createdAt': '2026-11-28T00:00:00.000Z',
+        'expiresAt': '2026-11-28T01:00:00.000Z',
+      },
+      'constraints': _ubudConstraints(
+        exactStart: '2026-12-10T00:00:00.000Z',
+        exactEnd: '2026-12-12T00:00:00.000Z',
+      ),
+      'createdAt': '2026-11-28T00:00:00.000Z',
+    };
+
+    final api = HelmApiClient(
+      baseUrl: 'https://api.test',
+      httpClient: MockClient((request) async {
+        final path = request.url.path;
+        if (path == '/v1/trips/demo-bookings') {
+          return http.Response(
+            jsonEncode({'items': [bookingJson]}),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (path == '/v1/trips/requests') {
+          return http.Response(
+            jsonEncode({'items': <Map<String, dynamic>>[]}),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        return http.Response('unexpected $path', 500);
+      }),
+    );
+    final auth = FakeTravelerAuth(
+      initial: const TravelerSession(userId: 'user-a', accessToken: 'token'),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            size: const Size(320, 900),
+            textScaler: const TextScaler.linear(1.6),
+          ),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: TripsTab(auth: auth, apiClient: api),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('trips-demo-booking-$_bookingId')));
+    await tester.pumpAndSettle();
+
+    final detailScroll = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(
+      find.byKey(Key('trips-service-status-$_stayId')),
+      200,
+      scrollable: detailScroll,
+    );
+    expect(
+      tester.widget<Text>(find.byKey(Key('trips-service-status-$_stayId'))).data,
+      'Confirmed',
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(Key('trips-service-status-$_transferId')),
+      200,
+      scrollable: detailScroll,
+    );
+    expect(
+      tester
+          .widget<Text>(find.byKey(Key('trips-service-status-$_transferId')))
+          .data,
+      'Needs attention',
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    auth.dispose();
+  });
+
+  testWidgets(
+    'booking detail shows brief header, service statuses, and Contact Helm draft',
+    (tester) async {
+      final stay = {
+        'id': _stayId,
+        'kind': 'stay',
+        'status': 'confirmed',
+        'details': {
+          'property': 'Swasti Eco Cottages',
+          'room': 'Garden room',
+          'checkInAt': '2026-12-10T14:00:00.000Z',
+          'checkOutAt': '2026-12-12T11:00:00.000Z',
+          'reservationReference': 'STAY-OK',
+        },
+        'attentionNote': null,
+        'document': {
+          'available': false,
+          'fileName': null,
+          'contentType': null,
+        },
+        'confirmedAt': '2026-11-28T09:00:00.000Z',
+      };
+      final transfer = {
+        'id': _transferId,
+        'kind': 'transfers',
+        'status': 'needs_attention',
+        'details': <String, dynamic>{},
+        'attentionNote': 'Confirm pickup time',
+        'document': {
+          'available': false,
+          'fileName': null,
+          'contentType': null,
+        },
+        'confirmedAt': null,
+      };
+      final bookingJson = {
+        'id': _bookingId,
+        'draftId': _draftId,
+        'title': 'Ubud trip',
+        'status': 'pending_confirmation',
+        'services': [stay, transfer],
+        'quote': {
+          'id': _quoteId,
+          'draftId': _draftId,
+          'currency': 'EGP',
+          'source': 'demo',
+          'rateVersion': 'ubud-demo-v2',
+          'travelerCount': 2,
+          'nights': 2,
+          'flightTotalEgp': 1000,
+          'lodgingTotalEgp': 2000,
+          'activitiesTotalEgp': 0,
+          'transferTotalEgp': 1500,
+          'totalEgp': 4500,
+          'createdAt': '2026-11-28T00:00:00.000Z',
+          'expiresAt': '2026-11-28T01:00:00.000Z',
+        },
+        'constraints': _ubudConstraints(
+          exactStart: '2026-12-10T00:00:00.000Z',
+          exactEnd: '2026-12-12T00:00:00.000Z',
+        ),
+        'createdAt': '2026-11-28T00:00:00.000Z',
+      };
+
+      final api = HelmApiClient(
+        baseUrl: 'https://api.test',
+        httpClient: MockClient((request) async {
+          final path = request.url.path;
+          if (path == '/v1/trips/demo-bookings') {
+            return http.Response(
+              jsonEncode({'items': [bookingJson]}),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          if (path == '/v1/trips/requests') {
+            return http.Response(
+              jsonEncode({'items': <Map<String, dynamic>>[]}),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          if (path == '/v1/support/threads/by-booking/$_bookingId') {
+            return http.Response('{"title":"Not found"}', 404);
+          }
+          return http.Response('unexpected $path', 500);
+        }),
+      );
+      final auth = FakeTravelerAuth(
+        initial: const TravelerSession(userId: 'user-a', accessToken: 'token'),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TripsTab(auth: auth, apiClient: api),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(Key('trips-demo-booking-$_bookingId')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('trips-brief-destination')), findsOneWidget);
+      expect(find.text('Ubud'), findsWidgets);
+      expect(find.byKey(const Key('trips-brief-dates')), findsOneWidget);
+      expect(find.byKey(const Key('trips-booking-status')), findsOneWidget);
+      expect(find.textContaining('Needs attention'), findsWidgets);
+      expect(find.byKey(const Key('trips-brief-pending')), findsOneWidget);
+      expect(find.byKey(const Key('trips-open-trip-mode')), findsNothing);
+      expect(find.byType(FilledButton), findsNothing);
+
+      final detailScroll = find.byType(Scrollable).last;
+      await tester.scrollUntilVisible(
+        find.byKey(Key('trips-service-status-$_stayId')),
+        200,
+        scrollable: detailScroll,
+      );
+      expect(
+        tester
+            .widget<Text>(find.byKey(Key('trips-service-status-$_stayId')))
+            .data,
+        'Confirmed',
+      );
+      expect(
+        find.byKey(Key('trips-service-updated-$_stayId')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Swasti Eco Cottages'), findsWidgets);
+
+      await tester.scrollUntilVisible(
+        find.byKey(Key('trips-service-status-$_transferId')),
+        200,
+        scrollable: detailScroll,
+      );
+      expect(
+        tester
+            .widget<Text>(find.byKey(Key('trips-service-status-$_transferId')))
+            .data,
+        'Needs attention',
+      );
+      expect(find.text('Airport transfers'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.byKey(Key('trips-service-get-help-$_transferId')),
+        200,
+        scrollable: detailScroll,
+      );
+      await tester.tap(find.byKey(Key('trips-service-get-help-$_transferId')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('I need help with my airport transfer.'),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('support-conversation-booking-ref')),
+        findsOneWidget,
+      );
+      // Opening Contact Helm must not auto-send; composer stays editable.
+      expect(find.byKey(const Key('support-conversation-send')), findsOneWidget);
+      expect(find.text('Send'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      auth.dispose();
+    },
+  );
+}
