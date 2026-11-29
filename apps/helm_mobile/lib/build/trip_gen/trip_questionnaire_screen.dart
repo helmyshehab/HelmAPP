@@ -14,6 +14,7 @@ import 'trip_preview_screen.dart';
 import 'trip_egp_input.dart';
 import 'trip_questionnaire_budget_step.dart';
 import 'trip_questionnaire_destination_step.dart';
+import 'trip_questionnaire_feel_step.dart';
 import 'trip_questionnaire_progress.dart';
 import 'trip_questionnaire_when_step.dart';
 import 'trip_questionnaire_who_step.dart';
@@ -460,63 +461,72 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              HelmSpacing.screen,
-              HelmSpacing.md,
-              HelmSpacing.screen,
-              0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TripQuestionnaireProgress(
-                  stepIndex: _step,
-                  stepCount: _stepCount,
-                ),
-                const SizedBox(height: HelmSpacing.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        sectionLabel,
+          // Shared progress chrome — sits above the scroll region (not stacked
+          // over it). Bottom padding + ClipRect below stop Fraunces titles and
+          // scrolled content from painting into the meta row.
+          Material(
+            color: scheme.surface,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                HelmSpacing.screen,
+                HelmSpacing.md,
+                HelmSpacing.screen,
+                HelmSpacing.sm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TripQuestionnaireProgress(
+                    stepIndex: _step,
+                    stepCount: _stepCount,
+                  ),
+                  const SizedBox(height: HelmSpacing.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          sectionLabel,
+                          style: TextStyle(
+                            color: scheme.onSurfaceVariant,
+                            fontFamily: HelmFonts.outfit,
+                            fontSize: HelmTypeSize.meta,
+                            fontWeight: FontWeight.w500,
+                            letterSpacing: 1.4,
+                            height: 1.2,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        'Question ${_step + 1} of $_stepCount',
+                        key: const Key('trip-questionnaire-step-label'),
                         style: TextStyle(
                           color: scheme.onSurfaceVariant,
                           fontFamily: HelmFonts.outfit,
                           fontSize: HelmTypeSize.meta,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: 1.4,
+                          fontWeight: FontWeight.w400,
                           height: 1.2,
                         ),
                       ),
-                    ),
-                    Text(
-                      'Question ${_step + 1} of $_stepCount',
-                      key: const Key('trip-questionnaire-step-label'),
-                      style: TextStyle(
-                        color: scheme.onSurfaceVariant,
-                        fontFamily: HelmFonts.outfit,
-                        fontSize: HelmTypeSize.meta,
-                        fontWeight: FontWeight.w400,
-                        height: 1.2,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
           Expanded(
-            child: SingleChildScrollView(
-              key: const Key('trip-questionnaire'),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(
-                HelmSpacing.screen,
-                HelmSpacing.lg,
-                HelmSpacing.screen,
-                HelmSpacing.xl,
+            child: ClipRect(
+              child: SingleChildScrollView(
+                key: const Key('trip-questionnaire'),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(
+                  HelmSpacing.screen,
+                  HelmSpacing.md,
+                  HelmSpacing.screen,
+                  HelmSpacing.xl,
+                ),
+                child: _buildStep(theme),
               ),
-              child: _buildStep(theme),
             ),
           ),
         ],
@@ -589,7 +599,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       case 3:
         return _budgetStep();
       case 4:
-        return _feelStep(theme);
+        return _feelStep();
       default:
         return _constraintsStep(theme);
     }
@@ -768,69 +778,14 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     );
   }
 
-  Widget _feelStep(ThemeData theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _stepIntro(
-          theme,
-          'What would make this trip feel right for you?',
-          'Pick up to three interests and a daily pace. Interests rank '
-              'activities; pace sets how full each day feels.',
-        ),
-        Text('Interests (up to 3)', style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: TripInterest.values.map((interest) {
-            final selected = _answers.interests.contains(interest);
-            return FilterChip(
-              key: Key('trip-interest-${interest.name}'),
-              label: Text(interestLabel(interest)),
-              selected: selected,
-              onSelected: (on) {
-                setState(() {
-                  final next = {..._answers.interests};
-                  if (on) {
-                    if (next.length >= 3 && !next.contains(interest)) return;
-                    next.add(interest);
-                  } else {
-                    next.remove(interest);
-                  }
-                  _answers = _answers.copyWith(
-                    interests: next,
-                    lifestyle: next.isEmpty
-                        ? _answers.lifestyle
-                        : lifestyleFromInterest(next.first),
-                  );
-                });
-                _persistAnswers();
-              },
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: HelmSpacing.lg),
-        Text('Daily pace', style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: TripPace.values.map((pace) {
-            return ChoiceChip(
-              key: Key('trip-pace-${pace.name}'),
-              label: Text(paceLabel(pace)),
-              selected: _answers.pace == pace,
-              onSelected: (_) {
-                setState(() {
-                  _answers = _answers.copyWith(pace: pace);
-                });
-                _persistAnswers();
-              },
-            );
-          }).toList(),
-        ),
-      ],
+  Widget _feelStep() {
+    return TripQuestionnaireFeelStep(
+      answers: _answers,
+      stepError: _stepError,
+      onAnswersChanged: (next) {
+        setState(() => _answers = next);
+        _persistAnswers();
+      },
     );
   }
 

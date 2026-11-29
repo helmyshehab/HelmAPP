@@ -29,8 +29,10 @@ flutter:
     - fonts/licenses/Outfit-OFL.txt
     - fonts/licenses/IBMPlexSansArabic-OFL.txt
     - fonts/licenses/Gulzar-OFL.txt
-    # Build landing editorial hero (+ LICENSE.txt).
+    # Build landing hero (+ LICENSE.txt). Directory entries are non-recursive.
     - assets/build/
+    # Interest card photographs for Phase 3E.1 (+ LICENSE.txt).
+    - assets/build/interests/
   fonts:
     - family: Fraunces
       fonts:
