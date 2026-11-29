@@ -706,7 +706,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
           const SizedBox(height: 8),
           DropdownButtonFormField<int>(
             key: const Key('trip-preferred-month'),
-            initialValue: _answers.preferredMonth,
+            value: _answers.preferredMonth,
             decoration: const InputDecoration(border: OutlineInputBorder()),
             items: [
               for (var m = 1; m <= 12; m++)
@@ -1266,7 +1266,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
             const SizedBox(height: 8),
             DropdownButtonFormField<int>(
               key: Key('trip-reservation-day-$index'),
-              initialValue: (item.dayNumber ?? 1).clamp(1, nights),
+              value: (item.dayNumber ?? 1).clamp(1, nights),
               decoration: const InputDecoration(
                 labelText: 'Trip day',
                 border: OutlineInputBorder(),
