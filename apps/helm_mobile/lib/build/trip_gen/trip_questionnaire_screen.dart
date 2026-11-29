@@ -132,12 +132,14 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     final adults = raw.adultCount ?? raw.travelerCount ?? 1;
     // Fresh questionnaire starts balanced; saved/edited answers keep pace.
     final fresh = raw.nights == null && raw.travelerCount == null;
-    return raw.copyWith(
-      interests: interests,
-      adultCount: adults,
-      travelerCount: adults + raw.childCount,
-      lifestyle: lifestyleFromInterest(interests.first),
-      pace: fresh ? TripPace.balanced : raw.pace,
+    return inertFirmConstraintsIfNothingSpecific(
+      raw.copyWith(
+        interests: interests,
+        adultCount: adults,
+        travelerCount: adults + raw.childCount,
+        lifestyle: lifestyleFromInterest(interests.first),
+        pace: fresh ? TripPace.balanced : raw.pace,
+      ),
     );
   }
 
@@ -193,47 +195,65 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       final age = int.tryParse(_childAgeControllers[i].text.trim());
       if (age != null) ages.add(age);
     }
-    final maxDrive = int.tryParse(_maxDriveController.text.trim());
+    final nothingSpecific = _answers.nothingSpecific;
+    final maxDrive = nothingSpecific
+        ? null
+        : int.tryParse(_maxDriveController.text.trim());
     final interests = _answers.interests.isEmpty
         ? {interestFromLifestyle(_answers.lifestyle)}
         : _answers.interests;
 
-    return TripAnswers(
-      budgetEgp: TripEgpInput.parse(_budgetController.text),
-      destination: _answers.destination,
-      travelerCount: adults == null ? null : adults + children,
-      lifestyle: lifestyleFromInterest(interests.first),
-      nights: int.tryParse(_nightsController.text.trim()) ?? _answers.nights,
-      amenities: {..._answers.amenities},
-      departureCity: _departureController.text.trim().isEmpty
-          ? null
-          : _departureController.text.trim(),
-      dateMode: _answers.dateMode,
-      exactStartDate: _answers.exactStartDate,
-      exactEndDate: _answers.exactEndDate,
-      flexibleStartDate: _answers.flexibleStartDate,
-      flexibleEndDate: _answers.flexibleEndDate,
-      preferredMonth: _answers.preferredMonth,
-      arrivalTimeMinutes: _answers.arrivalTimeMinutes,
-      departureTimeMinutes: _answers.departureTimeMinutes,
-      adultCount: adults,
-      childCount: children,
-      childAges: ages,
-      budgetKind: _answers.budgetKind,
-      budgetCategories: {..._answers.budgetCategories},
-      interests: interests,
-      pace: _answers.pace,
-      nothingSpecific: _answers.nothingSpecific,
-      mustSeePlaces: {..._answers.mustSeePlaces},
-      fixedReservations: _answers.reservationItems.isEmpty
-          ? _answers.fixedReservations
-          : _answers.reservationItems.map((e) => e.displayLabel).join('; '),
-      reservationItems: [..._answers.reservationItems],
-      dietaryNeeds: _dietaryController.text,
-      accessibilityNeeds: _accessibilityController.text,
-      maxDriveTimeHours: maxDrive,
-      transportPreferences: {..._answers.transportPreferences},
+    return inertFirmConstraintsIfNothingSpecific(
+      TripAnswers(
+        budgetEgp: TripEgpInput.parse(_budgetController.text),
+        destination: _answers.destination,
+        travelerCount: adults == null ? null : adults + children,
+        lifestyle: lifestyleFromInterest(interests.first),
+        nights: int.tryParse(_nightsController.text.trim()) ?? _answers.nights,
+        amenities: {..._answers.amenities},
+        departureCity: _departureController.text.trim().isEmpty
+            ? null
+            : _departureController.text.trim(),
+        departureCityId: _answers.departureCityId,
+        dateMode: _answers.dateMode,
+        exactStartDate: _answers.exactStartDate,
+        exactEndDate: _answers.exactEndDate,
+        flexibleStartDate: _answers.flexibleStartDate,
+        flexibleEndDate: _answers.flexibleEndDate,
+        preferredMonth: _answers.preferredMonth,
+        arrivalTimeMinutes: _answers.arrivalTimeMinutes,
+        departureTimeMinutes: _answers.departureTimeMinutes,
+        adultCount: adults,
+        childCount: children,
+        childAges: ages,
+        budgetKind: _answers.budgetKind,
+        budgetCategories: {..._answers.budgetCategories},
+        interests: interests,
+        pace: _answers.pace,
+        nothingSpecific: nothingSpecific,
+        mustSeePlaces: nothingSpecific ? const {} : {..._answers.mustSeePlaces},
+        fixedReservations: nothingSpecific
+            ? ''
+            : (_answers.reservationItems.isEmpty
+                ? _answers.fixedReservations
+                : _answers.reservationItems
+                    .map((e) => e.displayLabel)
+                    .join('; ')),
+        reservationItems:
+            nothingSpecific ? const [] : [..._answers.reservationItems],
+        dietaryNeeds: nothingSpecific ? '' : _dietaryController.text,
+        accessibilityNeeds:
+            nothingSpecific ? '' : _accessibilityController.text,
+        maxDriveTimeHours: maxDrive,
+        transportPreferences: {..._answers.transportPreferences},
+      ),
     );
+  }
+
+  void _clearFirmConstraintControllers() {
+    _dietaryController.clear();
+    _accessibilityController.clear();
+    _maxDriveController.clear();
   }
 
   void _persistAnswers([TripAnswers? answers]) {
@@ -810,11 +830,27 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
           title: const Text('Nothing specific'),
           value: _answers.nothingSpecific,
           onChanged: (value) {
+            final nothingSpecific = value ?? true;
+            if (nothingSpecific) {
+              _clearFirmConstraintControllers();
+            }
             setState(() {
-              _answers = _answers.copyWith(
-                nothingSpecific: value ?? true,
-                mustSeePlaces:
-                    (value ?? true) ? {} : _answers.mustSeePlaces,
+              _answers = inertFirmConstraintsIfNothingSpecific(
+                _answers.copyWith(
+                  nothingSpecific: nothingSpecific,
+                  mustSeePlaces:
+                      nothingSpecific ? const {} : _answers.mustSeePlaces,
+                  fixedReservations:
+                      nothingSpecific ? '' : _answers.fixedReservations,
+                  reservationItems: nothingSpecific
+                      ? const []
+                      : _answers.reservationItems,
+                  dietaryNeeds: nothingSpecific ? '' : _answers.dietaryNeeds,
+                  accessibilityNeeds: nothingSpecific
+                      ? ''
+                      : _answers.accessibilityNeeds,
+                  clearMaxDriveTime: nothingSpecific,
+                ),
               );
             });
             _persistAnswers();

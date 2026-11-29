@@ -201,6 +201,7 @@ class TripAnswers {
     this.nights,
     this.amenities = const {},
     this.departureCity,
+    this.departureCityId,
     this.dateMode = TripDateMode.nightsOnly,
     this.exactStartDate,
     this.exactEndDate,
@@ -238,8 +239,11 @@ class TripAnswers {
   final int? nights;
   final Set<String> amenities;
 
-  /// Asked when surprise destination or flight planning categories are covered.
+  /// Display label for the departure city (legacy free-text or geo label).
   final String? departureCity;
+
+  /// Verified [geo.cities.id] when the traveler selected a catalog city.
+  final String? departureCityId;
 
   final TripDateMode dateMode;
   final DateTime? exactStartDate;
@@ -321,6 +325,8 @@ class TripAnswers {
     Set<String>? amenities,
     String? departureCity,
     bool clearDepartureCity = false,
+    String? departureCityId,
+    bool clearDepartureCityId = false,
     TripDateMode? dateMode,
     DateTime? exactStartDate,
     bool clearExactStartDate = false,
@@ -365,6 +371,9 @@ class TripAnswers {
       departureCity: clearDepartureCity
           ? null
           : (departureCity ?? this.departureCity),
+      departureCityId: clearDepartureCityId
+          ? null
+          : (departureCityId ?? this.departureCityId),
       dateMode: dateMode ?? this.dateMode,
       exactStartDate: clearExactStartDate
           ? null
@@ -557,6 +566,23 @@ int? _resolvedNights(TripAnswers answers) {
   return answers.nights;
 }
 
+/// Clears firm constraint fields when [TripAnswers.nothingSpecific] is true.
+///
+/// Shared by questionnaire collection, draft hydration, and the planner so
+/// hidden must-sees, reservations, dietary/accessibility needs, and max drive
+/// never affect itinerary generation or persist as active requirements.
+TripAnswers inertFirmConstraintsIfNothingSpecific(TripAnswers answers) {
+  if (!answers.nothingSpecific) return answers;
+  return answers.copyWith(
+    mustSeePlaces: const {},
+    fixedReservations: '',
+    reservationItems: const [],
+    dietaryNeeds: '',
+    accessibilityNeeds: '',
+    clearMaxDriveTime: true,
+  );
+}
+
 /// Normalize answers after collection (derive nights, totals, lifestyle).
 TripAnswers normalizeTripAnswers(TripAnswers raw) {
   final adults = raw.adultCount ?? raw.travelerCount ?? 1;
@@ -574,15 +600,17 @@ TripAnswers normalizeTripAnswers(TripAnswers raw) {
     ages.add(8);
   }
 
-  return raw.copyWith(
-    adultCount: adults,
-    childCount: children,
-    travelerCount: total,
-    nights: nights,
-    interests: interests,
-    lifestyle: lifestyle,
-    childAges: ages,
-    nothingSpecific: raw.nothingSpecific,
+  return inertFirmConstraintsIfNothingSpecific(
+    raw.copyWith(
+      adultCount: adults,
+      childCount: children,
+      travelerCount: total,
+      nights: nights,
+      interests: interests,
+      lifestyle: lifestyle,
+      childAges: ages,
+      nothingSpecific: raw.nothingSpecific,
+    ),
   );
 }
 
