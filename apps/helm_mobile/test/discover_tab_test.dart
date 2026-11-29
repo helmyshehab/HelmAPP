@@ -341,10 +341,13 @@ void main() {
         tester.getTopLeft(find.byKey(const Key('explore-heading'))).dy;
     final searchTop =
         tester.getTopLeft(find.byKey(const Key('discover-search-field'))).dy;
+    final interestTop =
+        tester.getTopLeft(find.byKey(const Key('explore-interest-section'))).dy;
     final sectionTop =
         tester.getTopLeft(find.byKey(const Key('explore-section-heading'))).dy;
     expect(headingTop, lessThan(searchTop));
-    expect(searchTop, lessThan(sectionTop));
+    expect(searchTop, lessThan(interestTop));
+    expect(interestTop, lessThan(sectionTop));
     expect(
       tester
           .widget<TextField>(find.byKey(const Key('discover-search-field')))
@@ -469,9 +472,11 @@ void main() {
       expect(exploreRect.height, greaterThan(40 * 3.12));
     }
 
+    // Interest chips + globe sit above the destination list; scroll farther
+    // under large text scale to reach the last destination card.
     await tester.drag(
       find.byKey(const Key('discover-list')),
-      const Offset(0, -2400),
+      const Offset(0, -4800),
     );
     await tester.pumpAndSettle();
 

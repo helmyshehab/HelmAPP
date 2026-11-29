@@ -56,7 +56,9 @@ Review the exact insert / skip / update summary in the dry-run response before a
 
 ## Out of scope
 
-- Explore redesign
+- Staging catalog import/publish (traveler suggestions gate on published places only)
 - Invented coordinates, hours, or confirmed accommodation rates
 - Auto-publish or bulk lifecycle changes
 - Shared staging apply without a separate approval
+
+Traveler Explore interest matching and Suggested Route overnight bases only surface destinations/lodging that the public catalog API returns as published. Thin Ubud staging and missing Canggu/Uluwatu/Seminyak destinations limit live recommendations until imports are approved and published.

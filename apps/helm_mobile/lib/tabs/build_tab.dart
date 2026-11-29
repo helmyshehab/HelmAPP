@@ -23,10 +23,12 @@ class BuildTab extends StatefulWidget {
     required this.auth,
     this.apiClient,
     this.initialDestination,
+    this.initialInterests = const {},
     this.initialPackageSnapshot,
     this.initialOpenQuestionnaire = false,
     this.onInitialPackageConsumed,
     this.onInitialOpenQuestionnaireConsumed,
+    this.onInitialDestinationConsumed,
     this.onRequestSignIn,
     this.onExitToExplore,
     this.onViewBookingInTrips,
@@ -35,6 +37,9 @@ class BuildTab extends StatefulWidget {
 
   final TravelerAuth auth;
   final TripDestinationChoice? initialDestination;
+
+  /// Explore interest chips restored after Profile sign-in.
+  final Set<TripInterest> initialInterests;
 
   /// Packages → Customize handoff; opens the Ubud preview as a new draft.
   final TripPreviewDraftSnapshot? initialPackageSnapshot;
@@ -47,6 +52,9 @@ class BuildTab extends StatefulWidget {
 
   /// Cleared in the parent after the questionnaire is opened once.
   final VoidCallback? onInitialOpenQuestionnaireConsumed;
+
+  /// Cleared in the parent after destination handoff opens the questionnaire.
+  final VoidCallback? onInitialDestinationConsumed;
 
   /// Opens Profile with a new-journey handoff (or starts Build when signed in).
   final VoidCallback? onRequestSignIn;
@@ -80,6 +88,7 @@ class _BuildTabState extends State<BuildTab> {
   String? _boundUserId;
   TripAnswers _tripAnswers = const TripAnswers();
   TripDestinationChoice? _pendingDestination;
+  Set<TripInterest> _pendingInterests = const {};
   TripPreviewDraftSnapshot? _pendingPackageSnapshot;
   bool _pendingOpenQuestionnaire = false;
 
@@ -87,6 +96,7 @@ class _BuildTabState extends State<BuildTab> {
   void initState() {
     super.initState();
     _pendingDestination = widget.initialDestination;
+    _pendingInterests = widget.initialInterests;
     _pendingPackageSnapshot = widget.initialPackageSnapshot;
     _pendingOpenQuestionnaire = widget.initialOpenQuestionnaire;
     final injected = widget.apiClient;
@@ -131,6 +141,27 @@ class _BuildTabState extends State<BuildTab> {
         widget.initialDestination != oldWidget.initialDestination &&
         _pendingPackageSnapshot == null) {
       _pendingDestination = widget.initialDestination;
+      _pendingInterests = widget.initialInterests;
+      if (widget.auth.session != null) {
+        final generation = widget.auth.authGeneration;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_isAuthCurrent(generation)) return;
+          final destination = _pendingDestination;
+          if (destination == null) return;
+          final interests = _pendingInterests;
+          _pendingDestination = null;
+          _pendingInterests = const {};
+          widget.onInitialDestinationConsumed?.call();
+          _tripAnswers = _tripAnswers.copyWith(
+            destination: destination,
+            interests: interests.isEmpty ? _tripAnswers.interests : interests,
+            lifestyle: interests.isEmpty
+                ? _tripAnswers.lifestyle
+                : lifestyleFromInterest(interests.first),
+          );
+          _openTripBuilder();
+        });
+      }
     }
     if (widget.initialOpenQuestionnaire &&
         !oldWidget.initialOpenQuestionnaire) {
@@ -193,10 +224,19 @@ class _BuildTabState extends State<BuildTab> {
         if (!mounted || !_isAuthCurrent(generation)) return;
         final destination = _pendingDestination;
         if (destination == null) return;
+        final interests = _pendingInterests;
         _pendingDestination = null;
+        _pendingInterests = const {};
         _pendingOpenQuestionnaire = false;
+        widget.onInitialDestinationConsumed?.call();
         widget.onInitialOpenQuestionnaireConsumed?.call();
-        _tripAnswers = _tripAnswers.copyWith(destination: destination);
+        _tripAnswers = _tripAnswers.copyWith(
+          destination: destination,
+          interests: interests.isEmpty ? _tripAnswers.interests : interests,
+          lifestyle: interests.isEmpty
+              ? _tripAnswers.lifestyle
+              : lifestyleFromInterest(interests.first),
+        );
         _openTripBuilder();
       });
       return;

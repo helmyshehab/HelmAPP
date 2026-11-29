@@ -759,6 +759,15 @@ List<UbudDemoPlace> _daytimePoolForInterest(TripInterest interest) {
         ubudPlaceBySlug('ubud-moksa')!,
         ubudPlaceBySlug('ubud-sacred-monkey-forest')!,
       ];
+    case TripInterest.nightlife:
+      // Daytime still offers nearby soft stops; evenings carry venue evidence.
+      return [
+        ubudPlaceBySlug('ubud-donna')!,
+        ubudPlaceBySlug('ubud-hujan-locale')!,
+        ubudPlaceBySlug('ubud-suka-ubud')!,
+        ubudPlaceBySlug('ubud-murnis-warung')!,
+        ubudPlaceBySlug('ubud-ivy-cafe')!,
+      ];
   }
 }
 
@@ -783,6 +792,12 @@ List<UbudDemoPlace> _eveningPoolForInterest(TripInterest interest) {
       return [
         ubudPlaceBySlug('ubud-donna')!,
         ubudPlaceBySlug('ubud-murnis-warung')!,
+      ];
+    case TripInterest.nightlife:
+      return [
+        ubudPlaceBySlug('ubud-donna')!,
+        ubudPlaceBySlug('ubud-hujan-locale')!,
+        ubudPlaceBySlug('ubud-suka-ubud')!,
       ];
   }
 }

@@ -13,6 +13,8 @@ import '../draft_title_patch.dart';
 import 'bali_demo_catalog.dart';
 import 'istanbul_demo_catalog.dart';
 import 'overnight_stops.dart';
+import 'published_catalog.dart';
+import 'suggested_route.dart';
 import 'trip_answers.dart';
 import 'trip_demo_checkout_screen.dart';
 import 'trip_demo_mode_screen.dart';
@@ -175,26 +177,15 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       });
     }
     try {
-      final slugs = <String>{};
-      final bySlug = <String, PlaceListItem>{};
-      var offset = 0;
-      while (true) {
-        final page =
-            PlaceListPage.fromJson(await widget.apiClient.listCatalogPlaces(
-          destinationSlug: _plan.destinationSlug,
-          limit: 100,
-          offset: offset,
-        ));
-        for (final place in page.items) {
-          slugs.add(place.slug);
-          bySlug[place.slug] = place;
-        }
-        if (!page.hasMore) break;
-        if (page.items.isEmpty || page.offset != offset) {
-          throw StateError('Incomplete catalog page');
-        }
-        offset += page.items.length;
-      }
+      final coverage = await loadPublishedCatalogCoverage(
+        widget.apiClient,
+        primaryDestinationSlug: _plan.destinationSlug,
+        companionDestinationSlugs: _plan.destinationSlug == 'ubud'
+            ? baliCompanionDestinationSlugs
+            : const [],
+      );
+      final slugs = coverage.slugs;
+      final bySlug = coverage.bySlug;
       if (!mounted || _cleared) return;
       setState(() {
         _publishedSlugs = slugs;
@@ -537,7 +528,10 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     if (_plan.destinationSlug != 'ubud') return false;
     final nights = _plan.answers.nights ?? _plan.days.length;
     if (nights < 2) return false;
-    return baliSecondaryOvernightStayOptions().isNotEmpty;
+    final published = _publishedSlugs;
+    if (published == null) return false;
+    return baliSecondaryOvernightStayOptions()
+        .any((option) => published.contains(option.lodgingSlug));
   }
 
   void _toggleAddAnotherStay() {
@@ -551,17 +545,12 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         return;
       }
       final nights = _plan.answers.nights ?? _plan.days.length;
-      final areas = baliSecondaryOvernightAreaLabels();
-      final area = areas.isEmpty ? null : areas.first;
-      String? lodging;
-      if (area != null) {
-        for (final option in baliSecondaryOvernightStayOptions()) {
-          if (option.areaLabel == area) {
-            lodging = option.lodgingSlug;
-            break;
-          }
-        }
-      }
+      final published = _publishedSlugs ?? const <String>{};
+      final options = baliSecondaryOvernightStayOptions()
+          .where((option) => published.contains(option.lodgingSlug))
+          .toList(growable: false);
+      final area = options.isEmpty ? null : options.first.areaLabel;
+      final lodging = options.isEmpty ? null : options.first.lodgingSlug;
       _addingAnotherStay = true;
       _addStayAreaLabel = area;
       _addStayLodgingSlug = lodging;
@@ -894,11 +883,26 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     // Budget amount/kind refresh estimate + feasibility without forcing a
     // day rebuild when the trip shape is unchanged.
     final nextPlan = _publishedPlan(planDemoTrip(updated));
-    final clearOvernight = previous.nights != updated.nights ||
-        previous.destination != updated.destination;
+    final destinationChanged = previous.destination != updated.destination;
+    final nightsChanged = previous.nights != updated.nights;
+    String? overnightAdjustment;
     setState(() {
-      if (clearOvernight) {
+      if (destinationChanged) {
         _overnightStops = const [];
+        _addingAnotherStay = false;
+        _addStayAreaLabel = null;
+        _addStayLodgingSlug = null;
+        _addStayFirstNights = 0;
+      } else if (nightsChanged && _overnightStops.length > 1) {
+        final rebalanced = rebalanceSuggestedRoute(
+          answers: updated,
+          publishedSlugs: _publishedSlugs ?? const {},
+          previousStops: _overnightStops,
+        );
+        _overnightStops = rebalanced.overnightStops.length > 1
+            ? rebalanced.overnightStops
+            : const [];
+        overnightAdjustment = rebalanced.adjustmentNote;
         _addingAnotherStay = false;
         _addStayAreaLabel = null;
         _addStayLodgingSlug = null;
@@ -919,11 +923,17 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         _plan = nextPlan;
         _activityPickerDay = null;
       }
-      if (!clearOvernight && _overnightStops.isNotEmpty) {
+      if (_overnightStops.isNotEmpty) {
         _plan = applyOvernightLabelsToPlan(_plan, _overnightStops);
       }
       _markUnsaved();
     });
+    final adjustment = overnightAdjustment;
+    if (adjustment != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(adjustment)),
+      );
+    }
     widget.onAnswersChanged?.call(updated);
   }
 

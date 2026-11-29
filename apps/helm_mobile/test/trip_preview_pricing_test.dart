@@ -244,8 +244,7 @@ void main() {
       await tester.tap(find.byKey(const Key('build-my-trip')));
       await tester.pumpAndSettle();
       await fillTripQuestionnaire(tester);
-      await tester.tap(find.byKey(const Key('trip-preview-submit')));
-      await tester.pumpAndSettle();
+      await submitTripQuestionnaireToPreview(tester);
 
       expect(
           find.byKey(const Key('trip-preview-estimate-total')), findsOneWidget);

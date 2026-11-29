@@ -7,7 +7,15 @@ enum TripDestinationChoice { ubud, surprise, istanbul }
 enum TripLifestyle { culture, adventure, food, relaxed }
 
 /// Up to three interests that rank activities in the demo planner.
-enum TripInterest { culture, adventure, food, nature }
+enum TripInterest { culture, adventure, food, nature, nightlife }
+
+/// Explore discovery chips — same vocabulary as Build, scannable subset.
+const exploreTripInterests = <TripInterest>[
+  TripInterest.culture,
+  TripInterest.nature,
+  TripInterest.food,
+  TripInterest.nightlife,
+];
 
 enum TripPace { relaxed, balanced, packed }
 
@@ -640,6 +648,7 @@ TripLifestyle lifestyleFromInterest(TripInterest interest) {
     case TripInterest.culture:
       return TripLifestyle.culture;
     case TripInterest.adventure:
+    case TripInterest.nightlife:
       return TripLifestyle.adventure;
     case TripInterest.food:
       return TripLifestyle.food;
@@ -671,6 +680,21 @@ String interestLabel(TripInterest interest) {
       return 'Food';
     case TripInterest.nature:
       return 'Nature & unwind';
+    case TripInterest.nightlife:
+      return 'Nightlife';
+  }
+}
+
+/// Short chip label for Explore (Nature without the Build suffix).
+String exploreInterestLabel(TripInterest interest) {
+  switch (interest) {
+    case TripInterest.nature:
+      return 'Nature';
+    case TripInterest.culture:
+    case TripInterest.adventure:
+    case TripInterest.food:
+    case TripInterest.nightlife:
+      return interestLabel(interest);
   }
 }
 

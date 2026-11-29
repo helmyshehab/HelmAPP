@@ -1,0 +1,341 @@
+/// Pure suggested-route builder for early multi-stop Bali planning.
+library;
+
+import 'bali_demo_catalog.dart';
+import 'istanbul_demo_catalog.dart';
+import 'overnight_stops.dart';
+import 'trip_answers.dart';
+import 'trip_demo_pricing.dart';
+import 'trip_planner.dart';
+import 'ubud_demo_catalog.dart';
+
+/// Day visit suggested for the route (never creates an overnight row).
+class SuggestedDayVisit {
+  const SuggestedDayVisit({
+    required this.areaLabel,
+    required this.placeSlug,
+    required this.placeNameEn,
+    required this.kind,
+  });
+
+  final String areaLabel;
+  final String placeSlug;
+  final String placeNameEn;
+
+  /// `stay` for overnight bases, `dayVisit` for Visit for the day.
+  final String kind;
+}
+
+/// Editable route proposal shown before Trip Preview.
+class SuggestedRouteProposal {
+  const SuggestedRouteProposal({
+    required this.splitStay,
+    required this.overnightStops,
+    required this.dayVisits,
+    required this.explanation,
+    required this.canSplit,
+    this.sparseCoverageNote,
+    this.adjustmentNote,
+  });
+
+  final bool splitStay;
+  final List<OvernightStop> overnightStops;
+  final List<SuggestedDayVisit> dayVisits;
+  final String explanation;
+  final bool canSplit;
+  final String? sparseCoverageNote;
+  final String? adjustmentNote;
+
+  int get baseCount =>
+      overnightStops.isEmpty ? 1 : overnightStops.length;
+}
+
+String _primaryLodgingSlug(TripAnswers answers) {
+  // Prefer the demo village hotel when present in published set; caller filters.
+  return 'ubud-village-hotel';
+}
+
+List<SuggestedDayVisit> _suggestedDayVisits({
+  required Set<String> publishedSlugs,
+  required Set<TripInterest> interests,
+}) {
+  final visits = <SuggestedDayVisit>[];
+  void maybeAdd(UbudDemoPlace place, String area) {
+    if (!publishedSlugs.contains(place.slug)) return;
+    if (place.category == 'accommodation') return;
+    visits.add(
+      SuggestedDayVisit(
+        areaLabel: area,
+        placeSlug: place.slug,
+        placeNameEn: place.nameEn,
+        kind: 'dayVisit',
+      ),
+    );
+  }
+
+  for (final place in baliExtraDemoPlaces) {
+    if (place.category == 'accommodation') continue;
+    final area = place.area?.trim();
+    if (area == null || area.isEmpty) continue;
+    // Prefer nature/food affinities for beach day visits when those interests
+    // are selected; otherwise still offer when published.
+    final prefersNatureOrFood = interests.contains(TripInterest.nature) ||
+        interests.contains(TripInterest.food) ||
+        interests.contains(TripInterest.nightlife) ||
+        interests.contains(TripInterest.culture);
+    if (!prefersNatureOrFood && interests.isNotEmpty) continue;
+    maybeAdd(place, area);
+  }
+  return visits;
+}
+
+String _explanation({
+  required bool split,
+  required Set<TripInterest> interests,
+  required bool canSplit,
+}) {
+  final interestText = interests.isEmpty
+      ? 'your preferences'
+      : interests.map(interestLabel).join(', ');
+  if (split) {
+    return 'Based on $interestText and published lodging in Ubud and Uluwatu, '
+        'a split stay keeps temple days inland and cliff evenings south.';
+  }
+  if (!canSplit) {
+    return 'Based on $interestText, stay in Ubud for the full trip. '
+        'A second overnight area needs published lodging before we can suggest a split.';
+  }
+  return 'Based on $interestText, one base in Ubud keeps transfers simple. '
+      'You can still split the stay if you prefer two areas.';
+}
+
+/// Build the initial recommended route for [answers].
+///
+/// Split stays require a published secondary lodging slug. Day visits require
+/// published place slugs. Max two overnight bases.
+SuggestedRouteProposal buildSuggestedRoute({
+  required TripAnswers answers,
+  required Set<String> publishedSlugs,
+  bool preferSplit = true,
+  int? firstNightCount,
+  String? secondAreaLabel,
+  String? secondLodgingSlug,
+  String? adjustmentNote,
+}) {
+  final nights = answers.nights ?? 0;
+  final interests = answers.resolvedInterests;
+  final primaryLodging = _primaryLodgingSlug(answers);
+  final primaryPublished = publishedSlugs.contains(primaryLodging);
+  final lodgingSlug = primaryPublished
+      ? primaryLodging
+      : publishedSlugs.isEmpty
+          ? primaryLodging
+          : () {
+              for (final hotel in [
+                'ubud-village-hotel',
+                'ubud-capella-ubud',
+                ...demoHotelOptions.map((h) => h.slug),
+              ]) {
+                if (publishedSlugs.contains(hotel)) return hotel;
+              }
+              return primaryLodging;
+            }();
+
+  final secondaryOptions = baliSecondaryOvernightStayOptions()
+      .where((option) => publishedSlugs.contains(option.lodgingSlug))
+      .toList(growable: false);
+  final canSplit = nights >= 2 && secondaryOptions.isNotEmpty;
+
+  String? sparse;
+  if (!canSplit && nights >= 2) {
+    sparse =
+        'Split stay needs at least one published lodging outside Ubud. '
+        'Showing a single-area route with the stays we can offer today.';
+  } else if (interests.contains(TripInterest.nightlife) &&
+      !publishedSlugs.contains('ubud-donna')) {
+    sparse =
+        'Nightlife has limited published venue coverage right now. '
+        'Route suggestions use the places that are live in the catalog.';
+  }
+
+  final dayVisits = _suggestedDayVisits(
+    publishedSlugs: publishedSlugs,
+    interests: interests,
+  );
+
+  if (!preferSplit || !canSplit) {
+    final single = <OvernightStop>[
+      OvernightStop(
+        id: 'seg-ubud',
+        lodgingSlug: lodgingSlug,
+        fromNight: 1,
+        toNight: nights < 1 ? 1 : nights,
+        areaLabel: baliPrimaryOvernightAreaLabel,
+      ),
+    ];
+    final stayVisits = <SuggestedDayVisit>[
+      SuggestedDayVisit(
+        areaLabel: baliPrimaryOvernightAreaLabel,
+        placeSlug: lodgingSlug,
+        placeNameEn: baliPrimaryOvernightAreaLabel,
+        kind: 'stay',
+      ),
+      ...dayVisits,
+    ];
+    return SuggestedRouteProposal(
+      splitStay: false,
+      overnightStops: nights < 1 ? const [] : List.unmodifiable(single),
+      dayVisits: stayVisits,
+      explanation: _explanation(
+        split: false,
+        interests: interests,
+        canSplit: canSplit,
+      ),
+      canSplit: canSplit,
+      sparseCoverageNote: sparse,
+      adjustmentNote: adjustmentNote,
+    );
+  }
+
+  final chosen = () {
+    if (secondLodgingSlug != null) {
+      for (final option in secondaryOptions) {
+        if (option.lodgingSlug == secondLodgingSlug) return option;
+      }
+    }
+    if (secondAreaLabel != null) {
+      for (final option in secondaryOptions) {
+        if (option.areaLabel == secondAreaLabel) return option;
+      }
+    }
+    return secondaryOptions.first;
+  }();
+
+  final firstNights =
+      firstNightCount ?? defaultFirstStayNightCount(nights);
+  final stops = splitTwoOvernightStays(
+    nights: nights,
+    firstLodgingSlug: lodgingSlug,
+    firstAreaLabel: baliPrimaryOvernightAreaLabel,
+    firstNightCount: firstNights,
+    secondLodgingSlug: chosen.lodgingSlug,
+    secondAreaLabel: chosen.areaLabel,
+    firstId: 'seg-ubud',
+    secondId: 'seg-${chosen.areaLabel.toLowerCase()}',
+  );
+
+  final stayRows = <SuggestedDayVisit>[
+    for (final stop in stops)
+      SuggestedDayVisit(
+        areaLabel: stop.areaLabel ?? 'Stay',
+        placeSlug: stop.lodgingSlug,
+        placeNameEn: stop.areaLabel ?? stop.lodgingSlug,
+        kind: 'stay',
+      ),
+    ...dayVisits,
+  ];
+
+  return SuggestedRouteProposal(
+    splitStay: stops.length > 1,
+    overnightStops: stops,
+    dayVisits: stayRows,
+    explanation: _explanation(
+      split: stops.length > 1,
+      interests: interests,
+      canSplit: canSplit,
+    ),
+    canSplit: canSplit,
+    sparseCoverageNote: sparse,
+    adjustmentNote: adjustmentNote,
+  );
+}
+
+/// Inject published day-visit stops into the planned itinerary (no overnight rows).
+TripPreviewPlan applySuggestedDayVisitsToPlan(
+  TripPreviewPlan plan,
+  List<SuggestedDayVisit> visits, {
+  List<OvernightStop> overnightStops = const [],
+}) {
+  final dayVisits =
+      visits.where((visit) => visit.kind == 'dayVisit').toList(growable: false);
+  if (dayVisits.isEmpty || plan.days.isEmpty) return plan;
+
+  final days = [
+    for (final day in plan.days)
+      TripPreviewDay(
+        dayNumber: day.dayNumber,
+        title: day.title,
+        stops: [...day.stops],
+        note: day.note,
+      ),
+  ];
+
+  for (var i = 0; i < dayVisits.length; i++) {
+    final visit = dayVisits[i];
+    final place = demoPlaceBySlug(visit.placeSlug);
+    if (place == null) continue;
+    final targetDayNumber = () {
+      if (overnightStops.length > 1) {
+        final stop = overnightStops[i % overnightStops.length];
+        // Prefer a mid-stay day that is not the move day when possible.
+        final mid = stop.fromNight + (stop.nightCount ~/ 2);
+        return mid.clamp(stop.fromNight, stop.toNight);
+      }
+      final fallback = 2 + i;
+      return fallback.clamp(1, days.length);
+    }();
+    final index = days.indexWhere((day) => day.dayNumber == targetDayNumber);
+    if (index < 0) continue;
+    final day = days[index];
+    if (day.stops.any((stop) => stop.place.slug == place.slug)) continue;
+    days[index] = TripPreviewDay(
+      dayNumber: day.dayNumber,
+      title: day.title,
+      stops: List.unmodifiable([
+        ...day.stops,
+        TripPreviewStop(place: place, roleLabel: 'Afternoon'),
+      ]),
+      note: day.note,
+    );
+  }
+
+  return plan.withDays(days);
+}
+
+/// Rebalance overnight stops after a nights change while preserving areas.
+SuggestedRouteProposal rebalanceSuggestedRoute({
+  required TripAnswers answers,
+  required Set<String> publishedSlugs,
+  required List<OvernightStop> previousStops,
+}) {
+  final nights = answers.nights ?? 0;
+  if (previousStops.length < 2 || nights < 2) {
+    return buildSuggestedRoute(
+      answers: answers,
+      publishedSlugs: publishedSlugs,
+      preferSplit: false,
+      adjustmentNote: previousStops.length > 1
+          ? 'Your split stay needed a trip of at least two nights, so we '
+              'switched to a single base.'
+          : null,
+    );
+  }
+  final first = previousStops.first;
+  final second = previousStops[1];
+  var firstNights = first.nightCount;
+  if (firstNights >= nights) {
+    firstNights = defaultFirstStayNightCount(nights);
+  }
+  if (firstNights < 1) firstNights = 1;
+  if (firstNights >= nights) firstNights = nights - 1;
+  return buildSuggestedRoute(
+    answers: answers,
+    publishedSlugs: publishedSlugs,
+    preferSplit: true,
+    firstNightCount: firstNights,
+    secondAreaLabel: second.areaLabel,
+    secondLodgingSlug: second.lodgingSlug,
+    adjustmentNote:
+        'We kept your areas and rebalanced nights to match the new trip length.',
+  );
+}

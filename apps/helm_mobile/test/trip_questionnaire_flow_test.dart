@@ -71,8 +71,7 @@ void main() {
       nights: '3',
       interestKey: 'trip-interest-adventure',
     );
-    await tester.tap(find.byKey(const Key('trip-preview-submit')));
-    await tester.pumpAndSettle();
+    await submitTripQuestionnaireToPreview(tester);
 
     expect(find.byKey(const Key('trip-preview')), findsOneWidget);
     expect(find.byKey(const Key('trip-preview-destination')), findsOneWidget);
@@ -176,8 +175,7 @@ void main() {
       interestKey: 'trip-interest-adventure',
       paceKey: 'trip-pace-packed',
     );
-    await tester.tap(find.byKey(const Key('trip-preview-submit')));
-    await tester.pumpAndSettle();
+    await submitTripQuestionnaireToPreview(tester);
 
     expect(find.textContaining('Adventure'), findsWidgets);
     expect(find.textContaining('Packed'), findsWidgets);
@@ -232,8 +230,7 @@ void main() {
       nights: '3',
       firmBudget: true,
     );
-    await tester.tap(find.byKey(const Key('trip-preview-submit')));
-    await tester.pumpAndSettle();
+    await submitTripQuestionnaireToPreview(tester);
 
     expect(find.byKey(const Key('trip-preview-conflict')), findsOneWidget);
     expect(find.textContaining('firm cap'), findsOneWidget);
@@ -288,8 +285,7 @@ void main() {
       dietaryNeeds: 'Halal only',
       maxDriveHours: '1',
     );
-    await tester.tap(find.byKey(const Key('trip-preview-submit')));
-    await tester.pumpAndSettle();
+    await submitTripQuestionnaireToPreview(tester);
 
     expect(find.byKey(const Key('trip-preview-uncertainty-title')), findsOneWidget);
     expect(find.textContaining('Halal only'), findsWidgets);
@@ -407,8 +403,7 @@ void main() {
       await tester.tap(find.byKey(const Key('build-my-trip')));
       await tester.pumpAndSettle();
       await fillTripQuestionnaire(tester);
-      await tester.tap(find.byKey(const Key('trip-preview-submit')));
-      await tester.pumpAndSettle();
+      await submitTripQuestionnaireToPreview(tester);
 
       expect(find.byKey(const Key('trip-preview')), findsOneWidget);
       expect(
@@ -487,8 +482,7 @@ void main() {
       await tester.tap(find.byKey(const Key('build-my-trip')));
       await tester.pumpAndSettle();
       await fillTripQuestionnaire(tester);
-      await tester.tap(find.byKey(const Key('trip-preview-submit')));
-      await tester.pumpAndSettle();
+      await submitTripQuestionnaireToPreview(tester);
       expect(find.byKey(const Key('trip-preview')), findsOneWidget);
 
       final nav = navigatorKey.currentState!;
