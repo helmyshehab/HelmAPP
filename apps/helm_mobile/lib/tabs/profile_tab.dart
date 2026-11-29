@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../auth/traveler_session.dart';
 import '../theme/helm_appearance_menu.dart';
@@ -6,6 +7,9 @@ import '../theme/helm_theme_controller.dart';
 import '../theme/helm_tokens.dart';
 
 enum _ProfileAuthMode { signIn, createAccount }
+
+/// Hook for platform autofill save/no-save signaling (injectable in tests).
+typedef ProfileAutofillFinisher = void Function({required bool shouldSave});
 
 /// Traveler Profile — account session, appearance, and Trips shortcut.
 class ProfileTab extends StatefulWidget {
@@ -17,6 +21,7 @@ class ProfileTab extends StatefulWidget {
     this.onOpenTrips,
     this.onOpenSupportInbox,
     this.onCancelBuildHandoff,
+    this.finishAutofillContext,
   });
 
   final TravelerAuth auth;
@@ -29,6 +34,9 @@ class ProfileTab extends StatefulWidget {
   final VoidCallback? onOpenSupportInbox;
   final VoidCallback? onCancelBuildHandoff;
 
+  /// Defaults to [TextInput.finishAutofillContext].
+  final ProfileAutofillFinisher? finishAutofillContext;
+
   @override
   State<ProfileTab> createState() => _ProfileTabState();
 }
@@ -40,6 +48,15 @@ class _ProfileTabState extends State<ProfileTab> {
   bool _pending = false;
   String? _error;
   String? _info;
+
+  /// True while [_submit] owns credential finalization (skip listener clears).
+  bool _credentialSubmitInFlight = false;
+
+  void _finishAutofill({required bool shouldSave}) {
+    final finisher =
+        widget.finishAutofillContext ?? TextInput.finishAutofillContext;
+    finisher(shouldSave: shouldSave);
+  }
 
   @override
   void initState() {
@@ -57,6 +74,18 @@ class _ProfileTabState extends State<ProfileTab> {
 
   void _onSessionChanged() {
     if (!mounted) return;
+    // Credential submit finalizes autofill + password clear in [_submit].
+    // Restored sessions never show the guest form — do not request a save.
+    if (_credentialSubmitInFlight) {
+      setState(() {
+        _pending = false;
+        _error = null;
+        if (widget.auth.session != null) {
+          _info = null;
+        }
+      });
+      return;
+    }
     setState(() {
       _pending = false;
       _error = null;
@@ -84,30 +113,57 @@ class _ProfileTabState extends State<ProfileTab> {
       _pending = true;
       _error = null;
       _info = null;
+      _credentialSubmitInFlight = true;
     });
 
     try {
       if (_mode == _ProfileAuthMode.signIn) {
         await widget.auth.signInWithPassword(email: email, password: password);
+        if (!mounted) return;
+        // Finalize save while fields still hold the submitted credentials,
+        // before handoff navigation disposes this tab.
+        _finishAutofill(shouldSave: true);
+        _password.clear();
       } else {
         await widget.auth.signUpWithPassword(email: email, password: password);
         if (!mounted) return;
         if (widget.auth.session == null) {
+          // Account created; confirmation required — still offer to save.
+          _finishAutofill(shouldSave: true);
+          _password.clear();
           setState(() {
             _pending = false;
             _info =
                 'Account created. Confirm your email, then sign in to continue.';
             _mode = _ProfileAuthMode.signIn;
           });
+        } else {
+          _finishAutofill(shouldSave: true);
+          _password.clear();
         }
       }
     } catch (e) {
       if (!mounted) return;
+      _finishAutofill(shouldSave: false);
       setState(() {
         _error = e.toString();
         _pending = false;
       });
+    } finally {
+      _credentialSubmitInFlight = false;
     }
+  }
+
+  void _switchMode() {
+    if (_pending) return;
+    _finishAutofill(shouldSave: false);
+    setState(() {
+      _mode = _mode == _ProfileAuthMode.createAccount
+          ? _ProfileAuthMode.signIn
+          : _ProfileAuthMode.createAccount;
+      _error = null;
+      _info = null;
+    });
   }
 
   Future<void> _signOut() async {
@@ -146,6 +202,10 @@ class _ProfileTabState extends State<ProfileTab> {
   Widget _guestBody(BuildContext context) {
     final theme = Theme.of(context);
     final isCreate = _mode == _ProfileAuthMode.createAccount;
+    final emailHints = const [AutofillHints.email, AutofillHints.username];
+    final passwordHints = isCreate
+        ? const [AutofillHints.newPassword]
+        : const [AutofillHints.password];
     return ListView(
       key: const Key('profile-guest'),
       padding: const EdgeInsets.all(HelmSpacing.screen),
@@ -172,27 +232,36 @@ class _ProfileTabState extends State<ProfileTab> {
           ),
         ],
         const SizedBox(height: HelmSpacing.xl),
-        TextField(
-          key: const Key('profile-sign-in-email'),
-          controller: _email,
-          enabled: !_pending,
-          keyboardType: TextInputType.emailAddress,
-          autofillHints: const [AutofillHints.username],
-          decoration: const InputDecoration(
-            labelText: 'Email',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: HelmSpacing.md),
-        TextField(
-          key: const Key('profile-sign-in-password'),
-          controller: _password,
-          enabled: !_pending,
-          obscureText: true,
-          autofillHints: const [AutofillHints.password],
-          decoration: const InputDecoration(
-            labelText: 'Password',
-            border: OutlineInputBorder(),
+        AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                key: const Key('profile-sign-in-email'),
+                controller: _email,
+                enabled: !_pending,
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: emailHints,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: HelmSpacing.md),
+              TextField(
+                key: const Key('profile-sign-in-password'),
+                controller: _password,
+                enabled: !_pending,
+                obscureText: true,
+                autofillHints: passwordHints,
+                decoration: const InputDecoration(
+                  labelText: 'Password',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
           ),
         ),
         if (_error != null) ...[
@@ -228,15 +297,7 @@ class _ProfileTabState extends State<ProfileTab> {
           key: isCreate
               ? const Key('profile-switch-to-sign-in')
               : const Key('profile-switch-to-create-account'),
-          onPressed: _pending
-              ? null
-              : () => setState(() {
-                    _mode = isCreate
-                        ? _ProfileAuthMode.signIn
-                        : _ProfileAuthMode.createAccount;
-                    _error = null;
-                    _info = null;
-                  }),
+          onPressed: _pending ? null : _switchMode,
           child: Text(
             isCreate
                 ? 'Already have an account? Sign in'
@@ -248,7 +309,12 @@ class _ProfileTabState extends State<ProfileTab> {
           const SizedBox(height: HelmSpacing.sm),
           OutlinedButton(
             key: const Key('profile-cancel-handoff'),
-            onPressed: _pending ? null : widget.onCancelBuildHandoff,
+            onPressed: _pending
+                ? null
+                : () {
+                    _finishAutofill(shouldSave: false);
+                    widget.onCancelBuildHandoff!();
+                  },
             child: const Text('Continue browsing'),
           ),
         ],

@@ -9,6 +9,7 @@ import 'package:helm_mobile/auth/fake_traveler_auth.dart';
 import 'package:helm_mobile/auth/traveler_session.dart';
 import 'package:helm_mobile/main.dart' show HelmShell;
 import 'package:helm_mobile/packages/ubud_package_fixture.dart';
+import 'package:helm_mobile/tabs/profile_tab.dart';
 import 'package:helm_mobile/theme/helm_theme_controller.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -285,6 +286,199 @@ void main() {
 
     expect(find.byKey(const Key('profile-signed-in')), findsOneWidget);
     expect(find.byKey(const Key('trip-preview')), findsNothing);
+    auth.dispose();
+  });
+
+  testWidgets('Profile autofill hints match sign-in and create-account modes',
+      (tester) async {
+    final auth = FakeTravelerAuth();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ProfileTab(auth: auth)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AutofillGroup), findsOneWidget);
+    final email = tester.widget<TextField>(
+      find.byKey(const Key('profile-sign-in-email')),
+    );
+    final password = tester.widget<TextField>(
+      find.byKey(const Key('profile-sign-in-password')),
+    );
+    expect(email.autofillHints, contains(AutofillHints.email));
+    expect(email.autofillHints, contains(AutofillHints.username));
+    expect(password.autofillHints, [AutofillHints.password]);
+
+    await tester.tap(find.byKey(const Key('profile-switch-to-create-account')));
+    await tester.pumpAndSettle();
+
+    final createPassword = tester.widget<TextField>(
+      find.byKey(const Key('profile-sign-in-password')),
+    );
+    expect(createPassword.autofillHints, [AutofillHints.newPassword]);
+    auth.dispose();
+  });
+
+  testWidgets('successful sign-in requests autofill save before clearing',
+      (tester) async {
+    final auth = FakeTravelerAuth();
+    final saves = <bool>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProfileTab(
+            auth: auth,
+            finishAutofillContext: ({required bool shouldSave}) {
+              saves.add(shouldSave);
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('profile-sign-in-email')),
+      'traveler@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const Key('profile-sign-in-password')),
+      'password123',
+    );
+    await tester.tap(find.byKey(const Key('profile-sign-in-submit')));
+    await tester.pumpAndSettle();
+
+    expect(saves, [true]);
+    expect(find.byKey(const Key('profile-signed-in')), findsOneWidget);
+    auth.dispose();
+  });
+
+  testWidgets('failed sign-in requests no autofill save', (tester) async {
+    final auth = FakeTravelerAuth()..nextSignInError = 'bad credentials';
+    final saves = <bool>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProfileTab(
+            auth: auth,
+            finishAutofillContext: ({required bool shouldSave}) {
+              saves.add(shouldSave);
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('profile-sign-in-email')),
+      'traveler@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const Key('profile-sign-in-password')),
+      'password123',
+    );
+    await tester.tap(find.byKey(const Key('profile-sign-in-submit')));
+    await tester.pumpAndSettle();
+
+    expect(saves, [false]);
+    expect(find.byKey(const Key('profile-auth-error')), findsOneWidget);
+    expect(find.byKey(const Key('profile-guest')), findsOneWidget);
+    auth.dispose();
+  });
+
+  testWidgets('mode switch requests no autofill save', (tester) async {
+    final auth = FakeTravelerAuth();
+    final saves = <bool>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProfileTab(
+            auth: auth,
+            finishAutofillContext: ({required bool shouldSave}) {
+              saves.add(shouldSave);
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('profile-switch-to-create-account')));
+    await tester.pumpAndSettle();
+
+    expect(saves, [false]);
+    auth.dispose();
+  });
+
+  testWidgets(
+    'sign-up without session still requests autofill save once',
+    (tester) async {
+      final auth = FakeTravelerAuth()..nextSignUpRequiresConfirmation = true;
+      final saves = <bool>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ProfileTab(
+              auth: auth,
+              finishAutofillContext: ({required bool shouldSave}) {
+                saves.add(shouldSave);
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('profile-switch-to-create-account')));
+      await tester.pumpAndSettle();
+      saves.clear();
+
+      await tester.enterText(
+        find.byKey(const Key('profile-sign-in-email')),
+        'new@example.com',
+      );
+      await tester.enterText(
+        find.byKey(const Key('profile-sign-in-password')),
+        'password123',
+      );
+      await tester.tap(find.byKey(const Key('profile-create-account-submit')));
+      await tester.pumpAndSettle();
+
+      expect(saves, [true]);
+      expect(find.byKey(const Key('profile-auth-info')), findsOneWidget);
+      expect(find.byKey(const Key('profile-guest')), findsOneWidget);
+      expect(auth.session, isNull);
+      auth.dispose();
+    },
+  );
+
+  testWidgets('restored session does not request autofill save', (tester) async {
+    final saves = <bool>[];
+    final auth = FakeTravelerAuth(
+      initial: const TravelerSession(
+        userId: 'user-a',
+        accessToken: 'token-a',
+        email: 'returning@example.com',
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProfileTab(
+            auth: auth,
+            finishAutofillContext: ({required bool shouldSave}) {
+              saves.add(shouldSave);
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('profile-signed-in')), findsOneWidget);
+    expect(saves, isEmpty);
     auth.dispose();
   });
 
