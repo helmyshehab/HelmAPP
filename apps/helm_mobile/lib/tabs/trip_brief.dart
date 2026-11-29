@@ -191,13 +191,19 @@ String tripBriefServiceStatusLabel(DemoBookingService service) {
   }
 }
 
+/// Traveler-facing attention guidance for a service that needs attention.
+///
+/// When [DemoBookingService.attentionNote] is present, returns that note once
+/// with its original wording and punctuation. Does not append another period.
+/// When the note is missing, returns clear fallback guidance (Contact Helm
+/// remains a separate control on Trip Brief).
 String tripBriefAttentionAction(DemoBookingService service) {
   final note = service.attentionNote?.trim();
   if (note == null || note.isEmpty) {
     return 'Helm needs a bit more information for this service. Use Contact '
         'Helm to message the team in the app.';
   }
-  return 'What to do: $note. Use Contact Helm if you still need help.';
+  return note;
 }
 
 String tripBriefSupportStarter(DemoBookingService service) {

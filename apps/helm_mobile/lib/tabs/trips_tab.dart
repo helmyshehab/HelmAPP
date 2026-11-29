@@ -640,17 +640,6 @@ class _ServiceBriefTile extends StatelessWidget {
             );
           },
         ),
-        if (service.attentionNote != null &&
-            service.attentionNote!.trim().isNotEmpty &&
-            service.status == 'needs_attention') ...[
-          const SizedBox(height: HelmSpacing.xs),
-          Text(
-            service.attentionNote!.trim(),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
         if (item.attentionAction != null) ...[
           const SizedBox(height: HelmSpacing.xs),
           Text(
