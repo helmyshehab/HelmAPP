@@ -45,3 +45,57 @@ UbudDemoPlace? baliExtraPlaceBySlug(String slug) {
   }
   return null;
 }
+
+/// One lodging choice for a Bali overnight area (second stay picker).
+class BaliOvernightStayOption {
+  const BaliOvernightStayOption({
+    required this.areaLabel,
+    required this.lodgingSlug,
+    required this.hotelNameEn,
+  });
+
+  final String areaLabel;
+  final String lodgingSlug;
+  final String hotelNameEn;
+}
+
+/// Primary overnight area label for Bali Build drafts (Ubud base).
+const baliPrimaryOvernightAreaLabel = 'Ubud';
+
+/// Secondary overnight lodging options travelers can add from Trip Preview.
+///
+/// Day-visit places (Canggu / Seminyak) are excluded — only accommodations.
+List<BaliOvernightStayOption> baliSecondaryOvernightStayOptions({
+  String excludeAreaLabel = baliPrimaryOvernightAreaLabel,
+}) {
+  final excluded = excludeAreaLabel.trim().toLowerCase();
+  final options = <BaliOvernightStayOption>[];
+  for (final place in baliExtraDemoPlaces) {
+    if (place.category != 'accommodation') continue;
+    final area = place.area?.trim();
+    if (area == null || area.isEmpty) continue;
+    if (area.toLowerCase() == excluded) continue;
+    options.add(
+      BaliOvernightStayOption(
+        areaLabel: area,
+        lodgingSlug: place.slug,
+        hotelNameEn: place.nameEn,
+      ),
+    );
+  }
+  return List.unmodifiable(options);
+}
+
+/// Distinct secondary overnight area labels (stable catalog order).
+List<String> baliSecondaryOvernightAreaLabels({
+  String excludeAreaLabel = baliPrimaryOvernightAreaLabel,
+}) {
+  final seen = <String>{};
+  final labels = <String>[];
+  for (final option in baliSecondaryOvernightStayOptions(
+    excludeAreaLabel: excludeAreaLabel,
+  )) {
+    if (seen.add(option.areaLabel)) labels.add(option.areaLabel);
+  }
+  return List.unmodifiable(labels);
+}
