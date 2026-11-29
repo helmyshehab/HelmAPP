@@ -331,7 +331,7 @@ void main() {
       expect(selected!.kind, ContinueTripKind.needsAttention);
       expect(selected.bookingId, _bookingOlder);
       expect(selected.actionLabel, 'Review trip');
-      expect(selected.body, contains('Airport transfers'));
+      expect(selected.body, 'Your airport transfer needs attention.');
     });
 
     test('prefers awaiting confirmation over drafts', () {
