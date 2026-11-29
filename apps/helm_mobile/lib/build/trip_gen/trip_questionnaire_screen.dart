@@ -3,11 +3,16 @@ import 'package:flutter/services.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
 import '../../auth/traveler_session.dart';
+import '../../theme/helm_theme.dart';
 import '../../theme/helm_tokens.dart';
+import '../../theme/helm_typography.dart';
+import '../../theme/helm_wordmark.dart';
 import 'trip_answers.dart';
 import 'trip_flow_routes.dart';
 import 'trip_planner.dart';
 import 'trip_preview_screen.dart';
+import 'trip_questionnaire_destination_step.dart';
+import 'trip_questionnaire_progress.dart';
 
 /// Collects Build trip answers and opens a local Trip preview.
 class TripQuestionnaireScreen extends StatefulWidget {
@@ -396,38 +401,117 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     onPicked(picked.hour * 60 + picked.minute);
   }
 
+  static const _sectionLabels = <String>[
+    'DESTINATION',
+    'WHEN',
+    'WHO',
+    'BUDGET',
+    'PREFERENCES',
+    'CONSTRAINTS',
+  ];
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final editingFromPreview = widget.returnAnswersOnSubmit;
     final onLastStep = _step == _stepCount - 1;
     final showUpdatePreview = editingFromPreview || onLastStep;
+    final scaler = MediaQuery.textScalerOf(context);
+    final fontSize = theme.textTheme.titleLarge?.fontSize ?? 22;
+    final sideSlot = HelmTheme.minTapTarget.width;
+    final titleSlot =
+        HelmWordmark.titleSlotWidth(MediaQuery.sizeOf(context).width) -
+            2 * sideSlot;
+    final sectionLabel = _sectionLabels[_step.clamp(0, _sectionLabels.length - 1)];
+
+    final primaryLabel = showUpdatePreview
+        ? (editingFromPreview ? 'Update preview' : 'See trip preview')
+        : 'Continue';
+    final primaryKey = Key(
+      showUpdatePreview ? 'trip-preview-submit' : 'trip-questionnaire-next',
+    );
+    final VoidCallback primaryAction = showUpdatePreview
+        ? (editingFromPreview ? _updatePreviewFromEdit : _goNext)
+        : _goNext;
 
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(
-        title: const Text('Build my trip'),
-        leading: IconButton(
-          key: const Key('trip-questionnaire-back'),
-          icon: const Icon(Icons.arrow_back),
-          onPressed: editingFromPreview ? _cancelEdit : _goBack,
+        centerTitle: true,
+        leadingWidth: sideSlot,
+        leading: SizedBox(
+          width: sideSlot,
+          height: sideSlot,
+          child: IconButton(
+            key: const Key('trip-questionnaire-back'),
+            icon: const Icon(Icons.arrow_back),
+            tooltip: 'Back',
+            onPressed: editingFromPreview ? _cancelEdit : _goBack,
+          ),
+        ),
+        toolbarHeight: HelmWordmark.toolbarHeight(
+          maxWidth: titleSlot,
+          fontSize: fontSize,
+          textScaler: scaler,
+        ),
+        title: MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: scaler),
+          child: const HelmWordmark(),
+        ),
+        actions: [
+          SizedBox(width: sideSlot, height: sideSlot),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
         ),
       ),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+            padding: const EdgeInsets.fromLTRB(
+              HelmSpacing.screen,
+              HelmSpacing.md,
+              HelmSpacing.screen,
+              0,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Question ${_step + 1} of $_stepCount',
-                  key: const Key('trip-questionnaire-step-label'),
-                  style: theme.textTheme.labelLarge,
+                TripQuestionnaireProgress(
+                  stepIndex: _step,
+                  stepCount: _stepCount,
                 ),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(
-                  value: (_step + 1) / _stepCount,
-                  minHeight: 4,
+                const SizedBox(height: HelmSpacing.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        sectionLabel,
+                        style: TextStyle(
+                          color: scheme.onSurfaceVariant,
+                          fontFamily: HelmFonts.outfit,
+                          fontSize: HelmTypeSize.meta,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: 1.4,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      'Question ${_step + 1} of $_stepCount',
+                      key: const Key('trip-questionnaire-step-label'),
+                      style: TextStyle(
+                        color: scheme.onSurfaceVariant,
+                        fontFamily: HelmFonts.outfit,
+                        fontSize: HelmTypeSize.meta,
+                        fontWeight: FontWeight.w400,
+                        height: 1.2,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -435,56 +519,76 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
           Expanded(
             child: SingleChildScrollView(
               key: const Key('trip-questionnaire'),
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(
+                HelmSpacing.screen,
+                HelmSpacing.lg,
+                HelmSpacing.screen,
+                HelmSpacing.xl,
+              ),
               child: _buildStep(theme),
             ),
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-          child: Row(
-            children: [
-              if (_step > 0)
-                OutlinedButton(
-                  key: const Key('trip-questionnaire-prev'),
-                  onPressed: _goBack,
-                  child: const Text('Back'),
-                ),
-              if (_step > 0) const SizedBox(width: 12),
-              if (editingFromPreview && !onLastStep) ...[
-                Expanded(
-                  child: OutlinedButton(
-                    key: const Key('trip-questionnaire-next'),
-                    onPressed: _goNext,
-                    child: const Text('Continue'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-              ],
-              Expanded(
-                child: FilledButton(
-                  key: Key(
-                    showUpdatePreview
-                        ? 'trip-preview-submit'
-                        : 'trip-questionnaire-next',
-                  ),
-                  onPressed: showUpdatePreview
-                      ? (editingFromPreview
-                          ? _updatePreviewFromEdit
-                          : _goNext)
-                      : _goNext,
-                  child: Text(
-                    showUpdatePreview
-                        ? (editingFromPreview
-                            ? 'Update preview'
-                            : 'See trip preview')
-                        : 'Continue',
-                  ),
-                ),
+      bottomNavigationBar: Material(
+        color: scheme.surface,
+        elevation: 0,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: scheme.outlineVariant),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                HelmSpacing.screen,
+                HelmSpacing.sm,
+                HelmSpacing.screen,
+                HelmSpacing.lg,
               ),
-            ],
+              child: Row(
+                children: [
+                  if (_step > 0) ...[
+                    OutlinedButton(
+                      key: const Key('trip-questionnaire-prev'),
+                      onPressed: _goBack,
+                      child: const Text('Back'),
+                    ),
+                    const SizedBox(width: HelmSpacing.md),
+                  ],
+                  if (editingFromPreview && !onLastStep) ...[
+                    Expanded(
+                      child: OutlinedButton(
+                        key: const Key('trip-questionnaire-next'),
+                        onPressed: _goNext,
+                        child: const Text('Continue'),
+                      ),
+                    ),
+                    const SizedBox(width: HelmSpacing.md),
+                  ],
+                  Expanded(
+                    child: FilledButton(
+                      key: primaryKey,
+                      onPressed: primaryAction,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              primaryLabel,
+                              textAlign: TextAlign.start,
+                            ),
+                          ),
+                          const Icon(Icons.arrow_forward, size: 18),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -509,18 +613,42 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
   }
 
   Widget _stepIntro(ThemeData theme, String title, String body) {
+    final scheme = theme.colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(title, style: theme.textTheme.titleLarge),
+        Text(
+          title,
+          style: TextStyle(
+            color: scheme.onSurface,
+            fontFamily: HelmFonts.fraunces,
+            fontSize: HelmTypeSize.section,
+            fontWeight: FontWeight.w600,
+            height: 1.25,
+          ),
+        ),
         const SizedBox(height: HelmSpacing.sm),
-        Text(body, style: theme.textTheme.bodyMedium),
+        Text(
+          body,
+          style: TextStyle(
+            color: scheme.onSurfaceVariant,
+            fontFamily: HelmFonts.outfit,
+            fontSize: HelmTypeSize.bodySmall,
+            fontWeight: FontWeight.w400,
+            height: 1.4,
+          ),
+        ),
         if (_stepError != null) ...[
           const SizedBox(height: HelmSpacing.md),
           Text(
             _stepError!,
             key: const Key('trip-questionnaire-step-error'),
-            style: TextStyle(color: theme.colorScheme.error),
+            style: TextStyle(
+              color: scheme.error,
+              fontFamily: HelmFonts.outfit,
+              fontSize: HelmTypeSize.bodySmall,
+              height: 1.35,
+            ),
           ),
         ],
         const SizedBox(height: HelmSpacing.lg),
@@ -531,54 +659,47 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
   Widget _destinationStep(ThemeData theme) {
     final showDeparture = tripAnswersNeedDepartureCity(_answers) ||
         _answers.destination == TripDestinationChoice.surprise;
+    final scheme = theme.colorScheme;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _stepIntro(
           theme,
-          'Where would you like to go?',
-          widget.returnAnswersOnSubmit
-              ? 'Changing destination rebuilds the itinerary.'
-              : 'Local Trip preview — no paid AI in this demo.',
+          'Where are you dreaming of?',
+          'Every great journey begins somewhere.',
         ),
-        RadioListTile<TripDestinationChoice>(
-          key: const Key('trip-destination-ubud'),
-          title: const Text('Ubud'),
-          value: TripDestinationChoice.ubud,
-          groupValue: _answers.destination,
-          onChanged: (value) {
-            if (value == null) return;
-            setState(() {
-              _answers = _answers.copyWith(destination: value);
-            });
-            _persistAnswers();
-          },
+        TripQuestionnaireDestinationStep(
+          // Keep loads/selection across parent setState on destination change.
+          key: const Key('trip-questionnaire-destination-step'),
+          apiClient: widget.apiClient,
+          selected: _answers.destination,
+          onSelected: _selectDestination,
         ),
-        RadioListTile<TripDestinationChoice>(
-          key: const Key('trip-destination-surprise'),
-          title: const Text('Surprise me'),
-          value: TripDestinationChoice.surprise,
-          groupValue: _answers.destination,
-          onChanged: (value) {
-            if (value == null) return;
-            setState(() {
-              _answers = _answers.copyWith(destination: value);
-            });
-            _persistAnswers();
-          },
-        ),
-        if (_answers.destination == TripDestinationChoice.surprise)
-          Padding(
-            padding: const EdgeInsets.only(left: 16, bottom: 8),
-            child: Text(
-              'Surprise me currently previews Ubud — other destinations '
-              'are not in this demo yet.',
-              key: const Key('trip-surprise-note'),
-              style: theme.textTheme.bodySmall,
-            ),
-          ),
         if (showDeparture) ...[
-          const SizedBox(height: HelmSpacing.md),
+          const SizedBox(height: HelmSpacing.lg),
+          Row(
+            children: [
+              Icon(
+                Icons.flight_takeoff_rounded,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: HelmSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Where are you departing from?',
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant,
+                    fontFamily: HelmFonts.outfit,
+                    fontSize: HelmTypeSize.bodySmall,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: HelmSpacing.sm),
           TextField(
             key: const Key('trip-departure-city'),
             controller: _departureController,
@@ -592,6 +713,14 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         ],
       ],
     );
+  }
+
+  void _selectDestination(TripDestinationChoice destination) {
+    if (_answers.destination == destination) return;
+    setState(() {
+      _answers = _answers.copyWith(destination: destination);
+    });
+    _persistAnswers();
   }
 
   Widget _whenStep(ThemeData theme) {

@@ -10,6 +10,7 @@ import 'package:helm_mobile/auth/fake_traveler_auth.dart';
 import 'package:helm_mobile/auth/traveler_session.dart';
 import 'package:helm_mobile/build/trip_gen/trip_answers.dart';
 import 'package:helm_mobile/tabs/build_tab.dart';
+import 'package:helm_mobile/theme/helm_wordmark.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -91,6 +92,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('trip-questionnaire')), findsOneWidget);
+    expect(find.byType(HelmWordmark), findsWidgets);
+    expect(
+      find.byKey(const Key('trip-questionnaire-progress')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('trip-questionnaire-step-label')),
+      findsOneWidget,
+    );
     // Edit opens on step 1; navigate to budget to assert preserved amount.
     await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
     await tester.pumpAndSettle();
