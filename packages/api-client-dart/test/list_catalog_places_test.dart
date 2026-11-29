@@ -126,6 +126,51 @@ void main() {
       expect(captured.queryParameters['q'], 'ubud');
       expect(captured.queryParameters.containsKey('limit'), isFalse);
       expect(captured.queryParameters.containsKey('offset'), isFalse);
+      expect(captured.queryParameters.containsKey('featured'), isFalse);
+    });
+
+    test('serializes featured=true as the OpenAPI string enum', () async {
+      late Uri captured;
+      final mock = MockClient((request) async {
+        captured = request.url;
+        return http.Response(
+          '{"items":[],"total":0}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final client = HelmApiClient(
+        baseUrl: 'https://api.example.com',
+        httpClient: mock,
+      );
+
+      await client.listDestinations(featured: true, limit: 20);
+
+      expect(captured.path, '/v1/destinations');
+      expect(captured.queryParameters['featured'], 'true');
+      expect(captured.queryParameters['limit'], '20');
+    });
+
+    test('serializes featured=false and omits featured when null', () async {
+      late Uri captured;
+      final mock = MockClient((request) async {
+        captured = request.url;
+        return http.Response(
+          '{"items":[],"total":0}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final client = HelmApiClient(
+        baseUrl: 'https://api.example.com',
+        httpClient: mock,
+      );
+
+      await client.listDestinations(featured: false);
+      expect(captured.queryParameters['featured'], 'false');
+
+      await client.listDestinations();
+      expect(captured.queryParameters.containsKey('featured'), isFalse);
     });
   });
 }
