@@ -49,7 +49,8 @@ void main() {
       lifestyle: TripLifestyle.culture,
       interests: {TripInterest.culture},
       nights: 3,
-      departureCity: 'Cairo',
+      departureCity: 'Cairo, Egypt',
+      departureCityId: 'c3333333-3333-3333-3333-333333333333',
       nothingSpecific: false,
       dietaryNeeds: 'Halal only',
       reservationItems: const [
@@ -125,6 +126,95 @@ void main() {
     expect(
       plan.uncertainties.any((line) => line.contains('Private driver pickup')),
       isTrue,
+    );
+  });
+
+  test('legacy max-drive-only draft infers nothingSpecific false', () {
+    final constraints = {
+      'kind': ubudTripPreviewConstraintKind,
+      'version': 1,
+      'answers': {
+        'budgetEgp': 85000,
+        'destination': 'ubud',
+        'travelerCount': 2,
+        'lifestyle': 'culture',
+        'nights': 2,
+        'amenities': <String>[],
+        'maxDriveTimeHours': 2,
+      },
+      'selections': {
+        'flightId': 'economy-example',
+        'hotelSlug': 'ubud-swasti-eco-cottages',
+        'includedActivitySlugs': <String>[],
+      },
+      'itinerary': {
+        'days': [
+          {
+            'dayNumber': 1,
+            'stopSlugs': ['ubud-sacred-monkey-forest'],
+          },
+          {
+            'dayNumber': 2,
+            'stopSlugs': ['ubud-moksa'],
+          },
+        ],
+      },
+    };
+    final parsed = tryParseUbudTripPreviewDraft(constraints);
+    expect(parsed, isNotNull);
+    expect(parsed!.answers.nothingSpecific, isFalse);
+    expect(parsed.answers.maxDriveTimeHours, 2);
+    final plan = planFromUbudTripPreviewDraft(parsed);
+    expect(
+      plan.uncertainties.any((line) => line.contains('Maximum drive time')),
+      isTrue,
+    );
+  });
+
+  test('contradictory nothingSpecific true clears firm fields on parse', () {
+    final constraints = {
+      'kind': ubudTripPreviewConstraintKind,
+      'version': 1,
+      'answers': {
+        'budgetEgp': 85000,
+        'destination': 'ubud',
+        'travelerCount': 2,
+        'lifestyle': 'culture',
+        'nights': 2,
+        'amenities': <String>[],
+        'nothingSpecific': true,
+        'dietaryNeeds': 'Halal only',
+        'fixedReservations': 'Dinner at Locavore',
+        'maxDriveTimeHours': 3,
+      },
+      'selections': {
+        'flightId': 'economy-example',
+        'hotelSlug': 'ubud-swasti-eco-cottages',
+        'includedActivitySlugs': <String>[],
+      },
+      'itinerary': {
+        'days': [
+          {
+            'dayNumber': 1,
+            'stopSlugs': ['ubud-sacred-monkey-forest'],
+          },
+          {
+            'dayNumber': 2,
+            'stopSlugs': ['ubud-moksa'],
+          },
+        ],
+      },
+    };
+    final parsed = tryParseUbudTripPreviewDraft(constraints);
+    expect(parsed, isNotNull);
+    expect(parsed!.answers.nothingSpecific, isTrue);
+    expect(parsed.answers.dietaryNeeds, isEmpty);
+    expect(parsed.answers.fixedReservations, isEmpty);
+    expect(parsed.answers.maxDriveTimeHours, isNull);
+    final plan = planFromUbudTripPreviewDraft(parsed);
+    expect(
+      plan.uncertainties.any((line) => line.contains('Halal')),
+      isFalse,
     );
   });
 

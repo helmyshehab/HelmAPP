@@ -84,6 +84,9 @@ class TripPreviewDraftSnapshot {
         if (answers.departureCity != null &&
             answers.departureCity!.trim().isNotEmpty)
           'departureCity': answers.departureCity!.trim(),
+        if (answers.departureCityId != null &&
+            answers.departureCityId!.trim().isNotEmpty)
+          'departureCityId': answers.departureCityId!.trim(),
         'dateMode': answers.dateMode.name,
         if (answers.exactStartDate != null)
           'exactStartDate': answers.exactStartDate!.toIso8601String(),
@@ -266,6 +269,9 @@ TripPreviewDraftSnapshot? tryParseTripPreviewDraft(
   final accessibilityNeeds = answersMap['accessibilityNeeds'] is String
       ? answersMap['accessibilityNeeds'] as String
       : '';
+  final maxDriveTimeHours = answersMap['maxDriveTimeHours'] is int
+      ? answersMap['maxDriveTimeHours'] as int
+      : null;
   final nothingSpecificRaw = answersMap['nothingSpecific'];
   final nothingSpecific = nothingSpecificRaw is bool
       ? nothingSpecificRaw
@@ -273,8 +279,10 @@ TripPreviewDraftSnapshot? tryParseTripPreviewDraft(
           fixedReservations.trim().isEmpty &&
           reservationItems.isEmpty &&
           dietaryNeeds.trim().isEmpty &&
-          accessibilityNeeds.trim().isEmpty;
+          accessibilityNeeds.trim().isEmpty &&
+          maxDriveTimeHours == null;
   final departureCity = answersMap['departureCity'];
+  final departureCityId = answersMap['departureCityId'];
 
   final answers = normalizeTripAnswers(
     TripAnswers(
@@ -285,6 +293,8 @@ TripPreviewDraftSnapshot? tryParseTripPreviewDraft(
       nights: nights,
       amenities: amenities,
       departureCity: departureCity is String ? departureCity : null,
+      departureCityId:
+          departureCityId is String ? departureCityId : null,
       dateMode: dateMode,
       exactStartDate: _parseDate(answersMap['exactStartDate']),
       exactEndDate: _parseDate(answersMap['exactEndDate']),
@@ -312,9 +322,7 @@ TripPreviewDraftSnapshot? tryParseTripPreviewDraft(
       reservationItems: reservationItems,
       dietaryNeeds: dietaryNeeds,
       accessibilityNeeds: accessibilityNeeds,
-      maxDriveTimeHours: answersMap['maxDriveTimeHours'] is int
-          ? answersMap['maxDriveTimeHours'] as int
-          : null,
+      maxDriveTimeHours: maxDriveTimeHours,
       transportPreferences: transport,
     ),
   );

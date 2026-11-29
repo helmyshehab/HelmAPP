@@ -3,7 +3,6 @@ import 'package:helm_mobile/build/trip_gen/trip_answers.dart';
 import 'package:helm_mobile/build/trip_gen/trip_demo_pricing.dart';
 import 'package:helm_mobile/build/trip_gen/trip_planner.dart';
 import 'package:helm_mobile/build/trip_gen/ubud_demo_catalog.dart';
-
 TripAnswers _valid({
   int nights = 3,
   TripLifestyle lifestyle = TripLifestyle.culture,
@@ -40,6 +39,7 @@ TripAnswers _valid({
     nights: nights,
     amenities: const {'Pool'},
     departureCity: 'Cairo',
+    departureCityId: 'c3333333-3333-3333-3333-333333333333',
     budgetKind: budgetKind,
     budgetCategories: budgetCategories,
     arrivalTimeMinutes: arrivalTimeMinutes,
@@ -225,6 +225,7 @@ void main() {
         pace: TripPace.packed,
         nights: 3,
         departureCity: 'Cairo',
+        departureCityId: 'c3333333-3333-3333-3333-333333333333',
         nothingSpecific: false,
         reservationItems: const [
           TripFixedReservation(
@@ -254,6 +255,8 @@ void main() {
         pace: TripPace.packed,
         nights: 2,
         departureCity: 'Cairo',
+        departureCityId: 'c3333333-3333-3333-3333-333333333333',
+        nothingSpecific: false,
         fixedReservations: 'Dinner at Locavore',
       ),
     );
@@ -266,6 +269,58 @@ void main() {
       plan.days.every((day) => day.stops.isNotEmpty || day.note == null || !day.note!.contains('Reserved:')),
       isTrue,
     );
+  });
+
+  test('nothingSpecific clears stale firm constraints before planning', () {
+    final plan = planDemoTrip(
+      TripAnswers(
+        budgetEgp: 90000,
+        destination: TripDestinationChoice.ubud,
+        travelerCount: 2,
+        adultCount: 2,
+        lifestyle: TripLifestyle.culture,
+        interests: {TripInterest.culture},
+        pace: TripPace.packed,
+        nights: 3,
+        departureCity: 'Cairo',
+        departureCityId: 'c3333333-3333-3333-3333-333333333333',
+        nothingSpecific: true,
+        dietaryNeeds: 'Halal only',
+        accessibilityNeeds: 'Step-free access',
+        maxDriveTimeHours: 2,
+        mustSeePlaces: const {'Sacred Monkey Forest'},
+        fixedReservations: 'Dinner at Locavore',
+        reservationItems: const [
+          TripFixedReservation(
+            name: 'Spa booking',
+            dayNumber: 2,
+            startTimeMinutes: 13 * 60,
+            endTimeMinutes: 15 * 60,
+          ),
+        ],
+      ),
+    );
+    expect(plan.isFeasible, isTrue);
+    expect(plan.answers.dietaryNeeds, isEmpty);
+    expect(plan.answers.accessibilityNeeds, isEmpty);
+    expect(plan.answers.maxDriveTimeHours, isNull);
+    expect(plan.answers.mustSeePlaces, isEmpty);
+    expect(plan.answers.reservationItems, isEmpty);
+    expect(plan.answers.fixedReservations, isEmpty);
+    expect(
+      plan.uncertainties.any((line) => line.contains('Halal')),
+      isFalse,
+    );
+    expect(
+      plan.uncertainties.any((line) => line.contains('Locavore')),
+      isFalse,
+    );
+    expect(
+      plan.days.any((day) => day.note?.contains('Spa booking') == true),
+      isFalse,
+    );
+    final day2 = plan.days.firstWhere((day) => day.dayNumber == 2);
+    expect(day2.stops.any((stop) => stop.roleLabel == 'Afternoon'), isTrue);
   });
 
   test('reservation conflicting with arrival window is rejected', () {
