@@ -1,0 +1,411 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../theme/helm_tokens.dart';
+import '../../theme/helm_typography.dart';
+import 'trip_answers.dart';
+import 'trip_egp_input.dart';
+
+/// Budget step — group EGP amount, coverage, flexibility, optional departure.
+class TripQuestionnaireBudgetStep extends StatelessWidget {
+  const TripQuestionnaireBudgetStep({
+    super.key,
+    required this.answers,
+    required this.budgetController,
+    required this.departureController,
+    required this.onAnswersChanged,
+    required this.onBudgetTextChanged,
+    required this.onDepartureChanged,
+    this.budgetError,
+    this.departureError,
+    this.stepError,
+  });
+
+  static const Key budgetFieldKey = Key('trip-budget');
+  static const Key perTravelerKey = Key('trip-budget-per-traveler');
+  static const Key estimateLimitsKey = Key('trip-budget-estimate-limits');
+  static const Key kindTargetKey = Key('trip-budget-kind-target');
+  static const Key kindFirmKey = Key('trip-budget-kind-firm');
+  static const Key departureCityKey = Key('trip-departure-city');
+
+  /// UI flexibility labels (planner keeps [budgetKindLabel] wording).
+  static String flexibilityLabel(TripBudgetKind kind) {
+    switch (kind) {
+      case TripBudgetKind.target:
+        return 'A little flexible';
+      case TripBudgetKind.firmCap:
+        return 'Keep it within budget';
+    }
+  }
+
+  static IconData categoryIcon(TripBudgetCategory category) {
+    switch (category) {
+      case TripBudgetCategory.flights:
+        return Icons.flight_outlined;
+      case TripBudgetCategory.stays:
+        return Icons.hotel_outlined;
+      case TripBudgetCategory.meals:
+        return Icons.restaurant_outlined;
+      case TripBudgetCategory.activities:
+        return Icons.local_activity_outlined;
+      case TripBudgetCategory.localTransport:
+        return Icons.directions_car_outlined;
+    }
+  }
+
+  final TripAnswers answers;
+  final TextEditingController budgetController;
+  final TextEditingController departureController;
+  final ValueChanged<TripAnswers> onAnswersChanged;
+  final VoidCallback onBudgetTextChanged;
+  final VoidCallback onDepartureChanged;
+  final String? budgetError;
+  final String? departureError;
+  final String? stepError;
+
+  void _toggleCategory(TripBudgetCategory category, bool selected) {
+    final next = {...answers.budgetCategories};
+    if (selected) {
+      next.add(category);
+    } else {
+      next.remove(category);
+    }
+    onAnswersChanged(answers.copyWith(budgetCategories: next));
+  }
+
+  void _setKind(TripBudgetKind kind) {
+    if (answers.budgetKind == kind) return;
+    onAnswersChanged(answers.copyWith(budgetKind: kind));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final travelers = answers.resolvedTravelerCount.clamp(1, 20);
+    final budget = TripEgpInput.parse(budgetController.text);
+    final perTraveler = budget == null ? null : budget ~/ travelers;
+    final showDeparture =
+        answers.budgetCategories.contains(TripBudgetCategory.flights);
+    final surfaceError = budgetError ?? stepError;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Your journey, your budget.',
+          style: TextStyle(
+            color: scheme.onSurface,
+            fontFamily: HelmFonts.fraunces,
+            fontSize: HelmTypeSize.section,
+            fontWeight: FontWeight.w600,
+            height: 1.25,
+          ),
+        ),
+        const SizedBox(height: HelmSpacing.sm),
+        Text(
+          "Let's find the possibilities within it.",
+          style: TextStyle(
+            color: scheme.onSurfaceVariant,
+            fontFamily: HelmFonts.outfit,
+            fontSize: HelmTypeSize.bodySmall,
+            height: 1.4,
+          ),
+        ),
+        if (surfaceError != null) ...[
+          const SizedBox(height: HelmSpacing.md),
+          Text(
+            surfaceError,
+            key: const Key('trip-questionnaire-step-error'),
+            style: TextStyle(
+              color: scheme.error,
+              fontFamily: HelmFonts.outfit,
+              fontSize: HelmTypeSize.bodySmall,
+              height: 1.35,
+            ),
+          ),
+        ],
+        const SizedBox(height: HelmSpacing.lg),
+        TextField(
+          key: budgetFieldKey,
+          controller: budgetController,
+          keyboardType: TextInputType.number,
+          inputFormatters: const <TextInputFormatter>[
+            TripEgpThousandsFormatter(),
+          ],
+          style: TextStyle(
+            color: scheme.onSurface,
+            fontFamily: HelmFonts.outfit,
+            fontSize: HelmTypeSize.body,
+            fontWeight: FontWeight.w500,
+          ),
+          decoration: InputDecoration(
+            labelText: 'Group budget ($tripBudgetCurrency)',
+            border: const OutlineInputBorder(),
+            errorText: budgetError,
+            prefixText: '$tripBudgetCurrency ',
+            prefixStyle: TextStyle(
+              color: scheme.onSurfaceVariant,
+              fontFamily: HelmFonts.outfit,
+              fontSize: HelmTypeSize.body,
+            ),
+          ),
+          onChanged: (_) => onBudgetTextChanged(),
+        ),
+        const SizedBox(height: HelmSpacing.sm),
+        Text(
+          key: perTravelerKey,
+          perTraveler == null
+              ? 'Average per traveler —'
+              : 'Average per traveler · '
+                  '$tripBudgetCurrency ${TripEgpInput.format(perTraveler)}',
+          style: TextStyle(
+            color: scheme.onSurfaceVariant,
+            fontFamily: HelmFonts.outfit,
+            fontSize: HelmTypeSize.meta,
+            height: 1.35,
+          ),
+        ),
+        const SizedBox(height: HelmSpacing.lg),
+        Text(
+          'This amount covers',
+          style: TextStyle(
+            color: scheme.onSurface,
+            fontFamily: HelmFonts.outfit,
+            fontSize: HelmTypeSize.bodySmall,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: HelmSpacing.sm),
+        _CoverageGrid(
+          selected: answers.budgetCategories,
+          onToggle: _toggleCategory,
+        ),
+        if (showDeparture) ...[
+          const SizedBox(height: HelmSpacing.md),
+          TextField(
+            key: departureCityKey,
+            controller: departureController,
+            decoration: InputDecoration(
+              labelText: 'Departure city',
+              border: const OutlineInputBorder(),
+              helperText: 'Needed for flight planning in this budget.',
+              errorText: departureError,
+            ),
+            onChanged: (_) => onDepartureChanged(),
+          ),
+        ],
+        const SizedBox(height: HelmSpacing.lg),
+        Text(
+          'Budget flexibility',
+          style: TextStyle(
+            color: scheme.onSurface,
+            fontFamily: HelmFonts.outfit,
+            fontSize: HelmTypeSize.bodySmall,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: HelmSpacing.sm),
+        _FlexibilityOption(
+          optionKey: kindTargetKey,
+          selected: answers.budgetKind == TripBudgetKind.target,
+          label: flexibilityLabel(TripBudgetKind.target),
+          onTap: () => _setKind(TripBudgetKind.target),
+        ),
+        const SizedBox(height: HelmSpacing.sm),
+        _FlexibilityOption(
+          optionKey: kindFirmKey,
+          selected: answers.budgetKind == TripBudgetKind.firmCap,
+          label: flexibilityLabel(TripBudgetKind.firmCap),
+          onTap: () => _setKind(TripBudgetKind.firmCap),
+        ),
+        const SizedBox(height: HelmSpacing.md),
+        Text(
+          'Meals and most local transport aren’t priced in this demo; '
+          'airport-transfer examples are the only transport estimate.',
+          key: estimateLimitsKey,
+          style: TextStyle(
+            color: scheme.onSurfaceVariant,
+            fontFamily: HelmFonts.outfit,
+            fontSize: HelmTypeSize.meta,
+            height: 1.35,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CoverageGrid extends StatelessWidget {
+  const _CoverageGrid({
+    required this.selected,
+    required this.onToggle,
+  });
+
+  final Set<TripBudgetCategory> selected;
+  final void Function(TripBudgetCategory category, bool selected) onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = HelmSpacing.sm;
+        final width = constraints.maxWidth;
+        final columns = width >= 420 ? 3 : 2;
+        final tileWidth = (width - gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final category in TripBudgetCategory.values)
+              SizedBox(
+                width: tileWidth,
+                height: 88,
+                child: _CoverageCard(
+                  category: category,
+                  selected: selected.contains(category),
+                  onTap: () => onToggle(category, !selected.contains(category)),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _CoverageCard extends StatelessWidget {
+  const _CoverageCard({
+    required this.category,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final TripBudgetCategory category;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final label = budgetCategoryLabel(category);
+    return Material(
+      key: Key('trip-budget-category-${category.name}'),
+      color: selected ? scheme.primaryContainer : scheme.surfaceContainer,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(HelmRadius.md),
+        side: BorderSide(
+          color: selected ? scheme.primary : scheme.outlineVariant,
+          width: selected ? 2 : 1,
+        ),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(HelmRadius.md),
+        child: Semantics(
+          button: true,
+          selected: selected,
+          label: label,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: HelmSpacing.sm,
+              vertical: HelmSpacing.sm,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  TripQuestionnaireBudgetStep.categoryIcon(category),
+                  size: 22,
+                  color: selected
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(height: HelmSpacing.xs),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: selected
+                        ? scheme.onPrimaryContainer
+                        : scheme.onSurface,
+                    fontFamily: HelmFonts.outfit,
+                    fontSize: HelmTypeSize.meta,
+                    fontWeight: FontWeight.w600,
+                    height: 1.2,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FlexibilityOption extends StatelessWidget {
+  const _FlexibilityOption({
+    required this.optionKey,
+    required this.selected,
+    required this.label,
+    required this.onTap,
+  });
+
+  final Key optionKey;
+  final bool selected;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      key: optionKey,
+      color: selected ? scheme.primaryContainer : scheme.surfaceContainer,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(HelmRadius.md),
+        side: BorderSide(
+          color: selected ? scheme.primary : scheme.outlineVariant,
+          width: selected ? 2 : 1,
+        ),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(HelmRadius.md),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: HelmSpacing.md,
+            vertical: HelmSpacing.md,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                selected
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_off,
+                size: 22,
+                color: selected ? scheme.primary : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: HelmSpacing.sm),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: selected
+                        ? scheme.onPrimaryContainer
+                        : scheme.onSurface,
+                    fontFamily: HelmFonts.outfit,
+                    fontSize: HelmTypeSize.bodySmall,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

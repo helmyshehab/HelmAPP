@@ -247,7 +247,7 @@ void main() {
             .widget<TextField>(find.byKey(const Key('trip-budget')))
             .controller
             ?.text,
-        '55000',
+        '55,000',
       );
       await tester.tap(find.byKey(const Key('trip-questionnaire-back')));
       await tester.pumpAndSettle();
@@ -293,7 +293,7 @@ void main() {
           .widget<TextField>(find.byKey(const Key('trip-budget')))
           .controller
           ?.text,
-      '120000',
+      '120,000',
     );
     expect(find.text('Update preview'), findsOneWidget);
     await tester.tap(find.byKey(const Key('trip-questionnaire-back')));

@@ -114,7 +114,7 @@ void main() {
           .widget<TextField>(find.byKey(const Key('trip-budget')))
           .controller
           ?.text,
-      '80000',
+      '80,000',
     );
 
     // Inline validation when fields cleared.

@@ -11,6 +11,8 @@ import 'trip_answers.dart';
 import 'trip_flow_routes.dart';
 import 'trip_planner.dart';
 import 'trip_preview_screen.dart';
+import 'trip_egp_input.dart';
+import 'trip_questionnaire_budget_step.dart';
 import 'trip_questionnaire_destination_step.dart';
 import 'trip_questionnaire_progress.dart';
 import 'trip_questionnaire_when_step.dart';
@@ -83,7 +85,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     final initial = _hydrate(widget.initialAnswers);
     _answers = initial;
     _budgetController = TextEditingController(
-      text: initial.budgetEgp?.toString() ?? '',
+      text: TripEgpInput.format(initial.budgetEgp),
     );
     _adultsController = TextEditingController(
       text: initial.resolvedAdultCount > 0
@@ -191,7 +193,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         : _answers.interests;
 
     return TripAnswers(
-      budgetEgp: int.tryParse(_budgetController.text.trim()),
+      budgetEgp: TripEgpInput.parse(_budgetController.text),
       destination: _answers.destination,
       travelerCount: adults == null ? null : adults + children,
       lifestyle: lifestyleFromInterest(interests.first),
@@ -237,7 +239,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
   void _updateFromPreview(TripAnswers answers) {
     if (!mounted) return;
     final hydrated = _hydrate(answers);
-    _budgetController.text = hydrated.budgetEgp?.toString() ?? '';
+    _budgetController.text = TripEgpInput.format(hydrated.budgetEgp);
     _adultsController.text = hydrated.resolvedAdultCount.toString();
     _childrenController.text = hydrated.childCount.toString();
     _nightsController.text = hydrated.nights?.toString() ?? '';
@@ -585,7 +587,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       case 2:
         return _whoStep();
       case 3:
-        return _budgetStep(theme);
+        return _budgetStep();
       case 4:
         return _feelStep(theme);
       default:
@@ -741,104 +743,28 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     );
   }
 
-  Widget _budgetStep(ThemeData theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _stepIntro(
-          theme,
-          'What’s your total budget for everyone?',
-          'Amounts are in $tripBudgetCurrency. Mark which categories this '
-              'covers, and whether it is a firm cap or a target.',
-        ),
-        TextField(
-          key: const Key('trip-budget'),
-          controller: _budgetController,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: InputDecoration(
-            labelText: 'Total trip budget ($tripBudgetCurrency)',
-            border: const OutlineInputBorder(),
-            errorText: _validation?.budgetError,
-          ),
-          onChanged: (_) => _persistAnswers(),
-        ),
-        const SizedBox(height: HelmSpacing.lg),
-        Text('This amount covers', style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: TripBudgetCategory.values.map((category) {
-            final selected = _answers.budgetCategories.contains(category);
-            return FilterChip(
-              key: Key('trip-budget-category-${category.name}'),
-              label: Text(budgetCategoryLabel(category)),
-              selected: selected,
-              onSelected: (on) {
-                setState(() {
-                  final next = {..._answers.budgetCategories};
-                  if (on) {
-                    next.add(category);
-                  } else {
-                    next.remove(category);
-                  }
-                  _answers = _answers.copyWith(budgetCategories: next);
-                });
-                _persistAnswers();
-              },
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: HelmSpacing.sm),
-        Text(
-          'Meals cannot be estimated in this demo preview. Local transport '
-          'beyond a fixed airport-transfer example is also unverified.',
-          key: const Key('trip-budget-estimate-limits'),
-          style: theme.textTheme.bodySmall,
-        ),
-        const SizedBox(height: HelmSpacing.lg),
-        Text('Budget type', style: theme.textTheme.titleSmall),
-        RadioListTile<TripBudgetKind>(
-          key: const Key('trip-budget-kind-target'),
-          title: Text(budgetKindLabel(TripBudgetKind.target)),
-          value: TripBudgetKind.target,
-          groupValue: _answers.budgetKind,
-          onChanged: (value) {
-            if (value == null) return;
-            setState(() {
-              _answers = _answers.copyWith(budgetKind: value);
-            });
-            _persistAnswers();
-          },
-        ),
-        RadioListTile<TripBudgetKind>(
-          key: const Key('trip-budget-kind-firm'),
-          title: Text(budgetKindLabel(TripBudgetKind.firmCap)),
-          value: TripBudgetKind.firmCap,
-          groupValue: _answers.budgetKind,
-          onChanged: (value) {
-            if (value == null) return;
-            setState(() {
-              _answers = _answers.copyWith(budgetKind: value);
-            });
-            _persistAnswers();
-          },
-        ),
-        if (_answers.budgetCategories.contains(TripBudgetCategory.flights)) ...[
-          const SizedBox(height: HelmSpacing.md),
-          TextField(
-            key: const Key('trip-departure-city'),
-            controller: _departureController,
-            decoration: const InputDecoration(
-              labelText: 'Departure city',
-              border: OutlineInputBorder(),
-              helperText: 'Needed for flight planning in this budget.',
-            ),
-            onChanged: (_) => _persistAnswers(),
-          ),
-        ],
-      ],
+  Widget _budgetStep() {
+    return TripQuestionnaireBudgetStep(
+      answers: _answers,
+      budgetController: _budgetController,
+      departureController: _departureController,
+      budgetError: _validation?.budgetError,
+      departureError: departureCityError(_answers),
+      stepError: _stepError,
+      onBudgetTextChanged: () {
+        setState(() {});
+        _persistAnswers();
+      },
+      onDepartureChanged: () {
+        setState(() {});
+        _persistAnswers();
+      },
+      onAnswersChanged: (next) {
+        // Keep kind/categories from the step; re-collect so EGP/departure
+        // stay synced from the live controllers.
+        setState(() => _answers = next);
+        _persistAnswers();
+      },
     );
   }
 
