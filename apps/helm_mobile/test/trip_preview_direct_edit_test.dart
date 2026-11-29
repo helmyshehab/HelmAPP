@@ -187,7 +187,9 @@ void main() {
       await _tapPreviewKey(tester, const Key('trip-preview-edit-pace'));
       expect(find.byKey(const Key('trip-pace-relaxed')), findsOneWidget);
       expect(find.text('Update preview'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('trip-pace-packed')));
+      final packedPace = find.byKey(const Key('trip-pace-packed'));
+      await tester.ensureVisible(packedPace);
+      await tester.tap(packedPace);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('trip-questionnaire-back')));
       await tester.pumpAndSettle();
@@ -208,7 +210,9 @@ void main() {
 
       // Edit pace and regenerate — schedule changes; budget/reservations stay.
       await _tapPreviewKey(tester, const Key('trip-preview-edit-pace'));
-      await tester.tap(find.byKey(const Key('trip-pace-packed')));
+      final packedPaceAgain = find.byKey(const Key('trip-pace-packed'));
+      await tester.ensureVisible(packedPaceAgain);
+      await tester.tap(packedPaceAgain);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('trip-preview-submit')));
       await tester.pumpAndSettle();
@@ -247,7 +251,7 @@ void main() {
             .widget<TextField>(find.byKey(const Key('trip-budget')))
             .controller
             ?.text,
-        '55000',
+        '55,000',
       );
       await tester.tap(find.byKey(const Key('trip-questionnaire-back')));
       await tester.pumpAndSettle();
@@ -293,7 +297,7 @@ void main() {
           .widget<TextField>(find.byKey(const Key('trip-budget')))
           .controller
           ?.text,
-      '120000',
+      '120,000',
     );
     expect(find.text('Update preview'), findsOneWidget);
     await tester.tap(find.byKey(const Key('trip-questionnaire-back')));

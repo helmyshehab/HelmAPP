@@ -1,0 +1,70 @@
+HELM Build questionnaire interest photographs
+============================================
+
+Four locally bundled Unsplash photographs for the Phase 3E.1 Interests step.
+Each photo is standard Unsplash (not Unsplash+): premium=false, plus=false
+via Unsplash napi at ingest time (2026-11-29).
+
+License: Unsplash License
+License URL: https://unsplash.com/license
+
+Verified rights (from Unsplash License page, 2026-11-29):
+- Free to download and use.
+- Permitted for commercial and non-commercial purposes.
+- No permission required from the photographer or Unsplash.
+- Attribution is appreciated but not required.
+- Not permitted: selling the image without significant modification, or
+  compiling Unsplash images to replicate a similar or competing service.
+
+HELM usage note:
+Bundled as local Flutter assets for interest cards. No remote runtime
+image URLs. Natural colors preserved (resized/JPEG-compressed only).
+Cards keep a subtle bottom gradient for label readability only.
+
+------------------------------------------------------------------------------
+File: interest_culture.jpg
+Interest: Culture
+
+Title: Sunlight shines through an archway and gate
+Photographer: Dima Zimakov (@dimazimakov)
+Source URL: https://unsplash.com/photos/cLAQQKXhiBk
+Canonical URL: https://unsplash.com/photos/sunlight-shines-through-an-archway-and-gate-cLAQQKXhiBk
+Description: Warm sunset light through a historic chapel archway and gate.
+
+------------------------------------------------------------------------------
+File: interest_adventure.jpg
+Interest: Adventure
+
+Title: A man hiking up a trail in the mountains
+Photographer: Lucas Leonel Suárez (@lucasleonelsuarez)
+Source URL: https://unsplash.com/photos/o2GQ5gKIwoU
+Canonical URL: https://unsplash.com/photos/a-man-hiking-up-a-trail-in-the-mountains-o2GQ5gKIwoU
+Location: Laguna Torre, El Chaltén, Santa Cruz, Argentina
+Description: Hiker on a trail toward dramatic Patagonian peaks and glacier.
+
+------------------------------------------------------------------------------
+File: interest_food.jpg
+Interest: Food
+
+Title: A plate of pasta on a table in a restaurant
+Photographer: Kouji Tsuru (@pafuxu)
+Source URL: https://unsplash.com/photos/2F0xZ_1Fxys
+Canonical URL: https://unsplash.com/photos/a-plate-of-pasta-on-a-table-in-a-restaurant-2F0xZ_1Fxys
+Photo ID: 2F0xZ_1Fxys
+Description: Restaurant pasta plate — authentic local dining.
+
+Supersedes prior Food asset (John McFetridge / j4evR9saxUo), removed 2026-11-29.
+
+------------------------------------------------------------------------------
+File: interest_nature.jpg
+Interest: Nature & unwind
+
+Title: Mountains reflect in a serene turquoise lake
+Photographer: Joshua Woroniecki (@joshuaworoniecki)
+Source URL: https://unsplash.com/photos/o5nOR7XVPZw
+Canonical URL: https://unsplash.com/photos/mountains-reflect-in-a-serene-turquoise-lake-o5nOR7XVPZw
+Photo ID: o5nOR7XVPZw
+Location: Moraine Lake, Improvement District No. 9, AB, Canada
+Description: Mountain sunrise at Moraine Lake — peaceful scenic landscape.
+
+Supersedes prior Nature asset (Anton Sobotyak / KX_NErOaPkc), removed 2026-11-29.

@@ -110,6 +110,15 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-pub lib test tool
       - run: flutter test --no-pub
+      # Flutter 3.27.4 LocalFileComparator writes diffs beside the test file,
+      # not under goldens/<os>/. Verified path: apps/helm_mobile/test/failures/.
+      - name: Upload feel-step golden failure images
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: feel-step-golden-failures-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/helm_mobile/test/failures/feel_step_interest_photos_*.png
+          if-no-files-found: ignore
 
   migrations-apply:
     name: Migration apply reproducibility

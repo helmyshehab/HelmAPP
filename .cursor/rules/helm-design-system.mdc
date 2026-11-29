@@ -8,7 +8,7 @@ alwaysApply: false
 
 Official identity: **HELM | حِلْم**. Preserve that Arabic spelling, including the kasra.
 
-The Arabic wordmark is custom, refined Naskh-inspired calligraphy with visible تشكيل. IBM Plex Sans Arabic is the Arabic interface font. Do not present it, or any other generic Arabic UI font, as the finished wordmark. Until an approved wordmark asset is in the repo, render accessible temporary text with the exact spelling. Do not generate or invent a logo.
+The Arabic wordmark is custom, refined Naskh-inspired calligraphy with visible تشكيل. Do not present IBM Plex Sans Arabic, Gulzar, or any other generic Arabic UI font as the finished wordmark. Until an approved wordmark asset is in the repo, render accessible temporary text with the exact spelling (currently Fraunces + IBM Plex Sans Arabic, both SemiBold). Do not generate or invent a logo.
 
 ## Color
 
@@ -54,10 +54,13 @@ Semantic error and success colors stay non-brand Material-style roles (`HelmErro
 
 - English headings: Fraunces — page 32, section 24, card 20 dp.
 - English UI and body: Outfit — body 16 / 14, actions 14, metadata 12 dp.
-- Arabic UI: IBM Plex Sans Arabic.
-- Arabic branding: the separate Naskh-inspired wordmark.
+- **Arabic (functional / default): IBM Plex Sans Arabic** — UI copy, mixed English/Arabic runs, Discover/Explore, and the temporary `HelmWordmark` Arabic run. Flutter: `HelmFonts.arabic` / `HelmFonts.arabicFallback` / `HelmTypography.arabic`. Theme fallbacks always resolve Arabic glyphs through Plex.
+- **Arabic (editorial / poetic): Gulzar Regular** — opt-in only for approved literary lines (e.g. WHO companionship quote). Flutter: `HelmFonts.editorialArabic` / `HelmTypography.editorialArabic`. Never set Gulzar as the global fallback.
+- Arabic branding: the separate Naskh-inspired wordmark asset (not Plex or Gulzar as the finished logo). Temporary text lockup: Fraunces + Plex via `HelmWordmark`.
 
-Arabic runs use `lang="ar"` and RTL direction. Keep diacritics visible and line spacing comfortable. Keep decorative calligraphy off long-form Arabic interface copy.
+Arabic runs use `lang="ar"` / `Locale('ar')` and RTL direction. Keep diacritics visible and line spacing comfortable (functional ≈ 1.5; editorial quotes ≈ 1.7). Prefer `HelmDirectionalText` for mixed or locale-driven functional copy.
+
+Shared brand rule for traveler web and admin (future adoption): same Plex-default / Gulzar-editorial / wordmark-separate model — implement in the platform stylesheet when those surfaces migrate; Flutter is the source of truth today.
 
 ## Spacing
 

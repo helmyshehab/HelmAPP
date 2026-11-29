@@ -3,6 +3,8 @@ import 'package:helm_api_client/helm_api_client.dart';
 import 'package:http/http.dart' as http;
 
 import '../auth/traveler_session.dart';
+import '../build/build_draft_card_meta.dart';
+import '../build/build_landing_hero.dart';
 import '../build/draft_title_patch.dart';
 import '../build/open_trip_draft.dart';
 import '../build/trip_gen/trip_answers.dart';
@@ -12,6 +14,7 @@ import '../build/trip_gen/trip_preview_screen.dart';
 import '../build/trip_gen/trip_questionnaire_screen.dart';
 import '../config/api_config.dart';
 import '../theme/helm_tokens.dart';
+import '../theme/helm_typography.dart';
 
 /// Build tab — private trip drafts for the signed-in traveler.
 class BuildTab extends StatefulWidget {
@@ -322,142 +325,211 @@ class _BuildTabState extends State<BuildTab> {
           child: CircularProgressIndicator(key: Key('build-loading')),
         );
       case _BuildLoadState.empty:
-        return Column(
+        return _landingScroll(
+          context,
           children: [
-            _toolbar(),
-            _buildTripCta(),
-            const Expanded(
-              child: Center(
-                child: Text(
-                  'No drafts yet',
-                  key: Key('build-empty'),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: OutlinedButton(
-                key: const Key('build-create'),
-                onPressed: _creating ? null : _createDraft,
-                child: Text(_creating ? 'Creating…' : 'New draft'),
-              ),
+            _createJourneyCta(context),
+            _journeysSection(context),
+            const SizedBox(height: HelmSpacing.lg),
+            Text(
+              'No saved journeys yet',
+              key: const Key('build-empty'),
+              textAlign: TextAlign.start,
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
           ],
         );
       case _BuildLoadState.failure:
-        return Column(
+        return _landingScroll(
+          context,
           children: [
-            _toolbar(),
-            _buildTripCta(),
-            Expanded(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Could not load drafts',
-                        key: const Key('build-failure'),
-                        style: Theme.of(context).textTheme.titleMedium,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _error?.toString() ?? 'Unknown error',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        key: const Key('build-retry'),
-                        onPressed: _loadDrafts,
-                        child: const Text('Retry'),
-                      ),
-                    ],
-                  ),
-                ),
+            _createJourneyCta(context),
+            _journeysSection(context),
+            const SizedBox(height: HelmSpacing.md),
+            Text(
+              'Could not load drafts',
+              key: const Key('build-failure'),
+              style: Theme.of(context).textTheme.titleMedium,
+              textAlign: TextAlign.start,
+            ),
+            const SizedBox(height: HelmSpacing.sm),
+            Text(
+              _error?.toString() ?? 'Unknown error',
+              textAlign: TextAlign.start,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: HelmSpacing.md),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton(
+                key: const Key('build-retry'),
+                onPressed: _loadDrafts,
+                child: const Text('Retry'),
               ),
             ),
           ],
         );
       case _BuildLoadState.success:
         final session = widget.auth.session;
-        return Column(
+        return _landingScroll(
+          context,
+          // Success-only key — empty/failure must not claim a draft list.
+          listKey: const Key('build-draft-list'),
           children: [
-            _toolbar(
-              trailing: TextButton(
-                key: const Key('build-create'),
-                onPressed: _creating ? null : _createDraft,
-                child: Text(_creating ? 'Creating…' : 'New draft'),
+            _createJourneyCta(context),
+            _journeysSection(context),
+            const SizedBox(height: HelmSpacing.sm),
+            for (var i = 0; i < _drafts.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+              _DraftJourneyRow(
+                draft: _drafts[i],
+                onTap: session == null
+                    ? null
+                    : () => _openDraft(_drafts[i], session.userId),
               ),
-            ),
-            _buildTripCta(),
-            Expanded(
-              child: ListView.separated(
-                key: const Key('build-draft-list'),
-                itemCount: _drafts.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
-                itemBuilder: (context, index) {
-                  final draft = _drafts[index];
-                  return ListTile(
-                    key: Key('build-draft-${draft.id}'),
-                    title: Text(draftListLabel(draft)),
-                    subtitle: Text('Updated ${draft.updatedAt}'),
-                    onTap: session == null
-                        ? null
-                        : () => _openDraft(draft, session.userId),
-                  );
-                },
-              ),
-            ),
+            ],
           ],
         );
     }
   }
 
-  Widget _buildTripCta() {
+  Widget _landingScroll(
+    BuildContext context, {
+    required List<Widget> children,
+    Key? listKey,
+  }) {
+    // SingleChildScrollView builds every draft row so reopen/list tests and
+    // finders work even when rows sit below the first viewport.
+    return SingleChildScrollView(
+      key: listKey,
+      padding: const EdgeInsets.fromLTRB(
+        HelmSpacing.screen,
+        HelmSpacing.lg,
+        HelmSpacing.screen,
+        HelmSpacing.xl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const BuildLandingHero(),
+          const SizedBox(height: HelmSpacing.lg),
+          ...children,
+        ],
+      ),
+    );
+  }
+
+  Widget _createJourneyCta(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.only(bottom: HelmSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           FilledButton(
             key: const Key('build-my-trip'),
             onPressed: _openTripBuilder,
-            child: const Text('Build my trip'),
+            child: const Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Create my journey',
+                    textAlign: TextAlign.start,
+                  ),
+                ),
+                Icon(Icons.arrow_forward, size: 18),
+              ],
+            ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: HelmSpacing.sm),
           Text(
             'Local Ubud trip preview — no paid AI in this demo.',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall,
+            key: const Key('build-demo-disclosure'),
+            textAlign: TextAlign.start,
+            style: TextStyle(
+              color: scheme.onSurfaceVariant,
+              fontFamily: HelmFonts.outfit,
+              fontSize: HelmTypeSize.meta,
+              fontWeight: FontWeight.w400,
+              height: 1.35,
+            ),
           ),
         ],
       ),
     );
   }
 
+  Widget _journeysSection(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Divider(
+          key: const Key('build-journeys-divider'),
+          height: 1,
+          thickness: 1,
+          color: scheme.outlineVariant,
+        ),
+        const SizedBox(height: HelmSpacing.md),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Your journeys',
+                key: const Key('build-journeys-heading'),
+                style: TextStyle(
+                  color: scheme.onSurface,
+                  fontFamily: HelmFonts.fraunces,
+                  fontSize: HelmTypeSize.section,
+                  fontWeight: FontWeight.w600,
+                  height: 1.25,
+                ),
+              ),
+            ),
+            TextButton.icon(
+              key: const Key('build-create'),
+              onPressed: _creating ? null : _createDraft,
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(_creating ? 'Creating…' : 'New draft'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget _signedOutPrompt(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.all(HelmSpacing.screen),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        HelmSpacing.screen,
+        HelmSpacing.lg,
+        HelmSpacing.screen,
+        HelmSpacing.screen,
+      ),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const BuildLandingHero(compact: true),
+          const SizedBox(height: HelmSpacing.lg),
           Text(
             'Sign in to build',
             key: const Key('build-signed-out'),
             style: theme.textTheme.titleMedium,
-            textAlign: TextAlign.center,
+            textAlign: TextAlign.start,
           ),
           const SizedBox(height: HelmSpacing.sm),
           Text(
             'Private trip drafts are saved to your traveler account.',
             style: theme.textTheme.bodyMedium,
-            textAlign: TextAlign.center,
+            textAlign: TextAlign.start,
           ),
-          const SizedBox(height: HelmSpacing.xl),
+          const SizedBox(height: HelmSpacing.lg),
           FilledButton(
             key: const Key('build-open-profile'),
             onPressed: widget.onRequestSignIn,
@@ -467,15 +539,85 @@ class _BuildTabState extends State<BuildTab> {
       ),
     );
   }
+}
 
-  Widget _toolbar({Widget? trailing}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        children: [
-          if (trailing != null) trailing,
-          const Spacer(),
-        ],
+class _DraftJourneyRow extends StatelessWidget {
+  const _DraftJourneyRow({
+    required this.draft,
+    required this.onTap,
+  });
+
+  final TripDraft draft;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final title = draftCardTitle(draft);
+    final updated = formatDraftUpdatedLabel(draft.updatedAt);
+    final travel = formatDraftTravelMeta(draft);
+    final meta = [
+      if (travel != null) travel,
+      if (updated != null) updated,
+    ].join(' · ');
+
+    return Material(
+      key: Key('build-draft-${draft.id}'),
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(HelmRadius.sm),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: HelmSpacing.lg,
+            vertical: HelmSpacing.md,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.edit_note_outlined,
+                size: 22,
+                color: scheme.primary,
+              ),
+              const SizedBox(width: HelmSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: scheme.onSurface,
+                        fontFamily: HelmFonts.fraunces,
+                        fontSize: HelmTypeSize.body,
+                        fontWeight: FontWeight.w600,
+                        height: 1.25,
+                      ),
+                    ),
+                    if (meta.isNotEmpty) ...[
+                      const SizedBox(height: HelmSpacing.xs),
+                      Text(
+                        meta,
+                        style: TextStyle(
+                          color: scheme.onSurfaceVariant,
+                          fontFamily: HelmFonts.outfit,
+                          fontSize: HelmTypeSize.meta,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: scheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

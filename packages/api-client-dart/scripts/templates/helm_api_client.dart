@@ -1008,12 +1008,15 @@ class HelmApiClient {
 
   Future<Map<String, dynamic>> listDestinations({
     String? country,
+    bool? featured,
     String? q,
     int? limit,
     int? offset,
   }) {
     final params = <String, String>{};
     if (country != null) params['country'] = country;
+    // OpenAPI FeaturedFilter is the string enum "true" | "false".
+    if (featured != null) params['featured'] = featured ? 'true' : 'false';
     if (q != null) params['q'] = q;
     if (limit != null) params['limit'] = '$limit';
     if (offset != null) params['offset'] = '$offset';

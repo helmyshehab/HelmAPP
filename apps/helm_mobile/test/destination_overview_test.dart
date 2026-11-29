@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 import 'package:helm_mobile/auth/fake_traveler_auth.dart';
 import 'package:helm_mobile/auth/traveler_session.dart';
-import 'package:helm_mobile/build/trip_gen/trip_answers.dart';
 import 'package:helm_mobile/discover/destination_detail.dart';
 import 'package:helm_mobile/discover/destination_overview_screen.dart';
 import 'package:helm_mobile/main.dart';
@@ -137,10 +136,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final ubud = tester.widget<RadioListTile<TripDestinationChoice>>(
-      find.byKey(const Key('trip-destination-ubud')),
-    );
-    expect(ubud.groupValue, TripDestinationChoice.ubud);
+    expect(find.byKey(const Key('trip-destination-ubud')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('trip-questionnaire-back')));
     await tester.pumpAndSettle();

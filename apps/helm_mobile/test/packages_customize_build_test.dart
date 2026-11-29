@@ -304,7 +304,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Ubud trip · 3 nights'), findsOneWidget);
 
-      await tester.tap(find.byKey(Key('build-draft-$_draftId')));
+      final reopenCard = find.byKey(Key('build-draft-$_draftId'));
+      await tester.ensureVisible(reopenCard);
+      await tester.pumpAndSettle();
+      await tester.tap(reopenCard);
       await tester.pumpAndSettle();
       expect(
         find.byKey(const Key('trip-hotel-ubud-capella-ubud')),
@@ -432,7 +435,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Istanbul trip · 3 nights'), findsOneWidget);
 
-      await tester.tap(find.byKey(Key('build-draft-$_istanbulDraftId')));
+      final reopenCard = find.byKey(Key('build-draft-$_istanbulDraftId'));
+      await tester.ensureVisible(reopenCard);
+      await tester.pumpAndSettle();
+      await tester.tap(reopenCard);
       await tester.pumpAndSettle();
       expect(
         find.byKey(const Key('trip-hotel-istanbul-ajia-hotel')),

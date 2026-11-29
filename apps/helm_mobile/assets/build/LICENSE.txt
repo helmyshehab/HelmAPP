@@ -1,0 +1,25 @@
+HELM Build landing editorial hero
+=================================
+
+File: build_editorial_hero.jpg
+
+Title: A bunch of hot air balloons flying in the sky
+Photographer: Marco D'Abramo (@mdabrown)
+Source URL: https://unsplash.com/photos/HT5iYoFqf9M
+Canonical URL: https://unsplash.com/photos/a-bunch-of-hot-air-balloons-flying-in-the-sky-HT5iYoFqf9M
+Location tags: Cappadocia / Kapadokya, Türkiye
+
+License: Unsplash License
+License URL: https://unsplash.com/license
+
+Verified rights (from Unsplash License page and photo page, 2026-11-29):
+- Free to download and use.
+- Permitted for commercial and non-commercial purposes.
+- No permission required from the photographer or Unsplash.
+- Attribution is appreciated but not required.
+- Not permitted: selling the image without significant modification, or
+  compiling Unsplash images to replicate a similar or competing service.
+
+HELM usage note:
+Bundled as the Build tab editorial hero in the Flutter traveler app.
+Natural colors and composition are preserved (no filters or recreation).
