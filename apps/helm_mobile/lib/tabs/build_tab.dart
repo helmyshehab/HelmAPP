@@ -24,7 +24,9 @@ class BuildTab extends StatefulWidget {
     this.apiClient,
     this.initialDestination,
     this.initialPackageSnapshot,
+    this.initialOpenQuestionnaire = false,
     this.onInitialPackageConsumed,
+    this.onInitialOpenQuestionnaireConsumed,
     this.onRequestSignIn,
     this.allowDemoStaffConfirmation = false,
   });
@@ -35,10 +37,16 @@ class BuildTab extends StatefulWidget {
   /// Packages → Customize handoff; opens the Ubud preview as a new draft.
   final TripPreviewDraftSnapshot? initialPackageSnapshot;
 
+  /// Guest Create my journey / shell new-journey handoff after Profile auth.
+  final bool initialOpenQuestionnaire;
+
   /// Cleared in the parent so shell rebuilds do not reopen the same package.
   final VoidCallback? onInitialPackageConsumed;
 
-  /// Opens Profile so guests can sign in without an embedded Build form.
+  /// Cleared in the parent after the questionnaire is opened once.
+  final VoidCallback? onInitialOpenQuestionnaireConsumed;
+
+  /// Opens Profile with a new-journey handoff (or starts Build when signed in).
   final VoidCallback? onRequestSignIn;
 
   final bool allowDemoStaffConfirmation;
@@ -65,12 +73,14 @@ class _BuildTabState extends State<BuildTab> {
   TripAnswers _tripAnswers = const TripAnswers();
   TripDestinationChoice? _pendingDestination;
   TripPreviewDraftSnapshot? _pendingPackageSnapshot;
+  bool _pendingOpenQuestionnaire = false;
 
   @override
   void initState() {
     super.initState();
     _pendingDestination = widget.initialDestination;
     _pendingPackageSnapshot = widget.initialPackageSnapshot;
+    _pendingOpenQuestionnaire = widget.initialOpenQuestionnaire;
     final injected = widget.apiClient;
     if (injected != null) {
       _ownsHttpClient = false;
@@ -113,6 +123,20 @@ class _BuildTabState extends State<BuildTab> {
         widget.initialDestination != oldWidget.initialDestination &&
         _pendingPackageSnapshot == null) {
       _pendingDestination = widget.initialDestination;
+    }
+    if (widget.initialOpenQuestionnaire &&
+        !oldWidget.initialOpenQuestionnaire) {
+      _pendingOpenQuestionnaire = true;
+      if (widget.auth.session != null) {
+        final generation = widget.auth.authGeneration;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_isAuthCurrent(generation)) return;
+          if (!_pendingOpenQuestionnaire) return;
+          _pendingOpenQuestionnaire = false;
+          widget.onInitialOpenQuestionnaireConsumed?.call();
+          _openTripBuilder();
+        });
+      }
     }
   }
 
@@ -162,7 +186,19 @@ class _BuildTabState extends State<BuildTab> {
         final destination = _pendingDestination;
         if (destination == null) return;
         _pendingDestination = null;
+        _pendingOpenQuestionnaire = false;
+        widget.onInitialOpenQuestionnaireConsumed?.call();
         _tripAnswers = _tripAnswers.copyWith(destination: destination);
+        _openTripBuilder();
+      });
+      return;
+    }
+    if (_pendingOpenQuestionnaire) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_isAuthCurrent(generation)) return;
+        if (!_pendingOpenQuestionnaire) return;
+        _pendingOpenQuestionnaire = false;
+        widget.onInitialOpenQuestionnaireConsumed?.call();
         _openTripBuilder();
       });
     }
@@ -505,38 +541,48 @@ class _BuildTabState extends State<BuildTab> {
 
   Widget _signedOutPrompt(BuildContext context) {
     final theme = Theme.of(context);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        HelmSpacing.screen,
-        HelmSpacing.lg,
-        HelmSpacing.screen,
-        HelmSpacing.screen,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const BuildLandingHero(compact: true),
-          const SizedBox(height: HelmSpacing.lg),
-          Text(
-            'Sign in to build',
-            key: const Key('build-signed-out'),
-            style: theme.textTheme.titleMedium,
-            textAlign: TextAlign.start,
+    final scheme = theme.colorScheme;
+    return _landingScroll(
+      context,
+      listKey: const Key('build-signed-out'),
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: HelmSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FilledButton(
+                key: const Key('build-my-trip'),
+                onPressed: widget.onRequestSignIn,
+                child: const Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Create my journey',
+                        textAlign: TextAlign.start,
+                      ),
+                    ),
+                    Icon(Icons.arrow_forward, size: 18),
+                  ],
+                ),
+              ),
+              const SizedBox(height: HelmSpacing.sm),
+              Text(
+                'Sign in on Profile to save this journey to your account.',
+                key: const Key('build-guest-handoff-hint'),
+                textAlign: TextAlign.start,
+                style: TextStyle(
+                  color: scheme.onSurfaceVariant,
+                  fontFamily: HelmFonts.outfit,
+                  fontSize: HelmTypeSize.meta,
+                  fontWeight: FontWeight.w400,
+                  height: 1.35,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: HelmSpacing.sm),
-          Text(
-            'Private trip drafts are saved to your traveler account.',
-            style: theme.textTheme.bodyMedium,
-            textAlign: TextAlign.start,
-          ),
-          const SizedBox(height: HelmSpacing.lg),
-          FilledButton(
-            key: const Key('build-open-profile'),
-            onPressed: widget.onRequestSignIn,
-            child: const Text('Sign in'),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

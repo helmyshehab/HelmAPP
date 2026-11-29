@@ -186,28 +186,31 @@ void main() {
     auth.dispose();
   });
 
-  testWidgets('Build Sign in opens Profile without embedded form',
-      (tester) async {
-    final auth = FakeTravelerAuth();
-    await tester.pumpWidget(
-      MaterialApp(
-        home: HelmShell(auth: auth, apiClient: _emptyClient()),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Build'));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'Build Create my journey opens Profile without embedded form',
+    (tester) async {
+      final auth = FakeTravelerAuth();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HelmShell(auth: auth, apiClient: _emptyClient()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Build'));
+      await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('build-signed-out')), findsOneWidget);
-    expect(find.byKey(const Key('build-open-profile')), findsOneWidget);
-    expect(find.byKey(const Key('profile-sign-in-email')), findsNothing);
+      expect(find.byKey(const Key('build-signed-out')), findsOneWidget);
+      expect(find.byKey(const Key('build-my-trip')), findsOneWidget);
+      expect(find.byKey(const Key('profile-sign-in-email')), findsNothing);
 
-    await tester.tap(find.byKey(const Key('build-open-profile')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('profile-guest')), findsOneWidget);
-    expect(find.byKey(const Key('profile-sign-in-email')), findsOneWidget);
-    auth.dispose();
-  });
+      await tester.tap(find.byKey(const Key('build-my-trip')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('profile-guest')), findsOneWidget);
+      expect(find.byKey(const Key('profile-pending-handoff')), findsOneWidget);
+      expect(find.byKey(const Key('profile-sign-in-email')), findsOneWidget);
+      auth.dispose();
+    },
+  );
 
   testWidgets(
     'Packages Customize preserves package through Profile sign-in',

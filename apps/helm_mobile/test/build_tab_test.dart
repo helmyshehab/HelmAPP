@@ -94,7 +94,9 @@ void main() {
     expect(find.text('THE ART OF TRAVEL'), findsOneWidget);
     expect(find.byKey(const Key('build-landing-headline')), findsOneWidget);
     expect(find.text('Somewhere in your dreams.'), findsOneWidget);
-    expect(find.byKey(const Key('build-my-trip')), findsNothing);
+    expect(find.byKey(const Key('build-my-trip')), findsOneWidget);
+    expect(find.text('Create my journey'), findsOneWidget);
+    expect(find.byKey(const Key('build-guest-handoff-hint')), findsOneWidget);
     expect(find.byKey(const Key('build-create')), findsNothing);
     auth.dispose();
   });
