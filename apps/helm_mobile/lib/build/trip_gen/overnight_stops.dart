@@ -161,25 +161,69 @@ List<OvernightStop> parseOvernightStops(
   return List.unmodifiable(stops);
 }
 
+/// Default first-stay nights when splitting evenly (second gets the remainder).
+int defaultFirstStayNightCount(int nights) {
+  if (nights < 2) return 0;
+  return nights ~/ 2;
+}
+
+/// Builds a two-segment overnight allocation covering `1..nights`.
+///
+/// Returns an empty list when [firstNightCount] cannot leave at least one night
+/// for the second stay or the result fails [overnightStopsAreValid].
+List<OvernightStop> splitTwoOvernightStays({
+  required int nights,
+  required String firstLodgingSlug,
+  required String firstAreaLabel,
+  required int firstNightCount,
+  required String secondLodgingSlug,
+  required String secondAreaLabel,
+  String firstId = 'seg-1',
+  String secondId = 'seg-2',
+}) {
+  if (nights < 2) return const [];
+  if (firstNightCount < 1 || firstNightCount >= nights) return const [];
+  if (firstLodgingSlug.isEmpty || secondLodgingSlug.isEmpty) return const [];
+  final stops = <OvernightStop>[
+    OvernightStop(
+      id: firstId,
+      lodgingSlug: firstLodgingSlug,
+      fromNight: 1,
+      toNight: firstNightCount,
+      areaLabel: firstAreaLabel.trim().isEmpty ? null : firstAreaLabel.trim(),
+    ),
+    OvernightStop(
+      id: secondId,
+      lodgingSlug: secondLodgingSlug,
+      fromNight: firstNightCount + 1,
+      toNight: nights,
+      areaLabel:
+          secondAreaLabel.trim().isEmpty ? null : secondAreaLabel.trim(),
+    ),
+  ];
+  if (!overnightStopsAreValid(
+    stops,
+    nights: nights,
+    hotelSlug: firstLodgingSlug,
+  )) {
+    return const [];
+  }
+  return List.unmodifiable(stops);
+}
+
 /// Acceptance fixture: 3 nights Ubud then 3 nights Uluwatu.
 List<OvernightStop> ubudThenUluwatuSixNightStops({
   String ubudLodgingSlug = 'ubud-village-hotel',
   String uluwatuLodgingSlug = 'uluwatu-alila-villas',
 }) {
-  return [
-    OvernightStop(
-      id: 'seg-ubud',
-      lodgingSlug: ubudLodgingSlug,
-      fromNight: 1,
-      toNight: 3,
-      areaLabel: 'Ubud',
-    ),
-    OvernightStop(
-      id: 'seg-uluwatu',
-      lodgingSlug: uluwatuLodgingSlug,
-      fromNight: 4,
-      toNight: 6,
-      areaLabel: 'Uluwatu',
-    ),
-  ];
+  return splitTwoOvernightStays(
+    nights: 6,
+    firstLodgingSlug: ubudLodgingSlug,
+    firstAreaLabel: 'Ubud',
+    firstNightCount: 3,
+    secondLodgingSlug: uluwatuLodgingSlug,
+    secondAreaLabel: 'Uluwatu',
+    firstId: 'seg-ubud',
+    secondId: 'seg-uluwatu',
+  );
 }

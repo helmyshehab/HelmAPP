@@ -446,7 +446,7 @@ TripPreviewPlan planFromTripPreviewDraft(TripPreviewDraftSnapshot snapshot) {
 
   final planned = planDemoTrip(snapshot.answers);
   if (snapshot.dayStopSlugs.isEmpty) {
-    return _withOvernightDayLabels(planned, snapshot.overnightStops);
+    return applyOvernightLabelsToPlan(planned, snapshot.overnightStops);
   }
 
   final roleBySlug = <String, String>{};
@@ -497,7 +497,8 @@ TripPreviewPlan planFromTripPreviewDraft(TripPreviewDraftSnapshot snapshot) {
   return planned.withDays(rebuiltDays);
 }
 
-TripPreviewPlan _withOvernightDayLabels(
+/// Relabels day titles/notes for [overnight] without changing stop order.
+TripPreviewPlan applyOvernightLabelsToPlan(
   TripPreviewPlan plan,
   List<OvernightStop> overnight,
 ) {

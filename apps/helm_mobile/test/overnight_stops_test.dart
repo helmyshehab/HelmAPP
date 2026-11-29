@@ -30,6 +30,38 @@ void main() {
       );
     });
 
+    test('splitTwoOvernightStays defaults six nights to three and three', () {
+      expect(defaultFirstStayNightCount(6), 3);
+      final stops = splitTwoOvernightStays(
+        nights: 6,
+        firstLodgingSlug: 'ubud-village-hotel',
+        firstAreaLabel: 'Ubud',
+        firstNightCount: defaultFirstStayNightCount(6),
+        secondLodgingSlug: 'uluwatu-alila-villas',
+        secondAreaLabel: 'Uluwatu',
+        firstId: 'seg-ubud',
+        secondId: 'seg-uluwatu',
+      );
+      expect(stops, hasLength(2));
+      expect(stops.first.toNight, 3);
+      expect(stops.last.fromNight, 4);
+      expect(isOvernightMoveDay(stops, 4), isTrue);
+    });
+
+    test('splitTwoOvernightStays rejects empty second stay', () {
+      expect(
+        splitTwoOvernightStays(
+          nights: 6,
+          firstLodgingSlug: 'ubud-village-hotel',
+          firstAreaLabel: 'Ubud',
+          firstNightCount: 6,
+          secondLodgingSlug: 'uluwatu-alila-villas',
+          secondAreaLabel: 'Uluwatu',
+        ),
+        isEmpty,
+      );
+    });
+
     test('rejects gaps, overlaps, and hotelSlug mismatch', () {
       final gap = [
         const OvernightStop(

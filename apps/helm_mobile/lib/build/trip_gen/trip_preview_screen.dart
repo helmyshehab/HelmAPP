@@ -10,6 +10,7 @@ import '../../auth/traveler_session.dart';
 import '../../discover/place_list_item.dart';
 import '../../widgets/helm_editorial_row.dart';
 import '../draft_title_patch.dart';
+import 'bali_demo_catalog.dart';
 import 'istanbul_demo_catalog.dart';
 import 'overnight_stops.dart';
 import 'trip_answers.dart';
@@ -98,6 +99,10 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
   Map<String, PlaceListItem> _publishedPlacesBySlug = const {};
   bool _catalogFailed = false;
   int? _activityPickerDay;
+  bool _addingAnotherStay = false;
+  String? _addStayAreaLabel;
+  String? _addStayLodgingSlug;
+  int _addStayFirstNights = 0;
   Route<void>? _checkoutRoute;
   Route<void>? _tripModeRoute;
 
@@ -527,6 +532,78 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     });
   }
 
+  bool get _canAddAnotherStay {
+    if (_isMultiOvernight || _saving || _cleared) return false;
+    if (_plan.destinationSlug != 'ubud') return false;
+    final nights = _plan.answers.nights ?? _plan.days.length;
+    if (nights < 2) return false;
+    return baliSecondaryOvernightStayOptions().isNotEmpty;
+  }
+
+  void _toggleAddAnotherStay() {
+    if (!_canAddAnotherStay && !_addingAnotherStay) return;
+    setState(() {
+      if (_addingAnotherStay) {
+        _addingAnotherStay = false;
+        _addStayAreaLabel = null;
+        _addStayLodgingSlug = null;
+        _addStayFirstNights = 0;
+        return;
+      }
+      final nights = _plan.answers.nights ?? _plan.days.length;
+      final areas = baliSecondaryOvernightAreaLabels();
+      final area = areas.isEmpty ? null : areas.first;
+      String? lodging;
+      if (area != null) {
+        for (final option in baliSecondaryOvernightStayOptions()) {
+          if (option.areaLabel == area) {
+            lodging = option.lodgingSlug;
+            break;
+          }
+        }
+      }
+      _addingAnotherStay = true;
+      _addStayAreaLabel = area;
+      _addStayLodgingSlug = lodging;
+      _addStayFirstNights = defaultFirstStayNightCount(nights);
+    });
+  }
+
+  void _applyAnotherStay() {
+    if (!_canAddAnotherStay || _saving || _cleared) return;
+    final nights = _plan.answers.nights ?? _plan.days.length;
+    final area = _addStayAreaLabel?.trim();
+    final lodging = _addStayLodgingSlug;
+    if (area == null ||
+        area.isEmpty ||
+        lodging == null ||
+        lodging.isEmpty ||
+        _addStayFirstNights < 1 ||
+        _addStayFirstNights >= nights) {
+      return;
+    }
+    final stops = splitTwoOvernightStays(
+      nights: nights,
+      firstLodgingSlug: _hotelSlug,
+      firstAreaLabel: baliPrimaryOvernightAreaLabel,
+      firstNightCount: _addStayFirstNights,
+      secondLodgingSlug: lodging,
+      secondAreaLabel: area,
+      firstId: 'seg-ubud',
+      secondId: 'seg-$area'.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-'),
+    );
+    if (stops.isEmpty) return;
+    setState(() {
+      _overnightStops = stops;
+      _plan = applyOvernightLabelsToPlan(_plan, stops);
+      _addingAnotherStay = false;
+      _addStayAreaLabel = null;
+      _addStayLodgingSlug = null;
+      _addStayFirstNights = 0;
+      _markUnsaved();
+    });
+  }
+
   void _removeActivity(String slug) {
     setState(() {
       _includedActivitySlugs.remove(slug);
@@ -612,6 +689,129 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     });
   }
 
+  Widget _addAnotherStayEditor(ThemeData theme, int nights) {
+    final areas = baliSecondaryOvernightAreaLabels();
+    final area = _addStayAreaLabel;
+    final hotels = area == null
+        ? const <BaliOvernightStayOption>[]
+        : baliSecondaryOvernightStayOptions()
+            .where((option) => option.areaLabel == area)
+            .toList(growable: false);
+    final secondNights = nights - _addStayFirstNights;
+    final canApply = area != null &&
+        _addStayLodgingSlug != null &&
+        _addStayFirstNights >= 1 &&
+        _addStayFirstNights < nights;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Choose a second Bali overnight area and hotel, then split '
+            'your nights between the two stays. Day visits stay on the '
+            'itinerary and do not add overnight bases.',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          Text('Second overnight area', style: theme.textTheme.labelLarge),
+          for (final label in areas)
+            RadioListTile<String>(
+              key: Key('trip-add-stay-area-$label'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(label),
+              value: label,
+              groupValue: area,
+              onChanged: _saving
+                  ? null
+                  : (value) {
+                      if (value == null) return;
+                      String? lodging;
+                      for (final option
+                          in baliSecondaryOvernightStayOptions()) {
+                        if (option.areaLabel == value) {
+                          lodging = option.lodgingSlug;
+                          break;
+                        }
+                      }
+                      setState(() {
+                        _addStayAreaLabel = value;
+                        _addStayLodgingSlug = lodging;
+                      });
+                    },
+            ),
+          const SizedBox(height: 8),
+          Text('Hotel for that stay', style: theme.textTheme.labelLarge),
+          if (hotels.isEmpty)
+            Text(
+              'No overnight hotels are available for this area yet.',
+              style: theme.textTheme.bodySmall,
+            )
+          else
+            for (final option in hotels)
+              RadioListTile<String>(
+                key: Key('trip-add-stay-hotel-${option.lodgingSlug}'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(option.hotelNameEn),
+                value: option.lodgingSlug,
+                groupValue: _addStayLodgingSlug,
+                onChanged: _saving
+                    ? null
+                    : (value) {
+                        if (value == null) return;
+                        setState(() => _addStayLodgingSlug = value);
+                      },
+              ),
+          const SizedBox(height: 8),
+          Text('Split nights', style: theme.textTheme.labelLarge),
+          const SizedBox(height: 4),
+          Text(
+            key: const Key('trip-add-stay-night-summary'),
+            '$baliPrimaryOvernightAreaLabel: $_addStayFirstNights '
+            '${_addStayFirstNights == 1 ? 'night' : 'nights'} · '
+            '${area ?? 'Second stay'}: $secondNights '
+            '${secondNights == 1 ? 'night' : 'nights'}',
+            style: theme.textTheme.bodyMedium,
+          ),
+          Row(
+            children: [
+              IconButton(
+                key: const Key('trip-add-stay-nights-decrease'),
+                tooltip: 'Fewer nights in $baliPrimaryOvernightAreaLabel',
+                onPressed: _saving || _addStayFirstNights <= 1
+                    ? null
+                    : () => setState(() => _addStayFirstNights -= 1),
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              Text(
+                key: const Key('trip-add-stay-first-nights'),
+                '$_addStayFirstNights',
+                style: theme.textTheme.titleMedium,
+              ),
+              IconButton(
+                key: const Key('trip-add-stay-nights-increase'),
+                tooltip: 'More nights in $baliPrimaryOvernightAreaLabel',
+                onPressed: _saving || _addStayFirstNights >= nights - 1
+                    ? null
+                    : () => setState(() => _addStayFirstNights += 1),
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            key: const Key('trip-add-stay-confirm'),
+            onPressed: _saving || !canApply ? null : _applyAnotherStay,
+            child: const Text('Apply stays'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _activityPicker(TripPreviewDay day, int travelers) {
     final expanded = _activityPickerDay == day.dayNumber;
     final scheduled = expanded ? previewPlaceSlugs(_plan) : const <String>{};
@@ -694,7 +894,16 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     // Budget amount/kind refresh estimate + feasibility without forcing a
     // day rebuild when the trip shape is unchanged.
     final nextPlan = _publishedPlan(planDemoTrip(updated));
+    final clearOvernight = previous.nights != updated.nights ||
+        previous.destination != updated.destination;
     setState(() {
+      if (clearOvernight) {
+        _overnightStops = const [];
+        _addingAnotherStay = false;
+        _addStayAreaLabel = null;
+        _addStayLodgingSlug = null;
+        _addStayFirstNights = 0;
+      }
       if (keepItinerary && nextPlan.isFeasible && _plan.days.isNotEmpty) {
         _plan = nextPlan.withDays(_plan.days);
       } else {
@@ -709,6 +918,9 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         };
         _plan = nextPlan;
         _activityPickerDay = null;
+      }
+      if (!clearOvernight && _overnightStops.isNotEmpty) {
+        _plan = applyOvernightLabelsToPlan(_plan, _overnightStops);
       }
       _markUnsaved();
     });
@@ -1130,6 +1342,20 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
                       onSelect: _selectHotel,
                     ),
                 ],
+              if (_canAddAnotherStay || _addingAnotherStay) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  key: const Key('trip-add-another-stay'),
+                  onPressed: _saving ? null : _toggleAddAnotherStay,
+                  icon: Icon(_addingAnotherStay ? Icons.close : Icons.add),
+                  label: Text(
+                    _addingAnotherStay
+                        ? 'Close add stay'
+                        : 'Add another stay',
+                  ),
+                ),
+                if (_addingAnotherStay) _addAnotherStayEditor(theme, nights),
+              ],
             ],
             const SizedBox(height: 20),
             Text(
