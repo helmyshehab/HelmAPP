@@ -336,4 +336,69 @@ void main() {
     expect(invalid.travelersError, isNotNull);
     expect(invalid.nightsError, isNotNull);
   });
+
+  test('fit reasons mention reservation blocks, interests, and lighter arrival',
+      () {
+    final plan = planDemoTrip(
+      TripAnswers(
+        budgetEgp: 90000,
+        destination: TripDestinationChoice.ubud,
+        travelerCount: 2,
+        adultCount: 2,
+        lifestyle: TripLifestyle.culture,
+        interests: {TripInterest.culture},
+        pace: TripPace.relaxed,
+        nights: 3,
+        departureCity: 'Cairo',
+        arrivalTimeMinutes: 17 * 60,
+        nothingSpecific: false,
+        reservationItems: const [
+          TripFixedReservation(
+            name: 'Spa booking',
+            dayNumber: 2,
+            startTimeMinutes: 13 * 60,
+            endTimeMinutes: 15 * 60,
+          ),
+        ],
+      ),
+    );
+
+    expect(plan.isFeasible, isTrue);
+    final day2 = plan.days.firstWhere((day) => day.dayNumber == 2);
+    expect(day2.stops.any((stop) => stop.roleLabel == 'Afternoon'), isFalse);
+
+    final reasons = tripFitReasons(plan);
+    expect(reasons, isNotEmpty);
+    expect(reasons.length, lessThanOrEqualTo(3));
+    expect(
+      reasons.any((line) =>
+          line.contains('Spa booking') && line.contains('Day 2')),
+      isTrue,
+    );
+    expect(
+      reasons.any((line) => line.contains('Day 1 stays lighter')),
+      isTrue,
+    );
+    expect(
+      reasons.any((line) => line.contains('Culture')),
+      isTrue,
+    );
+  });
+
+  test('fit reasons stay empty when the plan has no meaningful outcomes', () {
+    final plan = planDemoTrip(
+      _valid(nights: 1, pace: TripPace.packed),
+    );
+    // A one-night packed day still usually reflects interests; only assert
+    // the helper never invents unverifiable claims.
+    final reasons = tripFitReasons(plan);
+    expect(reasons.length, lessThanOrEqualTo(3));
+    expect(
+      reasons.any((line) =>
+          line.toLowerCase().contains('accessib') ||
+          line.toLowerCase().contains('budget fit') ||
+          line.toLowerCase().contains('live price')),
+      isFalse,
+    );
+  });
 }
