@@ -77,7 +77,13 @@ class HelmFloatingNavBar extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: SizedBox(
               height: barHeight,
-              child: child,
+              // The outer padding already clears the home indicator.
+              // NavigationBar's own SafeArea must not consume it again.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                child: child,
+              ),
             ),
           ),
         ),

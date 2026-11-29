@@ -403,9 +403,8 @@ void main() {
     expect(find.byType(DiscoverTab), findsOneWidget);
   });
 
-  testWidgets('Header A centers wordmark between balanced 48dp slots',
-      (tester) async {
-    await _setSurface(tester, _phoneSurface);
+  Future<void> expectCenteredHeader(WidgetTester tester, Size surface) async {
+    await _setSurface(tester, surface);
     final controller = HelmThemeController.memory();
     final auth = FakeTravelerAuth();
     addTearDown(auth.dispose);
@@ -426,9 +425,11 @@ void main() {
     final shellWidth =
         MediaQuery.sizeOf(tester.element(find.byType(HelmShell))).width;
     final wordmark = tester.getRect(find.byType(HelmWordmark));
-    final trailing = tester.getRect(find.byKey(const Key('helm-header-trailing-slot')));
+    final trailing =
+        tester.getRect(find.byKey(const Key('helm-header-trailing-slot')));
     final appBar = tester.getRect(find.byType(AppBar));
 
+    expect(shellWidth, surface.width);
     expect(find.byKey(HelmAppearanceMenu.buttonKey), findsOneWidget);
     expect(trailing.width, closeTo(HelmTheme.minTapTarget.width, 0.5));
     expect(trailing.height, closeTo(HelmTheme.minTapTarget.height, 0.5));
@@ -438,8 +439,25 @@ void main() {
     );
     expect(trailing.right, closeTo(appBar.right, 1));
     // Mirror: leading reserved width equals trailing slot.
-    expect(wordmark.left - appBar.left, closeTo(appBar.right - wordmark.right, 3));
+    expect(
+      wordmark.left - appBar.left,
+      closeTo(appBar.right - wordmark.right, 3),
+    );
+    expect(tester.takeException(), isNull);
+  }
+
+  testWidgets('Header A centers wordmark between balanced 48dp slots',
+      (tester) async {
+    await expectCenteredHeader(tester, _phoneSurface);
   });
+
+  for (final width in const <double>[320, 1440]) {
+    testWidgets(
+        'Header A centers wordmark at ${width.toInt()}dp',
+        (tester) async {
+      await expectCenteredHeader(tester, Size(width, 900));
+    });
+  }
 
   testWidgets('Header A keeps centered lockup under large text and RTL',
       (tester) async {

@@ -23,12 +23,66 @@ HelmApiClient _emptyClient() {
   return HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
 }
 
+/// Short published catalog with no coordinates, so Explore scrolls and the
+/// globe stays empty (no rotation ticker).
+HelmApiClient _scrollableCatalogClient() {
+  final items = [
+    for (final slug in ['ubud', 'canggu', 'seminyak', 'uluwatu', 'sanur', 'amed'])
+      {
+        'id': '11111111-1111-1111-1111-${slug.hashCode.abs().toString().padLeft(12, '0').substring(0, 12)}',
+        'slug': slug,
+        'nameEn': slug,
+        'summaryEn': 'Published destination',
+        'countryCode': 'ID',
+        'status': 'published',
+      },
+  ];
+  final mock = MockClient((request) async {
+    if (request.url.path.contains('/geo/countries')) {
+      return http.Response(
+        jsonEncode({'items': [], 'total': 0, 'limit': 100, 'offset': 0}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    }
+    return http.Response(
+      jsonEncode({
+        'items': items,
+        'total': items.length,
+        'limit': 20,
+        'offset': 0,
+      }),
+      200,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
+  });
+  return HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
+}
+
+void _expectRenderedNavTargets(WidgetTester tester) {
+  // NavigationBar builds a private InkResponse subclass per destination.
+  final targets = find.descendant(
+    of: find.byType(NavigationBar),
+    matching: find.byWidgetPredicate((widget) => widget is InkResponse),
+  );
+  expect(targets, findsNWidgets(5));
+  for (var i = 0; i < 5; i++) {
+    final size = tester.getSize(targets.at(i));
+    expect(size.width, greaterThanOrEqualTo(HelmTheme.minTapTarget.width));
+    expect(size.height, greaterThanOrEqualTo(HelmTheme.minTapTarget.height));
+  }
+}
+
 Future<void> _pumpShell(
   WidgetTester tester, {
   required Size viewport,
   TextDirection textDirection = TextDirection.ltr,
   double textScale = 1,
   EdgeInsets safePadding = EdgeInsets.zero,
+  EdgeInsets viewInsets = EdgeInsets.zero,
+  bool disableAnimations = false,
+  HelmApiClient? apiClient,
+  bool settle = true,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = viewport;
@@ -42,7 +96,9 @@ Future<void> _pumpShell(
       data: MediaQueryData(
         size: viewport,
         padding: safePadding,
+        viewInsets: viewInsets,
         textScaler: TextScaler.linear(textScale),
+        disableAnimations: disableAnimations,
       ),
       child: MaterialApp(
         theme: HelmTheme.light(),
@@ -50,11 +106,19 @@ Future<void> _pumpShell(
           textDirection: textDirection,
           child: child!,
         ),
-        home: HelmShell(auth: auth, apiClient: _emptyClient()),
+        home: HelmShell(
+          auth: auth,
+          apiClient: apiClient ?? _emptyClient(),
+        ),
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+  }
 }
 
 void main() {
@@ -123,6 +187,7 @@ void main() {
       final heading = tester.getRect(find.byKey(const Key('explore-heading')));
       expect(heading.height, greaterThan(0));
       expect(heading.bottom, lessThanOrEqualTo(surface.top + 0.5));
+      _expectRenderedNavTargets(tester);
     });
   }
 
@@ -180,6 +245,96 @@ void main() {
       tester.getSize(find.byKey(HelmFloatingNavBar.surfaceKey)).height,
       closeTo(108, 0.5),
     );
-    expect(HelmTheme.minTapTarget.height, 48);
+    _expectRenderedNavTargets(tester);
+  });
+
+  for (final inset in [0.0, 20.0, 34.0]) {
+    testWidgets(
+        'rendered targets stay at least 48dp with ${inset.toInt()}dp bottom inset',
+        (tester) async {
+      const viewport = Size(320, 844);
+      await _pumpShell(
+        tester,
+        viewport: viewport,
+        safePadding: EdgeInsets.only(bottom: inset),
+      );
+
+      _expectRenderedNavTargets(tester);
+      final surface =
+          tester.getRect(find.byKey(HelmFloatingNavBar.surfaceKey));
+      final scaffold = tester.getRect(find.byType(Scaffold));
+      expect(
+        scaffold.bottom - surface.bottom,
+        closeTo(inset + HelmFloatingNav.bottomMargin, 1),
+      );
+      expect(surface.height, closeTo(HelmFloatingNav.height, 0.5));
+    });
+  }
+
+  testWidgets('keyboard inset leaves the floating bar on the physical bottom',
+      (tester) async {
+    const viewport = Size(390, 844);
+    const keyboard = 300.0;
+    const safeBottom = 34.0;
+    await _pumpShell(
+      tester,
+      viewport: viewport,
+      safePadding: const EdgeInsets.only(bottom: safeBottom),
+      viewInsets: const EdgeInsets.only(bottom: keyboard),
+    );
+
+    final chrome = tester.getRect(find.byType(HelmFloatingNavBar));
+    final surface = tester.getRect(find.byKey(HelmFloatingNavBar.surfaceKey));
+    final body = tester.getRect(find.byType(DiscoverTab));
+    final expectedChromeHeight = HelmFloatingNav.topGap +
+        HelmFloatingNav.height +
+        safeBottom +
+        HelmFloatingNav.bottomMargin;
+
+    expect(chrome.bottom, closeTo(viewport.height, 0.5));
+    expect(chrome.height, closeTo(expectedChromeHeight, 1));
+    expect(surface.height, closeTo(HelmFloatingNav.height, 0.5));
+    expect(body.bottom, lessThanOrEqualTo(viewport.height - keyboard + 0.5));
+    expect(
+      tester.getRect(find.byKey(const Key('discover-search-field'))).bottom,
+      lessThanOrEqualTo(body.bottom + 0.5),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('last Explore row stays above the floating bar inside the shell',
+      (tester) async {
+    const viewport = Size(390, 844);
+    await _pumpShell(
+      tester,
+      viewport: viewport,
+      safePadding: const EdgeInsets.only(bottom: 34),
+      disableAnimations: true,
+      apiClient: _scrollableCatalogClient(),
+      settle: false,
+    );
+
+    final last = find.byKey(const Key('discover-item-amed'));
+    // The search field adds a horizontal Scrollable inside the same list.
+    final exploreList = find.descendant(
+      of: find.byKey(const Key('discover-list')),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Scrollable &&
+            widget.axisDirection == AxisDirection.down,
+      ),
+    );
+    await tester.scrollUntilVisible(
+      last,
+      400,
+      scrollable: exploreList,
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final surface = tester.getRect(find.byKey(HelmFloatingNavBar.surfaceKey));
+    final row = tester.getRect(last);
+    expect(row.height, greaterThan(0));
+    expect(row.bottom, lessThanOrEqualTo(surface.top + 0.5));
+    expect(tester.takeException(), isNull);
   });
 }
