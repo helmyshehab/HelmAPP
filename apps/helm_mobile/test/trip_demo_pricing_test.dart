@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:helm_mobile/build/trip_gen/trip_answers.dart';
 import 'package:helm_mobile/build/trip_gen/trip_demo_pricing.dart';
 
 void main() {
@@ -126,4 +127,63 @@ void main() {
       },
     );
   });
+
+  test(
+    'firm cap with local transport keeps airport transfer but leaves cap unconfirmed',
+    () {
+      const covered = {
+        TripBudgetCategory.flights,
+        TripBudgetCategory.stays,
+        TripBudgetCategory.activities,
+        TripBudgetCategory.localTransport,
+      };
+
+      final underKnown = calculateTripDemoEstimate(
+        travelerCount: 2,
+        nights: 2,
+        budgetEgp: 200000,
+        flight: economy,
+        hotelTier: DemoHotelTier.base,
+        selectedActivityRatesPerTraveler: const [350],
+        airportTransfersTotalEgp: ubudDemoAirportTransferTotalEgp,
+        coveredCategories: covered,
+        budgetKind: TripBudgetKind.firmCap,
+      );
+
+      expect(underKnown.airportTransfersTotalEgp, 1500);
+      expect(
+        underKnown.coveredTotalEgp,
+        underKnown.flightTotalEgp +
+            underKnown.lodgingTotalEgp +
+            underKnown.activitiesTotalEgp +
+            1500,
+      );
+      expect(
+        underKnown.partiallyEstimatedCoveredCategories,
+        contains(TripBudgetCategory.localTransport),
+      );
+      expect(underKnown.canConfirmAgainstBudget, isFalse);
+      expect(underKnown.isUnderBudget, isFalse);
+      expect(underKnown.isOnBudget, isFalse);
+      expect(underKnown.knownCostsExceedBudget, isFalse);
+
+      final overKnown = calculateTripDemoEstimate(
+        travelerCount: 2,
+        nights: 2,
+        budgetEgp: 10000,
+        flight: economy,
+        hotelTier: DemoHotelTier.base,
+        selectedActivityRatesPerTraveler: const [350],
+        airportTransfersTotalEgp: ubudDemoAirportTransferTotalEgp,
+        coveredCategories: covered,
+        budgetKind: TripBudgetKind.firmCap,
+      );
+
+      expect(overKnown.coveredTotalEgp, greaterThan(10000));
+      expect(overKnown.canConfirmAgainstBudget, isFalse);
+      expect(overKnown.knownCostsExceedBudget, isTrue);
+      expect(overKnown.isOverBudget, isTrue);
+      expect(overKnown.amountOverBudgetEgp, overKnown.coveredTotalEgp! - 10000);
+    },
+  );
 }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'published_ubud_fixture.dart';
+import 'trip_questionnaire_helpers.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -237,9 +238,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('build-my-trip')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('trip-budget')), '85000');
-      await tester.enterText(find.byKey(const Key('trip-travelers')), '2');
-      await tester.enterText(find.byKey(const Key('trip-nights')), '2');
+      await fillTripQuestionnaire(tester);
       await tester.tap(find.byKey(const Key('trip-preview-submit')));
       await tester.pumpAndSettle();
 

@@ -142,7 +142,7 @@ void main() {
     );
     expect(ubud.groupValue, TripDestinationChoice.ubud);
 
-    await tester.pageBack();
+    await tester.tap(find.byKey(const Key('trip-questionnaire-back')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('trip-destination-ubud')), findsNothing);
     expect(
