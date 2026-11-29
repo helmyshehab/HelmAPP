@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_mobile/build/trip_gen/trip_questionnaire_when_step.dart';
+import 'package:helm_mobile/build/trip_gen/trip_questionnaire_who_step.dart';
 
 /// Sets nights via the WHEN stepper (Flexible / By month).
 Future<void> setTripQuestionnaireNights(
@@ -33,6 +34,65 @@ Future<void> setTripQuestionnaireNights(
     await tester.tap(find.byKey(TripQuestionnaireWhenStep.nightsDecrementKey));
     await tester.pumpAndSettle();
   }
+}
+
+Future<void> _stepCounterTo(
+  WidgetTester tester, {
+  required Key valueKey,
+  required Key incrementKey,
+  required Key decrementKey,
+  required int target,
+}) async {
+  int current() {
+    final text = tester.widget<Text>(find.byKey(valueKey)).data;
+    return int.tryParse(text ?? '') ?? 0;
+  }
+
+  var guard = 0;
+  while (current() < target) {
+    guard += 1;
+    expect(guard, lessThan(40), reason: 'increment loop for $valueKey');
+    final control = find.byKey(incrementKey);
+    await tester.ensureVisible(control);
+    await tester.pumpAndSettle();
+    await tester.tap(control);
+    await tester.pumpAndSettle();
+  }
+  guard = 0;
+  while (current() > target) {
+    guard += 1;
+    expect(guard, lessThan(40), reason: 'decrement loop for $valueKey');
+    final control = find.byKey(decrementKey);
+    await tester.ensureVisible(control);
+    await tester.pumpAndSettle();
+    await tester.tap(control);
+    await tester.pumpAndSettle();
+  }
+}
+
+/// Sets adult / child counts via the WHO steppers.
+Future<void> setTripQuestionnaireParty(
+  WidgetTester tester, {
+  required int adults,
+  int children = 0,
+}) async {
+  await _stepCounterTo(
+    tester,
+    valueKey: TripQuestionnaireWhoStep.adultsValueKey,
+    incrementKey: TripQuestionnaireWhoStep.adultsIncrementKey,
+    decrementKey: TripQuestionnaireWhoStep.adultsDecrementKey,
+    target: adults.clamp(
+      TripQuestionnaireWhoStep.minAdults,
+      TripQuestionnaireWhoStep.maxParty,
+    ),
+  );
+  await _stepCounterTo(
+    tester,
+    valueKey: TripQuestionnaireWhoStep.childrenValueKey,
+    incrementKey: TripQuestionnaireWhoStep.childrenIncrementKey,
+    decrementKey: TripQuestionnaireWhoStep.childrenDecrementKey,
+    target: children.clamp(0, TripQuestionnaireWhoStep.maxParty),
+  );
 }
 
 /// Walks the six-step Build questionnaire to the final submit button.
@@ -68,8 +128,11 @@ Future<void> fillTripQuestionnaire(
   await tester.pumpAndSettle();
 
   // Step 3 — who
-  await tester.enterText(find.byKey(const Key('trip-travelers')), adults);
-  await tester.enterText(find.byKey(const Key('trip-children')), children);
+  await setTripQuestionnaireParty(
+    tester,
+    adults: int.parse(adults),
+    children: int.parse(children),
+  );
   await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
   await tester.pumpAndSettle();
 

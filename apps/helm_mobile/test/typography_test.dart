@@ -68,6 +68,15 @@ const List<_FontExpect> _fonts = <_FontExpect>[
     coversArabic: true,
   ),
   _FontExpect(
+    asset: 'fonts/Gulzar-Regular.ttf',
+    family: HelmFonts.gulzar,
+    weight: 400,
+    effectiveFamily: 'Gulzar',
+    effectiveStyle: 'Regular',
+    versionPrefix: 'Version 1.000',
+    coversArabic: true,
+  ),
+  _FontExpect(
     asset: 'fonts/IBMPlexSansArabic-SemiBold.ttf',
     family: HelmFonts.plexArabic,
     weight: 600,
@@ -86,6 +95,10 @@ const List<_LicenseExpect> _licenses = <_LicenseExpect>[
   _LicenseExpect(
     asset: 'fonts/licenses/Outfit-OFL.txt',
     copyright: 'Copyright 2021 The Outfit Project Authors',
+  ),
+  _LicenseExpect(
+    asset: 'fonts/licenses/Gulzar-OFL.txt',
+    copyright: 'Copyright 2021 The Gulzar Project Authors',
   ),
   _LicenseExpect(
     asset: 'fonts/licenses/IBMPlexSansArabic-OFL.txt',
@@ -139,6 +152,13 @@ void main() {
         expect(match.single.family, expected.family);
         expect(match.single.weight, expected.weight);
       }
+    });
+
+    test('Plex is functional Arabic; Gulzar is editorial opt-in only', () {
+      expect(HelmFonts.arabic, HelmFonts.plexArabic);
+      expect(HelmFonts.editorialArabic, HelmFonts.gulzar);
+      expect(HelmFonts.arabicFallback, <String>[HelmFonts.plexArabic]);
+      expect(HelmFonts.arabicFallback, isNot(contains(HelmFonts.gulzar)));
     });
 
     test('license files are bundled assets', () {

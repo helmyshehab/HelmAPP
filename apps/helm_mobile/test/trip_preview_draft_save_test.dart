@@ -378,7 +378,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('trip-travelers')), '3');
+      // Adults default to 2; step once to reach 3 travelers.
+      final adultsInc = find.byKey(const Key('trip-adults-increment'));
+      await tester.ensureVisible(adultsInc);
+      await tester.pumpAndSettle();
+      await tester.tap(adultsInc);
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('trip-budget')), '90000');

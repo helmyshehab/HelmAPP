@@ -14,6 +14,7 @@ import 'trip_preview_screen.dart';
 import 'trip_questionnaire_destination_step.dart';
 import 'trip_questionnaire_progress.dart';
 import 'trip_questionnaire_when_step.dart';
+import 'trip_questionnaire_who_step.dart';
 
 /// Collects Build trip answers and opens a local Trip preview.
 class TripQuestionnaireScreen extends StatefulWidget {
@@ -536,16 +537,9 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
                 HelmSpacing.screen,
                 HelmSpacing.lg,
               ),
+              // Header back arrow owns step-back / cancel; footer is full-width CTA.
               child: Row(
                 children: [
-                  if (_step > 0) ...[
-                    OutlinedButton(
-                      key: const Key('trip-questionnaire-prev'),
-                      onPressed: _goBack,
-                      child: const Text('Back'),
-                    ),
-                    const SizedBox(width: HelmSpacing.md),
-                  ],
                   if (editingFromPreview && !onLastStep) ...[
                     Expanded(
                       child: OutlinedButton(
@@ -589,7 +583,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       case 1:
         return _whenStep();
       case 2:
-        return _whoStep(theme);
+        return _whoStep();
       case 3:
         return _budgetStep(theme);
       case 4:
@@ -726,67 +720,24 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     );
   }
 
-  Widget _whoStep(ThemeData theme) {
-    final children = int.tryParse(_childrenController.text.trim()) ?? 0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _stepIntro(
-          theme,
-          'Who’s coming?',
-          'Adult and child counts shape group size. Ages are used when they '
-              'affect activity eligibility.',
-        ),
-        TextField(
-          key: const Key('trip-travelers'),
-          controller: _adultsController,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: InputDecoration(
-            labelText: 'Adults',
-            border: const OutlineInputBorder(),
-            errorText: _validation?.travelersError,
-          ),
-          onChanged: (_) => _persistAnswers(),
-        ),
-        const SizedBox(height: HelmSpacing.md),
-        TextField(
-          key: const Key('trip-children'),
-          controller: _childrenController,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: InputDecoration(
-            labelText: 'Children',
-            border: const OutlineInputBorder(),
-            errorText: _validation?.childrenError,
-          ),
-          onChanged: (value) {
-            final count = int.tryParse(value.trim()) ?? 0;
-            setState(() => _syncChildAgeControllers(count));
-            _persistAnswers();
-          },
-        ),
-        if (children > 0) ...[
-          const SizedBox(height: HelmSpacing.md),
-          Text('Children’s ages', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          for (var i = 0; i < children; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: TextField(
-                key: Key('trip-child-age-$i'),
-                controller: _childAgeControllers[i],
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: InputDecoration(
-                  labelText: 'Child ${i + 1} age',
-                  border: const OutlineInputBorder(),
-                ),
-                onChanged: (_) => _persistAnswers(),
-              ),
-            ),
-        ],
-      ],
+  Widget _whoStep() {
+    return TripQuestionnaireWhoStep(
+      answers: _answers,
+      travelersError: _validation?.travelersError,
+      childrenError: _validation?.childrenError,
+      stepError: _stepError,
+      onAnswersChanged: (next) {
+        setState(() {
+          _answers = next;
+          _adultsController.text = next.resolvedAdultCount.toString();
+          _childrenController.text = next.childCount.toString();
+          _syncChildAgeControllers(next.childCount);
+          for (var i = 0; i < next.childAges.length; i++) {
+            _childAgeControllers[i].text = next.childAges[i].toString();
+          }
+        });
+        _persistAnswers(next);
+      },
     );
   }
 
