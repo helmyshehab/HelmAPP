@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'helm_colors.dart';
+import 'helm_floating_nav_bar.dart';
 import 'helm_tokens.dart';
 import 'helm_typography.dart';
 
@@ -183,9 +184,58 @@ abstract final class HelmTheme {
           ),
         ),
       ),
+      navigationBarTheme: _navigationBarTheme(scheme, textTheme),
     );
 
     return draft;
+  }
+
+  /// Floating shell bar: transparent fill (outer chrome paints the surface),
+  /// semantic primary-container pill, Outfit 12 labels, 48dp icon targets.
+  static NavigationBarThemeData _navigationBarTheme(
+    ColorScheme scheme,
+    TextTheme textTheme,
+  ) {
+    final label = textTheme.labelSmall?.copyWith(
+      fontFamily: HelmFonts.outfit,
+      fontFamilyFallback: HelmFonts.arabicFallback,
+      fontSize: HelmTypeSize.meta,
+      height: 1.2,
+    );
+    return NavigationBarThemeData(
+      height: HelmFloatingNav.height,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: scheme.primaryContainer,
+      indicatorShape: const StadiumBorder(),
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return label?.copyWith(
+          color: selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+          fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+        );
+      }),
+      iconTheme: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return IconThemeData(
+          size: 24,
+          color: selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+        );
+      }),
+      overlayColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.pressed)) {
+          return scheme.onSurface.withValues(alpha: 0.08);
+        }
+        if (states.contains(WidgetState.focused) ||
+            states.contains(WidgetState.hovered)) {
+          return scheme.onSurface.withValues(alpha: 0.04);
+        }
+        return Colors.transparent;
+      }),
+    );
   }
 
   static ButtonStyle _baseButtonStyle({

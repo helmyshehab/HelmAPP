@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:helm_mobile/theme/helm_floating_nav_bar.dart';
 import 'package:helm_mobile/theme/helm_theme.dart';
 import 'package:helm_mobile/theme/helm_tokens.dart';
 import 'package:helm_mobile/theme/helm_typography.dart';
@@ -170,6 +171,26 @@ void main() {
         expect(style!.fontFamily, HelmFonts.outfit);
         expect(style.fontFamilyFallback, HelmFonts.arabicFallback);
         expect(style.fontSize, HelmTypeSize.action);
+      });
+
+      test('navigation bar uses transparent fill, pill, and Outfit 12 labels',
+          () {
+        final nav = theme.navigationBarTheme;
+        expect(nav.height, HelmFloatingNav.height);
+        expect(nav.backgroundColor, Colors.transparent);
+        expect(nav.elevation, 0);
+        expect(nav.indicatorColor, scheme.primaryContainer);
+        expect(nav.indicatorShape, isA<StadiumBorder>());
+        final selected = nav.labelTextStyle!.resolve({WidgetState.selected})!;
+        final idle = nav.labelTextStyle!.resolve({})!;
+        expect(selected.fontFamily, HelmFonts.outfit);
+        expect(selected.fontSize, HelmTypeSize.meta);
+        expect(selected.color, scheme.onPrimaryContainer);
+        expect(idle.color, scheme.onSurfaceVariant);
+        expect(
+          nav.iconTheme!.resolve({WidgetState.selected})!.color,
+          scheme.onPrimaryContainer,
+        );
       });
     });
   }

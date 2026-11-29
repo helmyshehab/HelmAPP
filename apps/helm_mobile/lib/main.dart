@@ -14,6 +14,7 @@ import 'tabs/packages_tab.dart';
 import 'tabs/profile_tab.dart';
 import 'tabs/trips_tab.dart';
 import 'theme/helm_appearance_menu.dart';
+import 'theme/helm_floating_nav_bar.dart';
 import 'theme/helm_theme.dart';
 import 'theme/helm_theme_controller.dart';
 import 'theme/helm_wordmark.dart';
@@ -221,37 +222,43 @@ class _HelmShellState extends State<HelmShell> {
         ],
       ),
       body: tabs[index],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (value) => setState(() {
-          if (value != index) {
-            _buildDestination = null;
-            _buildPackageSnapshot = null;
-          }
-          index = value;
-        }),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.explore_outlined),
-            label: 'Explore',
+      bottomNavigationBar: HelmFloatingNavBar(
+        child: NavigationBar(
+          selectedIndex: index,
+          animationDuration: HelmFloatingNav.animationDuration,
+          height: HelmFloatingNav.heightFor(
+            MediaQuery.textScalerOf(context),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.auto_awesome_outlined),
-            label: 'Build',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.card_travel_outlined),
-            label: 'Packages',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.map_outlined),
-            label: 'Trips',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            label: 'Profile',
-          ),
-        ],
+          onDestinationSelected: (value) => setState(() {
+            if (value != index) {
+              _buildDestination = null;
+              _buildPackageSnapshot = null;
+            }
+            index = value;
+          }),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.explore_outlined),
+              label: 'Explore',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.auto_awesome_outlined),
+              label: 'Build',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.card_travel_outlined),
+              label: 'Packages',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.map_outlined),
+              label: 'Trips',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline),
+              label: 'Profile',
+            ),
+          ],
+        ),
       ),
     );
   }

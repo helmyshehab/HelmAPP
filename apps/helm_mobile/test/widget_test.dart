@@ -24,6 +24,10 @@ HelmApiClient _emptyClient() {
 void main() {
   testWidgets('HelmShell renders wordmark, Explore, and five-tab navigation',
       (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+
     final auth = FakeTravelerAuth();
     addTearDown(auth.dispose);
 
@@ -42,10 +46,18 @@ void main() {
     expect(find.text('Packages'), findsOneWidget);
     expect(find.text('Trips'), findsOneWidget);
     expect(find.text('Profile'), findsOneWidget);
+
+    // Body content must render onstage with the floating bar (Align regression).
+    expect(find.byKey(const Key('explore-heading')), findsOneWidget);
     expect(find.byKey(const Key('discover-empty')), findsOneWidget);
+    expect(find.byKey(const Key('discover-search-field')), findsOneWidget);
   });
 
   testWidgets('HelmApp boots with theme title and NavigationBar', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+
     await tester.pumpWidget(HelmApp());
     expect(find.byType(HelmWordmark), findsOneWidget);
     expect(

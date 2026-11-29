@@ -20,4 +20,7 @@ abstract final class HelmRadius {
   static const double md = 12;
   static const double lg = 16;
   static const double sheet = 24;
+
+  /// Floating traveler [NavigationBar] chrome (Phase 2A).
+  static const double navBar = 26;
 }
