@@ -3,8 +3,8 @@ import 'package:helm_api_client/helm_api_client.dart';
 import 'package:http/http.dart' as http;
 
 import '../auth/traveler_session.dart';
-import '../build/draft_editor_screen.dart';
 import '../build/draft_title_patch.dart';
+import '../build/open_trip_draft.dart';
 import '../build/trip_gen/trip_answers.dart';
 import '../build/trip_gen/trip_flow_routes.dart';
 import '../build/trip_gen/trip_preview_draft.dart';
@@ -293,42 +293,17 @@ class _BuildTabState extends State<BuildTab> {
     final snapshot = tryParseUbudTripPreviewDraft(draft.constraints);
     if (snapshot != null) {
       _tripAnswers = snapshot.answers;
-      final plan = planFromUbudTripPreviewDraft(snapshot);
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          settings: const RouteSettings(name: tripPreviewRouteName),
-          builder: (_) => TripPreviewScreen(
-            plan: plan,
-            auth: widget.auth,
-            apiClient: _client,
-            draftId: draft.id,
-            initialFlightId: snapshot.flightId,
-            initialHotelSlug: snapshot.hotelSlug,
-            initialIncludedActivitySlugs: snapshot.includedActivitySlugs,
-            allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
-            onAnswersChanged: (next) {
-              _tripAnswers = next;
-            },
-          ),
-        ),
-      );
-      if (!mounted) return;
-      final session = widget.auth.session;
-      if (session != null && session.userId == _boundUserId) {
-        await _loadDrafts();
-      }
-      return;
     }
-
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => DraftEditorScreen(
-          apiClient: _client,
-          auth: widget.auth,
-          draftId: draft.id,
-          ownerUserId: ownerUserId,
-        ),
-      ),
+    await openTripDraft(
+      context: context,
+      draft: draft,
+      auth: widget.auth,
+      apiClient: _client,
+      ownerUserId: ownerUserId,
+      allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
+      onAnswersChanged: (next) {
+        _tripAnswers = next;
+      },
     );
     if (!mounted) return;
     final session = widget.auth.session;
