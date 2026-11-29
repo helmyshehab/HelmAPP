@@ -16,6 +16,10 @@ class FakeTravelerAuth implements TravelerAuth {
   Object? nextSignInError;
   Object? nextSignUpError;
 
+  /// When true, the next [signUpWithPassword] creates the account without a
+  /// session (email confirmation required).
+  bool nextSignUpRequiresConfirmation = false;
+
   @override
   ValueListenable<TravelerSession?> get sessionListenable => _session;
 
@@ -70,6 +74,10 @@ class FakeTravelerAuth implements TravelerAuth {
     if (error != null) {
       nextSignUpError = null;
       throw error;
+    }
+    if (nextSignUpRequiresConfirmation) {
+      nextSignUpRequiresConfirmation = false;
+      return;
     }
     _applySession(_sessionForEmail(email));
   }
