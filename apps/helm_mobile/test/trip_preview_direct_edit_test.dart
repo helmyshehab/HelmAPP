@@ -13,6 +13,7 @@ import 'package:helm_mobile/build/trip_gen/trip_demo_pricing.dart';
 import 'package:helm_mobile/build/trip_gen/trip_planner.dart';
 import 'package:helm_mobile/build/trip_gen/trip_preview_draft.dart';
 import 'package:helm_mobile/build/trip_gen/trip_preview_screen.dart';
+import 'package:helm_mobile/geo/geo_city_fixtures.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -45,6 +46,7 @@ TripAnswers _previewAnswers({
     pace: pace,
     nights: 3,
     departureCity: 'Cairo',
+    departureCityId: seedCairoCityId,
     arrivalTimeMinutes: 17 * 60,
     nothingSpecific: false,
     reservationItems: const [
