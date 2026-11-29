@@ -1,10 +1,10 @@
 import 'package:helm_api_client/helm_api_client.dart';
 
 import 'istanbul_demo_catalog.dart';
+import 'overnight_stops.dart';
 import 'trip_answers.dart';
 import 'trip_demo_pricing.dart';
 import 'trip_planner.dart';
-import 'ubud_demo_catalog.dart';
 
 List<TripPreviewDay> demoBookingDays(
   TripPreviewPlan plan,
@@ -41,6 +41,7 @@ class TripPreviewDraftSnapshot {
     required this.hotelSlug,
     required this.includedActivitySlugs,
     required this.dayStopSlugs,
+    this.overnightStops = const [],
     this.constraintKind = ubudTripPreviewConstraintKind,
   });
 
@@ -52,10 +53,17 @@ class TripPreviewDraftSnapshot {
   /// Per-day stop order (catalog slugs) for reopen fidelity.
   final List<List<String>> dayStopSlugs;
 
+  /// Optional ordered overnight lodging segments. Empty = single [hotelSlug].
+  final List<OvernightStop> overnightStops;
+
   /// Preserved on save: legacy Ubud drafts keep [ubudTripPreviewConstraintKind].
   final String constraintKind;
 
+  bool get isMultiOvernight => isMultiOvernightTrip(overnightStops);
+
+  /// Multi-stop drafts cannot use single-hotel demo quote / checkout yet.
   bool get supportsDemoQuote =>
+      !isMultiOvernight &&
       constraintKind == ubudTripPreviewConstraintKind &&
       (answers.destination == TripDestinationChoice.ubud ||
           answers.destination == TripDestinationChoice.surprise);
@@ -127,6 +135,10 @@ class TripPreviewDraftSnapshot {
         'flightId': flightId,
         'hotelSlug': hotelSlug,
         'includedActivitySlugs': included,
+        if (overnightStops.isNotEmpty)
+          'overnightStops': [
+            for (final stop in overnightStops) stop.toJson(),
+          ],
       },
       'itinerary': {
         'days': [
@@ -145,12 +157,22 @@ class TripPreviewDraftSnapshot {
     required String flightId,
     required String hotelSlug,
     required Set<String> includedActivitySlugs,
+    List<OvernightStop> overnightStops = const [],
     String? constraintKind,
   }) {
     final kind = constraintKind ??
         (plan.destinationSlug == 'istanbul'
             ? tripPreviewConstraintKind
             : ubudTripPreviewConstraintKind);
+    final nights = plan.answers.nights ?? plan.days.length;
+    final stops = overnightStops.isNotEmpty &&
+            overnightStopsAreValid(
+              overnightStops,
+              nights: nights,
+              hotelSlug: hotelSlug,
+            )
+        ? List<OvernightStop>.unmodifiable(overnightStops)
+        : const <OvernightStop>[];
     return TripPreviewDraftSnapshot(
       answers: plan.answers,
       flightId: flightId,
@@ -160,6 +182,7 @@ class TripPreviewDraftSnapshot {
         for (final day in plan.days)
           [for (final stop in day.stops) stop.place.slug],
       ],
+      overnightStops: stops,
       constraintKind: kind,
     );
   }
@@ -344,6 +367,12 @@ TripPreviewDraftSnapshot? tryParseTripPreviewDraft(
     }
   }
 
+  final overnightStops = parseOvernightStops(
+    selections['overnightStops'],
+    nights: nights,
+    hotelSlug: hotelSlug,
+  );
+
   final dayStopSlugs = <List<String>>[];
   final itineraryRaw = constraints['itinerary'];
   if (itineraryRaw is Map) {
@@ -380,6 +409,7 @@ TripPreviewDraftSnapshot? tryParseTripPreviewDraft(
     hotelSlug: hotelSlug,
     includedActivitySlugs: included,
     dayStopSlugs: List.unmodifiable(dayStopSlugs),
+    overnightStops: overnightStops,
     constraintKind: kind as String,
   );
 }
@@ -415,7 +445,9 @@ TripPreviewPlan planFromTripPreviewDraft(TripPreviewDraftSnapshot snapshot) {
   }
 
   final planned = planDemoTrip(snapshot.answers);
-  if (snapshot.dayStopSlugs.isEmpty) return planned;
+  if (snapshot.dayStopSlugs.isEmpty) {
+    return _withOvernightDayLabels(planned, snapshot.overnightStops);
+  }
 
   final roleBySlug = <String, String>{};
   final noteByDay = <int, String?>{};
@@ -426,11 +458,12 @@ TripPreviewPlan planFromTripPreviewDraft(TripPreviewDraftSnapshot snapshot) {
     }
   }
 
+  final overnight = snapshot.overnightStops;
   final rebuiltDays = <TripPreviewDay>[];
   for (var i = 0; i < snapshot.dayStopSlugs.length; i++) {
     final stops = <TripPreviewStop>[];
     for (final slug in snapshot.dayStopSlugs[i]) {
-      final place = ubudPlaceBySlug(slug);
+      final place = demoPlaceBySlug(slug);
       if (place == null) continue;
       stops.add(
         TripPreviewStop(
@@ -443,14 +476,59 @@ TripPreviewPlan planFromTripPreviewDraft(TripPreviewDraftSnapshot snapshot) {
     rebuiltDays.add(
       TripPreviewDay(
         dayNumber: dayNumber,
-        title: 'Day $dayNumber',
+        title: overnight.isEmpty
+            ? 'Day $dayNumber'
+            : overnightDayTitle(
+                dayNumber: dayNumber,
+                overnightStops: overnight,
+              ),
         stops: List.unmodifiable(stops),
-        note: noteByDay[dayNumber],
+        note: _mergeDayNotes(
+          overnightMoveDayNote(
+            dayNumber: dayNumber,
+            overnightStops: overnight,
+          ),
+          noteByDay[dayNumber],
+        ),
       ),
     );
   }
 
   return planned.withDays(rebuiltDays);
+}
+
+TripPreviewPlan _withOvernightDayLabels(
+  TripPreviewPlan plan,
+  List<OvernightStop> overnight,
+) {
+  if (overnight.isEmpty) return plan;
+  return plan.withDays([
+    for (final day in plan.days)
+      TripPreviewDay(
+        dayNumber: day.dayNumber,
+        title: overnightDayTitle(
+          dayNumber: day.dayNumber,
+          overnightStops: overnight,
+        ),
+        stops: day.stops,
+        note: _mergeDayNotes(
+          overnightMoveDayNote(
+            dayNumber: day.dayNumber,
+            overnightStops: overnight,
+          ),
+          day.note,
+        ),
+      ),
+  ]);
+}
+
+String? _mergeDayNotes(String? first, String? second) {
+  final parts = <String>[
+    if (first != null && first.isNotEmpty) first,
+    if (second != null && second.isNotEmpty) second,
+  ];
+  if (parts.isEmpty) return null;
+  return parts.join(' ');
 }
 
 TripPreviewPlan _planFromIstanbulSnapshot(TripPreviewDraftSnapshot snapshot) {

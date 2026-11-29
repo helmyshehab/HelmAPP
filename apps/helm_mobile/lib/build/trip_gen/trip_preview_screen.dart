@@ -11,6 +11,7 @@ import '../../discover/place_list_item.dart';
 import '../../widgets/helm_editorial_row.dart';
 import '../draft_title_patch.dart';
 import 'istanbul_demo_catalog.dart';
+import 'overnight_stops.dart';
 import 'trip_answers.dart';
 import 'trip_demo_checkout_screen.dart';
 import 'trip_demo_mode_screen.dart';
@@ -36,6 +37,7 @@ class TripPreviewScreen extends StatefulWidget {
     this.initialFlightId,
     this.initialHotelSlug,
     this.initialIncludedActivitySlugs,
+    this.initialOvernightStops = const [],
     this.onAnswersChanged,
     this.onDraftIdChanged,
     this.onExitToExplore,
@@ -53,6 +55,9 @@ class TripPreviewScreen extends StatefulWidget {
   final String? initialFlightId;
   final String? initialHotelSlug;
   final Set<String>? initialIncludedActivitySlugs;
+
+  /// Optional ordered overnight stops when reopening a multi-stop draft.
+  final List<OvernightStop> initialOvernightStops;
 
   final ValueChanged<TripAnswers>? onAnswersChanged;
   final ValueChanged<String>? onDraftIdChanged;
@@ -74,6 +79,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
   late String _flightId;
   late String _hotelSlug;
   late Set<String> _includedActivitySlugs;
+  late List<OvernightStop> _overnightStops;
   late String? _draftId;
   late String? _boundUserId;
   late int _boundGeneration;
@@ -110,6 +116,17 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     super.initState();
     _plan = widget.plan;
     _draftId = widget.draftId;
+    final nights = widget.plan.answers.nights ?? widget.plan.days.length;
+    final hotelForStops =
+        widget.initialHotelSlug ?? widget.plan.staySuggestion.slug;
+    _overnightStops = widget.initialOvernightStops.isNotEmpty &&
+            overnightStopsAreValid(
+              widget.initialOvernightStops,
+              nights: nights,
+              hotelSlug: hotelForStops,
+            )
+        ? List<OvernightStop>.unmodifiable(widget.initialOvernightStops)
+        : const [];
     // Reopened drafts start clean; new / package previews need a save first.
     _hasUnsavedEdits = widget.draftId == null;
     _boundUserId = widget.auth.session?.userId;
@@ -698,7 +715,10 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     widget.onAnswersChanged?.call(updated);
   }
 
+  bool get _isMultiOvernight => isMultiOvernightTrip(_overnightStops);
+
   bool get _supportsDemoQuote =>
+      !_isMultiOvernight &&
       _plan.destinationSlug != 'istanbul' &&
       _plan.answers.destination != TripDestinationChoice.istanbul;
 
@@ -708,6 +728,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         flightId: _flightId,
         hotelSlug: _hotelSlug,
         includedActivitySlugs: _includedActivitySlugs,
+        overnightStops: _overnightStops,
       ).toConstraints();
 
   TripDraftQuote? get _currentQuote {
@@ -1068,26 +1089,48 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
             const SizedBox(height: 16),
             Text('Lodging', style: theme.textTheme.titleSmall),
             const SizedBox(height: 4),
-            Text(
-              'Demo lodging rates cover the group for the full stay.',
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: 8),
-            for (final tier in DemoHotelTier.values)
-              if (_availableHotels.any((option) => option.tier == tier)) ...[
-                Text(tier == DemoHotelTier.base ? 'Base tier' : 'Upgrade tier',
-                    style: theme.textTheme.labelLarge),
-                for (final option
-                    in _availableHotels.where((option) => option.tier == tier))
-                  _HotelTile(
-                    option: option,
-                    selectedSlug: _hotelSlug,
-                    suggestedSlug: _plan.staySuggestion.slug,
-                    nights: nights,
-                    selectedStayTotal: estimate.lodgingTotalEgp,
-                    onSelect: _selectHotel,
+            if (_isMultiOvernight) ...[
+              Text(
+                'Overnight bases for this trip (day visits do not add stays):',
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              for (final stop in _overnightStops)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    '${stop.areaLabel ?? stop.lodgingSlug}: nights '
+                    '${stop.fromNight}–${stop.toNight} · '
+                    '${demoPlaceBySlug(stop.lodgingSlug)?.nameEn ?? stop.lodgingSlug}',
+                    key: Key('trip-overnight-stop-${stop.id}'),
+                    style: theme.textTheme.bodyMedium,
                   ),
-              ],
+                ),
+            ] else ...[
+              Text(
+                'Demo lodging rates cover the group for the full stay.',
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              for (final tier in DemoHotelTier.values)
+                if (_availableHotels.any((option) => option.tier == tier)) ...[
+                  Text(
+                      tier == DemoHotelTier.base
+                          ? 'Base tier'
+                          : 'Upgrade tier',
+                      style: theme.textTheme.labelLarge),
+                  for (final option in _availableHotels
+                      .where((option) => option.tier == tier))
+                    _HotelTile(
+                      option: option,
+                      selectedSlug: _hotelSlug,
+                      suggestedSlug: _plan.staySuggestion.slug,
+                      nights: nights,
+                      selectedStayTotal: estimate.lodgingTotalEgp,
+                      onSelect: _selectHotel,
+                    ),
+                ],
+            ],
             const SizedBox(height: 20),
             Text(
               'Requested preferences',
@@ -1174,10 +1217,12 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
               plan: _plan,
               flight: _flight,
               stay: demoPlaceBySlug(_hotelSlug)!,
+              overnightStops: _overnightStops,
               includedActivitySlugs: _includedActivitySlugs,
               estimate: estimate,
               quote: quote,
               supportsDemoQuote: _supportsDemoQuote,
+              isMultiOvernight: _isMultiOvernight,
               requestingQuote: _requestingQuote,
               onRequestQuote: !_supportsDemoQuote || _saving
                   ? null
@@ -1217,7 +1262,16 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
               onPressed: _saving ? null : () => _saveDraft(),
               child: Text(_saving ? 'Saving…' : 'Save trip'),
             ),
-            if (_supportsDemoQuote) ...[
+            if (_isMultiOvernight) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Split-stay checkout is unavailable until each overnight stay '
+                'can be priced and booked separately. Single-stay trips can '
+                'still use demo checkout.',
+                key: const Key('trip-preview-multistop-checkout-unavailable'),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ] else if (_supportsDemoQuote) ...[
               const SizedBox(height: 8),
               FilledButton(
                 key: const Key('trip-demo-checkout'),
@@ -1279,10 +1333,12 @@ class _TripReview extends StatelessWidget {
     required this.plan,
     required this.flight,
     required this.stay,
+    required this.overnightStops,
     required this.includedActivitySlugs,
     required this.estimate,
     required this.quote,
     required this.supportsDemoQuote,
+    required this.isMultiOvernight,
     required this.requestingQuote,
     required this.onRequestQuote,
   });
@@ -1290,10 +1346,12 @@ class _TripReview extends StatelessWidget {
   final TripPreviewPlan plan;
   final DemoFlightOption flight;
   final UbudDemoPlace stay;
+  final List<OvernightStop> overnightStops;
   final Set<String> includedActivitySlugs;
   final TripDemoEstimate estimate;
   final TripDraftQuote? quote;
   final bool supportsDemoQuote;
+  final bool isMultiOvernight;
   final bool requestingQuote;
   final VoidCallback? onRequestQuote;
 
@@ -1322,7 +1380,20 @@ class _TripReview extends StatelessWidget {
           Text('${flight.label} · ${formatDemoEgp(estimate.flightTotalEgp)}'),
           const SizedBox(height: 8),
           Text('Stay', style: textTheme.titleSmall),
-          Text('${stay.nameEn} · ${formatDemoEgp(estimate.lodgingTotalEgp)}'),
+          if (isMultiOvernight) ...[
+            for (final stop in overnightStops)
+              Text(
+                '${stop.areaLabel ?? 'Stay'}: nights ${stop.fromNight}–'
+                '${stop.toNight} · '
+                '${demoPlaceBySlug(stop.lodgingSlug)?.nameEn ?? stop.lodgingSlug}',
+              ),
+            Text(
+              'Lodging total is not quoted for split stays yet.',
+              key: const Key('trip-review-multistop-lodging-unpriced'),
+              style: textTheme.bodySmall,
+            ),
+          ] else
+            Text('${stay.nameEn} · ${formatDemoEgp(estimate.lodgingTotalEgp)}'),
           if (estimate.airportTransfersTotalEgp case final transferTotal?) ...[
             const SizedBox(height: 8),
             Text('Airport transfers', style: textTheme.titleSmall),
@@ -1334,6 +1405,7 @@ class _TripReview extends StatelessWidget {
           for (final day in plan.days) ...[
             const SizedBox(height: 12),
             Text(day.title, style: textTheme.titleSmall),
+            if (day.note case final note?) Text(note, style: textTheme.bodySmall),
             if (day.stops.isEmpty) const Text('Open time'),
             for (final stop in day.stops)
               Text(
@@ -1342,7 +1414,14 @@ class _TripReview extends StatelessWidget {
               ),
           ],
           const SizedBox(height: 16),
-          if (!supportsDemoQuote) ...[
+          if (isMultiOvernight) ...[
+            Text(
+              'Split-stay checkout is unavailable until each overnight stay '
+              'can be priced and booked separately.',
+              key: const Key('trip-review-quote-unavailable'),
+              style: textTheme.bodyMedium,
+            ),
+          ] else if (!supportsDemoQuote) ...[
             Text(
               'Demo quote and checkout are available for Ubud only right now.',
               key: const Key('trip-review-quote-unavailable'),

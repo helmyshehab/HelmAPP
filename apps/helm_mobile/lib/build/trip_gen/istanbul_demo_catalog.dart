@@ -1,6 +1,7 @@
 /// Local Istanbul demo places for Packages Customize preview (not live inventory).
 library;
 
+import 'bali_demo_catalog.dart';
 import 'ubud_demo_catalog.dart';
 
 /// Reuses [UbudDemoPlace] shape so TripPreviewPlan / stops stay unchanged.
@@ -45,6 +46,8 @@ UbudDemoPlace? istanbulPlaceBySlug(String slug) {
   return null;
 }
 
-/// Resolve a demo place from either destination catalog.
+/// Resolve a demo place from Ubud, Bali extras, or Istanbul catalogs.
 UbudDemoPlace? demoPlaceBySlug(String slug) =>
-    ubudPlaceBySlug(slug) ?? istanbulPlaceBySlug(slug);
+    ubudPlaceBySlug(slug) ??
+    baliExtraPlaceBySlug(slug) ??
+    istanbulPlaceBySlug(slug);

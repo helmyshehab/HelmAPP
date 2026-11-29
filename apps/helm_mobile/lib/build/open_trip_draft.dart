@@ -34,6 +34,7 @@ Future<void> openTripDraft({
           initialFlightId: snapshot.flightId,
           initialHotelSlug: snapshot.hotelSlug,
           initialIncludedActivitySlugs: snapshot.includedActivitySlugs,
+          initialOvernightStops: snapshot.overnightStops,
           allowDemoStaffConfirmation: allowDemoStaffConfirmation,
           onExitToExplore: onExitToExplore,
           onViewBookingInTrips: onViewBookingInTrips,
