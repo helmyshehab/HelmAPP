@@ -861,8 +861,8 @@ class _DiscoverTabState extends State<DiscoverTab> {
       if (_selectedInterest != null) _selectedInterest!,
     };
     final group = destinationGroupForSlug(item.slug);
-    final canBuild =
-        isBaliRouteIntentEntrySlug(item.slug) && widget.onBuildTrip != null;
+    final canBuild = group?.plannableMemberSlugs.contains(item.slug) == true &&
+        widget.onBuildTrip != null;
     navigator.push<void>(
       MaterialPageRoute<void>(
         builder: (_) => DestinationOverviewScreen(
@@ -872,7 +872,9 @@ class _DiscoverTabState extends State<DiscoverTab> {
               ? () {
                   navigator.popUntil((route) => route == discoverRoute);
                   widget.onBuildTrip?.call(
-                    TripDestinationChoice.ubud,
+                    group?.id == 'thailand'
+                        ? TripDestinationChoice.thailand
+                        : TripDestinationChoice.ubud,
                     interests: interests,
                     originatingAreaSlug: item.slug,
                     destinationGroupId: group?.id ?? 'bali',

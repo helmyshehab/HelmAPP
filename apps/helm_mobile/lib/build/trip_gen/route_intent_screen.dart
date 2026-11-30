@@ -1,23 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:helm_api_client/helm_api_client.dart';
 
 import '../../discover/destination_group.dart';
 import '../../theme/helm_tokens.dart';
 import '../../theme/helm_typography.dart';
 import 'route_intent.dart';
 import 'trip_answers.dart';
+import 'thailand_trip_preview.dart';
 
-/// First Build screen for Bali: where in the group would you like to go?
+/// Collects route intent before the traveler answers the trip questions.
 class RouteIntentScreen extends StatefulWidget {
   const RouteIntentScreen({
     super.key,
     required this.initialAnswers,
     required this.eligibleAreaSlugs,
     this.groupLabel = 'Bali',
+    this.apiClient,
   });
 
   final TripAnswers initialAnswers;
   final List<String> eligibleAreaSlugs;
   final String groupLabel;
+  final HelmApiClient? apiClient;
 
   @override
   State<RouteIntentScreen> createState() => _RouteIntentScreenState();
@@ -28,10 +32,20 @@ class _RouteIntentScreenState extends State<RouteIntentScreen> {
   late Set<String> _selectedAreas;
   late String _originating;
   String? _error;
+  Future<List<String>>? _publishedAreas;
+
+  void _loadAreas() {
+    final client = widget.apiClient;
+    if (widget.initialAnswers.destination == TripDestinationChoice.thailand &&
+        client != null) {
+      _publishedAreas = loadPublishedThailandAreas(client);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _loadAreas();
     final initial = widget.initialAnswers;
     _originating = (initial.originatingAreaSlug ?? 'ubud').trim().toLowerCase();
     if (_originating.isEmpty) _originating = 'ubud';
@@ -83,13 +97,19 @@ class _RouteIntentScreenState extends State<RouteIntentScreen> {
     });
   }
 
-  void _continue() {
-    final eligible = widget.eligibleAreaSlugs
+  void _continue(List<String> availableAreas) {
+    final eligible = availableAreas
         .map((s) => s.trim().toLowerCase())
         .where((s) => s.isNotEmpty)
         .toList(growable: false);
     if (_intent == TripRouteIntent.chooseAreas && _selectedAreas.isEmpty) {
       setState(() => _error = 'Select at least one area to include.');
+      return;
+    }
+    if (widget.initialAnswers.destination == TripDestinationChoice.thailand &&
+        _intent == TripRouteIntent.chooseAreas &&
+        _selectedAreas.length > 2) {
+      setState(() => _error = 'Choose up to two areas for Thailand.');
       return;
     }
     final areas = normalizeSelectedAreaSlugs(
@@ -103,8 +123,7 @@ class _RouteIntentScreenState extends State<RouteIntentScreen> {
       return;
     }
     final next = widget.initialAnswers.copyWith(
-      destination: TripDestinationChoice.ubud,
-      destinationGroupId: 'bali',
+      destinationGroupId: widget.initialAnswers.destinationGroupId ?? 'bali',
       originatingAreaSlug: _originating,
       routeIntent: _intent,
       selectedAreaSlugs: areas,
@@ -115,9 +134,42 @@ class _RouteIntentScreenState extends State<RouteIntentScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final publishedAreas = _publishedAreas;
+    if (publishedAreas == null) {
+      return _buildPicker(context, widget.eligibleAreaSlugs);
+    }
+    return FutureBuilder<List<String>>(
+      future: publishedAreas,
+      builder: (context, snapshot) {
+        final areas = snapshot.data;
+        if (areas != null && areas.contains(_originating)) {
+          return _buildPicker(context, areas);
+        }
+        return Scaffold(
+          appBar: AppBar(title: const Text('Build')),
+          body: Center(
+            child: snapshot.connectionState != ConnectionState.done
+                ? const CircularProgressIndicator()
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Could not load available Thailand areas.'),
+                      TextButton(
+                        onPressed: () => setState(_loadAreas),
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildPicker(BuildContext context, List<String> availableAreas) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final eligible = widget.eligibleAreaSlugs
+    final eligible = availableAreas
         .map((s) => s.trim().toLowerCase())
         .where((s) => s.isNotEmpty)
         .toList(growable: false);
@@ -238,7 +290,7 @@ class _RouteIntentScreenState extends State<RouteIntentScreen> {
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
           child: FilledButton(
             key: const Key('route-intent-continue'),
-            onPressed: _continue,
+            onPressed: () => _continue(eligible),
             child: const Text('Continue'),
           ),
         ),

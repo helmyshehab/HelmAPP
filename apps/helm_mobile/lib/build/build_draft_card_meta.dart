@@ -45,6 +45,7 @@ String? formatDraftTravelMeta(TripDraft draft) {
   final parts = <String>[
     switch (destination) {
       TripDestinationChoice.istanbul => 'Istanbul',
+    TripDestinationChoice.thailand => 'Thailand',
       TripDestinationChoice.ubud || TripDestinationChoice.surprise => 'Ubud',
     },
   ];

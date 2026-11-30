@@ -200,6 +200,8 @@ class _BuildTabState extends State<BuildTab> {
                 : lifestyleFromInterest(interests.first),
             originatingAreaSlug: originating,
             destinationGroupId: groupId,
+            clearRouteIntent: true,
+            selectedAreaSlugs: const [],
           );
           _openTripBuilder(collectRouteIntentFirst: true);
         });
@@ -298,6 +300,8 @@ class _BuildTabState extends State<BuildTab> {
               : lifestyleFromInterest(interests.first),
           originatingAreaSlug: originating,
           destinationGroupId: groupId,
+          clearRouteIntent: true,
+          selectedAreaSlugs: const [],
         );
         _openTripBuilder(collectRouteIntentFirst: true);
       });
@@ -406,7 +410,12 @@ class _BuildTabState extends State<BuildTab> {
 
   Future<void> _openTripBuilder({bool collectRouteIntentFirst = false}) async {
     // CTA always starts a new private draft lifecycle; reopen uses the list.
-    var answers = _tripAnswers;
+    var answers = collectRouteIntentFirst
+        ? _tripAnswers
+        : _tripAnswers.copyWith(
+            clearRouteIntent: true,
+            selectedAreaSlugs: const [],
+          );
     final needsIntent = collectRouteIntentFirst &&
         answers.routeIntent == null &&
         shouldCollectRouteIntent(
@@ -428,6 +437,7 @@ class _BuildTabState extends State<BuildTab> {
               destinationGroupId: answers.destinationGroupId ?? 'bali',
             ),
             eligibleAreaSlugs: eligible,
+            apiClient: _client,
             groupLabel: group?.labelEn ?? 'Bali',
           ),
         ),

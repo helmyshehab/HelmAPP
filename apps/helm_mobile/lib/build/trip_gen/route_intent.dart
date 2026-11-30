@@ -65,7 +65,7 @@ bool shouldCollectRouteIntent({
   required String? originatingAreaSlug,
 }) {
   final groupId = destinationGroupId?.trim().toLowerCase();
-  if (groupId == 'bali') return true;
+  if (groupId == 'bali' || groupId == 'thailand') return true;
   final slug = originatingAreaSlug?.trim().toLowerCase() ?? '';
   return slug.isNotEmpty && destinationGroupForSlug(slug)?.id == 'bali';
 }
