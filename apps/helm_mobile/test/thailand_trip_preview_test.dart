@@ -129,8 +129,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bangkok → Phuket'), findsOneWidget);
     expect(find.text('Bangkok · 3 nights'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Day 4 · Move to Phuket'), 250);
+    // Area covers make the list taller; scroll before asserting the second base.
+    await tester.scrollUntilVisible(find.text('Phuket · 3 nights'), 300);
     expect(find.text('Phuket · 3 nights'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Day 4 · Move to Phuket'), 300);
     expect(find.text('Day 4 · Move to Phuket'), findsOneWidget);
     expect(find.text('Continue to payment'), findsNothing);
   });

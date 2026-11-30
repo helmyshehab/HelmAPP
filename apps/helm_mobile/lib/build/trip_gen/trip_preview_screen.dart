@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
 import '../../auth/traveler_session.dart';
+import '../../discover/destination_list_item.dart';
 import '../../discover/place_list_item.dart';
 import '../../theme/helm_colors.dart';
 import '../../theme/helm_tokens.dart';
@@ -116,6 +117,9 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
   bool _cleared = false;
   Set<String>? _publishedSlugs;
   Map<String, PlaceListItem> _publishedPlacesBySlug = const {};
+  /// Destination cover from one [getDestination] call (no signed-URL refresh).
+  String? _destinationCoverUrl;
+  String? _destinationCoverAlt;
   bool _catalogFailed = false;
   int? _activityPickerDay;
   bool _addingAnotherStay = false;
@@ -206,22 +210,44 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         _catalogFailed = false;
         _publishedSlugs = null;
         _publishedPlacesBySlug = const {};
+        _destinationCoverUrl = null;
+        _destinationCoverAlt = null;
       });
     }
     try {
-      final coverage = await loadPublishedCatalogCoverage(
+      // Parallel: places coverage + one destination detail for the hero cover.
+      // Signed catalog URLs are not refreshed client-side; expired loads use
+      // HelmPreviewMediaFrame's error placeholder until catalog reloads.
+      final coverageFuture = loadPublishedCatalogCoverage(
         widget.apiClient,
         primaryDestinationSlug: _plan.destinationSlug,
         companionDestinationSlugs: _plan.destinationSlug == 'ubud'
             ? baliCompanionDestinationSlugs
             : const [],
       );
+      final destinationFuture = () async {
+        try {
+          final json =
+              await widget.apiClient.getDestination(_plan.destinationSlug);
+          return DestinationListItem.fromJson(Map<String, dynamic>.from(json));
+        } catch (_) {
+          return null;
+        }
+      }();
+      final coverage = await coverageFuture;
+      final destination = await destinationFuture;
+      final coverUrl = destination?.coverImageUrl;
       final slugs = coverage.slugs;
       final bySlug = coverage.bySlug;
       if (!mounted || _cleared) return;
       setState(() {
         _publishedSlugs = slugs;
         _publishedPlacesBySlug = Map.unmodifiable(bySlug);
+        _destinationCoverUrl =
+            helmResolvableMediaUrl(coverUrl) ? coverUrl!.trim() : null;
+        _destinationCoverAlt = destination == null
+            ? null
+            : (destination.availableCoverAlt ?? destination.nameEn);
         if (!slugs.contains(_hotelSlug) && _availableHotels.isNotEmpty) {
           _hotelSlug = _availableHotels.first.slug;
         }
@@ -377,6 +403,8 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
           destinationName: destinationName,
           nightsLabel: nightsLabel,
           travelersLabel: travelersLabel,
+          imageUrl: _destinationCoverUrl,
+          imageAlt: _destinationCoverAlt,
         ),
         TripPreviewInterestPaceTags(
           paceText: paceText,
@@ -1852,15 +1880,47 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
                             for (final stop in _overnightStops)
                               Padding(
                                 padding: const EdgeInsets.only(
-                                  bottom: HelmSpacing.xs,
+                                  bottom: HelmSpacing.md,
                                 ),
-                                child: Text(
-                                  '${stop.areaLabel ?? stop.lodgingSlug}: '
-                                  '${stop.nightCount} night${stop.nightCount == 1 ? '' : 's'} '
-                                  '(nights ${stop.fromNight}–${stop.toNight}) · '
-                                  '${demoPlaceBySlug(stop.lodgingSlug)?.nameEn ?? stop.lodgingSlug}',
-                                  key: Key('trip-overnight-stop-${stop.id}'),
-                                  style: theme.textTheme.bodyMedium,
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    LayoutBuilder(
+                                      builder: (context, constraints) {
+                                        return HelmPreviewMediaFrame(
+                                          key: Key(
+                                            'trip-overnight-cover-${stop.lodgingSlug}',
+                                          ),
+                                          imageUrl:
+                                              _placeCoverUrl(stop.lodgingSlug),
+                                          semanticLabel: _placeCoverAlt(
+                                                stop.lodgingSlug,
+                                              ) ??
+                                              demoPlaceBySlug(stop.lodgingSlug)
+                                                  ?.nameEn ??
+                                              stop.lodgingSlug,
+                                          placeholderIcon:
+                                              Icons.hotel_outlined,
+                                          height: HelmPreviewMediaFrame
+                                              .experienceHeightForWidth(
+                                            constraints.maxWidth,
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                    const SizedBox(height: HelmSpacing.sm),
+                                    Text(
+                                      '${stop.areaLabel ?? stop.lodgingSlug}: '
+                                      '${stop.nightCount} night${stop.nightCount == 1 ? '' : 's'} '
+                                      '(nights ${stop.fromNight}–${stop.toNight}) · '
+                                      '${demoPlaceBySlug(stop.lodgingSlug)?.nameEn ?? stop.lodgingSlug}',
+                                      key: Key(
+                                        'trip-overnight-stop-${stop.id}',
+                                      ),
+                                      style: theme.textTheme.bodyMedium,
+                                    ),
+                                  ],
                                 ),
                               ),
                             if (_isMultiOvernight)

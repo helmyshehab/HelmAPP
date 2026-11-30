@@ -169,8 +169,8 @@ class _BookmarkIcon extends StatelessWidget {
 
 /// Cinematic itinerary hero: 16:9 media over a forest editorial panel.
 ///
-/// Destination photography is not wired yet — [imageUrl] stays null and the
-/// frame reserves the same proportions for a future catalog connection.
+/// [imageUrl] comes from the destination catalog cover when available;
+/// missing or failed loads keep the reserved frame and landscape icon.
 class TripPreviewHero extends StatelessWidget {
   const TripPreviewHero({
     super.key,
