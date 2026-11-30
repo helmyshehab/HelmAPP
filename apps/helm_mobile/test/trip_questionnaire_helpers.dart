@@ -192,38 +192,44 @@ Future<void> fillTripQuestionnaire(
   await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
   await tester.pumpAndSettle();
 
-  // Step 6 — constraints
+  // Step 6 — constraints. The card starts collapsed until firm answers exist.
+  expect(
+    find.descendant(
+      of: find.byKey(const Key('trip-preview-submit')),
+      matching: find.text('Create my journey'),
+    ),
+    findsOneWidget,
+  );
   if (mustSeeLabel != null ||
       dietaryNeeds != null ||
       accessibilityNeeds != null ||
       maxDriveHours != null) {
-    final nothing = find.byKey(const Key('trip-nothing-specific'));
-    final tile = tester.widget<CheckboxListTile>(nothing);
-    if (tile.value == true) {
-      await tester.tap(nothing);
+    if (find.byKey(const Key('trip-dietary')).evaluate().isEmpty) {
+      final toggle = find.byKey(const Key('trip-specific-requirements'));
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
       await tester.pumpAndSettle();
     }
     if (mustSeeLabel != null) {
-      await tester.tap(find.byKey(Key('trip-must-see-$mustSeeLabel')));
+      final mustSee = find.byKey(Key('trip-must-see-$mustSeeLabel'));
+      await tester.ensureVisible(mustSee);
+      await tester.tap(mustSee);
       await tester.pumpAndSettle();
     }
     if (dietaryNeeds != null) {
-      await tester.enterText(
-        find.byKey(const Key('trip-dietary')),
-        dietaryNeeds,
-      );
+      final dietary = find.byKey(const Key('trip-dietary'));
+      await tester.ensureVisible(dietary);
+      await tester.enterText(dietary, dietaryNeeds);
     }
     if (accessibilityNeeds != null) {
-      await tester.enterText(
-        find.byKey(const Key('trip-accessibility')),
-        accessibilityNeeds,
-      );
+      final accessibility = find.byKey(const Key('trip-accessibility'));
+      await tester.ensureVisible(accessibility);
+      await tester.enterText(accessibility, accessibilityNeeds);
     }
     if (maxDriveHours != null) {
-      await tester.enterText(
-        find.byKey(const Key('trip-max-drive')),
-        maxDriveHours,
-      );
+      final maxDrive = find.byKey(const Key('trip-max-drive'));
+      await tester.ensureVisible(maxDrive);
+      await tester.enterText(maxDrive, maxDriveHours);
     }
   }
 }
