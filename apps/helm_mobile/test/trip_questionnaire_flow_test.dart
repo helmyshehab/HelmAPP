@@ -338,8 +338,7 @@ void main() {
     await tester.tap(find.byKey(const Key('build-my-trip')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('trip-departure-city')), findsNothing);
-    await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
-    await tester.pumpAndSettle();
+    await tapTripQuestionnaireNext(tester);
     await setTripQuestionnaireNights(tester, 2);
     Navigator.of(tester.element(find.byKey(const Key('trip-questionnaire'))))
         .pop();

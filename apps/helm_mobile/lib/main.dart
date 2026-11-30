@@ -101,6 +101,8 @@ class _HelmShellState extends State<HelmShell> {
   int index = 0;
   TripDestinationChoice? _buildDestination;
   Set<TripInterest> _buildInterests = const {};
+  String? _buildOriginatingAreaSlug;
+  String? _buildDestinationGroupId;
   TripPreviewDraftSnapshot? _buildPackageSnapshot;
   bool _openQuestionnaire = false;
   PendingBuildHandoff? _pendingHandoff;
@@ -143,6 +145,8 @@ class _HelmShellState extends State<HelmShell> {
           _pendingHandoff = null;
           _buildDestination = handoff.destination;
           _buildInterests = handoff.interests;
+          _buildOriginatingAreaSlug = handoff.originatingAreaSlug;
+          _buildDestinationGroupId = handoff.destinationGroupId;
           _buildPackageSnapshot = handoff.packageSnapshot;
           _openQuestionnaire =
               handoff.kind == PendingBuildHandoffKind.newJourney;
@@ -155,6 +159,8 @@ class _HelmShellState extends State<HelmShell> {
   void _requestBuildDestination(
     TripDestinationChoice destination, {
     Set<TripInterest> interests = const {},
+    String? originatingAreaSlug,
+    String? destinationGroupId,
   }) {
     if (widget.auth.session != null) {
       setState(() {
@@ -162,6 +168,8 @@ class _HelmShellState extends State<HelmShell> {
         _buildPackageSnapshot = null;
         _buildDestination = destination;
         _buildInterests = interests;
+        _buildOriginatingAreaSlug = originatingAreaSlug;
+        _buildDestinationGroupId = destinationGroupId;
         index = _buildIndex;
       });
       return;
@@ -169,10 +177,14 @@ class _HelmShellState extends State<HelmShell> {
     setState(() {
       _buildDestination = null;
       _buildInterests = const {};
+      _buildOriginatingAreaSlug = null;
+      _buildDestinationGroupId = null;
       _buildPackageSnapshot = null;
       _pendingHandoff = PendingBuildHandoff.destination(
         destination,
         interests: interests,
+        originatingAreaSlug: originatingAreaSlug,
+        destinationGroupId: destinationGroupId,
       );
       index = _profileIndex;
     });
@@ -229,6 +241,9 @@ class _HelmShellState extends State<HelmShell> {
     setState(() {
       _pendingHandoff = null;
       _buildDestination = null;
+      _buildInterests = const {};
+      _buildOriginatingAreaSlug = null;
+      _buildDestinationGroupId = null;
       _buildPackageSnapshot = null;
       _openQuestionnaire = false;
       index = _exploreIndex;
@@ -317,6 +332,8 @@ class _HelmShellState extends State<HelmShell> {
         apiClient: widget.apiClient,
         initialDestination: _buildDestination,
         initialInterests: _buildInterests,
+        initialOriginatingAreaSlug: _buildOriginatingAreaSlug,
+        initialDestinationGroupId: _buildDestinationGroupId,
         initialPackageSnapshot: _buildPackageSnapshot,
         initialOpenQuestionnaire: _openQuestionnaire,
         onInitialPackageConsumed: () {
@@ -327,10 +344,14 @@ class _HelmShellState extends State<HelmShell> {
           _openQuestionnaire = false;
           _buildDestination = null;
           _buildInterests = const {};
+          _buildOriginatingAreaSlug = null;
+          _buildDestinationGroupId = null;
         },
         onInitialDestinationConsumed: () {
           _buildDestination = null;
           _buildInterests = const {};
+          _buildOriginatingAreaSlug = null;
+          _buildDestinationGroupId = null;
         },
         onRequestSignIn: _requestNewJourney,
         onExitToExplore: _goToExplore,

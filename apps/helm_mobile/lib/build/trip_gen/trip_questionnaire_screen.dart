@@ -7,7 +7,9 @@ import '../../theme/helm_theme.dart';
 import '../../theme/helm_tokens.dart';
 import '../../theme/helm_typography.dart';
 import '../../theme/helm_wordmark.dart';
+import '../../discover/destination_group.dart';
 import 'overnight_stops.dart';
+import 'route_intent_screen.dart';
 import 'suggested_route.dart';
 import 'suggested_route_screen.dart';
 import 'trip_answers.dart';
@@ -119,7 +121,15 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         TextEditingController(text: age.toString()),
     ];
     _syncChildAgeControllers(initial.childCount);
-    _step = widget.initialStep.clamp(0, _stepCount - 1);
+    // Explore → Bali area → route intent already chose the destination; start
+    // at When. Preview direct-edits and Create-my-journey keep step 0.
+    final skipDestination = widget.initialStep == 0 &&
+        !widget.returnAnswersOnSubmit &&
+        initial.routeIntent != null &&
+        (initial.originatingAreaSlug != null ||
+            initial.destinationGroupId != null) &&
+        initial.destination == TripDestinationChoice.ubud;
+    _step = (skipDestination ? 1 : widget.initialStep).clamp(0, _stepCount - 1);
     _boundGeneration = widget.auth.authGeneration;
     _boundUserId = widget.auth.session?.userId;
     _draftId = widget.draftId;
@@ -247,6 +257,10 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
             nothingSpecific ? '' : _accessibilityController.text,
         maxDriveTimeHours: maxDrive,
         transportPreferences: {..._answers.transportPreferences},
+        destinationGroupId: _answers.destinationGroupId,
+        originatingAreaSlug: _answers.originatingAreaSlug,
+        routeIntent: _answers.routeIntent,
+        selectedAreaSlugs: [..._answers.selectedAreaSlugs],
       ),
     );
   }
@@ -315,8 +329,36 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     return error == null;
   }
 
-  void _goNext() {
+  Future<void> _goNext() async {
     if (!_validateCurrentStep()) return;
+    // From Build-tab entry, collect Bali route intent right after destination.
+    if (_step == 0 &&
+        _answers.destination == TripDestinationChoice.ubud &&
+        _answers.routeIntent == null) {
+      final group = destinationGroupById('bali');
+      final result = await Navigator.of(context).push<TripAnswers>(
+        MaterialPageRoute<TripAnswers>(
+          settings: const RouteSettings(name: 'route-intent'),
+          builder: (_) => RouteIntentScreen(
+            initialAnswers: _answers.copyWith(
+              destinationGroupId: _answers.destinationGroupId ?? 'bali',
+              originatingAreaSlug: _answers.originatingAreaSlug ?? 'ubud',
+            ),
+            eligibleAreaSlugs: group?.memberSlugs ?? const ['ubud'],
+            groupLabel: group?.labelEn ?? 'Bali',
+          ),
+        ),
+      );
+      if (!mounted) return;
+      if (result == null) return;
+      setState(() {
+        _answers = result;
+        _step = 1;
+        _stepError = null;
+      });
+      _persistAnswers(result);
+      return;
+    }
     if (_step < _stepCount - 1) {
       setState(() {
         _step += 1;
@@ -572,6 +614,20 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
                       ),
                     ],
                   ),
+                  if (_answers.areasSummaryLabel case final areas?) ...[
+                    const SizedBox(height: HelmSpacing.sm),
+                    Text(
+                      'Planning: $areas',
+                      key: const Key('trip-questionnaire-areas-summary'),
+                      style: TextStyle(
+                        color: scheme.onSurface,
+                        fontFamily: HelmFonts.outfit,
+                        fontSize: HelmTypeSize.meta,
+                        fontWeight: FontWeight.w500,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

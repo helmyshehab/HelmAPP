@@ -8,6 +8,7 @@ import '../../theme/helm_typography.dart';
 import 'bali_demo_catalog.dart';
 import 'overnight_stops.dart';
 import 'published_catalog.dart';
+import 'route_intent.dart';
 import 'suggested_route.dart';
 import 'trip_answers.dart';
 
@@ -42,12 +43,26 @@ class _SuggestedRouteScreenState extends State<SuggestedRouteScreen> {
   String? _secondLodging;
   SuggestedRouteProposal? _proposal;
 
+  bool _defaultPreferSplit(int nights) {
+    final intent = widget.answers.routeIntent;
+    if (intent == TripRouteIntent.stayOne) return false;
+    if (intent == TripRouteIntent.chooseAreas) {
+      final selected = widget.answers.selectedAreaSlugs
+          .map((s) => s.trim().toLowerCase())
+          .toSet();
+      return selected.contains('uluwatu') &&
+          (selected.contains('ubud') || selected.isEmpty) &&
+          nights >= 2;
+    }
+    return recommendsSplitByDefault(nights);
+  }
+
   @override
   void initState() {
     super.initState();
     final nights = widget.answers.nights ?? 0;
     _preferSplit = widget.initialProposal?.splitStay ??
-        recommendsSplitByDefault(nights);
+        _defaultPreferSplit(nights);
     _firstNightCount = widget.initialProposal?.overnightStops.isNotEmpty == true
         ? widget.initialProposal!.overnightStops.first.nightCount
         : defaultFirstStayNightCount(nights);
