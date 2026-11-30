@@ -342,8 +342,9 @@ class _TripQuestionnaireDestinationStepState
         ],
         const SizedBox(height: HelmSpacing.md),
         Text(
-          'Demo disclosure: only Ubud is supported in this preview, even when '
-          'Surprise me is selected.',
+          'Bali planning continues with an area picker before dates. Demo '
+          'checkout stays on single-stay Ubud quotes; Surprise me also '
+          'resolves to Bali/Ubud for this preview.',
           key: const Key('trip-surprise-note'),
           style: TextStyle(
             color: scheme.onSurfaceVariant,

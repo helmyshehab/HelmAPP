@@ -41,6 +41,8 @@ class TripPreviewScreen extends StatefulWidget {
     this.initialHotelSlug,
     this.initialIncludedActivitySlugs,
     this.initialOvernightStops = const [],
+    this.routeAdjustmentNote,
+    this.sparseCoverageNote,
     this.onAnswersChanged,
     this.onDraftIdChanged,
     this.onExitToExplore,
@@ -61,6 +63,12 @@ class TripPreviewScreen extends StatefulWidget {
 
   /// Optional ordered overnight stops when reopening a multi-stop draft.
   final List<OvernightStop> initialOvernightStops;
+
+  /// Explains area/fit adjustments from the rules-based route builder.
+  final String? routeAdjustmentNote;
+
+  /// Explains thin published catalog coverage for the proposed route.
+  final String? sparseCoverageNote;
 
   final ValueChanged<TripAnswers>? onAnswersChanged;
   final ValueChanged<String>? onDraftIdChanged;
@@ -107,6 +115,8 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
   int _addStayFirstNights = 0;
   Route<void>? _checkoutRoute;
   Route<void>? _tripModeRoute;
+  String? _routeAdjustmentNote;
+  String? _sparseCoverageNote;
 
   /// Stable owner-scoped create key until the first create succeeds.
   String? _createClientRequestKey;
@@ -136,6 +146,8 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         : const [];
     // Reopened drafts start clean; new / package previews need a save first.
     _hasUnsavedEdits = widget.draftId == null;
+    _routeAdjustmentNote = widget.routeAdjustmentNote;
+    _sparseCoverageNote = widget.sparseCoverageNote;
     _boundUserId = widget.auth.session?.userId;
     _boundGeneration = widget.auth.authGeneration;
     _restoreSelections(
@@ -939,8 +951,11 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
 
   bool get _isMultiOvernight => isMultiOvernightTrip(_overnightStops);
 
+  bool get _hasOvernightStaySummary => _overnightStops.isNotEmpty;
+
   bool get _supportsDemoQuote =>
       !_isMultiOvernight &&
+      !_hasOvernightStaySummary &&
       _plan.destinationSlug != 'istanbul' &&
       _plan.answers.destination != TripDestinationChoice.istanbul;
 
@@ -1308,12 +1323,42 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
                 selected: selected,
               );
             }),
+            if (_routeAdjustmentNote != null ||
+                _sparseCoverageNote != null) ...[
+              const SizedBox(height: 16),
+              if (_routeAdjustmentNote case final adjustment?)
+                Text(
+                  adjustment,
+                  key: const Key('trip-preview-route-adjustment'),
+                  style: theme.textTheme.bodyMedium,
+                ),
+              if (_sparseCoverageNote case final sparse?) ...[
+                if (_routeAdjustmentNote != null) const SizedBox(height: 8),
+                Text(
+                  sparse,
+                  key: const Key('trip-preview-sparse-coverage'),
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ],
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  key: const Key('trip-preview-adjust-route'),
+                  onPressed: _saving
+                      ? null
+                      : () => _editAnswers(initialStep: 0),
+                  child: const Text('Adjust areas'),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             Text('Lodging', style: theme.textTheme.titleSmall),
             const SizedBox(height: 4),
-            if (_isMultiOvernight) ...[
+            if (_hasOvernightStaySummary) ...[
               Text(
-                'Overnight bases for this trip (day visits do not add stays):',
+                _isMultiOvernight
+                    ? 'Overnight bases for this trip (day visits do not add stays):'
+                    : 'Where you stay (day visits do not add stays):',
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
@@ -1321,12 +1366,20 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Text(
-                    '${stop.areaLabel ?? stop.lodgingSlug}: nights '
-                    '${stop.fromNight}–${stop.toNight} · '
+                    '${stop.areaLabel ?? stop.lodgingSlug}: '
+                    '${stop.nightCount} night${stop.nightCount == 1 ? '' : 's'} '
+                    '(nights ${stop.fromNight}–${stop.toNight}) · '
                     '${demoPlaceBySlug(stop.lodgingSlug)?.nameEn ?? stop.lodgingSlug}',
                     key: Key('trip-overnight-stop-${stop.id}'),
                     style: theme.textTheme.bodyMedium,
                   ),
+                ),
+              if (_isMultiOvernight)
+                Text(
+                  'Move day: day ${_overnightStops[1].fromNight} to '
+                  '${_overnightStops[1].areaLabel ?? _overnightStops[1].lodgingSlug}.',
+                  key: const Key('trip-preview-move-day'),
+                  style: theme.textTheme.bodySmall,
                 ),
             ] else ...[
               Text(
@@ -1505,6 +1558,15 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
                 'can be priced and booked separately. Single-stay trips can '
                 'still use demo checkout.',
                 key: const Key('trip-preview-multistop-checkout-unavailable'),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ] else if (_hasOvernightStaySummary) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Demo checkout is available for single-stay Ubud trips with '
+                'published Ubud lodging. This overnight plan is not on that '
+                'quote path yet.',
+                key: const Key('trip-preview-non-ubud-checkout-unavailable'),
                 style: theme.textTheme.bodyMedium,
               ),
             ] else if (_supportsDemoQuote) ...[

@@ -58,10 +58,11 @@ const destinationGroupDefinitions = <DestinationGroupDefinition>[
     kind: DestinationGroupKind.region,
     countryCode: 'ID',
     memberSlugs: ['ubud', 'uluwatu', 'canggu', 'seminyak'],
-    plannableMemberSlugs: {'ubud'},
+    plannableMemberSlugs: {'ubud', 'uluwatu', 'canggu', 'seminyak'},
     summaryEn:
-        'Ubud is the overnight base for Build today. Other Bali areas join '
-        'as published lodging and day visits become available.',
+        'Build my trip opens from any Bali area. Overnight bases today are '
+        'Ubud and Uluwatu when lodging is published; Canggu and Seminyak are '
+        'day visits until overnight lodging is live.',
   ),
 ];
 

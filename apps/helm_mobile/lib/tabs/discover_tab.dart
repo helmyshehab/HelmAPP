@@ -296,8 +296,15 @@ class _DiscoverTabState extends State<DiscoverTab> {
       );
       if (!mounted || generation != _requestGeneration) return;
 
-      final items = DestinationListItem.parseItems(response);
-      final total = _parseTotal(response, items.length);
+      var items = DestinationListItem.parseItems(response);
+      var total = _parseTotal(response, items.length);
+      // Group labels (e.g. "Bali") are client-side; API leaf search alone
+      // misses them. Supplement published members for matching groups.
+      if (_activeQuery.isNotEmpty) {
+        items = await _supplementGroupSearchMatches(items, _activeQuery);
+        if (items.length > total) total = items.length;
+      }
+      if (!mounted || generation != _requestGeneration) return;
       setState(() {
         _items = items;
         _total = total;
@@ -433,10 +440,97 @@ class _DiscoverTabState extends State<DiscoverTab> {
     );
   }
 
+  /// When search matches a group label, merge that group's published members.
+  Future<List<DestinationListItem>> _supplementGroupSearchMatches(
+    List<DestinationListItem> apiItems,
+    String query,
+  ) async {
+    final matchingGroups = [
+      for (final group in destinationGroupDefinitions)
+        if (destinationGroupMatchesQuery(group, query)) group,
+    ];
+    if (matchingGroups.isEmpty) return apiItems;
+
+    final bySlug = <String, DestinationListItem>{
+      for (final item in apiItems) item.slug.trim().toLowerCase(): item,
+    };
+    final missingMember = matchingGroups.any(
+      (group) => group.memberSlugs.any((slug) => !bySlug.containsKey(slug)),
+    );
+    if (missingMember) {
+      try {
+        final browse = await _client.listDestinations(
+          limit: DiscoverTab.pageSize,
+          offset: 0,
+        );
+        for (final item in DestinationListItem.parseItems(browse)) {
+          bySlug.putIfAbsent(item.slug.trim().toLowerCase(), () => item);
+        }
+      } catch (_) {
+        // Keep API hits; group cards simply omit unpublished members.
+      }
+    }
+
+    final merged = <DestinationListItem>[...apiItems];
+    final seen = {
+      for (final item in apiItems) item.slug.trim().toLowerCase(),
+    };
+    for (final group in matchingGroups) {
+      for (final slug in group.memberSlugs) {
+        final item = bySlug[slug];
+        if (item == null || !seen.add(slug)) continue;
+        merged.add(item);
+      }
+    }
+    return merged;
+  }
+
   List<Widget> _browseDestinationChildren() {
-    // Search keeps a flat destination list so travelers can jump straight
-    // to Ubud or Istanbul by name.
+    // Direct search still jumps to leaf names; group-label matches also show
+    // the Explore group card when published members are present.
     if (_activeQuery.isNotEmpty) {
+      final matchingGroups = buildDestinationGroupViews(_items)
+          .where(
+            (view) => destinationGroupMatchesQuery(
+              view.definition,
+              _activeQuery,
+              publishedMembers: view.members,
+            ),
+          )
+          .toList(growable: false);
+      if (matchingGroups.isNotEmpty) {
+        final groupedSlugs = {
+          for (final view in matchingGroups)
+            for (final member in view.members) member.slug,
+        };
+        final leftovers = [
+          for (final item in _items)
+            if (!groupedSlugs.contains(item.slug)) item,
+        ];
+        return [
+          const DestinationGroupsSectionHeader(),
+          for (var i = 0; i < matchingGroups.length; i++) ...[
+            if (i > 0) const SizedBox(height: 12),
+            DestinationGroupCard(
+              group: matchingGroups[i],
+              onTap: () => _openGroup(matchingGroups[i]),
+            ),
+          ],
+          if (leftovers.isNotEmpty) ...[
+            const SizedBox(height: HelmSpacing.xl),
+            _sectionHeader(headingKey: 'explore-section-heading'),
+            for (var i = 0; i < leftovers.length; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              DestinationCard(
+                item: leftovers[i],
+                countryNames: _countryNames,
+                onTap: () => _openDestination(leftovers[i]),
+              ),
+            ],
+          ],
+          _loadMoreFooter(),
+        ];
+      }
       return [
         _sectionHeader(headingKey: 'explore-section-heading'),
         for (final item in _items) ...[
@@ -755,7 +849,8 @@ class _DiscoverTabState extends State<DiscoverTab> {
       if (_selectedInterest != null) _selectedInterest!,
     };
     final group = destinationGroupForSlug(item.slug);
-    final canBuild = item.slug == 'ubud' && widget.onBuildTrip != null;
+    final canBuild =
+        isBaliRouteIntentEntrySlug(item.slug) && widget.onBuildTrip != null;
     navigator.push<void>(
       MaterialPageRoute<void>(
         builder: (_) => DestinationOverviewScreen(

@@ -1,6 +1,7 @@
 /// Pure suggested-route builder for early multi-stop Bali planning.
 library;
 
+import '../../discover/destination_group.dart';
 import 'bali_demo_catalog.dart';
 import 'istanbul_demo_catalog.dart';
 import 'overnight_stops.dart';
@@ -125,10 +126,25 @@ List<SuggestedDayVisit> _suggestedDayVisits({
 
   switch (intent) {
     case TripRouteIntent.stayOne:
+      final staySlug = selected.isNotEmpty
+          ? selected.first
+          : (answers.originatingAreaSlug?.trim().toLowerCase() ?? '');
+      final notes = <String>[];
+      if (existingAdjustment != null && existingAdjustment.trim().isNotEmpty) {
+        notes.add(existingAdjustment.trim());
+      }
+      if (staySlug == 'canggu' || staySlug == 'seminyak') {
+        final label = baliAreaLabelForSlug(staySlug);
+        notes.add(
+          '$label overnight lodging is not offered yet, so we cannot build '
+          'a $label-only stay. Ubud is the overnight base for now — revise '
+          'areas in Trip Preview or change your route choice.',
+        );
+      }
       return (
         wantSplit: preferSplitOverride ?? false,
         dayVisitAreaLabels: const <String>{},
-        adjustmentNote: existingAdjustment,
+        adjustmentNote: notes.isEmpty ? null : notes.join(' '),
       );
     case TripRouteIntent.helpMeChoose:
       return (
@@ -176,24 +192,92 @@ List<SuggestedDayVisit> _suggestedDayVisits({
   }
 }
 
+/// Resolve the traveler's requested primary overnight area for Bali.
+String? requestedBaliPrimaryAreaSlug(TripAnswers answers) {
+  final selected = [
+    for (final slug in answers.selectedAreaSlugs)
+      if (slug.trim().isNotEmpty) slug.trim().toLowerCase(),
+  ];
+  final origin = answers.originatingAreaSlug?.trim().toLowerCase() ?? '';
+  switch (answers.routeIntent) {
+    case TripRouteIntent.stayOne:
+      if (selected.isNotEmpty) return selected.first;
+      if (origin.isNotEmpty) return origin;
+      return 'ubud';
+    case TripRouteIntent.chooseAreas:
+      if (selected.length == 1) return selected.first;
+      if (selected.contains('ubud')) return 'ubud';
+      if (selected.isNotEmpty) return selected.first;
+      return origin.isNotEmpty ? origin : 'ubud';
+    case TripRouteIntent.helpMeChoose:
+    case null:
+      return origin.isNotEmpty ? origin : 'ubud';
+  }
+}
+
+String? _publishedLodgingForArea({
+  required String areaSlug,
+  required Set<String> publishedSlugs,
+  String? preferredLodgingSlug,
+}) {
+  final preferred = (preferredLodgingSlug ?? '').trim();
+  final label = baliAreaLabelForSlug(areaSlug).toLowerCase();
+  if (areaSlug == 'ubud') {
+    for (final hotel in [
+      if (preferred.isNotEmpty) preferred,
+      'ubud-village-hotel',
+      'ubud-capella-ubud',
+      ...demoHotelOptions.map((h) => h.slug),
+    ]) {
+      if (publishedSlugs.isEmpty || publishedSlugs.contains(hotel)) {
+        return hotel;
+      }
+    }
+    return preferred.isNotEmpty ? preferred : 'ubud-village-hotel';
+  }
+
+  for (final place in baliExtraDemoPlaces) {
+    if (place.category != 'accommodation') continue;
+    final area = place.area?.trim().toLowerCase() ?? '';
+    if (area != label) continue;
+    if (preferred.isNotEmpty &&
+        preferred == place.slug &&
+        (publishedSlugs.isEmpty || publishedSlugs.contains(place.slug))) {
+      return place.slug;
+    }
+  }
+  for (final place in baliExtraDemoPlaces) {
+    if (place.category != 'accommodation') continue;
+    final area = place.area?.trim().toLowerCase() ?? '';
+    if (area != label) continue;
+    if (publishedSlugs.isEmpty || publishedSlugs.contains(place.slug)) {
+      return place.slug;
+    }
+  }
+  return null;
+}
+
 String _explanation({
   required bool split,
   required Set<TripInterest> interests,
   required bool canSplit,
+  String primaryAreaLabel = baliPrimaryOvernightAreaLabel,
 }) {
   final interestText = interests.isEmpty
       ? 'your preferences'
       : interests.map(interestLabel).join(', ');
   if (split) {
-    return 'Based on $interestText and published lodging in Ubud and Uluwatu, '
-        'a split stay keeps temple days inland and cliff evenings south.';
+    return 'Based on $interestText and published lodging in $primaryAreaLabel '
+        'and a second overnight area, a split stay keeps the trip paced '
+        'across two bases.';
   }
   if (!canSplit) {
-    return 'Based on $interestText, stay in Ubud for the full trip. '
-        'A second overnight area needs published lodging before we can suggest a split.';
+    return 'Based on $interestText, stay in $primaryAreaLabel for the full '
+        'trip. A second overnight area needs published lodging before we can '
+        'suggest a split.';
   }
-  return 'Based on $interestText, one base in Ubud keeps transfers simple. '
-      'You can still split the stay if you prefer two areas.';
+  return 'Based on $interestText, one base in $primaryAreaLabel keeps '
+      'transfers simple. You can still split the stay if you prefer two areas.';
 }
 
 /// Build the initial recommended route for [answers].
@@ -213,26 +297,57 @@ SuggestedRouteProposal buildSuggestedRoute({
   final nights = answers.nights ?? 0;
   final interests = answers.resolvedInterests;
   final preferredPrimary = (primaryLodgingSlug ?? '').trim();
-  final lodgingSlug = () {
-    if (preferredPrimary.isNotEmpty &&
-        (publishedSlugs.isEmpty || publishedSlugs.contains(preferredPrimary))) {
-      return preferredPrimary;
-    }
-    for (final hotel in [
-      if (preferredPrimary.isNotEmpty) preferredPrimary,
-      'ubud-village-hotel',
-      'ubud-capella-ubud',
-      ...demoHotelOptions.map((h) => h.slug),
-    ]) {
-      if (publishedSlugs.isEmpty || publishedSlugs.contains(hotel)) {
-        return hotel;
+  final requestedPrimarySlug =
+      requestedBaliPrimaryAreaSlug(answers) ?? 'ubud';
+
+  var primaryAreaSlug = requestedPrimarySlug;
+  var primaryAreaLabel = baliAreaLabelForSlug(primaryAreaSlug);
+  final notes = <String>[];
+  if (adjustmentNote != null && adjustmentNote.trim().isNotEmpty) {
+    notes.add(adjustmentNote.trim());
+  }
+
+  var lodgingSlug = _publishedLodgingForArea(
+    areaSlug: primaryAreaSlug,
+    publishedSlugs: publishedSlugs,
+    preferredLodgingSlug: preferredPrimary.isEmpty ? null : preferredPrimary,
+  );
+
+  // Overnight-capable areas without published lodging cannot be the primary
+  // base yet — explain and fall back to Ubud instead of silent substitution.
+  if (lodgingSlug == null ||
+      !baliOvernightCapableAreaSlugs.contains(primaryAreaSlug)) {
+    if (primaryAreaSlug != 'ubud') {
+      if (!baliOvernightCapableAreaSlugs.contains(primaryAreaSlug)) {
+        // stayOne / chooseAreas notes from _routeIntentPlan cover day-visit areas.
+      } else {
+        notes.add(
+          '$primaryAreaLabel overnight needs published lodging. Keeping '
+          'Ubud as the overnight base for now — adjust when coverage is live.',
+        );
       }
     }
-    return preferredPrimary.isNotEmpty ? preferredPrimary : 'ubud-village-hotel';
-  }();
+    primaryAreaSlug = 'ubud';
+    primaryAreaLabel = baliPrimaryOvernightAreaLabel;
+    lodgingSlug = _publishedLodgingForArea(
+      areaSlug: 'ubud',
+      publishedSlugs: publishedSlugs,
+      preferredLodgingSlug:
+          preferredPrimary.isEmpty ? null : preferredPrimary,
+    );
+  }
+  lodgingSlug ??= preferredPrimary.isNotEmpty
+      ? preferredPrimary
+      : 'ubud-village-hotel';
 
-  final secondaryOptions = baliSecondaryOvernightStayOptions()
-      .where((option) => publishedSlugs.contains(option.lodgingSlug))
+  final secondaryOptions = baliSecondaryOvernightStayOptions(
+    excludeAreaLabel: primaryAreaLabel,
+  )
+      .where(
+        (option) =>
+            publishedSlugs.isEmpty ||
+            publishedSlugs.contains(option.lodgingSlug),
+      )
       .toList(growable: false);
   final canSplit = nights >= 2 && secondaryOptions.isNotEmpty;
 
@@ -241,7 +356,7 @@ SuggestedRouteProposal buildSuggestedRoute({
     nights: nights,
     canSplit: canSplit,
     preferSplitOverride: preferSplit,
-    existingAdjustment: adjustmentNote,
+    existingAdjustment: notes.isEmpty ? null : notes.join(' '),
   );
   final wantSplit = intentPlan.wantSplit;
   final resolvedAdjustment = intentPlan.adjustmentNote;
@@ -249,7 +364,8 @@ SuggestedRouteProposal buildSuggestedRoute({
   String? sparse;
   if (!canSplit && nights >= 2) {
     sparse =
-        'Split stay needs at least one published lodging outside Ubud. '
+        'Split stay needs at least one published lodging outside '
+        '$primaryAreaLabel. '
         'Showing a single-area route with the stays we can offer today.';
   } else if (interests.contains(TripInterest.nightlife) &&
       !publishedSlugs.contains('ubud-donna')) {
@@ -273,18 +389,18 @@ SuggestedRouteProposal buildSuggestedRoute({
   if (!willSplit) {
     final single = <OvernightStop>[
       OvernightStop(
-        id: 'seg-ubud',
+        id: 'seg-$primaryAreaSlug',
         lodgingSlug: lodgingSlug,
         fromNight: 1,
         toNight: nights < 1 ? 1 : nights,
-        areaLabel: baliPrimaryOvernightAreaLabel,
+        areaLabel: primaryAreaLabel,
       ),
     ];
     final stayVisits = <SuggestedDayVisit>[
       SuggestedDayVisit(
-        areaLabel: baliPrimaryOvernightAreaLabel,
+        areaLabel: primaryAreaLabel,
         placeSlug: lodgingSlug,
-        placeNameEn: baliPrimaryOvernightAreaLabel,
+        placeNameEn: primaryAreaLabel,
         kind: 'stay',
       ),
       ...dayVisits,
@@ -297,6 +413,7 @@ SuggestedRouteProposal buildSuggestedRoute({
         split: false,
         interests: interests,
         canSplit: canSplit,
+        primaryAreaLabel: primaryAreaLabel,
       ),
       canSplit: canSplit,
       sparseCoverageNote: sparse,
@@ -323,11 +440,11 @@ SuggestedRouteProposal buildSuggestedRoute({
   final stops = splitTwoOvernightStays(
     nights: nights,
     firstLodgingSlug: lodgingSlug,
-    firstAreaLabel: baliPrimaryOvernightAreaLabel,
+    firstAreaLabel: primaryAreaLabel,
     firstNightCount: firstNights,
     secondLodgingSlug: chosen.lodgingSlug,
     secondAreaLabel: chosen.areaLabel,
-    firstId: 'seg-ubud',
+    firstId: 'seg-$primaryAreaSlug',
     secondId: 'seg-${chosen.areaLabel.toLowerCase()}',
   );
 
@@ -350,6 +467,7 @@ SuggestedRouteProposal buildSuggestedRoute({
       split: stops.length > 1,
       interests: interests,
       canSplit: canSplit,
+      primaryAreaLabel: primaryAreaLabel,
     ),
     canSplit: canSplit,
     sparseCoverageNote: sparse,
