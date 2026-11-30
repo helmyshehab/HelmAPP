@@ -423,7 +423,8 @@ void main() {
 
       expect(find.byKey(const Key('explore-continue-card')), findsNothing);
       expect(find.byKey(const Key('discover-list')), findsOneWidget);
-      expect(find.text('Ubud'), findsOneWidget);
+      expect(find.byKey(const Key('explore-group-bali')), findsOneWidget);
+      expect(find.text('Bali, Indonesia'), findsOneWidget);
     });
 
     testWidgets('shows needs-attention state with Review trip', (tester) async {
@@ -561,7 +562,8 @@ void main() {
 
       expect(find.byKey(const Key('explore-continue-card')), findsNothing);
       expect(find.byKey(const Key('discover-list')), findsOneWidget);
-      expect(find.text('Ubud'), findsOneWidget);
+      expect(find.byKey(const Key('explore-group-bali')), findsOneWidget);
+      expect(find.text('Bali, Indonesia'), findsOneWidget);
     });
 
     testWidgets('Review trip opens that booking Trip Brief', (tester) async {
