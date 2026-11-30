@@ -188,6 +188,16 @@ export function createHelmClient(options: HelmClientOptions) {
       if (!res.ok) throw new Error(`getTripDraft failed: ${res.status}`);
       return (await res.json()) as TripDraft;
     },
+    async deleteTripDraft(id: string, accessToken?: string): Promise<void> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("deleteTripDraft requires an access token");
+      const res = await fetchImpl(`${base}/v1/trips/drafts/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.status === 204) return;
+      throw new Error(`deleteTripDraft failed: ${res.status}`);
+    },
     async getTripDraftItinerary(
       id: string,
       accessToken?: string,

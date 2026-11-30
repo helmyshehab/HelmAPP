@@ -107,8 +107,8 @@ export interface paths {
         };
         /**
          * List the caller's private trip drafts
-         * @description Returns only drafts owned by the verified JWT subject.
-         *     Status is always `draft` (server-controlled).
+         * @description Returns only drafts owned by the verified JWT subject that have not
+         *     been soft-deleted. Status is always `draft` (server-controlled).
          */
         get: operations["listTripDrafts"];
         put?: never;
@@ -138,12 +138,20 @@ export interface paths {
         };
         /**
          * Get one of the caller's trip drafts by id
-         * @description Returns 404 when the draft is missing or owned by another customer.
+         * @description Returns 404 when the draft is missing, soft-deleted, or owned by
+         *     another customer.
          */
         get: operations["getTripDraft"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Soft-delete one of the caller's editable trip drafts
+         * @description Sets `deleted_at` so the draft disappears from list/get. Ownership is
+         *     taken only from the verified JWT subject. Cross-owner and already
+         *     deleted drafts return 404. Drafts linked to a trip request or demo
+         *     booking cannot be deleted and return 409.
+         */
+        delete: operations["deleteTripDraft"];
         options?: never;
         head?: never;
         /**
@@ -2413,6 +2421,38 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            /** @description Database is not configured or unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteTripDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TripDraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Draft soft-deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             /** @description Database is not configured or unavailable */
             503: {
                 headers: {

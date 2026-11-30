@@ -41,6 +41,8 @@ Future<void> _pumpPicker(
   WidgetTester tester, {
   required HelmApiClient client,
   required ValueNotifier<TripDestinationChoice> selected,
+  ValueChanged<String>? onAreaSelected,
+  String? selectedAreaSlug,
   ThemeData? theme,
   Size size = const Size(390, 844),
 }) async {
@@ -59,7 +61,9 @@ Future<void> _pumpPicker(
                 key: const Key('trip-destination-step'),
                 apiClient: client,
                 selected: selected.value,
+                selectedAreaSlug: selectedAreaSlug,
                 onSelected: (next) => selected.value = next,
+                onAreaSelected: onAreaSelected,
               ),
             );
           },
@@ -98,6 +102,12 @@ void main() {
               featured: true,
             ),
             _dest(
+              id: '3',
+              slug: 'canggu',
+              nameEn: 'Canggu',
+              featured: true,
+            ),
+            _dest(
               id: '2',
               slug: 'istanbul',
               nameEn: 'Istanbul',
@@ -105,7 +115,7 @@ void main() {
               featured: true,
             ),
           ],
-          'total': 2,
+          'total': 3,
           'limit': 12,
           'offset': 0,
         });
@@ -114,21 +124,34 @@ void main() {
     });
     final client = HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
     final selected = ValueNotifier(TripDestinationChoice.ubud);
+    String? selectedArea;
 
-    await _pumpPicker(tester, client: client, selected: selected);
+    await _pumpPicker(
+      tester,
+      client: client,
+      selected: selected,
+      onAreaSelected: (slug) => selectedArea = slug,
+    );
     await tester.pumpAndSettle();
 
     expect(featuredCalls, isNotEmpty);
     expect(find.byKey(const Key('trip-destination-featured')), findsOneWidget);
     expect(find.byKey(const Key('trip-destination-ubud')), findsOneWidget);
+    expect(find.byKey(const Key('trip-destination-canggu')), findsOneWidget);
     expect(find.byKey(const Key('trip-destination-istanbul')), findsOneWidget);
     expect(find.text('Planning coming soon'), findsOneWidget);
+    expect(find.textContaining('Day visits'), findsOneWidget);
     expect(find.text('Indonesia'), findsWidgets);
     expect(find.text('Türkiye'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('trip-destination-istanbul')));
     await tester.pump();
     expect(selected.value, TripDestinationChoice.ubud);
+
+    await tester.tap(find.byKey(const Key('trip-destination-canggu')));
+    await tester.pump();
+    expect(selected.value, TripDestinationChoice.ubud);
+    expect(selectedArea, 'canggu');
 
     await tester.tap(find.byKey(const Key('trip-destination-surprise')));
     await tester.pump();
@@ -137,6 +160,7 @@ void main() {
     await tester.tap(find.byKey(const Key('trip-destination-ubud')));
     await tester.pump();
     expect(selected.value, TripDestinationChoice.ubud);
+    expect(selectedArea, 'ubud');
   });
 
   testWidgets('debounced search and browse pagination preserve selection',

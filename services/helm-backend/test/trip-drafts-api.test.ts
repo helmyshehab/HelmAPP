@@ -278,6 +278,83 @@ test('trip drafts: private CRUD, current quotes, and idempotent simulated bookin
     assert.equal(bKeyed.status, 201, JSON.stringify(bKeyed.json));
     assert.notEqual(bKeyed.json.id, keyedId);
 
+    // Soft-delete: owner can delete; cross-owner is 404; list excludes deleted.
+    const deletable = await httpJson(baseUrl, 'POST', '/v1/trips/drafts', tokenA, {
+      title: 'Deletable journey',
+      constraints: { party: 1 },
+    });
+    assert.equal(deletable.status, 201, JSON.stringify(deletable.json));
+    const deletableId = String(deletable.json.id);
+    const deleteDenied = await httpJson(
+      baseUrl,
+      'DELETE',
+      `/v1/trips/drafts/${deletableId}`,
+      tokenB,
+    );
+    assert.equal(deleteDenied.status, 404);
+    const deleteOk = await httpJson(
+      baseUrl,
+      'DELETE',
+      `/v1/trips/drafts/${deletableId}`,
+      tokenA,
+    );
+    assert.equal(deleteOk.status, 204, JSON.stringify(deleteOk.json));
+    assert.equal(
+      (await httpJson(baseUrl, 'GET', `/v1/trips/drafts/${deletableId}`, tokenA)).status,
+      404,
+    );
+    const listAfterDelete = await httpJson(baseUrl, 'GET', '/v1/trips/drafts', tokenA);
+    assert.equal(listAfterDelete.status, 200);
+    assert.equal(
+      (listAfterDelete.json.items as Json[]).some((item) => item.id === deletableId),
+      false,
+    );
+    assert.equal(
+      (await httpJson(baseUrl, 'DELETE', `/v1/trips/drafts/${deletableId}`, tokenA)).status,
+      404,
+    );
+
+    // Protected: booking linked to a draft blocks delete with 409.
+    const protectedDraft = await httpJson(baseUrl, 'POST', '/v1/trips/drafts', tokenA, {
+      title: 'Booked journey',
+      constraints: {
+        kind: 'ubud_trip_preview',
+        version: 1,
+        answers: { destination: 'ubud', travelerCount: 1, nights: 1 },
+        selections: {
+          flightId: 'economy-example',
+          hotelSlug: 'ubud-village-hotel',
+          includedActivitySlugs: [],
+        },
+        itinerary: { days: [{ dayNumber: 1, stopSlugs: [] }] },
+      },
+    });
+    assert.equal(protectedDraft.status, 201, JSON.stringify(protectedDraft.json));
+    const protectedId = String(protectedDraft.json.id);
+    const protectedQuote = await httpJson(
+      baseUrl,
+      'POST',
+      `/v1/trips/drafts/${protectedId}/quote`,
+      tokenA,
+    );
+    assert.equal(protectedQuote.status, 201, JSON.stringify(protectedQuote.json));
+    const protectedBooking = await httpJson(baseUrl, 'POST', '/v1/trips/demo-bookings', tokenA, {
+      draftId: protectedId,
+      quoteId: protectedQuote.json.id,
+    });
+    assert.equal(protectedBooking.status, 201, JSON.stringify(protectedBooking.json));
+    const protectedDelete = await httpJson(
+      baseUrl,
+      'DELETE',
+      `/v1/trips/drafts/${protectedId}`,
+      tokenA,
+    );
+    assert.equal(protectedDelete.status, 409, JSON.stringify(protectedDelete.json));
+    assert.equal(
+      (await httpJson(baseUrl, 'GET', `/v1/trips/drafts/${protectedId}`, tokenA)).status,
+      200,
+    );
+
     const quoteConstraints = {
       kind: 'ubud_trip_preview',
       version: 1,

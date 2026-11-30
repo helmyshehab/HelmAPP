@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { TripDraft } from "@helm/api-client-ts";
 import { StatusPanel } from "@/components/discover/StatusPanel";
 import { CreateDraftButton } from "./CreateDraftButton";
+import { DeleteDraftButton } from "./DeleteDraftButton";
 
 type DraftListProps = {
   drafts: TripDraft[];
@@ -28,17 +29,21 @@ export function DraftList({ drafts }: DraftListProps) {
         />
       ) : (
         <ul className="destination-list">
-          {drafts.map((draft) => (
-            <li key={draft.id}>
-              <Link href={`/build/${draft.id}`} className="destination-link">
-                <h2 className="destination-name">{draftLabel(draft)}</h2>
-                <p className="destination-meta">
-                  Updated {new Date(draft.updatedAt).toLocaleString()}
-                </p>
-                <p className="cta-hint">Open draft →</p>
-              </Link>
-            </li>
-          ))}
+          {drafts.map((draft) => {
+            const label = draftLabel(draft);
+            return (
+              <li key={draft.id}>
+                <Link href={`/build/${draft.id}`} className="destination-link">
+                  <h2 className="destination-name">{label}</h2>
+                  <p className="destination-meta">
+                    Updated {new Date(draft.updatedAt).toLocaleString()}
+                  </p>
+                  <p className="cta-hint">Open draft →</p>
+                </Link>
+                <DeleteDraftButton draftId={draft.id} draftLabel={label} />
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
