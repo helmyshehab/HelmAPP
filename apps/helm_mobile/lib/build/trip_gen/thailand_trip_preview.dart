@@ -359,8 +359,8 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
               if (widget.answers.exactStartDate case final start?)
                 if (widget.answers.exactEndDate case final end?)
                   Text(
-                    ' – '
-                    '',
+                    '${MaterialLocalizations.of(context).formatMediumDate(start)} – '
+                    '${MaterialLocalizations.of(context).formatMediumDate(end)}',
                   ),
               for (final stay in stays) ...[
                 const SizedBox(height: 24),
