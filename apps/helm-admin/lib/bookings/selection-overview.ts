@@ -480,7 +480,7 @@ function buildItinerary(
         moveNote: meta.moveNote,
         stops: stopSlugs.map((slug) => ({
           slug,
-          name: resolveDemoPlaceName(slug) || slug,
+          name: detailString(isRecord(constraints.placeNames) ? constraints.placeNames : undefined, slug) || resolveDemoPlaceName(slug) || slug,
         })),
       } satisfies SelectionOverviewItineraryDay;
     })

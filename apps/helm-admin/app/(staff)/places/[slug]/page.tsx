@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { PlaceAdmin } from "@helm/api-client-ts";
+import { DemoRateForm } from "../../../../components/places/DemoRateForm";
+import { catalogRateRequest, type DemoRate } from "../../../../lib/api/demo-rates";
 import { PlaceCoverPanel } from "../../../../components/places/PlaceCoverPanel";
 import { PlaceLifecycleActions } from "../../../../components/places/PlaceLifecycleActions";
 import { LifecycleBadge } from "../../../../components/destinations/LifecycleBadge";
@@ -53,6 +55,10 @@ export default async function PlaceDetailPage({ params }: PageProps) {
     ? placeCoverViewFromMedia(hydrated.media, supabaseUrl, hydrated.coverPreviewUrl)
     : null;
 
+  const rate = isAdmin && place
+    ? await catalogRateRequest<DemoRate>(accessToken, `places/${place.id}/demo-rate`).catch(() => null)
+    : null;
+
   return (
     <div className={styles.stack}>
       <header className={styles.pageHeader}>
@@ -76,6 +82,15 @@ export default async function PlaceDetailPage({ params }: PageProps) {
         </div>
       ) : null}
 
+      {isAdmin && place ? (
+        <section className={styles.panel}>
+          <h2 className={styles.formSectionTitle}>Demo pricing</h2>
+          {rate ? (
+            <DemoRateForm kind="place" id={place.id} amountEgp={rate.amountEgp}
+              unit={place.category === "accommodation" ? "per night" : "per traveler"} />
+          ) : <p role="alert">Pricing could not be loaded.</p>}
+        </section>
+      ) : null}
       {place ? (
         <>
           <section className={styles.panel}>

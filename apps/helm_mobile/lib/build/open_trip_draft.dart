@@ -31,6 +31,7 @@ Future<void> openTripDraft({
         auth: auth,
         draftId: draft.id,
         snapshot: snapshot,
+        onViewBookingInTrips: onViewBookingInTrips,
         onExitToExplore: onExitToExplore,
       ),
     ));

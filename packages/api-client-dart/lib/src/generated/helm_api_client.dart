@@ -1010,6 +1010,41 @@ class HelmApiClient {
     return TripRequest.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
+  Future<({Map<String, int> lodgingRatesEgp, Set<String> activitySlugs})>
+      getThailandPricingCoverage({required String accessToken}) async {
+    final res = await _http.get(
+      _u('/v1/trips/drafts/pricing/thailand'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode != 200) {
+      throw Exception('getThailandPricingCoverage failed: ${res.statusCode}');
+    }
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    return (
+      lodgingRatesEgp: Map<String, int>.from(json['lodgingRatesEgp'] as Map),
+      activitySlugs: (json['activitySlugs'] as List).whereType<String>().toSet(),
+    );
+  }
+
+  Future<int?> estimateTripDraftPrice({
+    required String accessToken,
+    required Map<String, dynamic> constraints,
+  }) async {
+    final res = await _http.post(
+      _u('/v1/trips/drafts/pricing/estimate'),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(constraints),
+    );
+    if (res.statusCode == 400 || res.statusCode == 422) return null;
+    if (res.statusCode != 200) {
+      throw Exception('estimateTripDraftPrice failed: ${res.statusCode}');
+    }
+    return (jsonDecode(res.body) as Map<String, dynamic>)['totalEgp'] as int;
+  }
+
   Future<TripDraftQuote> createTripDraftQuote({
     required String accessToken,
     required String id,

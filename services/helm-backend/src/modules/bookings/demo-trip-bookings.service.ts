@@ -17,6 +17,7 @@ import {
 import {
   ubudFlightIncludesDomestic,
   ubudQuoteRateVersion,
+  thailandQuoteRateVersion,
 } from '../trip_builder/domain/ubud-draft-quote';
 import type { TripDraftQuote } from '../trip_builder/infrastructure/trip-drafts.repository';
 import {
@@ -119,7 +120,7 @@ function seedKindsFromSnapshot(
   constraints: Record<string, unknown>,
 ): ServiceSeed[] {
   const seeds: ServiceSeed[] = [];
-  if (quote.flightTotalEgp > 0) {
+  if (quote.flightTotalEgp > 0 || quote.rateVersion === thailandQuoteRateVersion) {
     seeds.push({ kind: 'flights', activitySlug: null, lodgingSlug: null, details: {} });
   }
   const selections = (constraints.selections ?? {}) as Record<string, unknown>;
@@ -174,12 +175,14 @@ function seedKindsFromSnapshot(
   const activities = Array.isArray(selections.includedActivitySlugs)
     ? selections.includedActivitySlugs.filter((s): s is string => typeof s === 'string' && s.length > 0)
     : [];
+  const placeNames = constraints.placeNames as Record<string, unknown> | undefined;
   for (const activitySlug of activities) {
+    const name = placeNames?.[activitySlug];
     seeds.push({
       kind: 'activity',
       activitySlug,
       lodgingSlug: null,
-      details: { activityName: activitySlug },
+      details: { activityName: typeof name === 'string' && name.length <= 200 ? name : activitySlug },
     });
   }
   if ((quote.transferTotalEgp ?? 0) > 0) {
@@ -558,7 +561,7 @@ export class DemoTripBookingsService {
           and q.id = ${quoteId}::uuid
           and q.draft_updated_at = d.updated_at
           and q.expires_at > statement_timestamp()
-          and q.price_json ->> 'rateVersion' = ${ubudQuoteRateVersion}
+          and q.price_json ->> 'rateVersion' in (${ubudQuoteRateVersion}, ${thailandQuoteRateVersion})
           and q.price_json ->> 'source' = 'demo'
         returning ${bookingHeaderProjection}
       `);

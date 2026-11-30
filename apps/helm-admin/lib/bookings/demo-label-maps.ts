@@ -11,6 +11,7 @@
 export const demoFlightLabels: Record<string, string> = {
   "economy-example": "Example economy round-trip",
   "flexible-example": "Example flexible round-trip",
+  "thailand-economy-demo": "Thailand illustrative economy flight",
 };
 
 /** Property display names (mirrors backend stayPropertyNames). */

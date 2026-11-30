@@ -60,6 +60,15 @@ export class TripDraftsService {
     return itinerary;
   }
 
+  thailandPricingCoverage() {
+    return this.drafts.thailandPricingCoverage();
+  }
+
+  async estimatePrice(constraints: Record<string, unknown>) {
+    const { totalEgp } = await this.drafts.estimateQuote(constraints);
+    return { totalEgp };
+  }
+
   async createQuote(
     principal: AuthPrincipal,
     id: string,

@@ -484,6 +484,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
           answers: answers,
           apiClient: widget.apiClient,
           auth: widget.auth,
+          onViewBookingInTrips: widget.onViewBookingInTrips,
           onExitToExplore: widget.onExitToExplore,
         ),
       ));
