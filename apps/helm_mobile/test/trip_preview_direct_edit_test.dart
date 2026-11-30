@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'geo_cities_fixture.dart';
 import 'published_ubud_fixture.dart';
+import 'trip_questionnaire_helpers.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -219,8 +220,7 @@ void main() {
       await tester.ensureVisible(packedPaceAgain);
       await tester.tap(packedPaceAgain);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('trip-preview-submit')));
-      await tester.pumpAndSettle();
+      await submitTripQuestionnaireToPreview(tester);
 
       expect(find.byKey(const Key('trip-preview')), findsOneWidget);
       expect(find.textContaining(paceLabel(TripPace.packed)), findsWidgets);
@@ -241,8 +241,7 @@ void main() {
       await _tapPreviewKey(tester, const Key('trip-preview-edit-budget'));
       expect(find.byKey(const Key('trip-budget')), findsOneWidget);
       await tester.enterText(find.byKey(const Key('trip-budget')), '55000');
-      await tester.tap(find.byKey(const Key('trip-preview-submit')));
-      await tester.pumpAndSettle();
+      await submitTripQuestionnaireToPreview(tester);
       expect(find.byKey(const Key('trip-preview')), findsOneWidget);
       expect(
         find.byKey(const Key('trip-preview-estimate-vs-budget')),
@@ -324,8 +323,7 @@ void main() {
       find.byKey(const Key('trip-reservation-name-0')),
       'Temple ceremony',
     );
-    await tester.tap(find.byKey(const Key('trip-preview-submit')));
-    await tester.pumpAndSettle();
+    await submitTripQuestionnaireToPreview(tester);
 
     expect(find.byKey(const Key('trip-preview')), findsOneWidget);
     await _scrollTo(tester, find.byKey(const Key('trip-preview-day-note-2')));

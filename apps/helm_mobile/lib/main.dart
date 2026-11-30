@@ -100,6 +100,7 @@ class _HelmShellState extends State<HelmShell> {
 
   int index = 0;
   TripDestinationChoice? _buildDestination;
+  Set<TripInterest> _buildInterests = const {};
   TripPreviewDraftSnapshot? _buildPackageSnapshot;
   bool _openQuestionnaire = false;
   PendingBuildHandoff? _pendingHandoff;
@@ -141,6 +142,7 @@ class _HelmShellState extends State<HelmShell> {
         setState(() {
           _pendingHandoff = null;
           _buildDestination = handoff.destination;
+          _buildInterests = handoff.interests;
           _buildPackageSnapshot = handoff.packageSnapshot;
           _openQuestionnaire =
               handoff.kind == PendingBuildHandoffKind.newJourney;
@@ -150,20 +152,28 @@ class _HelmShellState extends State<HelmShell> {
     }
   }
 
-  void _requestBuildDestination(TripDestinationChoice destination) {
+  void _requestBuildDestination(
+    TripDestinationChoice destination, {
+    Set<TripInterest> interests = const {},
+  }) {
     if (widget.auth.session != null) {
       setState(() {
         _pendingHandoff = null;
         _buildPackageSnapshot = null;
         _buildDestination = destination;
+        _buildInterests = interests;
         index = _buildIndex;
       });
       return;
     }
     setState(() {
       _buildDestination = null;
+      _buildInterests = const {};
       _buildPackageSnapshot = null;
-      _pendingHandoff = PendingBuildHandoff.destination(destination);
+      _pendingHandoff = PendingBuildHandoff.destination(
+        destination,
+        interests: interests,
+      );
       index = _profileIndex;
     });
   }
@@ -306,6 +316,7 @@ class _HelmShellState extends State<HelmShell> {
         auth: widget.auth,
         apiClient: widget.apiClient,
         initialDestination: _buildDestination,
+        initialInterests: _buildInterests,
         initialPackageSnapshot: _buildPackageSnapshot,
         initialOpenQuestionnaire: _openQuestionnaire,
         onInitialPackageConsumed: () {
@@ -314,6 +325,12 @@ class _HelmShellState extends State<HelmShell> {
         },
         onInitialOpenQuestionnaireConsumed: () {
           _openQuestionnaire = false;
+          _buildDestination = null;
+          _buildInterests = const {};
+        },
+        onInitialDestinationConsumed: () {
+          _buildDestination = null;
+          _buildInterests = const {};
         },
         onRequestSignIn: _requestNewJourney,
         onExitToExplore: _goToExplore,

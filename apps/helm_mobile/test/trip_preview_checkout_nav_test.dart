@@ -157,8 +157,7 @@ Future<void> _fillAndOpenPreview(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('build-my-trip')));
   await tester.pumpAndSettle();
   await fillTripQuestionnaire(tester);
-  await tester.tap(find.byKey(const Key('trip-preview-submit')));
-  await tester.pumpAndSettle();
+  await submitTripQuestionnaireToPreview(tester);
 }
 
 void main() {

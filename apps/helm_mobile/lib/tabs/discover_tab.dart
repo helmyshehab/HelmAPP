@@ -15,11 +15,20 @@ import '../discover/destination_overview_screen.dart';
 import '../discover/discover_globe.dart';
 import '../discover/discover_hero.dart';
 import '../discover/discover_search.dart';
+import '../discover/explore_interest_match.dart';
+import '../discover/explore_interest_section.dart';
+import '../discover/place_list_item.dart';
 import '../geo/country_names.dart';
 import '../theme/helm_tokens.dart';
 import '../theme/helm_typography.dart';
 import '../theme/helm_wrapping_text.dart';
 import 'trips_tab.dart';
+
+/// Explore → Build handoff with optional interest chips.
+typedef ExploreBuildTripCallback = void Function(
+  TripDestinationChoice destination, {
+  Set<TripInterest> interests,
+});
 
 /// Explore tab — published destination list with overview navigation.
 class DiscoverTab extends StatefulWidget {
@@ -41,7 +50,7 @@ class DiscoverTab extends StatefulWidget {
   final TravelerAuth? auth;
 
   /// Optional handoff into Build (Ubud demo planner) from destination overview.
-  final ValueChanged<TripDestinationChoice>? onBuildTrip;
+  final ExploreBuildTripCallback? onBuildTrip;
 
   /// Opens Trip Mode from a confirmed booking’s Trip Brief (Explore resume).
   final ValueChanged<TripPreviewDraftSnapshot>? onOpenTrip;
@@ -97,6 +106,11 @@ class _DiscoverTabState extends State<DiscoverTab> {
 
   ContinueYourTripItem? _continueItem;
   int _continueGeneration = 0;
+
+  TripInterest? _selectedInterest;
+  List<InterestDestinationMatch> _interestMatches = const [];
+  bool _interestMatchesLoading = false;
+  int _interestMatchGeneration = 0;
 
   @override
   void initState() {
@@ -463,18 +477,62 @@ class _DiscoverTabState extends State<DiscoverTab> {
     );
   }
 
-  List<Widget> _chromeLeading({required bool includeGlobe}) {
+  /// Heading + search only. Continue / interests / globe are ordered separately.
+  List<Widget> _chromeLeading() {
     return [
       const DiscoverHero(),
       _searchSlot(),
-      if (includeGlobe)
-        DiscoverGlobe(
-          apiClient: _client,
-          seedItems: _items,
-          catalogComplete: _reachedEnd,
-          onExplore: _openDestination,
-        ),
     ];
+  }
+
+  Widget _interestSection() {
+    return ExploreInterestSection(
+      selected: _selectedInterest,
+      matches: _interestMatches,
+      loadingMatches: _interestMatchesLoading,
+      onSelected: _onInterestSelected,
+      onMatchTap: (match) => _openDestination(match.destination),
+    );
+  }
+
+  Future<void> _onInterestSelected(TripInterest? interest) async {
+    final generation = ++_interestMatchGeneration;
+    setState(() {
+      _selectedInterest = interest;
+      _interestMatches = const [];
+      _interestMatchesLoading = interest != null;
+    });
+    if (interest == null) return;
+
+    final placesBySlug = <String, List<PlaceListItem>>{};
+    for (final item in _items) {
+      if (!destinationMatchesInterest(item, interest) &&
+          item.tags.isNotEmpty) {
+        // Still fetch a few candidates when tags are empty so Nightlife can
+        // surface venue evidence from published places.
+      }
+      try {
+        final page = PlaceListPage.fromJson(
+          await _client.listCatalogPlaces(
+            destinationSlug: item.slug,
+            limit: 20,
+            offset: 0,
+          ),
+        );
+        placesBySlug[item.slug] = page.items;
+      } catch (_) {
+        placesBySlug[item.slug] = const [];
+      }
+    }
+    if (!mounted || generation != _interestMatchGeneration) return;
+    setState(() {
+      _interestMatchesLoading = false;
+      _interestMatches = buildInterestMatches(
+        interest: interest,
+        destinations: _items,
+        placesByDestinationSlug: placesBySlug,
+      );
+    });
   }
 
   /// Centers Explore chrome and rows within [DiscoverTab.contentMaxWidth].
@@ -521,16 +579,18 @@ class _DiscoverTabState extends State<DiscoverTab> {
         }
         return _exploreList(
           children: [
-            ..._chromeLeading(includeGlobe: false),
+            ..._chromeLeading(),
             if (_continueCardSlot() case final continueCard?) continueCard,
+            if (_activeQuery.isEmpty) _interestSection(),
             _resultsLoading(),
           ],
         );
       case _DiscoverLoadState.empty:
         return _exploreList(
           children: [
-            ..._chromeLeading(includeGlobe: false),
+            ..._chromeLeading(),
             if (_continueCardSlot() case final continueCard?) continueCard,
+            if (_activeQuery.isEmpty) _interestSection(),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Text(
@@ -583,21 +643,36 @@ class _DiscoverTabState extends State<DiscoverTab> {
         );
       case _DiscoverLoadState.success:
         final showGlobe = _activeQuery.isEmpty;
+        final hideDefaultList =
+            _selectedInterest != null && _activeQuery.isEmpty;
         return _exploreList(
           key: const Key('discover-list'),
           children: [
-            ..._chromeLeading(includeGlobe: showGlobe),
+            ..._chromeLeading(),
             if (_continueCardSlot() case final continueCard?) continueCard,
-            _sectionHeader(),
-            for (final item in _items) ...[
-              if (item != _items.first) const SizedBox(height: 12),
-              DestinationCard(
-                item: item,
-                countryNames: _countryNames,
-                onTap: () => _openDestination(item),
-              ),
+            if (_activeQuery.isEmpty) ...[
+              _interestSection(),
+              const SizedBox(height: 16),
             ],
-            _loadMoreFooter(),
+            if (showGlobe)
+              DiscoverGlobe(
+                apiClient: _client,
+                seedItems: _items,
+                catalogComplete: _reachedEnd,
+                onExplore: _openDestination,
+              ),
+            if (!hideDefaultList) ...[
+              _sectionHeader(),
+              for (final item in _items) ...[
+                if (item != _items.first) const SizedBox(height: 12),
+                DestinationCard(
+                  item: item,
+                  countryNames: _countryNames,
+                  onTap: () => _openDestination(item),
+                ),
+              ],
+              _loadMoreFooter(),
+            ],
           ],
         );
     }
@@ -606,6 +681,9 @@ class _DiscoverTabState extends State<DiscoverTab> {
   void _openDestination(DestinationListItem item) {
     final navigator = Navigator.of(context);
     final discoverRoute = ModalRoute.of(context);
+    final interests = {
+      if (_selectedInterest != null) _selectedInterest!,
+    };
     navigator.push<void>(
       MaterialPageRoute<void>(
         builder: (_) => DestinationOverviewScreen(
@@ -614,7 +692,10 @@ class _DiscoverTabState extends State<DiscoverTab> {
           onBuildTrip: item.slug == 'ubud' && widget.onBuildTrip != null
               ? () {
                   navigator.popUntil((route) => route == discoverRoute);
-                  widget.onBuildTrip?.call(TripDestinationChoice.ubud);
+                  widget.onBuildTrip?.call(
+                    TripDestinationChoice.ubud,
+                    interests: interests,
+                  );
                 }
               : null,
         ),

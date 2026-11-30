@@ -7,9 +7,13 @@ import '../../theme/helm_theme.dart';
 import '../../theme/helm_tokens.dart';
 import '../../theme/helm_typography.dart';
 import '../../theme/helm_wordmark.dart';
+import 'overnight_stops.dart';
+import 'suggested_route.dart';
+import 'suggested_route_screen.dart';
 import 'trip_answers.dart';
 import 'trip_flow_routes.dart';
 import 'trip_planner.dart';
+import 'trip_preview_draft.dart';
 import 'trip_preview_screen.dart';
 import 'trip_egp_input.dart';
 import 'trip_questionnaire_budget_step.dart';
@@ -374,8 +378,41 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       return;
     }
 
-    final plan = planDemoTrip(answers);
+    // Plan first so Suggested Route reuses the same primary lodging as preview.
+    var plan = planDemoTrip(answers);
+    SuggestedRouteProposal? routeProposal;
+    if (answers.destination == TripDestinationChoice.ubud &&
+        (answers.nights ?? 0) >= 1) {
+      routeProposal = await Navigator.of(context).push<SuggestedRouteProposal>(
+        MaterialPageRoute<SuggestedRouteProposal>(
+          settings: const RouteSettings(name: suggestedRouteRouteName),
+          builder: (_) => SuggestedRouteScreen(
+            answers: answers,
+            apiClient: widget.apiClient,
+            primaryLodgingSlug: plan.staySuggestion.slug,
+          ),
+        ),
+      );
+      if (!mounted) return;
+      if (routeProposal == null) return;
+    }
+
     if (!mounted) return;
+    final overnightStops =
+        routeProposal?.overnightStops ?? const <OvernightStop>[];
+    if (routeProposal != null) {
+      plan = applySuggestedDayVisitsToPlan(
+        plan,
+        routeProposal.dayVisits,
+        overnightStops: overnightStops,
+      );
+      if (overnightStops.length > 1) {
+        plan = applyOvernightLabelsToPlan(plan, overnightStops);
+      }
+    }
+    final primaryHotelSlug = overnightStops.isNotEmpty
+        ? overnightStops.first.lodgingSlug
+        : plan.staySuggestion.slug;
     final route = MaterialPageRoute<void>(
       settings: const RouteSettings(name: tripPreviewRouteName),
       builder: (_) => TripPreviewScreen(
@@ -383,6 +420,9 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         auth: widget.auth,
         apiClient: widget.apiClient,
         draftId: _draftId,
+        initialHotelSlug: primaryHotelSlug,
+        initialOvernightStops:
+            overnightStops.length > 1 ? overnightStops : const [],
         onAnswersChanged: _updateFromPreview,
         allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
         onExitToExplore: widget.onExitToExplore,

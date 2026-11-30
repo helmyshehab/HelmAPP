@@ -34,7 +34,7 @@ Future<ui.Image> _decodeAsset(String path) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('AssetImage decodes all four interest JPEGs', () async {
+  test('AssetImage decodes all interest JPEGs', () async {
     for (final path
         in TripQuestionnaireFeelStep.interestAssetPaths.values) {
       final image = await _decodeAsset(path);
@@ -46,7 +46,8 @@ void main() {
   testWidgets('feel step paints photographic cards (golden)', (tester) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.binding.setSurfaceSize(const Size(390, 920));
+    // Five interest cards wrap to three rows; keep pace options in frame.
+    await tester.binding.setSurfaceSize(const Size(390, 1180));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     await tester.pumpWidget(

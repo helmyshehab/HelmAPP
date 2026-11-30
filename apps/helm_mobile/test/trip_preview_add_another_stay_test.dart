@@ -103,7 +103,7 @@ void main() {
         final geo = maybeGeoFixtureResponse(request);
         if (geo != null) return geo;
         if (request.url.path == '/v1/catalog/places') {
-          return publishedUbudFixture();
+          return publishedBaliPlacesFixture(request);
         }
         if (request.url.path.endsWith('/bootstrap')) {
           return _json(_bootstrap());

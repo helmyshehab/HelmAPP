@@ -101,10 +101,16 @@ void main() {
     expect(find.byKey(const Key('explore-heading')), findsOneWidget);
     expect(find.byKey(const Key('discover-search-field')), findsOneWidget);
     expect(find.byKey(const Key('discover-search-submit')), findsOneWidget);
+    expect(find.byKey(const Key('explore-interest-section')), findsOneWidget);
     expect(find.text('Search'), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Search'), findsNothing);
     expect(find.byKey(const Key('discover-globe-picker')), findsNothing);
     expect(find.text("Through HELM's eyes."), findsOneWidget);
+    final searchTop =
+        tester.getTopLeft(find.byKey(const Key('discover-search-field'))).dy;
+    final interestTop =
+        tester.getTopLeft(find.byKey(const Key('explore-interest-section'))).dy;
+    expect(searchTop, lessThan(interestTop));
     expect(
       tester
           .widget<Text>(find.byKey(const Key('explore-section-subtitle')))
