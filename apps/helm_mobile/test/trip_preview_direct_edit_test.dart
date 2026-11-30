@@ -485,7 +485,7 @@ void main() {
         findsOneWidget,
       );
       await _closeEstimateBreakdown(tester);
-      expect(find.byTooltip('Save trip'), findsOneWidget);
+      expect(find.byTooltip('Remove saved trip'), findsOneWidget);
       expect(find.byKey(const Key('trip-demo-checkout')), findsOneWidget);
 
       await _tapPreviewKey(tester, const Key('trip-preview-edit-pace'));

@@ -231,7 +231,12 @@ void main() {
 
       await _tapPreviewKey(tester, const Key('trip-preview-save'));
       expect(
-          find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
+        find.descendant(
+          of: find.byKey(const Key('trip-preview-save')),
+          matching: find.byIcon(Icons.bookmark),
+        ),
+        findsOneWidget,
+      );
       expect(createCalls, 1);
       expect(storedConstraints, isNotNull);
 

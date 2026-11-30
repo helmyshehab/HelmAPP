@@ -24,6 +24,7 @@ class MoneyTakesYouOptionsScreen extends StatefulWidget {
     this.draftId,
     this.onDraftIdChanged,
     this.onExitToExplore,
+    this.onOpenTrips,
     this.onViewBookingInTrips,
     this.allowDemoStaffConfirmation = false,
     this.onEditBudget,
@@ -35,8 +36,9 @@ class MoneyTakesYouOptionsScreen extends StatefulWidget {
   final TripAnswers answers;
   final ValueChanged<TripAnswers> onAnswersChanged;
   final String? draftId;
-  final ValueChanged<String>? onDraftIdChanged;
+  final ValueChanged<String?>? onDraftIdChanged;
   final VoidCallback? onExitToExplore;
+  final VoidCallback? onOpenTrips;
   final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
   final bool allowDemoStaffConfirmation;
   final VoidCallback? onEditBudget;
@@ -110,6 +112,7 @@ class _MoneyTakesYouOptionsScreenState
           onDraftIdChanged: widget.onDraftIdChanged,
           onAnswersChanged: widget.onAnswersChanged,
           onExitToExplore: widget.onExitToExplore,
+          onOpenTrips: widget.onOpenTrips,
           onViewBookingInTrips: widget.onViewBookingInTrips,
           allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
           initialOvernightStops: option.overnightStops,

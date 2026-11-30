@@ -40,6 +40,7 @@ class BuildTab extends StatefulWidget {
     this.onRequestSignIn,
     this.onRequestMoneyTakesYouSignIn,
     this.onExitToExplore,
+    this.onOpenTrips,
     this.onViewBookingInTrips,
     this.onDraftsChanged,
     this.allowDemoStaffConfirmation = false,
@@ -86,6 +87,9 @@ class BuildTab extends StatefulWidget {
 
   /// Shell: leave Build overlays and select Explore.
   final VoidCallback? onExitToExplore;
+
+  /// Shell: leave Build overlays and select Trips.
+  final VoidCallback? onOpenTrips;
 
   /// Shell: leave Build overlays, select Trips, open Trip Brief.
   final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
@@ -345,6 +349,7 @@ class _BuildTabState extends State<BuildTab> {
           initialOvernightStops: snapshot.overnightStops,
           allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
           onExitToExplore: widget.onExitToExplore,
+          onOpenTrips: widget.onOpenTrips,
           onViewBookingInTrips: widget.onViewBookingInTrips,
           onAnswersChanged: (next) {
             _tripAnswers = next;
@@ -392,6 +397,7 @@ class _BuildTabState extends State<BuildTab> {
           budgetFirst: true,
           allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
           onExitToExplore: widget.onExitToExplore,
+          onOpenTrips: widget.onOpenTrips,
           onViewBookingInTrips: widget.onViewBookingInTrips,
           onAnswersChanged: (next) {
             _tripAnswers = next;
@@ -457,6 +463,7 @@ class _BuildTabState extends State<BuildTab> {
           initialAnswers: answers,
           allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
           onExitToExplore: widget.onExitToExplore,
+          onOpenTrips: widget.onOpenTrips,
           onViewBookingInTrips: widget.onViewBookingInTrips,
           onAnswersChanged: (next) {
             _tripAnswers = next;
@@ -548,6 +555,7 @@ class _BuildTabState extends State<BuildTab> {
       ownerUserId: ownerUserId,
       allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
       onExitToExplore: widget.onExitToExplore,
+      onOpenTrips: widget.onOpenTrips,
       onViewBookingInTrips: widget.onViewBookingInTrips,
       onAnswersChanged: (next) {
         _tripAnswers = next;

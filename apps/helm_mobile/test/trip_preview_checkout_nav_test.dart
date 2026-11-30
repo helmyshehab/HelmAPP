@@ -244,7 +244,18 @@ void main() {
     await _fillAndOpenPreview(tester);
 
     await _tapPreviewKey(tester, const Key('trip-preview-save'));
-    expect(find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('trip-preview-save')),
+        matching: find.byIcon(Icons.bookmark),
+      ),
+      findsOneWidget,
+    );
+    // Save success snackbar sits above the sticky footer and can cover Details
+    // exit actions; dismiss before tapping Back to Explore.
+    ScaffoldMessenger.of(tester.element(find.byType(TripPreviewScreen)))
+        .hideCurrentSnackBar();
+    await tester.pumpAndSettle();
 
     await _tapPreviewKey(tester, const Key('trip-preview-back-to-explore'));
     expect(find.byKey(const Key('trip-preview-leave-dialog')), findsNothing);

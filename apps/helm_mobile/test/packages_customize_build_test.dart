@@ -311,7 +311,12 @@ void main() {
       );
       await _tapPreviewKey(tester, const Key('trip-preview-save'));
       expect(
-          find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
+        find.descendant(
+          of: find.byKey(const Key('trip-preview-save')),
+          matching: find.byIcon(Icons.bookmark),
+        ),
+        findsOneWidget,
+      );
       expect(createCalls, 1);
       expect(
           storedConstraints!['selections']['hotelSlug'], 'ubud-capella-ubud');
@@ -463,7 +468,12 @@ void main() {
       // hotel still selected, then verify reopen keeps trip_preview kind.
       await _tapPreviewKey(tester, const Key('trip-preview-save'));
       expect(
-          find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
+        find.descendant(
+          of: find.byKey(const Key('trip-preview-save')),
+          matching: find.byIcon(Icons.bookmark),
+        ),
+        findsOneWidget,
+      );
       expect(
           storedConstraints!['selections']['hotelSlug'], 'istanbul-ajia-hotel');
 

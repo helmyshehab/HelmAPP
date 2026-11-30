@@ -51,6 +51,7 @@ class TripPreviewScreen extends StatefulWidget {
     this.onAnswersChanged,
     this.onDraftIdChanged,
     this.onExitToExplore,
+    this.onOpenTrips,
     this.onViewBookingInTrips,
     this.allowDemoStaffConfirmation = false,
   });
@@ -76,10 +77,15 @@ class TripPreviewScreen extends StatefulWidget {
   final String? sparseCoverageNote;
 
   final ValueChanged<TripAnswers>? onAnswersChanged;
-  final ValueChanged<String>? onDraftIdChanged;
+
+  /// Notifies parents when a draft id is assigned or cleared after unsave.
+  final ValueChanged<String?>? onDraftIdChanged;
 
   /// Shell: leave Build overlays and select Explore.
   final VoidCallback? onExitToExplore;
+
+  /// Shell: leave Build overlays and select Trips.
+  final VoidCallback? onOpenTrips;
 
   /// Shell: leave Build overlays, select Trips, open Trip Brief.
   final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
@@ -101,8 +107,6 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
   late int _boundGeneration;
 
   bool _saving = false;
-  String? _saveError;
-  String? _saveMessage;
   TripDraftQuote? _quote;
   String? _quoteConstraints;
   String? _quoteError;
@@ -431,8 +435,6 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       _requestingQuote = false;
       _quote = null;
       _quoteError = null;
-      _saveError = null;
-      _saveMessage = null;
     });
     final navigator = Navigator.of(context);
     final tripMode = _tripModeRoute;
@@ -494,7 +496,47 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
 
   void _markUnsaved() {
     _hasUnsavedEdits = true;
-    _saveMessage = null;
+  }
+
+  Future<void> _onBookmarkPressed() async {
+    if (_draftId != null && !_hasUnsavedEdits) {
+      await _unsaveDraft();
+      return;
+    }
+    await _saveDraft();
+  }
+
+  void _showBookmarkSnackBar(
+    String message, {
+    Key? key,
+    bool error = false,
+    SnackBarAction? action,
+  }) {
+    if (!mounted) return;
+    final scheme = Theme.of(context).colorScheme;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        key: key,
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: error ? scheme.errorContainer : null,
+        content: Text(
+          message,
+          style: error ? TextStyle(color: scheme.onErrorContainer) : null,
+        ),
+        action: action,
+      ),
+    );
+  }
+
+  void _openTripsFromBookmark() {
+    final open = widget.onOpenTrips;
+    if (open != null) {
+      open();
+      return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   void _exitToExplore() {
@@ -540,7 +582,9 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
 
   Future<void> _continueToPayment() async {
     if (_cleared || _saving || _checkoutRoute != null) return;
-    if (_currentQuote == null) await _saveDraft(requestQuote: true);
+    if (_currentQuote == null) {
+      await _saveDraft(requestQuote: true, announceSave: false);
+    }
     if (!mounted || _cleared) return;
     await _openDemoCheckout();
   }
@@ -1175,7 +1219,10 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         : null;
   }
 
-  Future<void> _saveDraft({bool requestQuote = false}) async {
+  Future<void> _saveDraft({
+    bool requestQuote = false,
+    bool announceSave = true,
+  }) async {
     if (!canStartMutation(_saving) || _cleared) return;
     final session = widget.auth.session;
     if (session == null || session.userId != _boundUserId) return;
@@ -1186,8 +1233,6 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     setState(() {
       _saving = true;
       _requestingQuote = shouldRequestQuote;
-      _saveError = null;
-      _saveMessage = null;
       _quote = null;
       _quoteError = null;
     });
@@ -1246,9 +1291,16 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       setState(() {
         _draftId = saved.id;
         _hasUnsavedEdits = false;
-        _saveMessage = 'Trip saved. Reopen it anytime from the Trips tab.';
       });
       widget.onDraftIdChanged?.call(saved.id);
+      // Bookmark taps announce; checkout/quote path stays quiet so the snackbar
+      // does not cover Review & continue / payment controls.
+      if (announceSave) {
+        _showBookmarkSnackBar(
+          'Trip saved. Reopen it anytime from Your journeys.',
+          key: const Key('trip-preview-save-success'),
+        );
+      }
       if (shouldRequestQuote) {
         await _requestQuote(saved.id, constraints, generation);
       }
@@ -1256,15 +1308,83 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       if (!mounted || !_isAuthCurrent(generation) || _cleared) return;
       // Keep traveler edits; do not assign a draft id after a failed create.
       // Replay key + first payload stay set so a retry can recover safely.
-      setState(() {
-        _saveError = e.toString();
-      });
+      _showBookmarkSnackBar(
+        'Could not save this trip. Try again.',
+        key: const Key('trip-preview-save-error'),
+        error: true,
+      );
     } finally {
       if (mounted && _isAuthCurrent(generation) && !_cleared) {
         setState(() {
           _saving = false;
           _requestingQuote = false;
         });
+      }
+    }
+  }
+
+  Future<void> _unsaveDraft() async {
+    if (!canStartMutation(_saving) || _cleared) return;
+    final session = widget.auth.session;
+    final draftId = _draftId;
+    if (session == null ||
+        session.userId != _boundUserId ||
+        draftId == null ||
+        _hasUnsavedEdits) {
+      return;
+    }
+    final generation = widget.auth.authGeneration;
+
+    setState(() => _saving = true);
+
+    try {
+      await widget.apiClient.deleteTripDraft(
+        accessToken: session.accessToken,
+        id: draftId,
+      );
+      if (!mounted || !_isAuthCurrent(generation) || _cleared) return;
+
+      // Clear identity + quote only after confirmed DELETE success.
+      _quoteExpiration?.cancel();
+      setState(() {
+        _draftId = null;
+        _hasUnsavedEdits = true;
+        _quote = null;
+        _quoteConstraints = null;
+        _quoteError = null;
+        _requestStatus = null;
+        _createClientRequestKey = null;
+        _createReplayTitle = null;
+        _createReplayConstraints = null;
+      });
+      widget.onDraftIdChanged?.call(null);
+      _showBookmarkSnackBar(
+        'Removed from Your journeys.',
+        key: const Key('trip-preview-unsave-success'),
+      );
+    } catch (e) {
+      if (!mounted || !_isAuthCurrent(generation) || _cleared) return;
+      // Keep draft id, quote, and itinerary on failure (incl. paid 409).
+      final conflict =
+          e.toString().contains('conflict') || e.toString().contains('409');
+      _showBookmarkSnackBar(
+        conflict
+            ? 'This journey has a paid booking. You can manage it from Trips.'
+            : 'Could not remove this trip. Try again.',
+        key: const Key('trip-preview-unsave-error'),
+        error: true,
+        action: conflict
+            ? SnackBarAction(
+                key: const Key('trip-preview-view-trips'),
+                label: 'View Trips',
+                textColor: Theme.of(context).colorScheme.onErrorContainer,
+                onPressed: _openTripsFromBookmark,
+              )
+            : null,
+      );
+    } finally {
+      if (mounted && _isAuthCurrent(generation) && !_cleared) {
+        setState(() => _saving = false);
       }
     }
   }
@@ -1458,14 +1578,24 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     final paceText = paceLabel(_plan.answers.pace);
 
     return Scaffold(
+      // Keep the sticky checkout chrome in bottomNavigationBar so floating
+      // bookmark snackbars clear it for visibility and action hit-testing.
+      bottomNavigationBar: TripPreviewStickyFooter(
+        showCheckout: checkoutRestriction == null && _supportsDemoQuote,
+        continuing: _requestingQuote,
+        onContinue: _saving ? null : _continueToPayment,
+        restriction: checkoutRestriction,
+        restrictionKey: checkoutRestrictionKey,
+        quoteError: _quoteError,
+      ),
       body: Column(
         children: [
           TripPreviewHeader(
             onBack: () => Navigator.maybePop(context),
-            onSave: () => _saveDraft(),
+            onBookmark: () => _onBookmarkPressed(),
             saving: _saving,
-            saveMessage: _saveMessage,
-            saveError: _saveError,
+            saved: _draftId != null,
+            dirty: _draftId != null && _hasUnsavedEdits,
           ),
           TripPreviewBudgetSummary(
             totalEgpLabel: formatGroupedDemoEgp(estimate.totalEgp),
@@ -1986,14 +2116,6 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
                 ),
               ],
             ),
-          ),
-          TripPreviewStickyFooter(
-            showCheckout: checkoutRestriction == null && _supportsDemoQuote,
-            continuing: _requestingQuote,
-            onContinue: _saving ? null : _continueToPayment,
-            restriction: checkoutRestriction,
-            restrictionKey: checkoutRestrictionKey,
-            quoteError: _quoteError,
           ),
         ],
       ),

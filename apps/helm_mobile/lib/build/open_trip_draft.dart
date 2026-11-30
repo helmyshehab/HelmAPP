@@ -18,6 +18,7 @@ Future<void> openTripDraft({
   required String ownerUserId,
   bool allowDemoStaffConfirmation = false,
   VoidCallback? onExitToExplore,
+  VoidCallback? onOpenTrips,
   ValueChanged<DemoTripBooking>? onViewBookingInTrips,
   ValueChanged<TripAnswers>? onAnswersChanged,
 }) async {
@@ -52,6 +53,7 @@ Future<void> openTripDraft({
           initialOvernightStops: snapshot.overnightStops,
           allowDemoStaffConfirmation: allowDemoStaffConfirmation,
           onExitToExplore: onExitToExplore,
+          onOpenTrips: onOpenTrips,
           onViewBookingInTrips: onViewBookingInTrips,
           onAnswersChanged: onAnswersChanged,
         ),

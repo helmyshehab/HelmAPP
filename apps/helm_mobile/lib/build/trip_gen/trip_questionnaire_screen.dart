@@ -42,6 +42,7 @@ class TripQuestionnaireScreen extends StatefulWidget {
     this.draftId,
     this.onDraftIdChanged,
     this.onExitToExplore,
+    this.onOpenTrips,
     this.onViewBookingInTrips,
     this.allowDemoStaffConfirmation = false,
     this.budgetFirst = false,
@@ -61,8 +62,9 @@ class TripQuestionnaireScreen extends StatefulWidget {
 
   /// Optional draft id when continuing an already-saved preview.
   final String? draftId;
-  final ValueChanged<String>? onDraftIdChanged;
+  final ValueChanged<String?>? onDraftIdChanged;
   final VoidCallback? onExitToExplore;
+  final VoidCallback? onOpenTrips;
   final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
   final bool allowDemoStaffConfirmation;
 
@@ -450,6 +452,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
             },
             onAnswersChanged: _updateFromPreview,
             onExitToExplore: widget.onExitToExplore,
+            onOpenTrips: widget.onOpenTrips,
             onViewBookingInTrips: widget.onViewBookingInTrips,
             allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
             onEditBudget: () {
@@ -551,6 +554,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         onAnswersChanged: _updateFromPreview,
         allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
         onExitToExplore: widget.onExitToExplore,
+        onOpenTrips: widget.onOpenTrips,
         onViewBookingInTrips: widget.onViewBookingInTrips,
         onDraftIdChanged: (id) {
           _draftId = id;

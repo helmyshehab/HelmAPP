@@ -9,22 +9,32 @@ import 'trip_preview_editorial.dart';
 /// Shared bilingual header for the feasible trip preview.
 ///
 /// Equal 48 dp side slots keep the wordmark centered and its diacritics
-/// inside the bar. Save stays a bookmark with the existing name and action.
+/// inside the bar. Bookmark reflects saved / dirty / unsaved state.
 class TripPreviewHeader extends StatelessWidget {
   const TripPreviewHeader({
     super.key,
     required this.onBack,
-    required this.onSave,
+    required this.onBookmark,
     required this.saving,
-    this.saveMessage,
-    this.saveError,
+    required this.saved,
+    required this.dirty,
   });
 
   final VoidCallback onBack;
-  final VoidCallback? onSave;
+  final VoidCallback? onBookmark;
   final bool saving;
-  final String? saveMessage;
-  final String? saveError;
+
+  /// True when a server draft id is bound to this preview.
+  final bool saved;
+
+  /// True when local edits are ahead of the last successful save.
+  final bool dirty;
+
+  String get _tooltip {
+    if (!saved) return 'Save trip';
+    if (dirty) return 'Save changes';
+    return 'Remove saved trip';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -78,13 +88,13 @@ class TripPreviewHeader extends StatelessWidget {
                         height: sideSlot,
                         child: IconButton(
                           key: const Key('trip-preview-save'),
-                          tooltip: 'Save trip',
+                          tooltip: _tooltip,
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints.tightFor(
                             width: sideSlot,
                             height: sideSlot,
                           ),
-                          onPressed: saving ? null : onSave,
+                          onPressed: saving ? null : onBookmark,
                           icon: saving
                               ? SizedBox.square(
                                   dimension: 18,
@@ -93,7 +103,12 @@ class TripPreviewHeader extends StatelessWidget {
                                     color: scheme.primary,
                                   ),
                                 )
-                              : const Icon(Icons.bookmark_border),
+                              : _BookmarkIcon(
+                                  saved: saved,
+                                  dirty: dirty,
+                                  color: scheme.primary,
+                                  surface: scheme.surface,
+                                ),
                         ),
                       ),
                     ],
@@ -101,37 +116,53 @@ class TripPreviewHeader extends StatelessWidget {
                 );
               },
             ),
-            if (saveError != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  HelmSpacing.screen,
-                  0,
-                  HelmSpacing.screen,
-                  HelmSpacing.sm,
-                ),
-                child: Text(
-                  saveError!,
-                  key: const Key('trip-preview-save-error'),
-                  style: TextStyle(color: scheme.error),
-                ),
-              ),
-            if (saveMessage != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  HelmSpacing.screen,
-                  0,
-                  HelmSpacing.screen,
-                  HelmSpacing.sm,
-                ),
-                child: Text(
-                  saveMessage!,
-                  key: const Key('trip-preview-save-success'),
-                ),
-              ),
             Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _BookmarkIcon extends StatelessWidget {
+  const _BookmarkIcon({
+    required this.saved,
+    required this.dirty,
+    required this.color,
+    required this.surface,
+  });
+
+  final bool saved;
+  final bool dirty;
+  final Color color;
+  final Color surface;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!saved) {
+      return const Icon(Icons.bookmark_border);
+    }
+    return Stack(
+      key: dirty ? const Key('trip-preview-save-dirty') : null,
+      clipBehavior: Clip.none,
+      alignment: Alignment.center,
+      children: [
+        Icon(Icons.bookmark, color: color),
+        if (dirty)
+          Positioned(
+            right: -1,
+            top: -1,
+            child: Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.all(color: surface, width: 1.5),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

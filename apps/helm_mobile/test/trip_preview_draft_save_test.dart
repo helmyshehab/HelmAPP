@@ -526,7 +526,12 @@ void main() {
       expect(_estimateTotal(tester), editedTotal);
 
       expect(
-          find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
+        find.descendant(
+          of: find.byKey(const Key('trip-preview-save')),
+          matching: find.byIcon(Icons.bookmark),
+        ),
+        findsOneWidget,
+      );
       expect(createCalls, 1);
       final snapshot = tryParseUbudTripPreviewDraft(storedConstraints!)!;
       expect(snapshot.answers.budgetEgp, 90000);
@@ -846,7 +851,14 @@ void main() {
     final editedTotal = _estimateTotal(tester);
 
     await _tapPreviewKey(tester, const Key('trip-preview-save'));
-    expect(find.byKey(const Key('trip-preview-save-error')), findsOneWidget);
+    // Failed create stays unsaved (outlined); error is a temporary snackbar.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('trip-preview-save')),
+        matching: find.byIcon(Icons.bookmark_border),
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('Trip saved'), findsNothing);
     expect(_estimateTotal(tester), editedTotal);
     expect(createCalls, 1);
@@ -854,9 +866,11 @@ void main() {
 
     await _tapPreviewKey(tester, const Key('trip-preview-save'));
     expect(createCalls, 2);
-    expect(find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
     expect(
-      find.text('Trip saved. Reopen it anytime from the Trips tab.'),
+      find.descendant(
+        of: find.byKey(const Key('trip-preview-save')),
+        matching: find.byIcon(Icons.bookmark),
+      ),
       findsOneWidget,
     );
     expect(_estimateTotal(tester), editedTotal);
@@ -1110,7 +1124,14 @@ void main() {
       await _fillAndOpenPreview(tester);
 
       await _tapPreviewKey(tester, const Key('trip-preview-save'));
-      expect(find.byKey(const Key('trip-preview-save-error')), findsOneWidget);
+      // Dropped response leaves the preview unsaved; error snackbar is temporary.
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('trip-preview-save')),
+          matching: find.byIcon(Icons.bookmark_border),
+        ),
+        findsOneWidget,
+      );
       expect(committedCreates, 1);
       expect(createAttempts, 1);
 
@@ -1120,7 +1141,12 @@ void main() {
 
       await _tapPreviewKey(tester, const Key('trip-preview-save'));
       expect(
-          find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
+        find.descendant(
+          of: find.byKey(const Key('trip-preview-save')),
+          matching: find.byIcon(Icons.bookmark),
+        ),
+        findsOneWidget,
+      );
       expect(createAttempts, 2);
       expect(committedCreates, 1);
       expect(patchCalls, 1);
