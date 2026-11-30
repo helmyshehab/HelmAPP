@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'geo_cities_fixture.dart';
 import 'published_ubud_fixture.dart';
+import 'support/preview_section.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,15 +78,24 @@ Finder _previewScrollable() => find
     .first;
 
 Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
-  await tester.scrollUntilVisible(
-    finder,
-    300,
-    scrollable: _previewScrollable(),
+  final inside = find.descendant(
+    of: find.byKey(const Key('trip-preview')),
+    matching: finder,
   );
+  if (inside.evaluate().isNotEmpty) {
+    await tester.scrollUntilVisible(
+      inside,
+      300,
+      scrollable: _previewScrollable(),
+    );
+  } else {
+    await tester.ensureVisible(finder);
+  }
   await tester.pumpAndSettle();
 }
 
 Future<void> _tapPreviewKey(WidgetTester tester, Key key) async {
+  await showPreviewSectionForKey(tester, key);
   await _scrollTo(tester, find.byKey(key));
   await tester.tap(find.byKey(key));
   await tester.pumpAndSettle();
@@ -145,7 +155,8 @@ void main() {
       });
 
       final auth = FakeTravelerAuth(
-        initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+        initial:
+            const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
       );
       final client =
           HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
@@ -166,11 +177,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await showPreviewSection(tester, 'Stays');
       expect(find.byKey(const Key('trip-add-another-stay')), findsOneWidget);
       expect(find.byKey(const Key('trip-demo-checkout')), findsOneWidget);
 
       await _tapPreviewKey(tester, const Key('trip-add-another-stay'));
-      expect(find.byKey(const Key('trip-add-stay-area-Uluwatu')), findsOneWidget);
+      expect(
+          find.byKey(const Key('trip-add-stay-area-Uluwatu')), findsOneWidget);
       expect(
         find.byKey(const Key('trip-add-stay-hotel-uluwatu-alila-villas')),
         findsOneWidget,
@@ -189,13 +202,16 @@ void main() {
       );
       await _tapPreviewKey(tester, const Key('trip-add-stay-confirm'));
 
-      expect(find.byKey(const Key('trip-overnight-stop-seg-ubud')), findsOneWidget);
+      expect(find.byKey(const Key('trip-overnight-stop-seg-ubud')),
+          findsOneWidget);
       expect(
         find.byKey(const Key('trip-overnight-stop-seg-uluwatu')),
         findsOneWidget,
       );
       expect(find.textContaining('nights 1–3'), findsOneWidget);
       expect(find.textContaining('nights 4–6'), findsOneWidget);
+      await showPreviewSection(tester, 'Itinerary');
+      await expandPreviewDay(tester, 4);
       expect(
         find.textContaining('Move to Uluwatu'),
         findsWidgets,
@@ -214,7 +230,8 @@ void main() {
       expect(find.byKey(const Key('trip-add-another-stay')), findsNothing);
 
       await _tapPreviewKey(tester, const Key('trip-preview-save'));
-      expect(find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
+      expect(
+          find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
       expect(createCalls, 1);
       expect(storedConstraints, isNotNull);
 
@@ -250,11 +267,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('trip-overnight-stop-seg-ubud')), findsOneWidget);
+      await showPreviewSection(tester, 'Stays');
+      expect(find.byKey(const Key('trip-overnight-stop-seg-ubud')),
+          findsOneWidget);
       expect(
         find.byKey(const Key('trip-overnight-stop-seg-uluwatu')),
         findsOneWidget,
       );
+      await showPreviewSection(tester, 'Itinerary');
       expect(find.textContaining('Move to Uluwatu'), findsWidgets);
       expect(find.byKey(const Key('trip-demo-checkout')), findsNothing);
       expect(

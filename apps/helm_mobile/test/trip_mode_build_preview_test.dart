@@ -1,4 +1,5 @@
 import 'published_ubud_fixture.dart';
+import 'support/preview_section.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,13 +23,23 @@ Finder _previewScrollable() => find
     .first;
 
 Future<void> _tapPreviewKey(WidgetTester tester, Key key) async {
-  final finder = find.byKey(key);
-  await tester.scrollUntilVisible(
-    finder,
-    200,
-    scrollable: _previewScrollable(),
+  await showPreviewSectionForKey(tester, key);
+  final target = find.byKey(key);
+  final inside = find.descendant(
+    of: find.byKey(const Key('trip-preview')),
+    matching: target,
   );
-  await tester.tap(finder);
+  if (inside.evaluate().isNotEmpty) {
+    await tester.scrollUntilVisible(
+      inside,
+      200,
+      scrollable: _previewScrollable(),
+    );
+    await tester.tap(inside);
+  } else {
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+  }
   await tester.pumpAndSettle();
 }
 
@@ -47,7 +58,8 @@ void main() {
     'Build opens Trip Mode before save, shows edits across days, and returns intact',
     (tester) async {
       final auth = FakeTravelerAuth(
-        initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+        initial:
+            const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
       );
       final plan = planDemoTrip(const TripAnswers(
         budgetEgp: 85000,
@@ -66,9 +78,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Unsaved itinerary edit: move Monkey Forest to day 2.
-      await _tapPreviewKey(tester, const Key('trip-stop-move-$movedSlug'));
-      await tester.tap(find.byKey(const Key('trip-stop-move-to-2')));
-      await tester.pumpAndSettle();
+      await tapStopMenuAction(
+        tester,
+        movedSlug,
+        const Key('trip-stop-move-to-2'),
+      );
       expect(
         find.descendant(
           of: find.byKey(const Key('trip-preview-day-2')),
@@ -103,13 +117,15 @@ void main() {
       expect(find.byType(TripDemoModeScreen), findsNothing);
       expect(find.byKey(const Key('trip-preview')), findsOneWidget);
       expect(
+          find.byKey(const Key('trip-preview-open-trip-mode')), findsOneWidget);
+      await showPreviewSection(tester, 'Itinerary');
+      expect(
         find.descendant(
           of: find.byKey(const Key('trip-preview-day-2')),
           matching: find.byKey(const Key('trip-stop-$movedSlug')),
         ),
         findsOneWidget,
       );
-      expect(find.byKey(const Key('trip-preview-open-trip-mode')), findsOneWidget);
 
       auth.dispose();
     },
@@ -119,7 +135,8 @@ void main() {
     'Istanbul Build preview opens Trip Mode with the current day plan',
     (tester) async {
       final auth = FakeTravelerAuth(
-        initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+        initial:
+            const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
       );
       final snapshot = istanbulBosphorusPackageFixture.snapshot;
       final plan = planFromTripPreviewDraft(snapshot);
@@ -156,8 +173,13 @@ void main() {
 
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('trip-hotel-istanbul-ajia-hotel')), findsOneWidget);
-      expect(find.byKey(const Key('trip-stop-istanbul-galata-tower')), findsOneWidget);
+      await showPreviewSection(tester, 'Stays');
+      expect(find.byKey(const Key('trip-hotel-istanbul-ajia-hotel')),
+          findsOneWidget);
+      await showPreviewSection(tester, 'Itinerary');
+      await expandPreviewDay(tester, 2);
+      expect(find.byKey(const Key('trip-stop-istanbul-galata-tower')),
+          findsOneWidget);
 
       auth.dispose();
     },

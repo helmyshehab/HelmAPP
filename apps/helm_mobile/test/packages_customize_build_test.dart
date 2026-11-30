@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'published_ubud_fixture.dart';
+import 'support/preview_section.dart'; // showPreviewSection, expandPreviewDay
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -103,12 +104,23 @@ Finder _previewScrollable() => find
     .first;
 
 Future<void> _tapPreviewKey(WidgetTester tester, Key key) async {
-  await tester.scrollUntilVisible(
-    find.byKey(key),
-    200,
-    scrollable: _previewScrollable(),
+  await showPreviewSectionForKey(tester, key);
+  final target = find.byKey(key);
+  final inside = find.descendant(
+    of: find.byKey(const Key('trip-preview')),
+    matching: target,
   );
-  await tester.tap(find.byKey(key));
+  if (inside.evaluate().isNotEmpty) {
+    await tester.scrollUntilVisible(
+      inside,
+      200,
+      scrollable: _previewScrollable(),
+    );
+    await tester.tap(inside);
+  } else {
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+  }
   await tester.pumpAndSettle();
 }
 
@@ -122,7 +134,8 @@ Future<void> _openCustomize(WidgetTester tester) async {
 }
 
 void main() {
-  test('Ubud package fixture is ubud_trip_preview v1 without cooking class', () {
+  test('Ubud package fixture is ubud_trip_preview v1 without cooking class',
+      () {
     final snapshot = ubudCulturePackageFixture.snapshot;
     final constraints = snapshot.toConstraints();
     expect(constraints['kind'], ubudTripPreviewConstraintKind);
@@ -143,9 +156,12 @@ void main() {
       baseUrl: 'https://api.test',
       httpClient: MockClient((request) async {
         if (_isPackagesList(request)) {
-          return _json({'items': [_packageJson()]});
+          return _json({
+            'items': [_packageJson()]
+          });
         }
-        return http.Response('unexpected ${request.method} ${request.url}', 500);
+        return http.Response(
+            'unexpected ${request.method} ${request.url}', 500);
       }),
     );
 
@@ -172,7 +188,9 @@ void main() {
     (tester) async {
       final mock = MockClient((request) async {
         if (_isPackagesList(request)) {
-          return _json({'items': [_packageJson()]});
+          return _json({
+            'items': [_packageJson()]
+          });
         }
         if (request.url.path.endsWith('/bootstrap')) {
           return _json(_bootstrap());
@@ -183,7 +201,8 @@ void main() {
         if (request.url.path.contains('/catalog/places')) {
           return publishedUbudFixture(slugs: _publishedSlugs);
         }
-        return http.Response('unexpected ${request.method} ${request.url}', 500);
+        return http.Response(
+            'unexpected ${request.method} ${request.url}', 500);
       });
       final auth = FakeTravelerAuth();
       final client =
@@ -208,10 +227,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('trip-preview')), findsOneWidget);
+      await showPreviewSection(tester, 'Stays');
       expect(
         find.byKey(const Key('trip-hotel-ubud-village-hotel')),
         findsOneWidget,
       );
+      await showPreviewSection(tester, 'Itinerary');
       expect(
         find.byKey(const Key('trip-stop-ubud-sacred-monkey-forest')),
         findsWidgets,
@@ -235,7 +256,9 @@ void main() {
       var createCalls = 0;
       final mock = MockClient((request) async {
         if (_isPackagesList(request)) {
-          return _json({'items': [_packageJson()]});
+          return _json({
+            'items': [_packageJson()]
+          });
         }
         if (request.url.path.endsWith('/bootstrap')) {
           return _json(_bootstrap());
@@ -262,7 +285,8 @@ void main() {
             status: 201,
           );
         }
-        return http.Response('unexpected ${request.method} ${request.url}', 500);
+        return http.Response(
+            'unexpected ${request.method} ${request.url}', 500);
       });
 
       final fixtureBefore = Map<String, dynamic>.from(
@@ -286,9 +310,11 @@ void main() {
         const Key('trip-hotel-ubud-capella-ubud'),
       );
       await _tapPreviewKey(tester, const Key('trip-preview-save'));
-      expect(find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
+      expect(
+          find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
       expect(createCalls, 1);
-      expect(storedConstraints!['selections']['hotelSlug'], 'ubud-capella-ubud');
+      expect(
+          storedConstraints!['selections']['hotelSlug'], 'ubud-capella-ubud');
 
       // Curated package fixture is unchanged.
       expect(
@@ -309,6 +335,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(reopenCard);
       await tester.pumpAndSettle();
+      await showPreviewSection(tester, 'Stays');
       expect(
         find.byKey(const Key('trip-hotel-ubud-capella-ubud')),
         findsOneWidget,
@@ -317,10 +344,12 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       await _openCustomize(tester);
+      await showPreviewSection(tester, 'Stays');
       expect(
         find.byKey(const Key('trip-hotel-ubud-village-hotel')),
         findsOneWidget,
       );
+      await showPreviewSection(tester, 'Itinerary');
       expect(
         find.byKey(const Key('trip-stop-ubud-balinese-cooking-class')),
         findsNothing,
@@ -345,7 +374,9 @@ void main() {
       Map<String, dynamic>? storedConstraints;
       final mock = MockClient((request) async {
         if (_isPackagesList(request)) {
-          return _json({'items': [_istanbulPackageJson()]});
+          return _json({
+            'items': [_istanbulPackageJson()]
+          });
         }
         if (request.url.path.endsWith('/bootstrap')) {
           return _json(_bootstrap());
@@ -385,7 +416,8 @@ void main() {
             status: 201,
           );
         }
-        return http.Response('unexpected ${request.method} ${request.url}', 500);
+        return http.Response(
+            'unexpected ${request.method} ${request.url}', 500);
       });
 
       final auth = FakeTravelerAuth(
@@ -408,28 +440,32 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('trip-preview')), findsOneWidget);
+      await showPreviewSection(tester, 'Stays');
       expect(
         find.byKey(const Key('trip-hotel-istanbul-ajia-hotel')),
         findsOneWidget,
       );
+      await showPreviewSection(tester, 'Itinerary');
+      expect(
+        find.byKey(const Key('trip-stop-hagia-sophia-exterior')),
+        findsWidgets,
+      );
+      await expandPreviewDay(tester, 2);
       expect(
         find.byKey(const Key('trip-stop-istanbul-galata-tower')),
         findsWidgets,
       );
 
-      await _tapPreviewKey(tester, const Key('trip-review'));
-      expect(
-        find.byKey(const Key('trip-review-quote-unavailable')),
-        findsOneWidget,
-      );
-      expect(find.byKey(const Key('trip-review-request-quote')), findsNothing);
       expect(find.byKey(const Key('trip-demo-checkout')), findsNothing);
+      expect(find.text('Review your trip'), findsNothing);
 
       // Edit itinerary: drop Galata from day 2 by reopening after save with
       // hotel still selected, then verify reopen keeps trip_preview kind.
       await _tapPreviewKey(tester, const Key('trip-preview-save'));
-      expect(find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
-      expect(storedConstraints!['selections']['hotelSlug'], 'istanbul-ajia-hotel');
+      expect(
+          find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
+      expect(
+          storedConstraints!['selections']['hotelSlug'], 'istanbul-ajia-hotel');
 
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -440,19 +476,18 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(reopenCard);
       await tester.pumpAndSettle();
+      await showPreviewSection(tester, 'Stays');
       expect(
         find.byKey(const Key('trip-hotel-istanbul-ajia-hotel')),
         findsOneWidget,
       );
+      await showPreviewSection(tester, 'Itinerary');
       expect(
         find.byKey(const Key('trip-stop-hagia-sophia-exterior')),
         findsWidgets,
       );
-      await _tapPreviewKey(tester, const Key('trip-review'));
-      expect(
-        find.byKey(const Key('trip-review-quote-unavailable')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('trip-demo-checkout')), findsNothing);
+      expect(find.text('Review your trip'), findsNothing);
       auth.dispose();
     },
   );
