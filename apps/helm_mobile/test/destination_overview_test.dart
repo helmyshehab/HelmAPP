@@ -96,6 +96,39 @@ void main() {
       });
 
 
+  testWidgets('each Bali area overview can show Build my trip', (tester) async {
+    for (final area in const ['ubud', 'uluwatu', 'canggu', 'seminyak']) {
+      var tapped = false;
+      final mock = MockClient((request) async {
+        if (request.url.path == '/v1/catalog/places') {
+          return emptyPlaces();
+        }
+        expect(request.url.path, '/v1/destinations/$area');
+        return _jsonOk(
+          _detailPayload(
+            slug: area,
+            nameEn: area[0].toUpperCase() + area.substring(1),
+          ),
+        );
+      });
+
+      await tester.pumpWidget(
+        _wrap(
+          DestinationOverviewScreen(
+            slug: area,
+            apiClient: _client(mock),
+            onBuildTrip: () => tapped = true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Build my trip'), findsOneWidget);
+      await tester.tap(find.text('Build my trip'));
+      await tester.pumpAndSettle();
+      expect(tapped, isTrue);
+    }
+  });
+
   testWidgets('Ubud overview resumes Build after sign-in', (tester) async {
     final auth = FakeTravelerAuth();
     addTearDown(auth.dispose);

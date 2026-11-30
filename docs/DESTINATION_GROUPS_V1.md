@@ -9,7 +9,7 @@ Leaf destinations remain the catalog truth (`ubud`, `uluwatu`, `canggu`, `seminy
 | Group id | Label | Kind | Members (intended) | Plannable Build entry today |
 |----------|-------|------|--------------------|-----------------------------|
 | `turkiye` | Türkiye | country | istanbul, trabzon, cappadocia | none via Explore→Build (Istanbul packages/demo only) |
-| `bali` | Bali, Indonesia | region | ubud, uluwatu, canggu, seminyak | **ubud** |
+| `bali` | Bali, Indonesia | region | ubud, uluwatu, canggu, seminyak | **all four** (Build entry); overnight bases Ubud + Uluwatu when lodging is published |
 
 Only **published** members appear. Empty groups are omitted. Ungrouped published destinations still list under “More destinations.” Direct search still matches individual destination names (and group labels).
 
@@ -20,10 +20,11 @@ DB already has `catalog.destinations.parent_id` for staff hierarchy; public Expl
 ### Bali, Indonesia
 
 - Browse: Ubud (and companions when published).
-- Build my trip: from Ubud overview → route intent → questionnaire → Suggested Route review → Trip Preview.
-- Overnight bases (max 2): Ubud + Uluwatu when Uluwatu lodging is published.
+- Build my trip: from any Bali area overview → route intent → questionnaire → Trip Preview (rules-based route; no Suggested Route interstitial).
+- Create my journey: after choosing Bali/Ubud, the same area picker appears before dates.
+- Overnight bases (max 2): Ubud + Uluwatu when Uluwatu lodging is published. Canggu / Seminyak stay-one requests explain the overnight limitation instead of silently substituting Ubud.
 - Day visits: Canggu / Seminyak (and Uluwatu when not overnight) when places are published.
-- Checkout: single-stop only; split-stay checkout remains unavailable with clear copy.
+- Checkout: single-stop Ubud only; split-stay and non-Ubud overnight checkout remain unavailable with clear copy.
 
 ### Türkiye
 

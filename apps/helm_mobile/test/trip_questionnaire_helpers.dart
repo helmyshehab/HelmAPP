@@ -242,36 +242,26 @@ Future<void> fillTripQuestionnaire(
   }
 }
 
-/// Completes the Suggested Route interstitial when present, then settles on
-/// Trip Preview.
-Future<void> acceptSuggestedRouteToPreview(WidgetTester tester) async {
-  // Catalog load is async; poll for the accept control or an early preview.
+/// Wait until Trip Preview is visible after questionnaire submit.
+///
+/// Route calculation now runs inline (no Suggested Route interstitial).
+Future<void> waitForTripPreview(WidgetTester tester) async {
   for (var i = 0; i < 100; i++) {
     await tester.pump(const Duration(milliseconds: 50));
     if (find.byKey(const Key('trip-preview')).evaluate().isNotEmpty) {
+      await tester.pumpAndSettle();
       return;
     }
-    if (find.byKey(const Key('suggested-route-accept')).evaluate().isNotEmpty) {
-      break;
-    }
-    // returnAnswersOnSubmit pops the questionnaire without a route screen.
-    if (find.byKey(const Key('trip-questionnaire')).evaluate().isEmpty &&
-        find.byKey(const Key('suggested-route-screen')).evaluate().isEmpty &&
-        find.byKey(const Key('suggested-route-loading')).evaluate().isEmpty) {
+    // returnAnswersOnSubmit pops the questionnaire without opening preview.
+    if (find.byKey(const Key('trip-questionnaire')).evaluate().isEmpty) {
       return;
     }
   }
-  final accept = find.byKey(const Key('suggested-route-accept'));
-  if (accept.evaluate().isEmpty) {
-    return;
-  }
-  await tester.ensureVisible(accept);
-  await tester.tap(accept);
   await tester.pumpAndSettle();
 }
 
 /// Submit the final questionnaire step and land on Trip Preview.
 Future<void> submitTripQuestionnaireToPreview(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('trip-preview-submit')));
-  await acceptSuggestedRouteToPreview(tester);
+  await waitForTripPreview(tester);
 }

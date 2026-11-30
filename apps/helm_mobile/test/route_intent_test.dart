@@ -85,6 +85,45 @@ void main() {
     );
     expect(proposal.splitStay, isFalse);
     expect(proposal.overnightStops, hasLength(1));
+    expect(proposal.overnightStops.single.areaLabel, 'Ubud');
+  });
+
+  test('stayOne Uluwatu uses Uluwatu overnight when lodging is published', () {
+    final proposal = buildSuggestedRoute(
+      answers: _base().copyWith(
+        routeIntent: TripRouteIntent.stayOne,
+        originatingAreaSlug: 'uluwatu',
+        selectedAreaSlugs: const ['uluwatu'],
+      ),
+      publishedSlugs: {
+        'ubud-village-hotel',
+        'uluwatu-alila-villas',
+      },
+    );
+    expect(proposal.splitStay, isFalse);
+    expect(proposal.overnightStops, hasLength(1));
+    expect(proposal.overnightStops.single.areaLabel, 'Uluwatu');
+    expect(proposal.overnightStops.single.lodgingSlug, 'uluwatu-alila-villas');
+    expect(proposal.adjustmentNote, isNull);
+  });
+
+  test('stayOne Canggu explains limitation instead of silent Ubud claim', () {
+    final proposal = buildSuggestedRoute(
+      answers: _base().copyWith(
+        routeIntent: TripRouteIntent.stayOne,
+        originatingAreaSlug: 'canggu',
+        selectedAreaSlugs: const ['canggu'],
+      ),
+      publishedSlugs: {
+        'ubud-village-hotel',
+        'canggu-echo-beach',
+        'uluwatu-alila-villas',
+      },
+    );
+    expect(proposal.splitStay, isFalse);
+    expect(proposal.overnightStops.single.areaLabel, 'Ubud');
+    expect(proposal.adjustmentNote, contains('Canggu'));
+    expect(proposal.adjustmentNote, contains('overnight'));
   });
 
   test('chooseAreas explains day-visit-only Canggu', () {

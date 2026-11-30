@@ -9,9 +9,9 @@ import '../../theme/helm_typography.dart';
 import '../../theme/helm_wordmark.dart';
 import '../../discover/destination_group.dart';
 import 'overnight_stops.dart';
+import 'published_catalog.dart';
 import 'route_intent_screen.dart';
 import 'suggested_route.dart';
-import 'suggested_route_screen.dart';
 import 'trip_answers.dart';
 import 'trip_flow_routes.dart';
 import 'trip_planner.dart';
@@ -420,35 +420,47 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       return;
     }
 
-    // Plan first so Suggested Route reuses the same primary lodging as preview.
+    // Rules-based route calculation stays separate from UI so a future AI
+    // planner can replace buildSuggestedRoute without changing this handoff.
     var plan = planDemoTrip(answers);
     SuggestedRouteProposal? routeProposal;
     if (answers.destination == TripDestinationChoice.ubud &&
         (answers.nights ?? 0) >= 1) {
-      routeProposal = await Navigator.of(context).push<SuggestedRouteProposal>(
-        MaterialPageRoute<SuggestedRouteProposal>(
-          settings: const RouteSettings(name: suggestedRouteRouteName),
-          builder: (_) => SuggestedRouteScreen(
-            answers: answers,
-            apiClient: widget.apiClient,
-            primaryLodgingSlug: plan.staySuggestion.slug,
-          ),
-        ),
-      );
+      var publishedSlugs = const <String>{};
+      try {
+        final coverage = await loadPublishedCatalogCoverage(
+          widget.apiClient,
+          primaryDestinationSlug: 'ubud',
+          companionDestinationSlugs: baliCompanionDestinationSlugs,
+        );
+        publishedSlugs = coverage.slugs;
+      } catch (_) {
+        // Offline / thin staging: still open preview with demo lodging rules.
+      }
       if (!mounted) return;
-      if (routeProposal == null) return;
+      routeProposal = buildSuggestedRoute(
+        answers: answers,
+        publishedSlugs: publishedSlugs,
+        primaryLodgingSlug: plan.staySuggestion.slug,
+      );
     }
 
     if (!mounted) return;
     final overnightStops =
         routeProposal?.overnightStops ?? const <OvernightStop>[];
+    final keepOvernightStops = overnightStops.length > 1 ||
+        (overnightStops.length == 1 &&
+            (overnightStops.first.areaLabel ?? '').trim().toLowerCase() !=
+                'ubud');
     if (routeProposal != null) {
       plan = applySuggestedDayVisitsToPlan(
         plan,
         routeProposal.dayVisits,
         overnightStops: overnightStops,
       );
-      if (overnightStops.length > 1) {
+      // Keep single-Ubud day titles unchanged so Trip Mode / short trips stay
+      // on the existing "Day N of M" copy; label multi-base and non-Ubud stays.
+      if (keepOvernightStops) {
         plan = applyOvernightLabelsToPlan(plan, overnightStops);
       }
     }
@@ -464,7 +476,9 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         draftId: _draftId,
         initialHotelSlug: primaryHotelSlug,
         initialOvernightStops:
-            overnightStops.length > 1 ? overnightStops : const [],
+            keepOvernightStops ? overnightStops : const [],
+        routeAdjustmentNote: routeProposal?.adjustmentNote,
+        sparseCoverageNote: routeProposal?.sparseCoverageNote,
         onAnswersChanged: _updateFromPreview,
         allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
         onExitToExplore: widget.onExitToExplore,
