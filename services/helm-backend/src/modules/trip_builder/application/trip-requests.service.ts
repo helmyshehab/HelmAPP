@@ -104,10 +104,15 @@ export class TripRequestsService {
         id: string;
         title: string | null;
         constraints: Record<string, unknown>;
+        deletedAt: string | null;
       }>(sql`
-        select id::text as id, title, constraints_json as constraints
+        select id::text as id,
+          title,
+          constraints_json as constraints,
+          to_char(deleted_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "deletedAt"
         from trips.trip_drafts
-        where id = ${draftId}::uuid and user_id = ${userId}::uuid
+        where id = ${draftId}::uuid
+          and user_id = ${userId}::uuid
         for update
       `);
       if (!owned[0]) throw AppException.notFound('Trip draft not found');
@@ -118,7 +123,11 @@ export class TripRequestsService {
         where draft_id = ${draftId}::uuid
         limit 1
       `);
+      // Idempotent: keep returning the snapshot even if Build soft-deleted the draft.
       if (existing[0]) return existing[0];
+      if (owned[0].deletedAt != null) {
+        throw AppException.notFound('Trip draft not found');
+      }
 
       let destinationSlug: string;
       try {

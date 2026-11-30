@@ -102,8 +102,9 @@ export class TripDraftsService {
     }
     if (result === 'protected') {
       throw AppException.conflict(
-        'This journey has a submitted request or booking and cannot be deleted',
+        'This journey is linked to a paid booking in Trips and cannot be deleted from Build',
       );
     }
+    // `deleted` and `already_deleted` both succeed (idempotent owner retry).
   }
 }

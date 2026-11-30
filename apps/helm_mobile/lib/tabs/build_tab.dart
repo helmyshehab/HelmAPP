@@ -568,7 +568,8 @@ class _BuildTabState extends State<BuildTab> {
         title: const Text('Delete this journey?'),
         content: Text(
           '“$title” will be removed from Your journeys. '
-          'Submitted requests and bookings cannot be deleted here.',
+          'If you already submitted a request, it stays in Trips and Admin. '
+          'Paid bookings cannot be removed from Build — open Trips instead.',
         ),
         actions: [
           TextButton(
@@ -619,13 +620,15 @@ class _BuildTabState extends State<BuildTab> {
             ? _BuildLoadState.empty
             : _BuildLoadState.success;
       });
-      final conflict = e.toString().contains('conflict');
+      final conflict = e.toString().contains('conflict') ||
+          e.toString().contains('409');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           key: Key('build-delete-error-${draft.id}'),
           content: Text(
             conflict
-                ? 'This journey has a submitted request or booking and cannot be deleted.'
+                ? 'This journey has a paid booking. Open Trips to view it — '
+                    'it cannot be deleted from Build.'
                 : 'Could not delete this journey. Tap Delete to retry.',
           ),
           action: conflict
