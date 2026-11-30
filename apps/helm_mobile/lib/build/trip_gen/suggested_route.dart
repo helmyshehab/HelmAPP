@@ -38,6 +38,7 @@ class SuggestedRouteProposal {
     required this.canSplit,
     this.sparseCoverageNote,
     this.adjustmentNote,
+    this.blockedReason,
   });
 
   final bool splitStay;
@@ -47,6 +48,12 @@ class SuggestedRouteProposal {
   final bool canSplit;
   final String? sparseCoverageNote;
   final String? adjustmentNote;
+
+  /// When set, Trip Preview must not open — traveler should change areas.
+  final String? blockedReason;
+
+  bool get isBlocked =>
+      blockedReason != null && blockedReason!.trim().isNotEmpty;
 
   int get baseCount =>
       overnightStops.isEmpty ? 1 : overnightStops.length;
@@ -137,8 +144,8 @@ List<SuggestedDayVisit> _suggestedDayVisits({
         final label = baliAreaLabelForSlug(staySlug);
         notes.add(
           '$label overnight lodging is not offered yet, so we cannot build '
-          'a $label-only stay. Ubud is the overnight base for now — revise '
-          'areas in Trip Preview or change your route choice.',
+          'a $label-only stay. Choose an overnight area (Ubud or Uluwatu), '
+          'or pick “Choose my areas” to include $label as a day visit.',
         );
       }
       return (
@@ -313,13 +320,36 @@ SuggestedRouteProposal buildSuggestedRoute({
     preferredLodgingSlug: preferredPrimary.isEmpty ? null : preferredPrimary,
   );
 
-  // Overnight-capable areas without published lodging cannot be the primary
-  // base yet — explain and fall back to Ubud instead of silent substitution.
+  final stayOneBlocked = answers.routeIntent == TripRouteIntent.stayOne &&
+      primaryAreaSlug != 'ubud' &&
+      (lodgingSlug == null ||
+          !baliOvernightCapableAreaSlugs.contains(primaryAreaSlug));
+  if (stayOneBlocked) {
+    final reason = !baliOvernightCapableAreaSlugs.contains(primaryAreaSlug)
+        ? '$primaryAreaLabel overnight lodging is not offered yet. Choose '
+            'Ubud or Uluwatu for a single-area stay, or use “Choose my areas” '
+            'to include $primaryAreaLabel as a day visit.'
+        : '$primaryAreaLabel overnight needs published lodging before we can '
+            'build a $primaryAreaLabel-only stay. Change your area or try '
+            'again when coverage is live.';
+    return SuggestedRouteProposal(
+      splitStay: false,
+      overnightStops: const [],
+      dayVisits: const [],
+      explanation: reason,
+      canSplit: false,
+      blockedReason: reason,
+      adjustmentNote: reason,
+    );
+  }
+
+  // chooseAreas / helpMeChoose without a usable primary overnight base: keep
+  // Ubud only when the traveler did not insist on a single unsupported area.
   if (lodgingSlug == null ||
       !baliOvernightCapableAreaSlugs.contains(primaryAreaSlug)) {
     if (primaryAreaSlug != 'ubud') {
       if (!baliOvernightCapableAreaSlugs.contains(primaryAreaSlug)) {
-        // stayOne / chooseAreas notes from _routeIntentPlan cover day-visit areas.
+        // Day-visit notes come from _routeIntentPlan when areas were chosen.
       } else {
         notes.add(
           '$primaryAreaLabel overnight needs published lodging. Keeping '

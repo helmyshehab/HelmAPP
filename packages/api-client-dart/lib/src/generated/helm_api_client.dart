@@ -199,6 +199,46 @@ class TripDraftItineraryResponse {
       );
 }
 
+class TripDraftQuoteLodgingLineItem {
+  const TripDraftQuoteLodgingLineItem({
+    required this.overnightStopId,
+    required this.lodgingSlug,
+    required this.propertyName,
+    required this.fromNight,
+    required this.toNight,
+    required this.nights,
+    required this.amountEgp,
+    this.areaLabel,
+    this.checkInDate,
+    this.checkOutDate,
+  });
+
+  final String overnightStopId;
+  final String lodgingSlug;
+  final String propertyName;
+  final int fromNight;
+  final int toNight;
+  final int nights;
+  final int amountEgp;
+  final String? areaLabel;
+  final String? checkInDate;
+  final String? checkOutDate;
+
+  factory TripDraftQuoteLodgingLineItem.fromJson(Map<String, dynamic> json) =>
+      TripDraftQuoteLodgingLineItem(
+        overnightStopId: json['overnightStopId'] as String,
+        lodgingSlug: json['lodgingSlug'] as String,
+        propertyName: json['propertyName'] as String,
+        fromNight: json['fromNight'] as int,
+        toNight: json['toNight'] as int,
+        nights: json['nights'] as int,
+        amountEgp: json['amountEgp'] as int,
+        areaLabel: json['areaLabel'] as String?,
+        checkInDate: json['checkInDate'] as String?,
+        checkOutDate: json['checkOutDate'] as String?,
+      );
+}
+
 class TripDraftQuote {
   const TripDraftQuote({
     required this.id,
@@ -215,6 +255,7 @@ class TripDraftQuote {
     required this.totalEgp,
     required this.createdAt,
     required this.expiresAt,
+    this.lodgingLineItems = const [],
   });
 
   final String id;
@@ -231,6 +272,7 @@ class TripDraftQuote {
   final int totalEgp;
   final String createdAt;
   final String expiresAt;
+  final List<TripDraftQuoteLodgingLineItem> lodgingLineItems;
 
   factory TripDraftQuote.fromJson(Map<String, dynamic> json) => TripDraftQuote(
         id: json['id'] as String,
@@ -247,6 +289,13 @@ class TripDraftQuote {
         totalEgp: json['totalEgp'] as int,
         createdAt: json['createdAt'] as String,
         expiresAt: json['expiresAt'] as String,
+        lodgingLineItems: (json['lodgingLineItems'] as List<dynamic>? ?? const [])
+            .map(
+              (item) => TripDraftQuoteLodgingLineItem.fromJson(
+                item as Map<String, dynamic>,
+              ),
+            )
+            .toList(growable: false),
       );
 }
 
@@ -274,6 +323,7 @@ class DemoBookingService {
     required this.id,
     required this.kind,
     required this.activitySlug,
+    this.lodgingSlug,
     required this.status,
     required this.details,
     required this.attentionNote,
@@ -284,6 +334,7 @@ class DemoBookingService {
   final String id;
   final String kind;
   final String? activitySlug;
+  final String? lodgingSlug;
   final String status;
   final Map<String, dynamic> details;
   final String? attentionNote;
@@ -295,6 +346,7 @@ class DemoBookingService {
         id: json['id'] as String,
         kind: json['kind'] as String,
         activitySlug: json['activitySlug'] as String?,
+        lodgingSlug: json['lodgingSlug'] as String?,
         status: json['status'] as String,
         details: Map<String, dynamic>.from(json['details'] as Map? ?? const {}),
         attentionNote: json['attentionNote'] as String?,
@@ -686,6 +738,24 @@ class HelmApiClient {
       throw Exception('getTripDraft failed: ${res.statusCode}');
     }
     return TripDraft.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// Soft-deletes an editable owned draft. Throws on non-204 responses.
+  Future<void> deleteTripDraft({
+    required String accessToken,
+    required String id,
+  }) async {
+    final res = await _http.delete(
+      _u('/v1/trips/drafts/${Uri.encodeComponent(id)}'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode == 204) return;
+    if (res.statusCode == 409) {
+      throw Exception(
+        'deleteTripDraft conflict: this journey has a paid booking in Trips',
+      );
+    }
+    throw Exception('deleteTripDraft failed: ${res.statusCode}');
   }
 
   Future<TripDraftItineraryResponse> getTripDraftItinerary({

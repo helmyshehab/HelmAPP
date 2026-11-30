@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AppException } from '../../../common/errors/app.exception';
 
-export const ubudQuoteRateVersion = 'ubud-demo-v2';
+export const ubudQuoteRateVersion = 'ubud-demo-v3';
 
 /**
  * Demo-only airport transfer group total (EGP). Test fixture for simulated
@@ -21,13 +21,26 @@ export function ubudFlightIncludesDomestic(flightId: string): boolean {
   return flightsWithDomestic.has(flightId as keyof typeof flightRates);
 }
 
-const stayRates = {
+/** Demo per-night lodging rates (EGP). Includes Uluwatu for split-stay fixtures. */
+const stayRates: Record<string, number> = {
   'ubud-swasti-eco-cottages': 4500,
   'ubud-village-hotel': 4500,
   'ubud-adiwana-jembawan': 4500,
   'ubud-komaneka-bisma': 9800,
   'ubud-alila-ubud': 9800,
   'ubud-capella-ubud': 9800,
+  // Demo fixture rate for Bali split-stay acceptance — not a market/catalog rate.
+  'uluwatu-alila-villas': 12000,
+};
+
+const stayPropertyNames: Record<string, string> = {
+  'ubud-swasti-eco-cottages': 'Swasti Eco Cottages',
+  'ubud-village-hotel': 'Ubud Village Hotel',
+  'ubud-adiwana-jembawan': 'Adiwana Jembawan',
+  'ubud-komaneka-bisma': 'Komaneka at Bisma',
+  'ubud-alila-ubud': 'Alila Ubud',
+  'ubud-capella-ubud': 'Capella Ubud',
+  'uluwatu-alila-villas': 'Alila Villas Uluwatu',
 };
 
 const activityRates = {
@@ -45,6 +58,14 @@ function pricedSlug<T extends Record<string, number>>(rates: T) {
   return z.enum(Object.keys(rates) as [Slug, ...Slug[]]);
 }
 
+const overnightStopSchema = z.object({
+  id: z.string().min(1).max(64),
+  lodgingSlug: z.string().min(1).max(128),
+  fromNight: z.number().int().min(1).max(14),
+  toNight: z.number().int().min(1).max(14),
+  areaLabel: z.string().min(1).max(64).optional(),
+});
+
 const draftQuoteInput = z.object({
   kind: z.literal('ubud_trip_preview'),
   version: z.literal(1),
@@ -55,21 +76,9 @@ const draftQuoteInput = z.object({
   }),
   selections: z.object({
     flightId: pricedSlug(flightRates),
-    hotelSlug: pricedSlug(stayRates),
+    hotelSlug: z.string().min(1).max(128),
     includedActivitySlugs: z.array(pricedSlug(activityRates)).max(Object.keys(activityRates).length),
-    // Multi-stop lodging is accepted structurally but not priced here.
-    overnightStops: z
-      .array(
-        z.object({
-          id: z.string().min(1).max(64),
-          lodgingSlug: z.string().min(1).max(128),
-          fromNight: z.number().int().min(1).max(14),
-          toNight: z.number().int().min(1).max(14),
-          areaLabel: z.string().min(1).max(64).optional(),
-        }),
-      )
-      .max(8)
-      .optional(),
+    overnightStops: z.array(overnightStopSchema).max(2).optional(),
   }),
   itinerary: z.object({
     days: z.array(z.object({
@@ -79,6 +88,92 @@ const draftQuoteInput = z.object({
   }),
 });
 
+export type LodgingLineItem = {
+  overnightStopId: string;
+  lodgingSlug: string;
+  propertyName: string;
+  fromNight: number;
+  toNight: number;
+  nights: number;
+  amountEgp: number;
+  areaLabel?: string;
+};
+
+function nightCount(fromNight: number, toNight: number): number {
+  return toNight - fromNight + 1;
+}
+
+function validateOvernightCoverage(
+  stops: z.infer<typeof overnightStopSchema>[],
+  nights: number,
+): void {
+  if (stops.length === 0) return;
+  if (stops.length > 2) {
+    throw AppException.validation('Split-stay quotes support at most two overnight stays');
+  }
+  const sorted = [...stops].sort((a, b) => a.fromNight - b.fromNight);
+  if (sorted[0]!.fromNight !== 1) {
+    throw AppException.validation('Overnight stays must start on night 1');
+  }
+  let cursor = 1;
+  for (const stop of sorted) {
+    if (stop.toNight < stop.fromNight) {
+      throw AppException.validation(
+        `Overnight stay ${stop.id} has invalid nights ${stop.fromNight}–${stop.toNight}`,
+      );
+    }
+    if (stop.fromNight !== cursor) {
+      throw AppException.validation(
+        'Overnight stays must cover every night of the trip without gaps or overlaps',
+      );
+    }
+    cursor = stop.toNight + 1;
+  }
+  if (cursor - 1 !== nights) {
+    throw AppException.validation(
+      'Overnight stays must cover every night of the trip without gaps or overlaps',
+    );
+  }
+}
+
+function priceLodgingLineItems(
+  stops: z.infer<typeof overnightStopSchema>[],
+  fallbackHotelSlug: string,
+  nights: number,
+): LodgingLineItem[] {
+  const effective =
+    stops.length > 0
+      ? [...stops].sort((a, b) => a.fromNight - b.fromNight)
+      : [
+          {
+            id: 'seg-primary',
+            lodgingSlug: fallbackHotelSlug,
+            fromNight: 1,
+            toNight: nights,
+          },
+        ];
+
+  return effective.map((stop) => {
+    const rate = stayRates[stop.lodgingSlug];
+    if (rate === undefined) {
+      throw AppException.validation(
+        `No demo lodging rate for ${stop.lodgingSlug}. Payment stays unavailable until this stay can be priced.`,
+      );
+    }
+    const nightsForStop = nightCount(stop.fromNight, stop.toNight);
+    return {
+      overnightStopId: stop.id,
+      lodgingSlug: stop.lodgingSlug,
+      propertyName: stayPropertyNames[stop.lodgingSlug] ?? stop.lodgingSlug,
+      fromNight: stop.fromNight,
+      toNight: stop.toNight,
+      nights: nightsForStop,
+      amountEgp: rate * nightsForStop,
+      ...(stop.areaLabel ? { areaLabel: stop.areaLabel } : {}),
+    };
+  });
+}
+
 export function calculateUbudDraftQuote(constraints: unknown) {
   const parsed = draftQuoteInput.safeParse(constraints);
   if (!parsed.success) {
@@ -87,11 +182,26 @@ export function calculateUbudDraftQuote(constraints: unknown) {
 
   const { answers, selections, itinerary } = parsed.data;
   const overnightStops = selections.overnightStops ?? [];
-  if (overnightStops.length > 1) {
-    throw AppException.validation(
-      'Split-stay drafts cannot use the single-hotel demo quote yet',
-    );
+  validateOvernightCoverage(overnightStops, answers.nights);
+
+  if (overnightStops.length <= 1) {
+    // Single-stop path keeps hotelSlug in the priced table for older drafts.
+    if (stayRates[selections.hotelSlug] === undefined) {
+      throw AppException.validation(
+        `No demo lodging rate for ${selections.hotelSlug}. Payment stays unavailable until this stay can be priced.`,
+      );
+    }
+  } else if (stayRates[selections.hotelSlug] === undefined) {
+    // Multi-stop: hotelSlug is the primary/first stop for compatibility; when
+    // it is not in the rate table, require overnightStops to carry priced slugs.
+    const first = overnightStops[0];
+    if (!first || stayRates[first.lodgingSlug] === undefined) {
+      throw AppException.validation(
+        `No demo lodging rate for ${selections.hotelSlug}. Payment stays unavailable until this stay can be priced.`,
+      );
+    }
   }
+
   const stops = itinerary.days.flatMap((day) => day.stopSlugs);
   const scheduledStops = new Set(stops);
   const included = selections.includedActivitySlugs;
@@ -103,8 +213,13 @@ export function calculateUbudDraftQuote(constraints: unknown) {
     throw AppException.validation('The saved itinerary does not match the selected activities or number of nights');
   }
 
+  const lodgingLineItems = priceLodgingLineItems(
+    overnightStops,
+    selections.hotelSlug,
+    answers.nights,
+  );
+  const lodgingTotalEgp = lodgingLineItems.reduce((sum, line) => sum + line.amountEgp, 0);
   const flightTotalEgp = flightRates[selections.flightId] * answers.travelerCount;
-  const lodgingTotalEgp = stayRates[selections.hotelSlug] * answers.nights;
   const activitiesTotalEgp = included.reduce((sum, slug) => sum + activityRates[slug], 0) * answers.travelerCount;
   const transferTotalEgp = UBUD_DEMO_AIRPORT_TRANSFER_TOTAL_EGP;
   return {
@@ -118,6 +233,7 @@ export function calculateUbudDraftQuote(constraints: unknown) {
     activitiesTotalEgp,
     transferTotalEgp,
     totalEgp: flightTotalEgp + lodgingTotalEgp + activitiesTotalEgp + transferTotalEgp,
+    lodgingLineItems,
   };
 }
 

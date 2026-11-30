@@ -1,9 +1,10 @@
 /// Traveler questionnaire answers for the local Build trip-preview demo.
 library;
 
+import '../money_takes_you/money_budget.dart';
 import 'route_intent.dart';
 
-enum TripDestinationChoice { ubud, surprise, istanbul }
+enum TripDestinationChoice { ubud, surprise, istanbul, thailand }
 
 /// Legacy single travel-style choice — still serialized for draft compatibility.
 enum TripLifestyle { culture, adventure, food, relaxed }
@@ -207,6 +208,8 @@ class TripFixedReservation {
 class TripAnswers {
   const TripAnswers({
     this.budgetEgp,
+    this.budgetEnteredEgp,
+    this.budgetEntryMode = MoneyBudgetEntryMode.groupTotal,
     this.destination = TripDestinationChoice.ubud,
     this.travelerCount,
     this.lifestyle = TripLifestyle.culture,
@@ -248,7 +251,17 @@ class TripAnswers {
     this.selectedAreaSlugs = const [],
   });
 
+  /// Group budget used by the planner and demo pricing.
   final int? budgetEgp;
+
+  /// Amount the traveler typed in Money Takes You (group or per person).
+  ///
+  /// Null on destination-first flows that only set [budgetEgp].
+  final int? budgetEnteredEgp;
+
+  /// Whether [budgetEnteredEgp] is a group total or per person.
+  final MoneyBudgetEntryMode budgetEntryMode;
+
   final TripDestinationChoice destination;
   final int? travelerCount;
   final TripLifestyle lifestyle;
@@ -372,6 +385,9 @@ class TripAnswers {
   TripAnswers copyWith({
     int? budgetEgp,
     bool clearBudget = false,
+    int? budgetEnteredEgp,
+    bool clearBudgetEntered = false,
+    MoneyBudgetEntryMode? budgetEntryMode,
     TripDestinationChoice? destination,
     int? travelerCount,
     bool clearTravelers = false,
@@ -425,6 +441,10 @@ class TripAnswers {
   }) {
     return TripAnswers(
       budgetEgp: clearBudget ? null : (budgetEgp ?? this.budgetEgp),
+      budgetEnteredEgp: clearBudgetEntered
+          ? null
+          : (budgetEnteredEgp ?? this.budgetEnteredEgp),
+      budgetEntryMode: budgetEntryMode ?? this.budgetEntryMode,
       destination: destination ?? this.destination,
       travelerCount:
           clearTravelers ? null : (travelerCount ?? this.travelerCount),
@@ -818,6 +838,8 @@ String destinationChoiceLabel(TripDestinationChoice choice) {
       return 'Surprise me';
     case TripDestinationChoice.istanbul:
       return 'Istanbul';
+    case TripDestinationChoice.thailand:
+      return 'Thailand';
   }
 }
 

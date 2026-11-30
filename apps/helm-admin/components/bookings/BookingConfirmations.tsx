@@ -2,6 +2,11 @@
 
 import { useActionState, useState } from "react";
 import type { DemoBookingService, StaffDemoTripBooking } from "@helm/api-client-ts";
+import {
+  buildBookingSelectionOverview,
+  formatOverviewStatus,
+  type BookingSelectionOverview,
+} from "../../lib/bookings/selection-overview";
 import styles from "../destinations/destinations.module.css";
 
 export type ConfirmationState = {
@@ -30,6 +35,19 @@ function serviceTitle(service: DemoBookingService): string {
       : service.activitySlug;
     return name ? `Activity · ${name}` : labels.activity;
   }
+  if (service.kind === "stay") {
+    const property =
+      (typeof service.details.property === "string" && service.details.property) ||
+      (typeof service.details.propertyName === "string" &&
+        service.details.propertyName) ||
+      service.lodgingSlug;
+    const area =
+      typeof service.details.areaLabel === "string"
+        ? service.details.areaLabel
+        : null;
+    if (property && area) return `Accommodation · ${property} (${area})`;
+    if (property) return `Accommodation · ${property}`;
+  }
   return labels[service.kind];
 }
 
@@ -49,7 +67,7 @@ function defaultDetails(service: DemoBookingService): Record<string, string> {
       };
     case "stay":
       return {
-        property: read("property"),
+        property: read("property") || read("propertyName"),
         room: read("room"),
         checkInAt: read("checkInAt"),
         checkOutAt: read("checkOutAt"),
@@ -205,6 +223,167 @@ function ServiceEditor({
   );
 }
 
+function TravelerSelectionOverview({
+  overview,
+}: {
+  overview: BookingSelectionOverview;
+}) {
+  return (
+    <section className={styles.panel} aria-labelledby="traveler-selection-heading">
+      <h3 id="traveler-selection-heading" className={styles.title}>
+        Traveler selection
+      </h3>
+      <p className={styles.subtitle}>
+        Saved at checkout from the accepted quote and trip snapshot. Confirmation
+        status comes from each booked service below — this section is read-only.
+      </p>
+
+      <div className={styles.stack}>
+        <section>
+          <h4 className={styles.title}>Flight</h4>
+          {overview.flight ? (
+            <ul>
+              <li>
+                <strong>{overview.flight.label}</strong>
+                {overview.flight.flightId ? (
+                  <>
+                    {" "}
+                    · <code>{overview.flight.flightId}</code>
+                  </>
+                ) : null}
+              </li>
+              <li>
+                {overview.flight.illustrative && !overview.flight.confirmed
+                  ? "Illustrative demo flight option — not a confirmed ticket"
+                  : overview.flight.confirmed
+                    ? "Flight service confirmed"
+                    : "Flight selection on file"}
+              </li>
+              <li>Service status: {formatOverviewStatus(overview.flight.serviceStatus)}</li>
+              {overview.flight.route ? <li>Route: {overview.flight.route}</li> : null}
+              {overview.flight.schedule ? (
+                <li>Schedule: {overview.flight.schedule}</li>
+              ) : (
+                <li>Route and schedule were not saved in this checkout snapshot.</li>
+              )}
+            </ul>
+          ) : (
+            <p>No flight selection was saved with this booking.</p>
+          )}
+        </section>
+
+        <section>
+          <h4 className={styles.title}>Stays</h4>
+          {overview.stays.length > 0 ? (
+            <ul>
+              {overview.stays.map((stay, index) => (
+                <li key={stay.serviceId ?? stay.lodgingSlug ?? `stay-${index}`}>
+                  <strong>
+                    {stay.propertyName}
+                    {stay.areaLabel ? ` (${stay.areaLabel})` : ""}
+                  </strong>
+                  {stay.lodgingSlug ? (
+                    <>
+                      {" "}
+                      · <code>{stay.lodgingSlug}</code>
+                    </>
+                  ) : null}
+                  <ul>
+                    {stay.nightRangeLabel ? <li>{stay.nightRangeLabel}</li> : null}
+                    {stay.nights != null ? <li>{stay.nights} nights</li> : null}
+                    {stay.amountEgp != null ? (
+                      <li>Quoted {stay.amountEgp} EGP</li>
+                    ) : null}
+                    <li>Service status: {formatOverviewStatus(stay.serviceStatus)}</li>
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>No stay selection was saved with this booking.</p>
+          )}
+        </section>
+
+        <section>
+          <h4 className={styles.title}>Selected activities</h4>
+          {overview.activities.length > 0 ? (
+            <ul>
+              {overview.activities.map((activity) => (
+                <li key={activity.serviceId ?? activity.slug}>
+                  <strong>{activity.name}</strong>
+                  {activity.name !== activity.slug ? (
+                    <>
+                      {" "}
+                      · <code>{activity.slug}</code>
+                    </>
+                  ) : null}
+                  {" · "}
+                  {formatOverviewStatus(activity.serviceStatus)}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>No paid activities were selected at checkout.</p>
+          )}
+        </section>
+
+        <section>
+          <h4 className={styles.title}>Day-by-day itinerary</h4>
+          <p className={styles.subtitle}>
+            Itinerary stops are the traveler’s plan snapshot. They are separate
+            from services that need staff confirmation.
+          </p>
+          {overview.itinerary.length > 0 ? (
+            <ol>
+              {overview.itinerary.map((day) => (
+                <li key={day.dayNumber}>
+                  <strong>{day.title}</strong>
+                  {day.moveNote ? <div>{day.moveNote}</div> : null}
+                  {day.stops.length > 0 ? (
+                    <ul>
+                      {day.stops.map((stop) => (
+                        <li key={`${day.dayNumber}-${stop.slug}`}>
+                          Day visit: {stop.name}
+                          {stop.name !== stop.slug ? (
+                            <>
+                              {" "}
+                              · <code>{stop.slug}</code>
+                            </>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div>Open time / no day visits listed</div>
+                  )}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p>No day-by-day itinerary was saved with this booking.</p>
+          )}
+        </section>
+
+        {overview.transfer ? (
+          <section>
+            <h4 className={styles.title}>Airport transfers</h4>
+            <ul>
+              <li>Booked with this checkout</li>
+              {overview.transfer.amountEgp != null ? (
+                <li>Quoted {overview.transfer.amountEgp} EGP</li>
+              ) : null}
+              <li>
+                Service status:{" "}
+                {formatOverviewStatus(overview.transfer.serviceStatus)}
+              </li>
+            </ul>
+          </section>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
 export function BookingConfirmations({
   booking,
   updateAction,
@@ -223,58 +402,63 @@ export function BookingConfirmations({
   );
   const { booking: display, error } = state;
   const [openId, setOpenId] = useState<string | null>(display.services[0]?.id ?? null);
+  const overview = buildBookingSelectionOverview(display);
 
   return (
-    <section className={styles.panel}>
-      <h2>{display.title || "Demo booking"}</h2>
-      <p><code>{display.id}</code></p>
-      <p>Created <time dateTime={display.createdAt}>{display.createdAt}</time></p>
-      <p role="status">
-        {busy
-          ? "Saving checklist…"
-          : display.status === "confirmed"
-            ? "Trip ready"
-            : "Booking in progress"}
-      </p>
-      <p>
-        Quote total {display.quote.totalEgp} {display.quote.currency} ·{" "}
-        {display.quote.travelerCount} travelers · {display.quote.nights} nights
-      </p>
-      {error && <p role="alert" className={styles.errorBox}>{error}</p>}
-      <ul>
-        {display.services.map((service) => {
-          const open = openId === service.id;
-          return (
-            <li key={service.id} style={{ marginBottom: 16 }}>
-              <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-                <strong>{serviceTitle(service)}</strong>
-                <span>{statusLabels[service.status]}</span>
-                {service.attentionNote ? (
-                  <span role="status">Traveler update: {service.attentionNote}</span>
+    <div className={styles.stack}>
+      <TravelerSelectionOverview overview={overview} />
+      <section className={styles.panel}>
+        <h2>{display.title || "Demo booking"}</h2>
+        <p><code>{display.id}</code></p>
+        <p>Created <time dateTime={display.createdAt}>{display.createdAt}</time></p>
+        <p role="status">
+          {busy
+            ? "Saving checklist…"
+            : display.status === "confirmed"
+              ? "Trip ready"
+              : "Booking in progress"}
+        </p>
+        <p>
+          Quote total {display.quote.totalEgp} {display.quote.currency} ·{" "}
+          {display.quote.travelerCount} travelers · {display.quote.nights} nights
+        </p>
+        {error && <p role="alert" className={styles.errorBox}>{error}</p>}
+        <h3 className={styles.title}>Confirm services</h3>
+        <ul>
+          {display.services.map((service) => {
+            const open = openId === service.id;
+            return (
+              <li key={service.id} style={{ marginBottom: 16 }}>
+                <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+                  <strong>{serviceTitle(service)}</strong>
+                  <span>{statusLabels[service.status]}</span>
+                  {service.attentionNote ? (
+                    <span role="status">Traveler update: {service.attentionNote}</span>
+                  ) : null}
+                  {service.document.available ? (
+                    <span>Document: {service.document.fileName}</span>
+                  ) : null}
+                  <button
+                    type="button"
+                    className={styles.secondaryButton}
+                    onClick={() => setOpenId(open ? null : service.id)}
+                  >
+                    {open ? "Hide" : "Edit"}
+                  </button>
+                </div>
+                {open ? (
+                  <ServiceEditor
+                    key={`${service.id}-${service.status}-${service.attentionNote ?? ""}`}
+                    service={service}
+                    busy={busy}
+                    submit={submit}
+                  />
                 ) : null}
-                {service.document.available ? (
-                  <span>Document: {service.document.fileName}</span>
-                ) : null}
-                <button
-                  type="button"
-                  className={styles.secondaryButton}
-                  onClick={() => setOpenId(open ? null : service.id)}
-                >
-                  {open ? "Hide" : "Edit"}
-                </button>
-              </div>
-              {open ? (
-                <ServiceEditor
-                  key={`${service.id}-${service.status}-${service.attentionNote ?? ""}`}
-                  service={service}
-                  busy={busy}
-                  submit={submit}
-                />
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
   );
 }

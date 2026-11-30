@@ -147,13 +147,36 @@ class _TripDemoCheckoutScreenState extends State<TripDemoCheckoutScreen> {
                   ),
                   const SizedBox(height: 12),
                   Text('Flights · ${formatDemoEgp(quote.flightTotalEgp)}'),
-                  Text('Stay · ${formatDemoEgp(quote.lodgingTotalEgp)}'),
+                  if (quote.lodgingLineItems.isNotEmpty) ...[
+                    for (final line in quote.lodgingLineItems)
+                      Text(
+                        '${line.propertyName}'
+                        '${line.areaLabel == null ? '' : ' (${line.areaLabel})'}'
+                        ' · nights ${line.fromNight}–${line.toNight}'
+                        ' · ${formatDemoEgp(line.amountEgp)}',
+                        key: Key('trip-demo-checkout-stay-${line.overnightStopId}'),
+                      ),
+                    Text(
+                      'Stay total · ${formatDemoEgp(quote.lodgingTotalEgp)}',
+                      key: const Key('trip-demo-checkout-stay-total'),
+                    ),
+                  ] else
+                    Text(
+                      'Stay · ${formatDemoEgp(quote.lodgingTotalEgp)}',
+                      key: const Key('trip-demo-checkout-stay-total'),
+                    ),
                   Text(
                       'Activities · ${formatDemoEgp(quote.activitiesTotalEgp)}'),
-                  Text(
-                    'Airport transfers · ${formatDemoEgp(quote.transferTotalEgp)}',
-                    key: const Key('trip-demo-checkout-transfers'),
-                  ),
+                  if (quote.transferTotalEgp > 0)
+                    Text(
+                      'Airport transfers · ${formatDemoEgp(quote.transferTotalEgp)}',
+                      key: const Key('trip-demo-checkout-transfers'),
+                    )
+                  else
+                    const Text(
+                      'Itinerary move between stays has no transfer service arranged yet.',
+                      key: Key('trip-demo-checkout-move-no-transfer'),
+                    ),
                   const SizedBox(height: 16),
                   const Text(
                     'Simulated payment saves a staff booking snapshot. No card details or charge are involved. Your draft stays editable if payment fails or is canceled.',

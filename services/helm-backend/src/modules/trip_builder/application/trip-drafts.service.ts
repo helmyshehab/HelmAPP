@@ -94,4 +94,17 @@ export class TripDraftsService {
     if (!row) throw AppException.notFound('Trip draft not found');
     return row;
   }
+
+  async remove(principal: AuthPrincipal, id: string): Promise<void> {
+    const result = await this.drafts.softDeleteForOwner(principal.userId, id);
+    if (result === 'not_found') {
+      throw AppException.notFound('Trip draft not found');
+    }
+    if (result === 'protected') {
+      throw AppException.conflict(
+        'This journey is linked to a paid booking in Trips and cannot be deleted from Build',
+      );
+    }
+    // `deleted` and `already_deleted` both succeed (idempotent owner retry).
+  }
 }

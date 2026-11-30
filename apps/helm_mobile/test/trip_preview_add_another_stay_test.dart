@@ -104,7 +104,7 @@ Future<void> _tapPreviewKey(WidgetTester tester, Key key) async {
 void main() {
   testWidgets(
     'Add another stay splits six nights Ubud→Uluwatu, shows day-4 move, '
-    'blocks checkout, and saves/reopens both stays',
+    'keeps demo checkout, and saves/reopens both stays',
     (tester) async {
       Map<String, dynamic>? storedConstraints;
       var createCalls = 0;
@@ -222,10 +222,10 @@ void main() {
             .data,
         contains('Change of overnight base to Uluwatu'),
       );
-      expect(find.byKey(const Key('trip-demo-checkout')), findsNothing);
+      expect(find.byKey(const Key('trip-demo-checkout')), findsOneWidget);
       expect(
         find.byKey(const Key('trip-preview-multistop-checkout-unavailable')),
-        findsOneWidget,
+        findsNothing,
       );
       expect(find.byKey(const Key('trip-add-another-stay')), findsNothing);
 
@@ -242,7 +242,7 @@ void main() {
       expect(parsed.overnightStops.last.fromNight, 4);
       expect(parsed.overnightStops.last.lodgingSlug, 'uluwatu-alila-villas');
       expect(parsed.hotelSlug, 'ubud-village-hotel');
-      expect(parsed.supportsDemoQuote, isFalse);
+      expect(parsed.supportsDemoQuote, isTrue);
       expect(isOvernightMoveDay(parsed.overnightStops, 4), isTrue);
 
       final reopened = planFromTripPreviewDraft(parsed);
@@ -276,10 +276,10 @@ void main() {
       );
       await showPreviewSection(tester, 'Itinerary');
       expect(find.textContaining('Move to Uluwatu'), findsWidgets);
-      expect(find.byKey(const Key('trip-demo-checkout')), findsNothing);
+      expect(find.byKey(const Key('trip-demo-checkout')), findsOneWidget);
       expect(
         find.byKey(const Key('trip-preview-multistop-checkout-unavailable')),
-        findsOneWidget,
+        findsNothing,
       );
     },
   );

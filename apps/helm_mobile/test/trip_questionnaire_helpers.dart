@@ -210,7 +210,7 @@ Future<void> fillTripQuestionnaire(
   expect(
     find.descendant(
       of: find.byKey(const Key('trip-preview-submit')),
-      matching: find.text('Create my journey'),
+      matching: find.text('See trip preview'),
     ),
     findsOneWidget,
   );

@@ -64,6 +64,9 @@ class DemoHotelOption {
 const demoHotelBaseRateEgpPerNight = 4500;
 const demoHotelUpgradeRateEgpPerNight = 9800;
 
+/// Demo fixture rate for Uluwatu split-stay — mirrors server `ubud-demo-v3`.
+const demoUluwatuAlilaRateEgpPerNight = 12000;
+
 int demoHotelRateEgpPerNight(DemoHotelTier tier) {
   switch (tier) {
     case DemoHotelTier.base:
@@ -71,6 +74,17 @@ int demoHotelRateEgpPerNight(DemoHotelTier tier) {
     case DemoHotelTier.upgrade:
       return demoHotelUpgradeRateEgpPerNight;
   }
+}
+
+/// Per-night demo lodging rate when the slug is priced for checkout.
+int? demoLodgingRateEgpPerNight(String lodgingSlug) {
+  final slug = lodgingSlug.trim().toLowerCase();
+  if (slug == 'uluwatu-alila-villas') return demoUluwatuAlilaRateEgpPerNight;
+  final hotel = demoHotelBySlug(slug);
+  if (hotel == null) return null;
+  // Istanbul local estimate is not used for server demo quotes.
+  if (slug.startsWith('istanbul-')) return null;
+  return demoHotelRateEgpPerNight(hotel.tier);
 }
 
 /// Upgrade premium for the full stay: (upgrade − base) × nights.
@@ -203,6 +217,8 @@ TripDemoEstimate calculateTripDemoEstimate({
   required DemoHotelTier hotelTier,
   required Iterable<int> selectedActivityRatesPerTraveler,
   int? airportTransfersTotalEgp,
+  /// When set (e.g. split stays), replaces hotelTier × nights lodging total.
+  int? lodgingTotalEgpOverride,
   Set<TripBudgetCategory> coveredCategories = const {
     TripBudgetCategory.flights,
     TripBudgetCategory.stays,
@@ -211,7 +227,8 @@ TripDemoEstimate calculateTripDemoEstimate({
   TripBudgetKind budgetKind = TripBudgetKind.target,
 }) {
   final flightTotal = flight.rateEgpPerTraveler * travelerCount;
-  final lodgingTotal = demoHotelRateEgpPerNight(hotelTier) * nights;
+  final lodgingTotal = lodgingTotalEgpOverride ??
+      (demoHotelRateEgpPerNight(hotelTier) * nights);
   var activitiesTotal = 0;
   for (final rate in selectedActivityRatesPerTraveler) {
     activitiesTotal += rate * travelerCount;

@@ -13,6 +13,7 @@ import '../build/trip_gen/trip_answers.dart';
 import '../build/trip_gen/trip_flow_routes.dart';
 import '../build/trip_gen/trip_preview_draft.dart';
 import '../build/trip_gen/trip_preview_screen.dart';
+import '../build/money_takes_you/money_takes_you_entry_screen.dart';
 import '../build/trip_gen/trip_questionnaire_screen.dart';
 import '../config/api_config.dart';
 import '../discover/destination_group.dart';
@@ -31,12 +32,16 @@ class BuildTab extends StatefulWidget {
     this.initialDestinationGroupId,
     this.initialPackageSnapshot,
     this.initialOpenQuestionnaire = false,
+    this.initialOpenMoneyTakesYou = false,
     this.onInitialPackageConsumed,
     this.onInitialOpenQuestionnaireConsumed,
     this.onInitialDestinationConsumed,
+    this.onInitialOpenMoneyTakesYouConsumed,
     this.onRequestSignIn,
+    this.onRequestMoneyTakesYouSignIn,
     this.onExitToExplore,
     this.onViewBookingInTrips,
+    this.onDraftsChanged,
     this.allowDemoStaffConfirmation = false,
   });
 
@@ -58,6 +63,9 @@ class BuildTab extends StatefulWidget {
   /// Guest Create my journey / shell new-journey handoff after Profile auth.
   final bool initialOpenQuestionnaire;
 
+  /// Guest Money Takes You handoff after Profile auth.
+  final bool initialOpenMoneyTakesYou;
+
   /// Cleared in the parent so shell rebuilds do not reopen the same package.
   final VoidCallback? onInitialPackageConsumed;
 
@@ -67,14 +75,23 @@ class BuildTab extends StatefulWidget {
   /// Cleared in the parent after destination handoff opens the questionnaire.
   final VoidCallback? onInitialDestinationConsumed;
 
+  /// Cleared in the parent after Money Takes You opens once.
+  final VoidCallback? onInitialOpenMoneyTakesYouConsumed;
+
   /// Opens Profile with a new-journey handoff (or starts Build when signed in).
   final VoidCallback? onRequestSignIn;
+
+  /// Opens Profile with a Money Takes You handoff when signed out.
+  final VoidCallback? onRequestMoneyTakesYouSignIn;
 
   /// Shell: leave Build overlays and select Explore.
   final VoidCallback? onExitToExplore;
 
   /// Shell: leave Build overlays, select Trips, open Trip Brief.
   final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
+
+  /// Fired after a successful draft delete so Explore can refresh Continue.
+  final VoidCallback? onDraftsChanged;
 
   final bool allowDemoStaffConfirmation;
 
@@ -104,6 +121,7 @@ class _BuildTabState extends State<BuildTab> {
   String? _pendingDestinationGroupId;
   TripPreviewDraftSnapshot? _pendingPackageSnapshot;
   bool _pendingOpenQuestionnaire = false;
+  bool _pendingOpenMoneyTakesYou = false;
 
   @override
   void initState() {
@@ -114,6 +132,7 @@ class _BuildTabState extends State<BuildTab> {
     _pendingDestinationGroupId = widget.initialDestinationGroupId;
     _pendingPackageSnapshot = widget.initialPackageSnapshot;
     _pendingOpenQuestionnaire = widget.initialOpenQuestionnaire;
+    _pendingOpenMoneyTakesYou = widget.initialOpenMoneyTakesYou;
     final injected = widget.apiClient;
     if (injected != null) {
       _ownsHttpClient = false;
@@ -181,6 +200,8 @@ class _BuildTabState extends State<BuildTab> {
                 : lifestyleFromInterest(interests.first),
             originatingAreaSlug: originating,
             destinationGroupId: groupId,
+            clearRouteIntent: true,
+            selectedAreaSlugs: const [],
           );
           _openTripBuilder(collectRouteIntentFirst: true);
         });
@@ -197,6 +218,20 @@ class _BuildTabState extends State<BuildTab> {
           _pendingOpenQuestionnaire = false;
           widget.onInitialOpenQuestionnaireConsumed?.call();
           _openTripBuilder();
+        });
+      }
+    }
+    if (widget.initialOpenMoneyTakesYou &&
+        !oldWidget.initialOpenMoneyTakesYou) {
+      _pendingOpenMoneyTakesYou = true;
+      if (widget.auth.session != null) {
+        final generation = widget.auth.authGeneration;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_isAuthCurrent(generation)) return;
+          if (!_pendingOpenMoneyTakesYou) return;
+          _pendingOpenMoneyTakesYou = false;
+          widget.onInitialOpenMoneyTakesYouConsumed?.call();
+          _openMoneyTakesYou();
         });
       }
     }
@@ -265,6 +300,8 @@ class _BuildTabState extends State<BuildTab> {
               : lifestyleFromInterest(interests.first),
           originatingAreaSlug: originating,
           destinationGroupId: groupId,
+          clearRouteIntent: true,
+          selectedAreaSlugs: const [],
         );
         _openTripBuilder(collectRouteIntentFirst: true);
       });
@@ -277,6 +314,16 @@ class _BuildTabState extends State<BuildTab> {
         _pendingOpenQuestionnaire = false;
         widget.onInitialOpenQuestionnaireConsumed?.call();
         _openTripBuilder();
+      });
+      return;
+    }
+    if (_pendingOpenMoneyTakesYou) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_isAuthCurrent(generation)) return;
+        if (!_pendingOpenMoneyTakesYou) return;
+        _pendingOpenMoneyTakesYou = false;
+        widget.onInitialOpenMoneyTakesYouConsumed?.call();
+        _openMoneyTakesYou();
       });
     }
   }
@@ -321,9 +368,54 @@ class _BuildTabState extends State<BuildTab> {
     _tripAnswers = const TripAnswers();
   }
 
+  Future<void> _openMoneyTakesYou() async {
+    var answers = const TripAnswers();
+    final entryResult = await Navigator.of(context).push<TripAnswers>(
+      MaterialPageRoute<TripAnswers>(
+        settings: const RouteSettings(name: 'money-takes-you-budget'),
+        builder: (_) => MoneyTakesYouEntryScreen(
+          initialAnswers: answers,
+          onContinue: (next) => Navigator.of(context).pop(next),
+        ),
+      ),
+    );
+    if (!mounted || entryResult == null) return;
+    answers = entryResult;
+    _tripAnswers = answers;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: tripQuestionnaireRouteName),
+        builder: (_) => TripQuestionnaireScreen(
+          auth: widget.auth,
+          apiClient: _client,
+          initialAnswers: answers,
+          budgetFirst: true,
+          allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
+          onExitToExplore: widget.onExitToExplore,
+          onViewBookingInTrips: widget.onViewBookingInTrips,
+          onAnswersChanged: (next) {
+            _tripAnswers = next;
+          },
+        ),
+      ),
+    );
+    if (!mounted) return;
+    final session = widget.auth.session;
+    if (session != null && session.userId == _boundUserId) {
+      await _loadDrafts();
+    } else {
+      setState(() {});
+    }
+  }
+
   Future<void> _openTripBuilder({bool collectRouteIntentFirst = false}) async {
     // CTA always starts a new private draft lifecycle; reopen uses the list.
-    var answers = _tripAnswers;
+    var answers = collectRouteIntentFirst
+        ? _tripAnswers
+        : _tripAnswers.copyWith(
+            clearRouteIntent: true,
+            selectedAreaSlugs: const [],
+          );
     final needsIntent = collectRouteIntentFirst &&
         answers.routeIntent == null &&
         shouldCollectRouteIntent(
@@ -345,6 +437,7 @@ class _BuildTabState extends State<BuildTab> {
               destinationGroupId: answers.destinationGroupId ?? 'bali',
             ),
             eligibleAreaSlugs: eligible,
+            apiClient: _client,
             groupLabel: group?.labelEn ?? 'Bali',
           ),
         ),
@@ -543,10 +636,99 @@ class _BuildTabState extends State<BuildTab> {
                 onTap: session == null
                     ? null
                     : () => _openDraft(_drafts[i], session.userId),
+                onDelete: session == null
+                    ? null
+                    : () => _confirmAndDeleteDraft(_drafts[i]),
               ),
             ],
           ],
         );
+    }
+  }
+
+  Future<void> _confirmAndDeleteDraft(TripDraft draft) async {
+    final session = widget.auth.session;
+    if (session == null) return;
+    final title = draftCardTitle(draft);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const Key('build-delete-confirm'),
+        title: const Text('Delete this journey?'),
+        content: Text(
+          '“$title” will be removed from Your journeys. '
+          'If you already submitted a request, it stays in Trips and Admin. '
+          'Paid bookings cannot be removed from Build — open Trips instead.',
+        ),
+        actions: [
+          TextButton(
+            key: const Key('build-delete-cancel'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('build-delete-confirm-button'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _deleteDraft(draft, session.accessToken);
+  }
+
+  Future<void> _deleteDraft(TripDraft draft, String accessToken) async {
+    final generation = widget.auth.authGeneration;
+    final previous = List<TripDraft>.from(_drafts);
+    setState(() {
+      _drafts = _drafts.where((d) => d.id != draft.id).toList(growable: false);
+      _state = _drafts.isEmpty
+          ? _BuildLoadState.empty
+          : _BuildLoadState.success;
+      _error = null;
+    });
+    try {
+      await _client.deleteTripDraft(
+        accessToken: accessToken,
+        id: draft.id,
+      );
+      if (!mounted || !_isAuthCurrent(generation)) return;
+      widget.onDraftsChanged?.call();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          key: Key('build-delete-success-${draft.id}'),
+          content: const Text('Journey deleted'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted || !_isAuthCurrent(generation)) return;
+      setState(() {
+        _drafts = previous;
+        _state = previous.isEmpty
+            ? _BuildLoadState.empty
+            : _BuildLoadState.success;
+      });
+      final conflict = e.toString().contains('conflict') ||
+          e.toString().contains('409');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          key: Key('build-delete-error-${draft.id}'),
+          content: Text(
+            conflict
+                ? 'This journey has a paid booking. Open Trips to view it — '
+                    'it cannot be deleted from Build.'
+                : 'Could not delete this journey. Tap Delete to retry.',
+          ),
+          action: conflict
+              ? null
+              : SnackBarAction(
+                  key: Key('build-delete-retry-${draft.id}'),
+                  label: 'Retry',
+                  onPressed: () => _deleteDraft(draft, accessToken),
+                ),
+        ),
+      );
     }
   }
 
@@ -599,8 +781,24 @@ class _BuildTabState extends State<BuildTab> {
             ),
           ),
           const SizedBox(height: HelmSpacing.sm),
+          OutlinedButton(
+            key: const Key('build-money-takes-you'),
+            onPressed: _openMoneyTakesYou,
+            child: const Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Where does your money take you?',
+                    textAlign: TextAlign.start,
+                  ),
+                ),
+                Icon(Icons.arrow_forward, size: 18),
+              ],
+            ),
+          ),
+          const SizedBox(height: HelmSpacing.sm),
           Text(
-            'Local Ubud trip preview — no paid AI in this demo.',
+            'Local planning estimates — demo pricing in EGP, no paid AI.',
             key: const Key('build-demo-disclosure'),
             textAlign: TextAlign.start,
             style: TextStyle(
@@ -683,6 +881,23 @@ class _BuildTabState extends State<BuildTab> {
                 ),
               ),
               const SizedBox(height: HelmSpacing.sm),
+              OutlinedButton(
+                key: const Key('build-money-takes-you'),
+                onPressed: widget.onRequestMoneyTakesYouSignIn ??
+                    widget.onRequestSignIn,
+                child: const Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Where does your money take you?',
+                        textAlign: TextAlign.start,
+                      ),
+                    ),
+                    Icon(Icons.arrow_forward, size: 18),
+                  ],
+                ),
+              ),
+              const SizedBox(height: HelmSpacing.sm),
               Text(
                 'Sign in on Profile to save this journey to your account.',
                 key: const Key('build-guest-handoff-hint'),
@@ -707,10 +922,12 @@ class _DraftJourneyRow extends StatelessWidget {
   const _DraftJourneyRow({
     required this.draft,
     required this.onTap,
+    this.onDelete,
   });
 
   final TripDraft draft;
   final VoidCallback? onTap;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -723,7 +940,7 @@ class _DraftJourneyRow extends StatelessWidget {
       if (updated != null) updated,
     ].join(' · ');
 
-    return Material(
+    final row = Material(
       key: Key('build-draft-${draft.id}'),
       color: Colors.transparent,
       child: InkWell(
@@ -772,6 +989,16 @@ class _DraftJourneyRow extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onDelete != null)
+                IconButton(
+                  key: Key('build-draft-delete-${draft.id}'),
+                  tooltip: 'Delete journey',
+                  icon: Icon(
+                    Icons.delete_outline,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  onPressed: onDelete,
+                ),
               Icon(
                 Icons.chevron_right,
                 size: 20,
@@ -781,6 +1008,24 @@ class _DraftJourneyRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+
+    // Visible Delete is required; swipe is an optional shortcut only.
+    if (onDelete == null) return row;
+    return Dismissible(
+      key: Key('build-draft-dismiss-${draft.id}'),
+      direction: DismissDirection.endToStart,
+      confirmDismiss: (_) async {
+        onDelete!();
+        return false;
+      },
+      background: Container(
+        alignment: AlignmentDirectional.centerEnd,
+        padding: const EdgeInsets.symmetric(horizontal: HelmSpacing.lg),
+        color: scheme.errorContainer,
+        child: Icon(Icons.delete_outline, color: scheme.onErrorContainer),
+      ),
+      child: row,
     );
   }
 }

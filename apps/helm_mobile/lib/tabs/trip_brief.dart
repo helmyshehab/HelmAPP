@@ -167,6 +167,14 @@ String tripBriefServiceLabel(DemoBookingService service) {
     case 'domestic_flights':
       return 'Domestic flights';
     case 'stay':
+      final property = _stringDetail(service.details, 'property') ??
+          _stringDetail(service.details, 'propertyName') ??
+          service.lodgingSlug;
+      final area = _stringDetail(service.details, 'areaLabel');
+      if (property != null && area != null) {
+        return 'Accommodation · $property ($area)';
+      }
+      if (property != null) return 'Accommodation · $property';
       return 'Accommodation';
     case 'activity':
       final name = _stringDetail(service.details, 'activityName') ??
@@ -256,7 +264,11 @@ List<String> tripBriefServiceDetailLines(DemoBookingService service) {
       add('Reference', _stringDetail(service.details, 'bookingReference'));
       break;
     case 'stay':
-      add('Property', _stringDetail(service.details, 'property'));
+      add(
+        'Property',
+        _stringDetail(service.details, 'property') ??
+            _stringDetail(service.details, 'propertyName'),
+      );
       add('Room', _stringDetail(service.details, 'room'));
       addWhen('Check-in', _stringDetail(service.details, 'checkInAt'));
       addWhen('Check-out', _stringDetail(service.details, 'checkOutAt'));

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -94,6 +95,16 @@ export class TripDraftsController {
   ) {
     assertUuid(id);
     return this.tripDrafts.get(requireUser(user), id);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async remove(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('id') id: string,
+  ): Promise<void> {
+    assertUuid(id);
+    await this.tripDrafts.remove(requireUser(user), id);
   }
 
   @Patch(':id')

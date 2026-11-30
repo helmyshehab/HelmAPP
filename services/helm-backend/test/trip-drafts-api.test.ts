@@ -278,6 +278,111 @@ test('trip drafts: private CRUD, current quotes, and idempotent simulated bookin
     assert.equal(bKeyed.status, 201, JSON.stringify(bKeyed.json));
     assert.notEqual(bKeyed.json.id, keyedId);
 
+    // Soft-delete: owner can delete; cross-owner is 404; list excludes deleted.
+    const deletable = await httpJson(baseUrl, 'POST', '/v1/trips/drafts', tokenA, {
+      title: 'Deletable journey',
+      constraints: { party: 1 },
+    });
+    assert.equal(deletable.status, 201, JSON.stringify(deletable.json));
+    const deletableId = String(deletable.json.id);
+    const deleteDenied = await httpJson(
+      baseUrl,
+      'DELETE',
+      `/v1/trips/drafts/${deletableId}`,
+      tokenB,
+    );
+    assert.equal(deleteDenied.status, 404);
+    const deleteOk = await httpJson(
+      baseUrl,
+      'DELETE',
+      `/v1/trips/drafts/${deletableId}`,
+      tokenA,
+    );
+    assert.equal(deleteOk.status, 204, JSON.stringify(deleteOk.json));
+    assert.equal(
+      (await httpJson(baseUrl, 'GET', `/v1/trips/drafts/${deletableId}`, tokenA)).status,
+      404,
+    );
+    const listAfterDelete = await httpJson(baseUrl, 'GET', '/v1/trips/drafts', tokenA);
+    assert.equal(listAfterDelete.status, 200);
+    assert.equal(
+      (listAfterDelete.json.items as Json[]).some((item) => item.id === deletableId),
+      false,
+    );
+    // Idempotent owner retry after soft-delete.
+    assert.equal(
+      (await httpJson(baseUrl, 'DELETE', `/v1/trips/drafts/${deletableId}`, tokenA)).status,
+      204,
+    );
+
+    // Submitted unpaid request does not block Build soft-delete; request remains.
+    const unpaidDraft = await httpJson(baseUrl, 'POST', '/v1/trips/drafts', tokenA, {
+      title: 'Submitted unpaid journey',
+      constraints: {
+        kind: 'ubud_trip_preview',
+        version: 1,
+        answers: {
+          budgetEgp: 85000,
+          destination: 'ubud',
+          travelerCount: 2,
+          lifestyle: 'culture',
+          nights: 2,
+          amenities: ['Pool'],
+        },
+        selections: {
+          flightId: 'economy-example',
+          hotelSlug: 'ubud-village-hotel',
+          includedActivitySlugs: ['ubud-sacred-monkey-forest'],
+        },
+        itinerary: {
+          days: [
+            { dayNumber: 1, stopSlugs: ['ubud-sacred-monkey-forest', 'ubud-moksa'] },
+            { dayNumber: 2, stopSlugs: ['ubud-moksa'] },
+          ],
+        },
+      },
+    });
+    assert.equal(unpaidDraft.status, 201, JSON.stringify(unpaidDraft.json));
+    const unpaidId = String(unpaidDraft.json.id);
+    const submitted = await httpJson(baseUrl, 'POST', '/v1/trips/requests', tokenA, {
+      draftId: unpaidId,
+    });
+    assert.equal(submitted.status, 201, JSON.stringify(submitted.json));
+    const unpaidRequestId = String(submitted.json.id);
+    const deleteUnpaid = await httpJson(
+      baseUrl,
+      'DELETE',
+      `/v1/trips/drafts/${unpaidId}`,
+      tokenA,
+    );
+    assert.equal(deleteUnpaid.status, 204, JSON.stringify(deleteUnpaid.json));
+    assert.equal(
+      (await httpJson(baseUrl, 'GET', `/v1/trips/drafts/${unpaidId}`, tokenA)).status,
+      404,
+    );
+    const listAfterUnpaidDelete = await httpJson(baseUrl, 'GET', '/v1/trips/drafts', tokenA);
+    assert.equal(listAfterUnpaidDelete.status, 200);
+    assert.equal(
+      (listAfterUnpaidDelete.json.items as Json[]).some((item) => item.id === unpaidId),
+      false,
+    );
+    const requestAfterDelete = await httpJson(
+      baseUrl,
+      'GET',
+      `/v1/trips/requests/${unpaidRequestId}`,
+      tokenA,
+    );
+    assert.equal(requestAfterDelete.status, 200, JSON.stringify(requestAfterDelete.json));
+    assert.equal(requestAfterDelete.json.id, unpaidRequestId);
+    assert.equal(requestAfterDelete.json.draftId, unpaidId);
+    assert.equal(requestAfterDelete.json.status, 'submitted');
+    // Soft-deleted draft cannot be re-submitted; existing request is returned.
+    const resubmit = await httpJson(baseUrl, 'POST', '/v1/trips/requests', tokenA, {
+      draftId: unpaidId,
+    });
+    assert.equal(resubmit.status, 201, JSON.stringify(resubmit.json));
+    assert.equal(resubmit.json.id, unpaidRequestId);
+
     const quoteConstraints = {
       kind: 'ubud_trip_preview',
       version: 1,
@@ -608,6 +713,108 @@ test('trip drafts: private CRUD, current quotes, and idempotent simulated bookin
       (await httpJson(baseUrl, 'GET', `/v1/trips/demo-bookings/${first.json.id}`, tokenB)).status,
       404,
     );
+
+    // Protected: booking linked to a draft blocks delete with 409.
+    // Kept after list assertions so an extra booking does not disturb them.
+    const protectedDraft = await httpJson(baseUrl, 'POST', '/v1/trips/drafts', tokenA, {
+      title: 'Booked journey',
+      constraints: {
+        kind: 'ubud_trip_preview',
+        version: 1,
+        answers: { destination: 'ubud', travelerCount: 1, nights: 1 },
+        selections: {
+          flightId: 'economy-example',
+          hotelSlug: 'ubud-village-hotel',
+          includedActivitySlugs: [],
+        },
+        itinerary: { days: [{ dayNumber: 1, stopSlugs: [] }] },
+      },
+    });
+    assert.equal(protectedDraft.status, 201, JSON.stringify(protectedDraft.json));
+    const protectedId = String(protectedDraft.json.id);
+    const protectedQuote = await httpJson(
+      baseUrl,
+      'POST',
+      `/v1/trips/drafts/${protectedId}/quote`,
+      tokenA,
+    );
+    assert.equal(protectedQuote.status, 201, JSON.stringify(protectedQuote.json));
+    const protectedBooking = await httpJson(baseUrl, 'POST', '/v1/trips/demo-bookings', tokenA, {
+      draftId: protectedId,
+      quoteId: protectedQuote.json.id,
+    });
+    assert.equal(protectedBooking.status, 201, JSON.stringify(protectedBooking.json));
+    const protectedDelete = await httpJson(
+      baseUrl,
+      'DELETE',
+      `/v1/trips/drafts/${protectedId}`,
+      tokenA,
+    );
+    assert.equal(protectedDelete.status, 409, JSON.stringify(protectedDelete.json));
+    assert.match(
+      String(protectedDelete.json.detail ?? ''),
+      /paid booking/i,
+    );
+    assert.equal(
+      (await httpJson(baseUrl, 'GET', `/v1/trips/drafts/${protectedId}`, tokenA)).status,
+      200,
+    );
+
+    // Concurrent payment vs delete: booking wins → delete 409; delete wins → checkout 404.
+    const raceDraft = await httpJson(baseUrl, 'POST', '/v1/trips/drafts', tokenA, {
+      title: 'Race journey',
+      constraints: {
+        kind: 'ubud_trip_preview',
+        version: 1,
+        answers: { destination: 'ubud', travelerCount: 1, nights: 1 },
+        selections: {
+          flightId: 'economy-example',
+          hotelSlug: 'ubud-village-hotel',
+          includedActivitySlugs: [],
+        },
+        itinerary: { days: [{ dayNumber: 1, stopSlugs: [] }] },
+      },
+    });
+    assert.equal(raceDraft.status, 201, JSON.stringify(raceDraft.json));
+    const raceId = String(raceDraft.json.id);
+    const raceQuote = await httpJson(
+      baseUrl,
+      'POST',
+      `/v1/trips/drafts/${raceId}/quote`,
+      tokenA,
+    );
+    assert.equal(raceQuote.status, 201, JSON.stringify(raceQuote.json));
+    const [raceBooking, raceDelete] = await Promise.all([
+      httpJson(baseUrl, 'POST', '/v1/trips/demo-bookings', tokenA, {
+        draftId: raceId,
+        quoteId: raceQuote.json.id,
+      }),
+      httpJson(baseUrl, 'DELETE', `/v1/trips/drafts/${raceId}`, tokenA),
+    ]);
+    const outcomes = [raceBooking.status, raceDelete.status].sort().join(',');
+    assert.ok(
+      outcomes === '201,409' || outcomes === '204,404',
+      `unexpected race outcomes booking=${raceBooking.status} delete=${raceDelete.status}`,
+    );
+    if (raceBooking.status === 201) {
+      assert.equal(raceDelete.status, 409);
+      assert.equal(
+        (await httpJson(baseUrl, 'GET', `/v1/trips/drafts/${raceId}`, tokenA)).status,
+        200,
+      );
+      assert.equal(
+        (await httpJson(baseUrl, 'GET', `/v1/trips/demo-bookings/${raceBooking.json.id}`, tokenA))
+          .status,
+        200,
+      );
+    } else {
+      assert.equal(raceDelete.status, 204);
+      assert.equal(raceBooking.status, 404);
+      assert.equal(
+        (await httpJson(baseUrl, 'GET', `/v1/trips/drafts/${raceId}`, tokenA)).status,
+        404,
+      );
+    }
   } catch (err) {
     primaryError = err;
   } finally {

@@ -64,6 +64,14 @@ const destinationGroupDefinitions = <DestinationGroupDefinition>[
         'Ubud and Uluwatu when lodging is published; Canggu and Seminyak are '
         'day visits until overnight lodging is live.',
   ),
+  DestinationGroupDefinition(
+    id: 'thailand',
+    labelEn: 'Thailand',
+    kind: DestinationGroupKind.country,
+    countryCode: 'TH',
+    memberSlugs: ['bangkok', 'phuket', 'krabi', 'koh-phi-phi', 'pattaya'],
+    plannableMemberSlugs: {'bangkok', 'phuket', 'krabi', 'koh-phi-phi', 'pattaya'},
+  ),
 ];
 
 /// Resolved group with only destinations present in the published catalog.
@@ -175,6 +183,8 @@ bool destinationGroupMatchesQuery(
 /// Human label for a Bali area slug used in route intent / summary chips.
 String baliAreaLabelForSlug(String slug) {
   switch (slug.trim().toLowerCase()) {
+    case 'koh-phi-phi':
+      return 'Koh Phi Phi';
     case 'ubud':
       return 'Ubud';
     case 'uluwatu':

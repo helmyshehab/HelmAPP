@@ -45,6 +45,7 @@ class DiscoverTab extends StatefulWidget {
     this.onOpenTrip,
     this.onExitToExplore,
     this.onViewBookingInTrips,
+    this.continueRefreshEpoch = 0,
     this.allowDemoStaffConfirmation = false,
   });
 
@@ -65,6 +66,9 @@ class DiscoverTab extends StatefulWidget {
 
   /// Shell: leave Build overlays, select Trips, open Trip Brief.
   final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
+
+  /// Bumped by the shell after Build deletes a draft so Continue reloads.
+  final int continueRefreshEpoch;
 
   final bool allowDemoStaffConfirmation;
 
@@ -139,6 +143,14 @@ class _DiscoverTabState extends State<DiscoverTab> {
   }
 
   void _onAuthChanged() => _loadContinueTrip();
+
+  @override
+  void didUpdateWidget(DiscoverTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.continueRefreshEpoch != oldWidget.continueRefreshEpoch) {
+      _loadContinueTrip();
+    }
+  }
 
   @override
   void dispose() {
@@ -849,8 +861,8 @@ class _DiscoverTabState extends State<DiscoverTab> {
       if (_selectedInterest != null) _selectedInterest!,
     };
     final group = destinationGroupForSlug(item.slug);
-    final canBuild =
-        isBaliRouteIntentEntrySlug(item.slug) && widget.onBuildTrip != null;
+    final canBuild = group?.plannableMemberSlugs.contains(item.slug) == true &&
+        widget.onBuildTrip != null;
     navigator.push<void>(
       MaterialPageRoute<void>(
         builder: (_) => DestinationOverviewScreen(
@@ -860,7 +872,9 @@ class _DiscoverTabState extends State<DiscoverTab> {
               ? () {
                   navigator.popUntil((route) => route == discoverRoute);
                   widget.onBuildTrip?.call(
-                    TripDestinationChoice.ubud,
+                    group?.id == 'thailand'
+                        ? TripDestinationChoice.thailand
+                        : TripDestinationChoice.ubud,
                     interests: interests,
                     originatingAreaSlug: item.slug,
                     destinationGroupId: group?.id ?? 'bali',

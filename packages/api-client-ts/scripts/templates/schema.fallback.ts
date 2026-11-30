@@ -113,7 +113,8 @@ export interface paths {
         get: operations["getTripDraft"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Soft-delete one of the caller's editable trip drafts */
+        delete: operations["deleteTripDraft"];
         options?: never;
         head?: never;
         /** Partially update one of the caller's trip drafts */
@@ -269,10 +270,32 @@ export interface components {
             constraints: Record<string, unknown>;
             createdAt: string;
         };
-        DemoBookingService: { kind: "flights" | "stay" | "activities"; confirmedAt: string | null };
+        DemoBookingService: {
+            id: string;
+            kind: "flights" | "domestic_flights" | "stay" | "activity" | "transfers";
+            activitySlug: string | null;
+            lodgingSlug: string | null;
+            status: "pending" | "confirmed" | "needs_attention";
+            details: { [key: string]: unknown };
+            attentionNote: string | null;
+            document: { available: boolean; fileName: string | null; contentType: string | null };
+            confirmedAt: string | null;
+        };
         DemoTripBookingList: { items: components["schemas"]["DemoTripBooking"][] };
         StaffDemoTripBooking: Pick<components["schemas"]["DemoTripBooking"], "id" | "title" | "status" | "services" | "createdAt">;
         StaffDemoTripBookingList: { items: components["schemas"]["StaffDemoTripBooking"][] };
+        TripDraftQuoteLodgingLineItem: {
+            overnightStopId: string;
+            lodgingSlug: string;
+            propertyName: string;
+            fromNight: number;
+            toNight: number;
+            nights: number;
+            amountEgp: number;
+            areaLabel?: string | null;
+            checkInDate?: string | null;
+            checkOutDate?: string | null;
+        };
         TripDraftQuote: {
             id: string;
             draftId: string;
@@ -284,7 +307,9 @@ export interface components {
             flightTotalEgp: number;
             lodgingTotalEgp: number;
             activitiesTotalEgp: number;
+            transferTotalEgp: number;
             totalEgp: number;
+            lodgingLineItems?: components["schemas"]["TripDraftQuoteLodgingLineItem"][];
             createdAt: string;
             expiresAt: string;
         };
@@ -552,6 +577,50 @@ export interface operations {
             };
             /** @description Trip draft missing or not owned by caller */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteTripDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TripDraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Draft soft-deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,5 +1,6 @@
 import 'package:helm_api_client/helm_api_client.dart';
 
+import '../money_takes_you/money_budget.dart';
 import 'istanbul_demo_catalog.dart';
 import 'overnight_stops.dart';
 import 'route_intent.dart';
@@ -62,12 +63,22 @@ class TripPreviewDraftSnapshot {
 
   bool get isMultiOvernight => isMultiOvernightTrip(overnightStops);
 
-  /// Multi-stop drafts cannot use single-hotel demo quote / checkout yet.
-  bool get supportsDemoQuote =>
-      !isMultiOvernight &&
-      constraintKind == ubudTripPreviewConstraintKind &&
-      (answers.destination == TripDestinationChoice.ubud ||
-          answers.destination == TripDestinationChoice.surprise);
+  /// Demo quote/checkout for Ubud single-stop or two-stop Bali splits when
+  /// every lodging slug has a demo rate (including Uluwatu).
+  bool get supportsDemoQuote {
+    if (constraintKind != ubudTripPreviewConstraintKind) return false;
+    if (answers.destination != TripDestinationChoice.ubud &&
+        answers.destination != TripDestinationChoice.surprise) {
+      return false;
+    }
+    if (overnightStops.length > 2) return false;
+    if (overnightStops.isEmpty) {
+      return demoLodgingRateEgpPerNight(hotelSlug) != null;
+    }
+    return overnightStops.every(
+      (stop) => demoLodgingRateEgpPerNight(stop.lodgingSlug) != null,
+    );
+  }
 
   Map<String, dynamic> toConstraints() {
     final amenities = answers.amenities.toList()..sort();
@@ -85,6 +96,9 @@ class TripPreviewDraftSnapshot {
           : ubudTripPreviewConstraintVersion,
       'answers': {
         'budgetEgp': answers.budgetEgp,
+        if (answers.budgetEnteredEgp != null)
+          'budgetEnteredEgp': answers.budgetEnteredEgp,
+        'budgetEntryMode': answers.budgetEntryMode.name,
         'destination': answers.destination.name,
         'travelerCount': answers.travelerCount,
         'lifestyle': answers.resolvedLifestyle.name,
@@ -232,15 +246,10 @@ TripPreviewDraftSnapshot? tryParseTripPreviewDraft(
   final lifestyle = _parseLifestyle(answersMap['lifestyle']);
   if (destination == null || lifestyle == null) return null;
 
-  // Legacy kind must stay Ubud/surprise; shared kind may be Istanbul.
+  // Legacy snapshots belong to the Bali demo planner.
   if (kind == ubudTripPreviewConstraintKind &&
-      destination == TripDestinationChoice.istanbul) {
-    return null;
-  }
-  if (kind == tripPreviewConstraintKind &&
-      destination != TripDestinationChoice.istanbul &&
-      destination != TripDestinationChoice.ubud &&
-      destination != TripDestinationChoice.surprise) {
+      (destination == TripDestinationChoice.istanbul ||
+          destination == TripDestinationChoice.thailand)) {
     return null;
   }
 
@@ -317,10 +326,16 @@ TripPreviewDraftSnapshot? tryParseTripPreviewDraft(
           maxDriveTimeHours == null;
   final departureCity = answersMap['departureCity'];
   final departureCityId = answersMap['departureCityId'];
+  final budgetEnteredRaw = answersMap['budgetEnteredEgp'];
+  final budgetEntered =
+      budgetEnteredRaw is int ? budgetEnteredRaw : null;
+  final budgetEntryMode = _parseBudgetEntryMode(answersMap['budgetEntryMode']);
 
   final answers = normalizeTripAnswers(
     TripAnswers(
       budgetEgp: budget,
+      budgetEnteredEgp: budgetEntered,
+      budgetEntryMode: budgetEntryMode,
       destination: destination,
       travelerCount: travelers,
       lifestyle: lifestyle,
@@ -418,7 +433,9 @@ TripPreviewDraftSnapshot? tryParseTripPreviewDraft(
     }
   }
 
-  if (dayStopSlugs.isEmpty && destination != TripDestinationChoice.istanbul) {
+  if (dayStopSlugs.isEmpty &&
+      (destination == TripDestinationChoice.ubud ||
+          destination == TripDestinationChoice.surprise)) {
     final planned = planDemoTrip(answers);
     for (final day in planned.days) {
       dayStopSlugs.add([
@@ -450,6 +467,7 @@ String tripPreviewDraftTitle(TripAnswers answers) {
   final nights = answers.nights;
   final place = switch (answers.destination) {
     TripDestinationChoice.istanbul => 'Istanbul',
+    TripDestinationChoice.thailand => 'Thailand',
     TripDestinationChoice.ubud || TripDestinationChoice.surprise => 'Ubud',
   };
   if (nights == null) return '$place trip preview';
@@ -648,6 +666,15 @@ TripBudgetKind? _parseBudgetKind(Object? raw) {
     if (value.name == raw) return value;
   }
   return null;
+}
+
+MoneyBudgetEntryMode _parseBudgetEntryMode(Object? raw) {
+  if (raw is String) {
+    for (final value in MoneyBudgetEntryMode.values) {
+      if (value.name == raw) return value;
+    }
+  }
+  return MoneyBudgetEntryMode.groupTotal;
 }
 
 Set<TripBudgetCategory> _parseBudgetCategories(Object? raw) {

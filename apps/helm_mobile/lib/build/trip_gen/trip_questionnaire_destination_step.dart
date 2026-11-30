@@ -25,7 +25,9 @@ class TripQuestionnaireDestinationStep extends StatefulWidget {
     super.key,
     required this.apiClient,
     required this.selected,
+    this.selectedAreaSlug,
     required this.onSelected,
+    this.onAreaSelected,
   });
 
   static const Key searchFieldKey = Key('trip-destination-search');
@@ -38,7 +40,13 @@ class TripQuestionnaireDestinationStep extends StatefulWidget {
 
   final HelmApiClient apiClient;
   final TripDestinationChoice selected;
+
+  /// Concrete Bali area slug when [selected] is the Bali umbrella choice.
+  final String? selectedAreaSlug;
   final ValueChanged<TripDestinationChoice> onSelected;
+
+  /// Called with the catalog slug when a Bali (or other) area row is tapped.
+  final ValueChanged<String>? onAreaSelected;
 
   @override
   State<TripQuestionnaireDestinationStep> createState() =>
@@ -224,11 +232,15 @@ class _TripQuestionnaireDestinationStepState
     }
   }
 
-  void _selectSurprise() => widget.onSelected(TripDestinationChoice.surprise);
+  void _selectSurprise() {
+    widget.onAreaSelected?.call('');
+    widget.onSelected(TripDestinationChoice.surprise);
+  }
 
   void _selectItem(DestinationListItem item) {
     final choice = tripDestinationChoiceForSlug(item.slug);
     if (choice == null) return;
+    widget.onAreaSelected?.call(item.slug.trim().toLowerCase());
     widget.onSelected(choice);
   }
 
@@ -239,8 +251,13 @@ class _TripQuestionnaireDestinationStepState
   }
 
   bool _isSelectedItem(DestinationListItem item) {
+    final itemSlug = item.slug.trim().toLowerCase();
+    final area = widget.selectedAreaSlug?.trim().toLowerCase();
+    if (area != null && area.isNotEmpty) {
+      return area == itemSlug;
+    }
     final slug = tripDestinationSlugForChoice(widget.selected);
-    return slug != null && slug == item.slug.trim().toLowerCase();
+    return slug != null && slug == itemSlug;
   }
 
   @override
@@ -394,6 +411,9 @@ class _TripQuestionnaireDestinationStepState
                 supported: isTripPlannerDestinationSlugSupported(
                   _featured[i].slug,
                 ),
+                supportLabel: tripPlannerDestinationSupportLabel(
+                  _featured[i].slug,
+                ),
                 onTap: () => _selectItem(_featured[i]),
               ),
             ],
@@ -440,6 +460,9 @@ class _TripQuestionnaireDestinationStepState
                 ),
                 selected: _isSelectedItem(_browse[i]),
                 supported: isTripPlannerDestinationSlugSupported(
+                  _browse[i].slug,
+                ),
+                supportLabel: tripPlannerDestinationSupportLabel(
                   _browse[i].slug,
                 ),
                 onTap: () => _selectItem(_browse[i]),
@@ -591,6 +614,7 @@ class _DestinationCompactRow extends StatelessWidget {
     required this.countryLabel,
     required this.selected,
     required this.supported,
+    this.supportLabel,
     required this.onTap,
   });
 
@@ -601,6 +625,7 @@ class _DestinationCompactRow extends StatelessWidget {
   final String? countryLabel;
   final bool selected;
   final bool supported;
+  final String? supportLabel;
   final VoidCallback onTap;
 
   @override
@@ -684,10 +709,19 @@ class _DestinationCompactRow extends StatelessWidget {
                           ),
                         ),
                       ],
-                      if (!enabled) ...[
+                      if ((!enabled ||
+                              (supportLabel != null &&
+                                  supportLabel!.trim().isNotEmpty)) &&
+                          (supportLabel ?? 'Planning coming soon')
+                              .trim()
+                              .isNotEmpty) ...[
                         const SizedBox(height: HelmSpacing.xs),
                         Text(
-                          'Planning coming soon',
+                          !enabled
+                              ? (supportLabel?.trim().isNotEmpty == true
+                                  ? supportLabel!.trim()
+                                  : 'Planning coming soon')
+                              : supportLabel!.trim(),
                           style: TextStyle(
                             color: scheme.onSurfaceVariant,
                             fontFamily: HelmFonts.outfit,

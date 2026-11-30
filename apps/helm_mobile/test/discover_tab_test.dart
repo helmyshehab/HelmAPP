@@ -1315,88 +1315,94 @@ void main() {
     expect(find.byKey(const Key('discover-empty')), findsNothing);
   });
 
-  testWidgets('Build my trip from each Bali area preselects that area',
-      (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(390, 844);
-    addTearDown(tester.view.reset);
+  for (final (group, country, areas) in [
+    ('bali', 'ID', ['ubud', 'uluwatu', 'canggu', 'seminyak']),
+    (
+      'thailand',
+      'TH',
+      ['bangkok', 'phuket', 'krabi', 'koh-phi-phi', 'pattaya']
+    ),
+  ]) {
+    testWidgets('Build my trip from each $group area preselects that area',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
 
-    final capturedOrigins = <String?>[];
-    final mock = MockClient((request) async {
-      if (_isGeoCountries(request)) return _emptyCountries();
-      if (isGlobeCatalogRequest(request)) return emptyGlobeCatalog();
-      if (request.url.path == '/v1/destinations') {
-        const ids = {
-          'ubud': '11111111-1111-1111-1111-111111111111',
-          'uluwatu': '22222222-2222-2222-2222-222222222222',
-          'canggu': '33333333-3333-3333-3333-333333333333',
-          'seminyak': '44444444-4444-4444-4444-444444444444',
-        };
+      final capturedOrigins = <String?>[];
+      final mock = MockClient((request) async {
+        if (_isGeoCountries(request)) return _emptyCountries();
+        if (isGlobeCatalogRequest(request)) return emptyGlobeCatalog();
+        if (request.url.path == '/v1/destinations') {
+          return _jsonOk({
+            'items': [
+              for (final slug in areas)
+                {
+                  'id': slug,
+                  'slug': slug,
+                  'nameEn': slug[0].toUpperCase() + slug.substring(1),
+                  'countryCode': country,
+                  'status': 'published',
+                },
+            ],
+            'total': areas.length,
+            'limit': 20,
+            'offset': 0,
+          });
+        }
+        if (request.url.path.startsWith('/v1/destinations/')) {
+          final slug = request.url.path.split('/').last;
+          return _jsonOk({
+            'id': '11111111-1111-1111-1111-111111111111',
+            'slug': slug,
+            'nameEn': slug[0].toUpperCase() + slug.substring(1),
+            'countryCode': country,
+            'tags': <String>[],
+            'status': 'published',
+          });
+        }
         return _jsonOk({
-          'items': [
-            for (final slug in ids.keys)
-              {
-                'id': ids[slug],
-                'slug': slug,
-                'nameEn': slug[0].toUpperCase() + slug.substring(1),
-                'countryCode': 'ID',
-                'status': 'published',
-              },
-          ],
-          'total': 4,
+          'items': <Object>[],
+          'total': 0,
           'limit': 20,
           'offset': 0,
         });
-      }
-      if (request.url.path.startsWith('/v1/destinations/')) {
-        final slug = request.url.path.split('/').last;
-        return _jsonOk({
-          'id': '11111111-1111-1111-1111-111111111111',
-          'slug': slug,
-          'nameEn': slug[0].toUpperCase() + slug.substring(1),
-          'countryCode': 'ID',
-          'tags': <String>[],
-          'status': 'published',
-        });
-      }
-      return _jsonOk({
-        'items': <Object>[],
-        'total': 0,
-        'limit': 20,
-        'offset': 0,
       });
-    });
 
-    await tester.pumpWidget(
-      _wrap(
-        DiscoverTab(
-          apiClient: _client(mock),
-          onBuildTrip: (
-            destination, {
-            interests = const {},
-            originatingAreaSlug,
-            destinationGroupId,
-          }) {
-            capturedOrigins.add(originatingAreaSlug);
-          },
+      await tester.pumpWidget(
+        _wrap(
+          DiscoverTab(
+            apiClient: _client(mock),
+            onBuildTrip: (
+              destination, {
+              interests = const {},
+              originatingAreaSlug,
+              destinationGroupId,
+            }) {
+              expect(destinationGroupId, group);
+              expect(
+                  destination.name, group == 'thailand' ? 'thailand' : 'ubud');
+              capturedOrigins.add(originatingAreaSlug);
+            },
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    for (final slug in ['ubud', 'uluwatu', 'canggu', 'seminyak']) {
-      await tester.tap(find.byKey(const Key('explore-group-bali')));
-      await tester.pumpAndSettle();
-      final item = find.byKey(Key('discover-item-$slug'));
-      await tester.ensureVisible(item);
-      await tester.pumpAndSettle();
-      await tester.tap(item);
-      await tester.pumpAndSettle();
-      expect(find.text('Build my trip'), findsOneWidget);
-      await tester.tap(find.text('Build my trip'));
-      await tester.pumpAndSettle();
-      expect(capturedOrigins.last, slug);
-    }
-    expect(capturedOrigins, ['ubud', 'uluwatu', 'canggu', 'seminyak']);
-  });
+      for (final slug in areas) {
+        await tester.tap(find.byKey(Key('explore-group-$group')));
+        await tester.pumpAndSettle();
+        final item = find.byKey(Key('discover-item-$slug'));
+        await tester.ensureVisible(item);
+        await tester.pumpAndSettle();
+        await tester.tap(item);
+        await tester.pumpAndSettle();
+        expect(find.text('Build my trip'), findsOneWidget);
+        await tester.tap(find.text('Build my trip'));
+        await tester.pumpAndSettle();
+        expect(capturedOrigins.last, slug);
+      }
+      expect(capturedOrigins, areas);
+    });
+  }
 }

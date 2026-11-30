@@ -648,8 +648,6 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
 
   DemoFlightOption get _flight => demoFlightById(_flightId)!;
 
-  DemoHotelOption get _hotel => demoHotelBySlug(_hotelSlug)!;
-
   TripDemoEstimate get _estimate {
     final answers = _plan.answers;
     final cats = answers.budgetCategories;
@@ -657,17 +655,38 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     // covered-subtotal inclusion still depends on the local-transport category.
     final ubudTransfer =
         _supportsDemoQuote ? ubudDemoAirportTransferTotalEgp : null;
+    int? lodgingOverride;
+    if (_overnightStops.isNotEmpty) {
+      var sum = 0;
+      var complete = true;
+      for (final stop in _overnightStops) {
+        final rate = demoLodgingRateEgpPerNight(stop.lodgingSlug);
+        if (rate == null) {
+          complete = false;
+          break;
+        }
+        sum += rate * stop.nightCount;
+      }
+      lodgingOverride = complete ? sum : null;
+    } else {
+      final rate = demoLodgingRateEgpPerNight(_hotelSlug);
+      if (rate != null) {
+        lodgingOverride = rate * answers.nights!;
+      }
+    }
+    final hotel = demoHotelBySlug(_hotelSlug);
     return calculateTripDemoEstimate(
       travelerCount: answers.travelerCount!,
       nights: answers.nights!,
       budgetEgp: answers.budgetEgp!,
       flight: _flight,
-      hotelTier: _hotel.tier,
+      hotelTier: hotel?.tier ?? DemoHotelTier.base,
       selectedActivityRatesPerTraveler: [
         for (final slug in _includedActivitySlugs)
           demoActivityRateForSlug(slug) ?? 0,
       ],
       airportTransfersTotalEgp: ubudTransfer,
+      lodgingTotalEgpOverride: lodgingOverride,
       coveredCategories: cats,
       budgetKind: answers.budgetKind,
     );
@@ -1121,11 +1140,19 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
 
   bool get _hasOvernightStaySummary => _overnightStops.isNotEmpty;
 
-  bool get _supportsDemoQuote =>
-      !_isMultiOvernight &&
-      !_hasOvernightStaySummary &&
-      _plan.destinationSlug != 'istanbul' &&
-      _plan.answers.destination != TripDestinationChoice.istanbul;
+  bool get _supportsDemoQuote {
+    if (_plan.destinationSlug == 'istanbul' ||
+        _plan.answers.destination == TripDestinationChoice.istanbul) {
+      return false;
+    }
+    return TripPreviewDraftSnapshot.fromPlan(
+      plan: _plan,
+      flightId: _flightId,
+      hotelSlug: _hotelSlug,
+      includedActivitySlugs: _includedActivitySlugs,
+      overnightStops: _overnightStops,
+    ).supportsDemoQuote;
+  }
 
   Map<String, dynamic> _snapshotConstraints() =>
       TripPreviewDraftSnapshot.fromPlan(
@@ -1403,20 +1430,24 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     final scheme = theme.colorScheme;
     String? checkoutRestriction;
     Key? checkoutRestrictionKey;
-    if (_isMultiOvernight) {
-      checkoutRestriction =
-          'Split-stay checkout is unavailable until each overnight stay '
-          'can be priced and booked separately. Single-stay trips can '
-          'still use demo checkout.';
-      checkoutRestrictionKey =
-          const Key('trip-preview-multistop-checkout-unavailable');
-    } else if (_hasOvernightStaySummary) {
-      checkoutRestriction =
-          'Demo checkout is available for single-stay Ubud trips with '
-          'published Ubud lodging. This overnight plan is not on that '
-          'quote path yet.';
-      checkoutRestrictionKey =
-          const Key('trip-preview-non-ubud-checkout-unavailable');
+    // Sticky CTA uses [_supportsDemoQuote] (priced ≤2 overnight stays).
+    // Restriction copy only when checkout is blocked.
+    if (!_supportsDemoQuote) {
+      if (_isMultiOvernight) {
+        checkoutRestriction =
+            'Split-stay checkout is unavailable until each overnight stay '
+            'has a demo rate. Choose priced lodging for both stays to '
+            'continue to payment.';
+        checkoutRestrictionKey =
+            const Key('trip-preview-multistop-checkout-unavailable');
+      } else if (_hasOvernightStaySummary) {
+        checkoutRestriction =
+            'Demo checkout is available for single-stay Ubud trips with '
+            'published Ubud lodging. This overnight plan is not on that '
+            'quote path yet.';
+        checkoutRestrictionKey =
+            const Key('trip-preview-non-ubud-checkout-unavailable');
+      }
     }
 
     final editPace = _saving
