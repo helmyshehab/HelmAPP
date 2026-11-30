@@ -700,7 +700,7 @@ class HelmApiClient {
     if (res.statusCode == 204) return;
     if (res.statusCode == 409) {
       throw Exception(
-        'deleteTripDraft conflict: this journey has a submitted request or booking',
+        'deleteTripDraft conflict: this journey has a paid booking in Trips',
       );
     }
     throw Exception('deleteTripDraft failed: ${res.statusCode}');

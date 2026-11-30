@@ -37,7 +37,8 @@ export function DeleteDraftButton({
   return (
     <div className="build-delete-confirm" role="group" aria-label="Confirm delete">
       <p className="destination-meta">
-        Delete “{draftLabel}”? Submitted requests and bookings stay protected.
+        Delete “{draftLabel}”? Submitted requests stay in Trips and Admin. Paid
+        bookings cannot be removed from Build — open Trips instead.
       </p>
       {error ? <p className="form-error">{error}</p> : null}
       <div className="build-toolbar">

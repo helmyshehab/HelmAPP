@@ -280,36 +280,34 @@ export class TripDraftsRepository {
   }
 
   /**
-   * Soft-delete an owned draft when it is not linked to a trip request or
-   * demo booking. Returns `not_found`, `protected`, or `deleted`.
+   * Soft-delete an owned draft unless a simulated paid booking exists for it.
+   * Submitted unpaid trip requests do not block deletion (request snapshot stays).
+   * Returns `not_found`, `protected`, `deleted`, or `already_deleted`.
    */
   async softDeleteForOwner(
     userId: string,
     id: string,
-  ): Promise<'not_found' | 'protected' | 'deleted'> {
+  ): Promise<'not_found' | 'protected' | 'deleted' | 'already_deleted'> {
     const db = this.requireDb();
     return db.transaction(async (tx) => {
-      const owned = await tx.execute<{ id: string }>(sql`
-        select id::text as id
+      const owned = await tx.execute<{ id: string; deletedAt: string | null }>(sql`
+        select id::text as id,
+          to_char(deleted_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "deletedAt"
         from trips.trip_drafts
         where id = ${id}::uuid
           and user_id = ${userId}::uuid
-          and deleted_at is null
         for update
       `);
       if (!owned[0]) return 'not_found';
+      if (owned[0].deletedAt != null) return 'already_deleted';
 
-      const linked = await tx.execute<{ kind: string }>(sql`
-        select 'request' as kind
-        from trips.trip_requests
-        where draft_id = ${id}::uuid
-        union all
-        select 'booking' as kind
+      const booking = await tx.execute<{ id: string }>(sql`
+        select id::text as id
         from bookings.demo_trip_bookings
         where draft_id = ${id}::uuid
         limit 1
       `);
-      if (linked[0]) return 'protected';
+      if (booking[0]) return 'protected';
 
       const deleted = await tx.execute<{ id: string }>(sql`
         update trips.trip_drafts
@@ -317,9 +315,23 @@ export class TripDraftsRepository {
         where id = ${id}::uuid
           and user_id = ${userId}::uuid
           and deleted_at is null
+          and not exists (
+            select 1
+            from bookings.demo_trip_bookings b
+            where b.draft_id = trips.trip_drafts.id
+          )
         returning id::text as id
       `);
-      return deleted[0] ? 'deleted' : 'not_found';
+      if (deleted[0]) return 'deleted';
+
+      // Booking inserted while we held the draft lock (should be rare with FOR UPDATE).
+      const raced = await tx.execute<{ id: string }>(sql`
+        select id::text as id
+        from bookings.demo_trip_bookings
+        where draft_id = ${id}::uuid
+        limit 1
+      `);
+      return raced[0] ? 'protected' : 'not_found';
     });
   }
 

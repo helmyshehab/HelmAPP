@@ -145,11 +145,14 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Soft-delete one of the caller's editable trip drafts
-         * @description Sets `deleted_at` so the draft disappears from list/get. Ownership is
-         *     taken only from the verified JWT subject. Cross-owner and already
-         *     deleted drafts return 404. Drafts linked to a trip request or demo
-         *     booking cannot be deleted and return 409.
+         * Soft-delete one of the caller's Build journeys
+         * @description Sets `deleted_at` so the draft disappears from Build list/get.
+         *     Ownership is taken only from the verified JWT subject. Cross-owner
+         *     drafts return 404. Idempotent: repeating delete for an already
+         *     soft-deleted owned draft returns 204. Drafts linked to a simulated
+         *     paid booking (`demo_trip_bookings`) cannot be deleted and return 409.
+         *     Submitted unpaid trip requests do not block deletion; the request
+         *     snapshot and Admin/Trips visibility remain.
          */
         delete: operations["deleteTripDraft"];
         options?: never;

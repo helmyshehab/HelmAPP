@@ -56,7 +56,7 @@ export async function deleteTripDraftAction(input: {
       return {
         ok: false,
         message:
-          "This journey has a submitted request or booking and cannot be deleted.",
+          "This journey has a paid booking in Trips and cannot be deleted from Build.",
       };
     }
     if (api?.status === 401) {
