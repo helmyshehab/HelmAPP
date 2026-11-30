@@ -53,6 +53,21 @@ void main() {
     expect(destinationGroupMatchesQuery(bali, 'paris'), isFalse);
   });
 
+  test('Thailand groups only published areas and supports group search', () {
+    final published = [
+      _item('phuket', nameEn: 'Phuket', countryCode: 'TH'),
+      _item('bangkok', nameEn: 'Bangkok', countryCode: 'TH'),
+    ];
+    final thailand = buildDestinationGroupViews(published).single;
+
+    expect(thailand.labelEn, 'Thailand');
+    expect(thailand.kind, DestinationGroupKind.country);
+    expect(thailand.countryCode, 'TH');
+    expect(thailand.members.map((item) => item.slug), ['bangkok', 'phuket']);
+    expect(ungroupedDestinations(published), isEmpty);
+    expect(destinationGroupMatchesQuery(thailand.definition, 'Thailand'), isTrue);
+  });
+
   test('omits empty groups when no members are published', () {
     final views = buildDestinationGroupViews([_item('tbilisi')]);
     expect(views, isEmpty);

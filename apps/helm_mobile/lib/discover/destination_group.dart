@@ -64,6 +64,13 @@ const destinationGroupDefinitions = <DestinationGroupDefinition>[
         'Ubud and Uluwatu when lodging is published; Canggu and Seminyak are '
         'day visits until overnight lodging is live.',
   ),
+  DestinationGroupDefinition(
+    id: 'thailand',
+    labelEn: 'Thailand',
+    kind: DestinationGroupKind.country,
+    countryCode: 'TH',
+    memberSlugs: ['bangkok', 'phuket', 'krabi', 'koh-phi-phi', 'pattaya'],
+  ),
 ];
 
 /// Resolved group with only destinations present in the published catalog.
