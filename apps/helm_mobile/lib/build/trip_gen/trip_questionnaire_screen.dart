@@ -15,6 +15,7 @@ import 'suggested_route.dart';
 import 'trip_answers.dart';
 import 'trip_flow_routes.dart';
 import 'trip_planner.dart';
+import 'trip_planner_destination_eligibility.dart';
 import 'trip_preview_draft.dart';
 import 'trip_preview_screen.dart';
 import 'trip_egp_input.dart';
@@ -446,6 +447,14 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     }
 
     if (!mounted) return;
+    if (routeProposal != null && routeProposal.isBlocked) {
+      final reason = routeProposal.blockedReason!.trim();
+      setState(() {
+        _step = 0;
+        _stepError = reason;
+      });
+      return;
+    }
     final overnightStops =
         routeProposal?.overnightStops ?? const <OvernightStop>[];
     final keepOvernightStops = overnightStops.length > 1 ||
@@ -796,16 +805,59 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
           key: const Key('trip-questionnaire-destination-step'),
           apiClient: widget.apiClient,
           selected: _answers.destination,
+          selectedAreaSlug: _answers.originatingAreaSlug,
           onSelected: _selectDestination,
+          onAreaSelected: _selectDestinationArea,
         ),
       ],
     );
   }
 
-  void _selectDestination(TripDestinationChoice destination) {
-    if (_answers.destination == destination) return;
+  void _selectDestinationArea(String slug) {
+    final normalized = slug.trim().toLowerCase();
+    if (normalized.isEmpty) {
+      setState(() {
+        _answers = _answers.copyWith(
+          clearOriginatingAreaSlug: true,
+          clearDestinationGroupId: true,
+          clearRouteIntent: true,
+          selectedAreaSlugs: const [],
+        );
+      });
+      _persistAnswers();
+      return;
+    }
+    if (!isBaliPlannerEntrySlug(normalized)) return;
     setState(() {
-      _answers = _answers.copyWith(destination: destination);
+      _answers = _answers.copyWith(
+        originatingAreaSlug: normalized,
+        destinationGroupId: 'bali',
+        clearRouteIntent: true,
+        selectedAreaSlugs: const [],
+      );
+    });
+    _persistAnswers();
+  }
+
+  void _selectDestination(TripDestinationChoice destination) {
+    setState(() {
+      if (destination != TripDestinationChoice.ubud) {
+        _answers = _answers.copyWith(
+          destination: destination,
+          clearOriginatingAreaSlug: true,
+          clearDestinationGroupId: true,
+          clearRouteIntent: true,
+          selectedAreaSlugs: const [],
+        );
+      } else {
+        _answers = _answers.copyWith(
+          destination: destination,
+          destinationGroupId: _answers.destinationGroupId ?? 'bali',
+          originatingAreaSlug: _answers.originatingAreaSlug ?? 'ubud',
+          clearRouteIntent: true,
+          selectedAreaSlugs: const [],
+        );
+      }
     });
     _persistAnswers();
   }

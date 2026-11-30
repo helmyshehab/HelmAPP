@@ -113,7 +113,8 @@ export interface paths {
         get: operations["getTripDraft"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Soft-delete one of the caller's editable trip drafts */
+        delete: operations["deleteTripDraft"];
         options?: never;
         head?: never;
         /** Partially update one of the caller's trip drafts */
@@ -576,6 +577,50 @@ export interface operations {
             };
             /** @description Trip draft missing or not owned by caller */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteTripDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TripDraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Draft soft-deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

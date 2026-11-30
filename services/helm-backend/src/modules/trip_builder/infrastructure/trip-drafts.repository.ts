@@ -102,6 +102,7 @@ export class TripDraftsRepository {
           (${expectedJson}::jsonb is null or constraints_json = ${expectedJson}::jsonb) as matches
         from trips.trip_drafts
         where id = ${id}::uuid and user_id = ${userId}::uuid
+          and deleted_at is null
         for update
       `);
       const draft = drafts[0];
@@ -135,6 +136,7 @@ export class TripDraftsRepository {
       from trips.trip_drafts d
       join trips.trip_draft_quotes q on q.draft_id = d.id
       where d.id = ${id}::uuid and d.user_id = ${userId}::uuid
+        and d.deleted_at is null
         and q.draft_updated_at = d.updated_at
         and q.expires_at > statement_timestamp()
         and q.price_json ->> 'rateVersion' = ${ubudQuoteRateVersion}
@@ -230,6 +232,7 @@ export class TripDraftsRepository {
       from trips.trip_drafts
       where user_id = ${userId}::uuid
         and client_request_key = ${clientRequestKey}
+        and deleted_at is null
       limit 1
     `);
     return mapRow(asRowArray(rows)[0]);
@@ -248,6 +251,7 @@ export class TripDraftsRepository {
         updated_at as "updatedAt"
       from trips.trip_drafts
       where user_id = ${userId}::uuid
+        and deleted_at is null
       order by updated_at desc, created_at desc
     `);
     return asRowArray(rows)
@@ -269,9 +273,66 @@ export class TripDraftsRepository {
       from trips.trip_drafts
       where id = ${id}::uuid
         and user_id = ${userId}::uuid
+        and deleted_at is null
       limit 1
     `);
     return mapRow(asRowArray(rows)[0]);
+  }
+
+  /**
+   * Soft-delete an owned draft unless a simulated paid booking exists for it.
+   * Submitted unpaid trip requests do not block deletion (request snapshot stays).
+   * Returns `not_found`, `protected`, `deleted`, or `already_deleted`.
+   */
+  async softDeleteForOwner(
+    userId: string,
+    id: string,
+  ): Promise<'not_found' | 'protected' | 'deleted' | 'already_deleted'> {
+    const db = this.requireDb();
+    return db.transaction(async (tx) => {
+      const owned = await tx.execute<{ id: string; deletedAt: string | null }>(sql`
+        select id::text as id,
+          to_char(deleted_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "deletedAt"
+        from trips.trip_drafts
+        where id = ${id}::uuid
+          and user_id = ${userId}::uuid
+        for update
+      `);
+      if (!owned[0]) return 'not_found';
+      if (owned[0].deletedAt != null) return 'already_deleted';
+
+      const booking = await tx.execute<{ id: string }>(sql`
+        select id::text as id
+        from bookings.demo_trip_bookings
+        where draft_id = ${id}::uuid
+        limit 1
+      `);
+      if (booking[0]) return 'protected';
+
+      const deleted = await tx.execute<{ id: string }>(sql`
+        update trips.trip_drafts
+        set deleted_at = statement_timestamp()
+        where id = ${id}::uuid
+          and user_id = ${userId}::uuid
+          and deleted_at is null
+          and not exists (
+            select 1
+            from bookings.demo_trip_bookings b
+            where b.draft_id = trips.trip_drafts.id
+          )
+        returning id::text as id
+      `);
+      if (deleted[0]) return 'deleted';
+
+      // Booking inserted while we held the draft lock (should be rare with FOR UPDATE).
+      const raced = await tx.execute<{ id: string }>(sql`
+        select id::text as id
+        from bookings.demo_trip_bookings
+        where draft_id = ${id}::uuid
+        limit 1
+      `);
+      return raced[0] ? 'protected' : 'not_found';
+    });
   }
 
   /**
@@ -334,6 +395,7 @@ export class TripDraftsRepository {
         set ${sql.join(sets, sql`, `)}
         where id = ${input.id}::uuid
           and user_id = ${input.userId}::uuid
+          and deleted_at is null
         returning
           id::text as "id",
           destination_id::text as "destinationId",

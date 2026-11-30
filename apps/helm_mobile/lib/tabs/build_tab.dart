@@ -37,6 +37,7 @@ class BuildTab extends StatefulWidget {
     this.onRequestSignIn,
     this.onExitToExplore,
     this.onViewBookingInTrips,
+    this.onDraftsChanged,
     this.allowDemoStaffConfirmation = false,
   });
 
@@ -75,6 +76,9 @@ class BuildTab extends StatefulWidget {
 
   /// Shell: leave Build overlays, select Trips, open Trip Brief.
   final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
+
+  /// Fired after a successful draft delete so Explore can refresh Continue.
+  final VoidCallback? onDraftsChanged;
 
   final bool allowDemoStaffConfirmation;
 
@@ -543,10 +547,99 @@ class _BuildTabState extends State<BuildTab> {
                 onTap: session == null
                     ? null
                     : () => _openDraft(_drafts[i], session.userId),
+                onDelete: session == null
+                    ? null
+                    : () => _confirmAndDeleteDraft(_drafts[i]),
               ),
             ],
           ],
         );
+    }
+  }
+
+  Future<void> _confirmAndDeleteDraft(TripDraft draft) async {
+    final session = widget.auth.session;
+    if (session == null) return;
+    final title = draftCardTitle(draft);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const Key('build-delete-confirm'),
+        title: const Text('Delete this journey?'),
+        content: Text(
+          '“$title” will be removed from Your journeys. '
+          'If you already submitted a request, it stays in Trips and Admin. '
+          'Paid bookings cannot be removed from Build — open Trips instead.',
+        ),
+        actions: [
+          TextButton(
+            key: const Key('build-delete-cancel'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('build-delete-confirm-button'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _deleteDraft(draft, session.accessToken);
+  }
+
+  Future<void> _deleteDraft(TripDraft draft, String accessToken) async {
+    final generation = widget.auth.authGeneration;
+    final previous = List<TripDraft>.from(_drafts);
+    setState(() {
+      _drafts = _drafts.where((d) => d.id != draft.id).toList(growable: false);
+      _state = _drafts.isEmpty
+          ? _BuildLoadState.empty
+          : _BuildLoadState.success;
+      _error = null;
+    });
+    try {
+      await _client.deleteTripDraft(
+        accessToken: accessToken,
+        id: draft.id,
+      );
+      if (!mounted || !_isAuthCurrent(generation)) return;
+      widget.onDraftsChanged?.call();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          key: Key('build-delete-success-${draft.id}'),
+          content: const Text('Journey deleted'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted || !_isAuthCurrent(generation)) return;
+      setState(() {
+        _drafts = previous;
+        _state = previous.isEmpty
+            ? _BuildLoadState.empty
+            : _BuildLoadState.success;
+      });
+      final conflict = e.toString().contains('conflict') ||
+          e.toString().contains('409');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          key: Key('build-delete-error-${draft.id}'),
+          content: Text(
+            conflict
+                ? 'This journey has a paid booking. Open Trips to view it — '
+                    'it cannot be deleted from Build.'
+                : 'Could not delete this journey. Tap Delete to retry.',
+          ),
+          action: conflict
+              ? null
+              : SnackBarAction(
+                  key: Key('build-delete-retry-${draft.id}'),
+                  label: 'Retry',
+                  onPressed: () => _deleteDraft(draft, accessToken),
+                ),
+        ),
+      );
     }
   }
 
@@ -707,10 +800,12 @@ class _DraftJourneyRow extends StatelessWidget {
   const _DraftJourneyRow({
     required this.draft,
     required this.onTap,
+    this.onDelete,
   });
 
   final TripDraft draft;
   final VoidCallback? onTap;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -723,7 +818,7 @@ class _DraftJourneyRow extends StatelessWidget {
       if (updated != null) updated,
     ].join(' · ');
 
-    return Material(
+    final row = Material(
       key: Key('build-draft-${draft.id}'),
       color: Colors.transparent,
       child: InkWell(
@@ -772,6 +867,16 @@ class _DraftJourneyRow extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onDelete != null)
+                IconButton(
+                  key: Key('build-draft-delete-${draft.id}'),
+                  tooltip: 'Delete journey',
+                  icon: Icon(
+                    Icons.delete_outline,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  onPressed: onDelete,
+                ),
               Icon(
                 Icons.chevron_right,
                 size: 20,
@@ -781,6 +886,24 @@ class _DraftJourneyRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+
+    // Visible Delete is required; swipe is an optional shortcut only.
+    if (onDelete == null) return row;
+    return Dismissible(
+      key: Key('build-draft-dismiss-${draft.id}'),
+      direction: DismissDirection.endToStart,
+      confirmDismiss: (_) async {
+        onDelete!();
+        return false;
+      },
+      background: Container(
+        alignment: AlignmentDirectional.centerEnd,
+        padding: const EdgeInsets.symmetric(horizontal: HelmSpacing.lg),
+        color: scheme.errorContainer,
+        child: Icon(Icons.delete_outline, color: scheme.onErrorContainer),
+      ),
+      child: row,
     );
   }
 }

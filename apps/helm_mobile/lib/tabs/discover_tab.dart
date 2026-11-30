@@ -45,6 +45,7 @@ class DiscoverTab extends StatefulWidget {
     this.onOpenTrip,
     this.onExitToExplore,
     this.onViewBookingInTrips,
+    this.continueRefreshEpoch = 0,
     this.allowDemoStaffConfirmation = false,
   });
 
@@ -65,6 +66,9 @@ class DiscoverTab extends StatefulWidget {
 
   /// Shell: leave Build overlays, select Trips, open Trip Brief.
   final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
+
+  /// Bumped by the shell after Build deletes a draft so Continue reloads.
+  final int continueRefreshEpoch;
 
   final bool allowDemoStaffConfirmation;
 
@@ -139,6 +143,14 @@ class _DiscoverTabState extends State<DiscoverTab> {
   }
 
   void _onAuthChanged() => _loadContinueTrip();
+
+  @override
+  void didUpdateWidget(DiscoverTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.continueRefreshEpoch != oldWidget.continueRefreshEpoch) {
+      _loadContinueTrip();
+    }
+  }
 
   @override
   void dispose() {

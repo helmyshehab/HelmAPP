@@ -99,6 +99,7 @@ class _HelmShellState extends State<HelmShell> {
   static const int _profileIndex = 4;
 
   int index = 0;
+  int _continueRefreshEpoch = 0;
   TripDestinationChoice? _buildDestination;
   Set<TripInterest> _buildInterests = const {};
   String? _buildOriginatingAreaSlug;
@@ -324,6 +325,7 @@ class _HelmShellState extends State<HelmShell> {
         onOpenTrip: _openTripMode,
         onExitToExplore: _goToExplore,
         onViewBookingInTrips: _goToTripsAndOpenBooking,
+        continueRefreshEpoch: _continueRefreshEpoch,
         allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
       ),
       BuildTab(
@@ -356,6 +358,9 @@ class _HelmShellState extends State<HelmShell> {
         onRequestSignIn: _requestNewJourney,
         onExitToExplore: _goToExplore,
         onViewBookingInTrips: _goToTripsAndOpenBooking,
+        onDraftsChanged: () {
+          setState(() => _continueRefreshEpoch += 1);
+        },
         allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
       ),
       PackagesTab(

@@ -740,6 +740,24 @@ class HelmApiClient {
     return TripDraft.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
+  /// Soft-deletes an editable owned draft. Throws on non-204 responses.
+  Future<void> deleteTripDraft({
+    required String accessToken,
+    required String id,
+  }) async {
+    final res = await _http.delete(
+      _u('/v1/trips/drafts/${Uri.encodeComponent(id)}'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode == 204) return;
+    if (res.statusCode == 409) {
+      throw Exception(
+        'deleteTripDraft conflict: this journey has a paid booking in Trips',
+      );
+    }
+    throw Exception('deleteTripDraft failed: ${res.statusCode}');
+  }
+
   Future<TripDraftItineraryResponse> getTripDraftItinerary({
     required String accessToken,
     required String id,
