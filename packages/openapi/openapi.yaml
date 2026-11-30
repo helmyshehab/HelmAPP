@@ -112,8 +112,8 @@ paths:
       operationId: listTripDrafts
       summary: List the caller's private trip drafts
       description: |
-        Returns only drafts owned by the verified JWT subject.
-        Status is always `draft` (server-controlled).
+        Returns only drafts owned by the verified JWT subject that have not
+        been soft-deleted. Status is always `draft` (server-controlled).
       tags: [trips]
       security:
         - bearerAuth: []
@@ -174,7 +174,8 @@ paths:
       operationId: getTripDraft
       summary: Get one of the caller's trip drafts by id
       description: |
-        Returns 404 when the draft is missing or owned by another customer.
+        Returns 404 when the draft is missing, soft-deleted, or owned by
+        another customer.
       tags: [trips]
       security:
         - bearerAuth: []
@@ -191,6 +192,34 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          description: Database is not configured or unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      operationId: deleteTripDraft
+      summary: Soft-delete one of the caller's editable trip drafts
+      description: |
+        Sets `deleted_at` so the draft disappears from list/get. Ownership is
+        taken only from the verified JWT subject. Cross-owner and already
+        deleted drafts return 404. Drafts linked to a trip request or demo
+        booking cannot be deleted and return 409.
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/TripDraftId"
+      responses:
+        "204":
+          description: Draft soft-deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "503":
           description: Database is not configured or unavailable
           content:

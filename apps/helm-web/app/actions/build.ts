@@ -29,6 +29,53 @@ export async function createTripDraftAction(): Promise<void> {
   redirect(`/build/${draft.id}`);
 }
 
+export async function deleteTripDraftAction(input: {
+  draftId: string;
+}): Promise<BuildMutationResult | { ok: true }> {
+  const session = await getTravelerSession();
+  if (!session) {
+    return {
+      ok: false,
+      message: "Sign in to delete this draft.",
+      signedOut: true,
+    };
+  }
+
+  try {
+    const client = await createBootstrappedTravelerClient(session.accessToken);
+    await client.deleteTripDraft(input.draftId, session.accessToken);
+    revalidatePath("/build");
+    revalidatePath(`/build/${input.draftId}`);
+    return { ok: true };
+  } catch (err) {
+    const api = asHelmApiError(err);
+    if (api?.status === 404) {
+      return { ok: false, message: "Draft not found." };
+    }
+    if (api?.status === 409) {
+      return {
+        ok: false,
+        message:
+          "This journey has a submitted request or booking and cannot be deleted.",
+      };
+    }
+    if (api?.status === 401) {
+      return {
+        ok: false,
+        message: "Sign in to delete this draft.",
+        signedOut: true,
+      };
+    }
+    return {
+      ok: false,
+      message:
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not delete draft.",
+    };
+  }
+}
+
 export async function saveTripDraftAction(input: {
   draftId: string;
   form: DraftFormValues;

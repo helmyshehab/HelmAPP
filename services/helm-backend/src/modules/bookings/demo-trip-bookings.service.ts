@@ -469,6 +469,7 @@ export class DemoTripBookingsService {
       const owned = await tx.execute(sql`
         select id from trips.trip_drafts
         where id = ${draftId}::uuid and user_id = ${userId}::uuid
+          and deleted_at is null
         for update
       `);
       if (!owned[0]) throw AppException.notFound('Trip draft not found');
@@ -494,6 +495,7 @@ export class DemoTripBookingsService {
         from trips.trip_drafts d
         join trips.trip_draft_quotes q on q.draft_id = d.id
         where d.id = ${draftId}::uuid and d.user_id = ${userId}::uuid
+          and d.deleted_at is null
           and q.id = ${quoteId}::uuid
           and q.draft_updated_at = d.updated_at
           and q.expires_at > statement_timestamp()

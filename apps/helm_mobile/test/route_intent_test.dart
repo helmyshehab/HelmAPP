@@ -107,7 +107,7 @@ void main() {
     expect(proposal.adjustmentNote, isNull);
   });
 
-  test('stayOne Canggu explains limitation instead of silent Ubud claim', () {
+  test('stayOne Canggu blocks preview instead of substituting Ubud', () {
     final proposal = buildSuggestedRoute(
       answers: _base().copyWith(
         routeIntent: TripRouteIntent.stayOne,
@@ -120,10 +120,11 @@ void main() {
         'uluwatu-alila-villas',
       },
     );
-    expect(proposal.splitStay, isFalse);
-    expect(proposal.overnightStops.single.areaLabel, 'Ubud');
-    expect(proposal.adjustmentNote, contains('Canggu'));
-    expect(proposal.adjustmentNote, contains('overnight'));
+    expect(proposal.isBlocked, isTrue);
+    expect(proposal.overnightStops, isEmpty);
+    expect(proposal.blockedReason, contains('Canggu'));
+    expect(proposal.blockedReason, contains('overnight'));
+    expect(proposal.blockedReason, isNot(contains('Ubud is the overnight')));
   });
 
   test('chooseAreas explains day-visit-only Canggu', () {
