@@ -2528,13 +2528,19 @@ components:
         Traveler views include confirmation details and documents only after staff
         confirm that service. `attentionNote` is the traveler-visible update when
         status is `needs_attention` (not an internal staff note).
-      required: [id, kind, activitySlug, status, details, attentionNote, document, confirmedAt]
+      required: [id, kind, activitySlug, lodgingSlug, status, details, attentionNote, document, confirmedAt]
       properties:
         id: {type: string, format: uuid}
         kind:
           type: string
           enum: [flights, domestic_flights, stay, activity, transfers]
         activitySlug: {type: string, nullable: true}
+        lodgingSlug:
+          type: string
+          nullable: true
+          description: >
+            Set on accommodation (`stay`) rows to distinguish multiple overnight
+            stays on one booking. Null for non-stay kinds.
         status: {type: string, enum: [pending, confirmed, needs_attention]}
         details:
           type: object
@@ -2665,6 +2671,20 @@ components:
           minLength: 8
           maxLength: 128
           description: Client idempotency key for safe send retries.
+    TripDraftQuoteLodgingLineItem:
+      type: object
+      required: [overnightStopId, lodgingSlug, propertyName, fromNight, toNight, nights, amountEgp]
+      properties:
+        overnightStopId: {type: string, minLength: 1, maxLength: 64}
+        lodgingSlug: {type: string, minLength: 1, maxLength: 128}
+        propertyName: {type: string, minLength: 1, maxLength: 200}
+        fromNight: {type: integer, minimum: 1, maximum: 14}
+        toNight: {type: integer, minimum: 1, maximum: 14}
+        nights: {type: integer, minimum: 1, maximum: 14}
+        amountEgp: {type: integer, minimum: 0}
+        areaLabel: {type: string, minLength: 1, maxLength: 64}
+        checkInDate: {type: string, format: date, nullable: true}
+        checkOutDate: {type: string, format: date, nullable: true}
     TripDraftQuote:
       type: object
       required: [id, draftId, currency, source, rateVersion, travelerCount, nights, flightTotalEgp, lodgingTotalEgp, activitiesTotalEgp, transferTotalEgp, totalEgp, createdAt, expiresAt]
@@ -2681,6 +2701,13 @@ components:
         activitiesTotalEgp: {type: integer, minimum: 0}
         transferTotalEgp: {type: integer, minimum: 0}
         totalEgp: {type: integer, minimum: 0}
+        lodgingLineItems:
+          type: array
+          description: >
+            Per-stay lodging lines when priced. lodgingTotalEgp equals the sum.
+            Omitted on older quote snapshots that only stored category totals.
+          items:
+            $ref: "#/components/schemas/TripDraftQuoteLodgingLineItem"
         createdAt: {type: string, format: date-time}
         expiresAt: {type: string, format: date-time}
     TripDraftItineraryItem:

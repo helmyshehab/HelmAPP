@@ -62,12 +62,22 @@ class TripPreviewDraftSnapshot {
 
   bool get isMultiOvernight => isMultiOvernightTrip(overnightStops);
 
-  /// Multi-stop drafts cannot use single-hotel demo quote / checkout yet.
-  bool get supportsDemoQuote =>
-      !isMultiOvernight &&
-      constraintKind == ubudTripPreviewConstraintKind &&
-      (answers.destination == TripDestinationChoice.ubud ||
-          answers.destination == TripDestinationChoice.surprise);
+  /// Demo quote/checkout for Ubud single-stop or two-stop Bali splits when
+  /// every lodging slug has a demo rate (including Uluwatu).
+  bool get supportsDemoQuote {
+    if (constraintKind != ubudTripPreviewConstraintKind) return false;
+    if (answers.destination != TripDestinationChoice.ubud &&
+        answers.destination != TripDestinationChoice.surprise) {
+      return false;
+    }
+    if (overnightStops.length > 2) return false;
+    if (overnightStops.isEmpty) {
+      return demoLodgingRateEgpPerNight(hotelSlug) != null;
+    }
+    return overnightStops.every(
+      (stop) => demoLodgingRateEgpPerNight(stop.lodgingSlug) != null,
+    );
+  }
 
   Map<String, dynamic> toConstraints() {
     final amenities = answers.amenities.toList()..sort();
