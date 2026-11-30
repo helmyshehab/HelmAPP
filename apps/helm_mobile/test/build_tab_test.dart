@@ -115,10 +115,12 @@ void main() {
     expect(find.text('Somewhere in your dreams.'), findsOneWidget);
     expect(find.text("Let's make it a journey."), findsOneWidget);
     expect(find.text('Create my journey'), findsOneWidget);
-    expect(find.byIcon(Icons.arrow_forward), findsOneWidget);
+    expect(find.text('Where does your money take you?'), findsOneWidget);
+    expect(find.byKey(const Key('build-money-takes-you')), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_forward), findsNWidgets(2));
     expect(find.byKey(const Key('build-demo-disclosure')), findsOneWidget);
     expect(
-      find.text('Local Ubud trip preview — no paid AI in this demo.'),
+      find.text('Local planning estimates — demo pricing in EGP, no paid AI.'),
       findsOneWidget,
     );
     expect(find.byKey(const Key('build-journeys-divider')), findsOneWidget);

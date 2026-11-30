@@ -21,6 +21,8 @@ class TripQuestionnaireBudgetStep extends StatelessWidget {
     this.budgetError,
     this.departureError,
     this.stepError,
+    this.amountLocked = false,
+    this.amountLockedNote,
   });
 
   static const Key budgetFieldKey = Key('trip-budget');
@@ -64,6 +66,10 @@ class TripQuestionnaireBudgetStep extends StatelessWidget {
   final String? budgetError;
   final String? departureError;
   final String? stepError;
+
+  /// When true, hide the amount field — Money Takes You already collected it.
+  final bool amountLocked;
+  final String? amountLockedNote;
 
   void _toggleCategory(TripBudgetCategory category, bool selected) {
     final next = {...answers.budgetCategories};
@@ -126,46 +132,71 @@ class TripQuestionnaireBudgetStep extends StatelessWidget {
           ),
         ],
         const SizedBox(height: HelmSpacing.lg),
-        TextField(
-          key: budgetFieldKey,
-          controller: budgetController,
-          keyboardType: TextInputType.number,
-          inputFormatters: const <TextInputFormatter>[
-            TripEgpThousandsFormatter(),
-          ],
-          style: TextStyle(
-            color: scheme.onSurface,
-            fontFamily: HelmFonts.outfit,
-            fontSize: HelmTypeSize.body,
-            fontWeight: FontWeight.w500,
-          ),
-          decoration: InputDecoration(
-            labelText: 'Group budget ($tripBudgetCurrency)',
-            border: const OutlineInputBorder(),
-            errorText: budgetError,
-            prefixText: '$tripBudgetCurrency ',
-            prefixStyle: TextStyle(
-              color: scheme.onSurfaceVariant,
+        if (amountLocked) ...[
+          Text(
+            key: budgetFieldKey,
+            'Group budget · $tripBudgetCurrency ${TripEgpInput.format(budget)}',
+            style: TextStyle(
+              color: scheme.onSurface,
               fontFamily: HelmFonts.outfit,
               fontSize: HelmTypeSize.body,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          onChanged: (_) => onBudgetTextChanged(),
-        ),
-        const SizedBox(height: HelmSpacing.sm),
-        Text(
-          key: perTravelerKey,
-          perTraveler == null
-              ? 'Average per traveler —'
-              : 'Average per traveler · '
-                  '$tripBudgetCurrency ${TripEgpInput.format(perTraveler)}',
-          style: TextStyle(
-            color: scheme.onSurfaceVariant,
-            fontFamily: HelmFonts.outfit,
-            fontSize: HelmTypeSize.meta,
-            height: 1.35,
+          if (amountLockedNote != null) ...[
+            const SizedBox(height: HelmSpacing.xs),
+            Text(
+              amountLockedNote!,
+              style: TextStyle(
+                color: scheme.onSurfaceVariant,
+                fontFamily: HelmFonts.outfit,
+                fontSize: HelmTypeSize.meta,
+                height: 1.35,
+              ),
+            ),
+          ],
+        ] else ...[
+          TextField(
+            key: budgetFieldKey,
+            controller: budgetController,
+            keyboardType: TextInputType.number,
+            inputFormatters: const <TextInputFormatter>[
+              TripEgpThousandsFormatter(),
+            ],
+            style: TextStyle(
+              color: scheme.onSurface,
+              fontFamily: HelmFonts.outfit,
+              fontSize: HelmTypeSize.body,
+              fontWeight: FontWeight.w500,
+            ),
+            decoration: InputDecoration(
+              labelText: 'Group budget ($tripBudgetCurrency)',
+              border: const OutlineInputBorder(),
+              errorText: budgetError,
+              prefixText: '$tripBudgetCurrency ',
+              prefixStyle: TextStyle(
+                color: scheme.onSurfaceVariant,
+                fontFamily: HelmFonts.outfit,
+                fontSize: HelmTypeSize.body,
+              ),
+            ),
+            onChanged: (_) => onBudgetTextChanged(),
           ),
-        ),
+          const SizedBox(height: HelmSpacing.sm),
+          Text(
+            key: perTravelerKey,
+            perTraveler == null
+                ? 'Average per traveler —'
+                : 'Average per traveler · '
+                    '$tripBudgetCurrency ${TripEgpInput.format(perTraveler)}',
+            style: TextStyle(
+              color: scheme.onSurfaceVariant,
+              fontFamily: HelmFonts.outfit,
+              fontSize: HelmTypeSize.meta,
+              height: 1.35,
+            ),
+          ),
+        ],
         const SizedBox(height: HelmSpacing.lg),
         Text(
           'This amount covers',

@@ -106,6 +106,7 @@ class _HelmShellState extends State<HelmShell> {
   String? _buildDestinationGroupId;
   TripPreviewDraftSnapshot? _buildPackageSnapshot;
   bool _openQuestionnaire = false;
+  bool _openMoneyTakesYou = false;
   PendingBuildHandoff? _pendingHandoff;
   final GlobalKey _buildTabKey = GlobalKey();
   Route<void>? _tripModeRoute;
@@ -151,6 +152,8 @@ class _HelmShellState extends State<HelmShell> {
           _buildPackageSnapshot = handoff.packageSnapshot;
           _openQuestionnaire =
               handoff.kind == PendingBuildHandoffKind.newJourney;
+          _openMoneyTakesYou =
+              handoff.kind == PendingBuildHandoffKind.moneyTakesYou;
           index = _buildIndex;
         });
       }
@@ -215,6 +218,7 @@ class _HelmShellState extends State<HelmShell> {
         _pendingHandoff = null;
         _buildDestination = null;
         _buildPackageSnapshot = null;
+        _openMoneyTakesYou = false;
         _openQuestionnaire = true;
         index = _buildIndex;
       });
@@ -224,7 +228,30 @@ class _HelmShellState extends State<HelmShell> {
       _buildDestination = null;
       _buildPackageSnapshot = null;
       _openQuestionnaire = false;
+      _openMoneyTakesYou = false;
       _pendingHandoff = const PendingBuildHandoff.newJourney();
+      index = _profileIndex;
+    });
+  }
+
+  void _requestMoneyTakesYou() {
+    if (widget.auth.session != null) {
+      setState(() {
+        _pendingHandoff = null;
+        _buildDestination = null;
+        _buildPackageSnapshot = null;
+        _openQuestionnaire = false;
+        _openMoneyTakesYou = true;
+        index = _buildIndex;
+      });
+      return;
+    }
+    setState(() {
+      _buildDestination = null;
+      _buildPackageSnapshot = null;
+      _openQuestionnaire = false;
+      _openMoneyTakesYou = false;
+      _pendingHandoff = const PendingBuildHandoff.moneyTakesYou();
       index = _profileIndex;
     });
   }
@@ -338,6 +365,7 @@ class _HelmShellState extends State<HelmShell> {
         initialDestinationGroupId: _buildDestinationGroupId,
         initialPackageSnapshot: _buildPackageSnapshot,
         initialOpenQuestionnaire: _openQuestionnaire,
+        initialOpenMoneyTakesYou: _openMoneyTakesYou,
         onInitialPackageConsumed: () {
           // Avoid setState during the handoff push so BuildTab is not disposed.
           _buildPackageSnapshot = null;
@@ -355,7 +383,11 @@ class _HelmShellState extends State<HelmShell> {
           _buildOriginatingAreaSlug = null;
           _buildDestinationGroupId = null;
         },
+        onInitialOpenMoneyTakesYouConsumed: () {
+          _openMoneyTakesYou = false;
+        },
         onRequestSignIn: _requestNewJourney,
+        onRequestMoneyTakesYouSignIn: _requestMoneyTakesYou,
         onExitToExplore: _goToExplore,
         onViewBookingInTrips: _goToTripsAndOpenBooking,
         onDraftsChanged: () {
