@@ -2,6 +2,7 @@
 library;
 
 import '../build/trip_gen/trip_answers.dart';
+import 'destination_group.dart';
 import 'destination_list_item.dart';
 import 'place_list_item.dart';
 
@@ -16,6 +17,8 @@ class InterestDestinationMatch {
 
   final DestinationListItem destination;
   final TripInterest interest;
+
+  /// Explains which area matches and why (tags / published places).
   final String whyMatch;
   final String exampleActivity;
 }
@@ -111,14 +114,18 @@ String whyMatchCopy({
   PlaceListItem? examplePlace,
 }) {
   final label = exploreInterestLabel(interest);
+  final group = destinationGroupForSlug(destination.slug);
+  final area = group == null
+      ? destination.nameEn
+      : '${destination.nameEn} (${group.labelEn})';
   if (examplePlace != null) {
-    return '$label fits ${destination.nameEn} — published stops include '
+    return '$label fits $area — published stops include '
         '${examplePlace.categoryLabel}.';
   }
   if (destinationMatchesInterest(destination, interest)) {
-    return '$label is reflected in ${destination.nameEn}’s published tags.';
+    return '$label is reflected in $area’s published tags.';
   }
-  return '$label has limited published coverage in ${destination.nameEn}.';
+  return '$label has limited published coverage in $area.';
 }
 
 String exampleActivityCopy({

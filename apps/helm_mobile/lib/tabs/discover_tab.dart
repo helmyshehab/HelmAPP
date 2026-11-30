@@ -10,6 +10,9 @@ import '../config/api_config.dart';
 import '../discover/continue_your_trip.dart';
 import '../discover/continue_your_trip_card.dart';
 import '../discover/destination_card.dart';
+import '../discover/destination_group.dart';
+import '../discover/destination_group_card.dart';
+import '../discover/destination_group_screen.dart';
 import '../discover/destination_list_item.dart';
 import '../discover/destination_overview_screen.dart';
 import '../discover/discover_globe.dart';
@@ -24,10 +27,12 @@ import '../theme/helm_typography.dart';
 import '../theme/helm_wrapping_text.dart';
 import 'trips_tab.dart';
 
-/// Explore → Build handoff with optional interest chips.
+/// Explore → Build handoff with optional interest chips and area context.
 typedef ExploreBuildTripCallback = void Function(
   TripDestinationChoice destination, {
   Set<TripInterest> interests,
+  String? originatingAreaSlug,
+  String? destinationGroupId,
 });
 
 /// Explore tab — published destination list with overview navigation.
@@ -388,7 +393,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
     );
   }
 
-  Widget _sectionHeader() {
+  Widget _sectionHeader({required String headingKey}) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: HelmSpacing.lg),
@@ -396,8 +401,10 @@ class _DiscoverTabState extends State<DiscoverTab> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           HelmWrappingText(
-            'Where we take you',
-            key: const Key('explore-section-heading'),
+            headingKey == 'explore-ungrouped-heading'
+                ? 'More destinations'
+                : 'Where we take you',
+            key: Key(headingKey),
             style: TextStyle(
               color: scheme.onSurface,
               fontFamily: HelmFonts.fraunces,
@@ -407,19 +414,93 @@ class _DiscoverTabState extends State<DiscoverTab> {
               letterSpacing: -0.3,
             ),
           ),
-          const SizedBox(height: HelmSpacing.sm),
-          Text(
-            "Through HELM's eyes.",
-            key: const Key('explore-section-subtitle'),
-            style: TextStyle(
-              color: scheme.onSurfaceVariant,
-              fontFamily: HelmFonts.outfit,
-              fontSize: 16,
-              fontStyle: FontStyle.italic,
-              height: 1.45,
+          if (headingKey == 'explore-section-heading') ...[
+            const SizedBox(height: HelmSpacing.sm),
+            Text(
+              "Through HELM's eyes.",
+              key: const Key('explore-section-subtitle'),
+              style: TextStyle(
+                color: scheme.onSurfaceVariant,
+                fontFamily: HelmFonts.outfit,
+                fontSize: 16,
+                fontStyle: FontStyle.italic,
+                height: 1.45,
+              ),
             ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _browseDestinationChildren() {
+    // Search keeps a flat destination list so travelers can jump straight
+    // to Ubud or Istanbul by name.
+    if (_activeQuery.isNotEmpty) {
+      return [
+        _sectionHeader(headingKey: 'explore-section-heading'),
+        for (final item in _items) ...[
+          if (item != _items.first) const SizedBox(height: 12),
+          DestinationCard(
+            item: item,
+            countryNames: _countryNames,
+            onTap: () => _openDestination(item),
           ),
         ],
+        _loadMoreFooter(),
+      ];
+    }
+
+    final groups = buildDestinationGroupViews(_items);
+    final leftovers = ungroupedDestinations(_items);
+    final children = <Widget>[];
+    if (groups.isNotEmpty) {
+      children.add(const DestinationGroupsSectionHeader());
+      for (var i = 0; i < groups.length; i++) {
+        if (i > 0) children.add(const SizedBox(height: 12));
+        children.add(
+          DestinationGroupCard(
+            group: groups[i],
+            onTap: () => _openGroup(groups[i]),
+          ),
+        );
+      }
+      if (leftovers.isNotEmpty) {
+        children.add(const SizedBox(height: HelmSpacing.xl));
+        children.add(
+          _sectionHeader(headingKey: 'explore-ungrouped-heading'),
+        );
+      }
+    } else {
+      children.add(_sectionHeader(headingKey: 'explore-section-heading'));
+    }
+    for (var i = 0; i < leftovers.length; i++) {
+      if (i > 0 || groups.isNotEmpty) {
+        children.add(const SizedBox(height: 12));
+      }
+      children.add(
+        DestinationCard(
+          item: leftovers[i],
+          countryNames: _countryNames,
+          onTap: () => _openDestination(leftovers[i]),
+        ),
+      );
+    }
+    children.add(_loadMoreFooter());
+    return children;
+  }
+
+  void _openGroup(DestinationGroupView group) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DestinationGroupScreen(
+          group: group,
+          countryNames: _countryNames,
+          onDestinationSelected: (item) {
+            Navigator.of(context).pop();
+            _openDestination(item);
+          },
+        ),
       ),
     );
   }
@@ -661,18 +742,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
                 catalogComplete: _reachedEnd,
                 onExplore: _openDestination,
               ),
-            if (!hideDefaultList) ...[
-              _sectionHeader(),
-              for (final item in _items) ...[
-                if (item != _items.first) const SizedBox(height: 12),
-                DestinationCard(
-                  item: item,
-                  countryNames: _countryNames,
-                  onTap: () => _openDestination(item),
-                ),
-              ],
-              _loadMoreFooter(),
-            ],
+            if (!hideDefaultList) ..._browseDestinationChildren(),
           ],
         );
     }
@@ -684,17 +754,21 @@ class _DiscoverTabState extends State<DiscoverTab> {
     final interests = {
       if (_selectedInterest != null) _selectedInterest!,
     };
+    final group = destinationGroupForSlug(item.slug);
+    final canBuild = item.slug == 'ubud' && widget.onBuildTrip != null;
     navigator.push<void>(
       MaterialPageRoute<void>(
         builder: (_) => DestinationOverviewScreen(
           slug: item.slug,
           apiClient: _client,
-          onBuildTrip: item.slug == 'ubud' && widget.onBuildTrip != null
+          onBuildTrip: canBuild
               ? () {
                   navigator.popUntil((route) => route == discoverRoute);
                   widget.onBuildTrip?.call(
                     TripDestinationChoice.ubud,
                     interests: interests,
+                    originatingAreaSlug: item.slug,
+                    destinationGroupId: group?.id ?? 'bali',
                   );
                 }
               : null,

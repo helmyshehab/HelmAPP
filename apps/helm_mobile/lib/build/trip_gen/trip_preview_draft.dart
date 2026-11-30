@@ -2,6 +2,7 @@ import 'package:helm_api_client/helm_api_client.dart';
 
 import 'istanbul_demo_catalog.dart';
 import 'overnight_stops.dart';
+import 'route_intent.dart';
 import 'trip_answers.dart';
 import 'trip_demo_pricing.dart';
 import 'trip_planner.dart';
@@ -130,6 +131,16 @@ class TripPreviewDraftSnapshot {
         if (answers.maxDriveTimeHours != null)
           'maxDriveTimeHours': answers.maxDriveTimeHours,
         'transportPreferences': transport,
+        if (answers.destinationGroupId != null &&
+            answers.destinationGroupId!.trim().isNotEmpty)
+          'destinationGroupId': answers.destinationGroupId!.trim(),
+        if (answers.originatingAreaSlug != null &&
+            answers.originatingAreaSlug!.trim().isNotEmpty)
+          'originatingAreaSlug': answers.originatingAreaSlug!.trim(),
+        if (answers.routeIntent != null)
+          'routeIntent': answers.routeIntent!.name,
+        if (answers.selectedAreaSlugs.isNotEmpty)
+          'selectedAreaSlugs': answers.selectedAreaSlugs,
       },
       'selections': {
         'flightId': flightId,
@@ -347,6 +358,21 @@ TripPreviewDraftSnapshot? tryParseTripPreviewDraft(
       accessibilityNeeds: accessibilityNeeds,
       maxDriveTimeHours: maxDriveTimeHours,
       transportPreferences: transport,
+      destinationGroupId: answersMap['destinationGroupId'] is String
+          ? (answersMap['destinationGroupId'] as String).trim()
+          : null,
+      originatingAreaSlug: answersMap['originatingAreaSlug'] is String
+          ? (answersMap['originatingAreaSlug'] as String).trim()
+          : null,
+      routeIntent: tryParseTripRouteIntent(answersMap['routeIntent']),
+      selectedAreaSlugs: () {
+        final raw = answersMap['selectedAreaSlugs'];
+        if (raw is! List) return const <String>[];
+        return [
+          for (final item in raw)
+            if (item is String && item.trim().isNotEmpty) item.trim(),
+        ];
+      }(),
     ),
   );
   if (!validateTripAnswers(answers).isValid) return null;

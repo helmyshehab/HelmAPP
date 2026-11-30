@@ -122,6 +122,8 @@ void main() {
       MaterialApp(home: HelmShell(auth: auth, apiClient: client)),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('explore-group-bali')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('discover-item-ubud')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Build my trip'));
@@ -136,14 +138,25 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('trip-destination-ubud')), findsOneWidget);
+    expect(find.byKey(const Key('route-intent-screen')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('route-intent-continue')));
+    await tester.tap(find.byKey(const Key('route-intent-continue')));
+    await tester.pumpAndSettle();
+    // Destination was chosen on Explore; questionnaire continues at When.
+    expect(find.byKey(const Key('trip-questionnaire')), findsOneWidget);
+    expect(
+      find.byKey(const Key('trip-questionnaire-areas-summary')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Question 2 of 6'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('trip-questionnaire-back')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('trip-destination-ubud')), findsNothing);
+    // Back from When returns to Destination step with areas still set.
+    expect(find.byKey(const Key('trip-questionnaire')), findsOneWidget);
     expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      1,
+      find.byKey(const Key('trip-questionnaire-areas-summary')),
+      findsOneWidget,
     );
   });
 
@@ -180,6 +193,8 @@ void main() {
     await tester.pumpWidget(_wrap(DiscoverTab(apiClient: _client(mock))));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('explore-group-bali')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('discover-item-ubud')));
     // Flush the tap, then advance the route transition so overview builds.
     await tester.pump();
@@ -271,6 +286,8 @@ void main() {
     await tester.pumpWidget(_wrap(DiscoverTab(apiClient: _client(mock))));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('explore-group-bali')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('discover-item-ubud')));
     await tester.pumpAndSettle();
 
@@ -312,6 +329,8 @@ void main() {
     await tester.pumpWidget(_wrap(DiscoverTab(apiClient: _client(mock))));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('explore-group-bali')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('discover-item-ubud')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('destination-overview-ubud')), findsOneWidget);
@@ -320,7 +339,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('discover-list')), findsOneWidget);
-    expect(find.byKey(const Key('discover-item-ubud')), findsOneWidget);
+    expect(find.byKey(const Key('explore-group-bali')), findsOneWidget);
     expect(find.byKey(const Key('destination-overview-ubud')), findsNothing);
   });
 

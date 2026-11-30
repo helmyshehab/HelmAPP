@@ -4,6 +4,7 @@ library;
 import 'bali_demo_catalog.dart';
 import 'istanbul_demo_catalog.dart';
 import 'overnight_stops.dart';
+import 'route_intent.dart';
 import 'trip_answers.dart';
 import 'trip_demo_pricing.dart';
 import 'trip_planner.dart';
@@ -57,10 +58,17 @@ List<SuggestedDayVisit> _suggestedDayVisits({
   required Set<String> publishedSlugs,
   required Set<TripInterest> interests,
   required bool includeInterAreaDayVisits,
+  Set<String> allowedAreaLabels = const {},
 }) {
   if (!includeInterAreaDayVisits) return const [];
   final visits = <SuggestedDayVisit>[];
+  final allowed = {
+    for (final label in allowedAreaLabels) label.trim().toLowerCase(),
+  };
   void maybeAdd(UbudDemoPlace place, String area) {
+    if (allowed.isNotEmpty && !allowed.contains(area.trim().toLowerCase())) {
+      return;
+    }
     if (!publishedSlugs.contains(place.slug)) return;
     if (place.category == 'accommodation') return;
     visits.add(
@@ -87,6 +95,85 @@ List<SuggestedDayVisit> _suggestedDayVisits({
     maybeAdd(place, area);
   }
   return visits;
+}
+
+/// Resolve split preference + day-visit area filter from upfront route intent.
+({
+  bool wantSplit,
+  Set<String> dayVisitAreaLabels,
+  String? adjustmentNote,
+}) _routeIntentPlan({
+  required TripAnswers answers,
+  required int nights,
+  required bool canSplit,
+  bool? preferSplitOverride,
+  String? existingAdjustment,
+}) {
+  final intent = answers.routeIntent;
+  final selected = [
+    for (final slug in answers.selectedAreaSlugs)
+      if (slug.trim().isNotEmpty) slug.trim().toLowerCase(),
+  ];
+
+  if (intent == null) {
+    return (
+      wantSplit: preferSplitOverride ?? recommendsSplitByDefault(nights),
+      dayVisitAreaLabels: const <String>{},
+      adjustmentNote: existingAdjustment,
+    );
+  }
+
+  switch (intent) {
+    case TripRouteIntent.stayOne:
+      return (
+        wantSplit: preferSplitOverride ?? false,
+        dayVisitAreaLabels: const <String>{},
+        adjustmentNote: existingAdjustment,
+      );
+    case TripRouteIntent.helpMeChoose:
+      return (
+        wantSplit: preferSplitOverride ?? recommendsSplitByDefault(nights),
+        dayVisitAreaLabels: const <String>{},
+        adjustmentNote: existingAdjustment,
+      );
+    case TripRouteIntent.chooseAreas:
+      final wantsUluwatu = selected.contains('uluwatu');
+      final wantsUbud = selected.contains('ubud') || selected.isEmpty;
+      final dayOnly = <String>{
+        for (final slug in selected)
+          if (slug == 'canggu')
+            'Canggu'
+          else if (slug == 'seminyak')
+            'Seminyak'
+          else if (slug == 'uluwatu' && !canSplit)
+            'Uluwatu',
+      };
+      final notes = <String>[];
+      if (existingAdjustment != null && existingAdjustment.trim().isNotEmpty) {
+        notes.add(existingAdjustment.trim());
+      }
+      for (final slug in selected) {
+        if (slug == 'canggu' || slug == 'seminyak') {
+          notes.add(
+            '${slug[0].toUpperCase()}${slug.substring(1)} can be a day '
+            'visit in v1 — overnight lodging there is not offered yet.',
+          );
+        }
+        if (slug == 'uluwatu' && !canSplit) {
+          notes.add(
+            'Uluwatu overnight needs published lodging. Keeping a single '
+            'base for now — adjust when coverage is live.',
+          );
+        }
+      }
+      final shouldSplit = preferSplitOverride ??
+          (wantsUluwatu && wantsUbud && canSplit && nights >= 2);
+      return (
+        wantSplit: shouldSplit,
+        dayVisitAreaLabels: dayOnly,
+        adjustmentNote: notes.isEmpty ? null : notes.join(' '),
+      );
+  }
 }
 
 String _explanation({
@@ -125,7 +212,6 @@ SuggestedRouteProposal buildSuggestedRoute({
 }) {
   final nights = answers.nights ?? 0;
   final interests = answers.resolvedInterests;
-  final wantSplit = preferSplit ?? recommendsSplitByDefault(nights);
   final preferredPrimary = (primaryLodgingSlug ?? '').trim();
   final lodgingSlug = () {
     if (preferredPrimary.isNotEmpty &&
@@ -150,6 +236,16 @@ SuggestedRouteProposal buildSuggestedRoute({
       .toList(growable: false);
   final canSplit = nights >= 2 && secondaryOptions.isNotEmpty;
 
+  final intentPlan = _routeIntentPlan(
+    answers: answers,
+    nights: nights,
+    canSplit: canSplit,
+    preferSplitOverride: preferSplit,
+    existingAdjustment: adjustmentNote,
+  );
+  final wantSplit = intentPlan.wantSplit;
+  final resolvedAdjustment = intentPlan.adjustmentNote;
+
   String? sparse;
   if (!canSplit && nights >= 2) {
     sparse =
@@ -163,12 +259,15 @@ SuggestedRouteProposal buildSuggestedRoute({
   }
 
   final willSplit = wantSplit && canSplit;
+  final includeDayVisits = willSplit ||
+      intentPlan.dayVisitAreaLabels.isNotEmpty;
   final dayVisits = _suggestedDayVisits(
     publishedSlugs: publishedSlugs,
     interests: interests,
-    // Inter-area day visits belong on multi-base routes; single-area stays
-    // keep the Ubud planner itinerary intact (and checkout-compatible).
-    includeInterAreaDayVisits: willSplit,
+    // Inter-area day visits belong on multi-base routes or when the traveler
+    // explicitly asked to include day-visit-only areas.
+    includeInterAreaDayVisits: includeDayVisits,
+    allowedAreaLabels: intentPlan.dayVisitAreaLabels,
   );
 
   if (!willSplit) {
@@ -201,7 +300,7 @@ SuggestedRouteProposal buildSuggestedRoute({
       ),
       canSplit: canSplit,
       sparseCoverageNote: sparse,
-      adjustmentNote: adjustmentNote,
+      adjustmentNote: resolvedAdjustment,
     );
   }
 
@@ -254,7 +353,7 @@ SuggestedRouteProposal buildSuggestedRoute({
     ),
     canSplit: canSplit,
     sparseCoverageNote: sparse,
-    adjustmentNote: adjustmentNote,
+    adjustmentNote: resolvedAdjustment,
   );
 }
 

@@ -376,8 +376,7 @@ void main() {
 
       await _tapPreviewKey(tester, const Key('trip-preview-edit'));
       // Step through destination → when → who → budget.
-      await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
-      await tester.pumpAndSettle();
+      await tapTripQuestionnaireNext(tester);
       await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
       await tester.pumpAndSettle();
       // Adults default to 2; step once to reach 3 travelers.

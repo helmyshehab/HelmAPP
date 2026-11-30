@@ -1,6 +1,8 @@
 /// Traveler questionnaire answers for the local Build trip-preview demo.
 library;
 
+import 'route_intent.dart';
+
 enum TripDestinationChoice { ubud, surprise, istanbul }
 
 /// Legacy single travel-style choice — still serialized for draft compatibility.
@@ -238,6 +240,10 @@ class TripAnswers {
     this.accessibilityNeeds = '',
     this.maxDriveTimeHours,
     this.transportPreferences = const {},
+    this.destinationGroupId,
+    this.originatingAreaSlug,
+    this.routeIntent,
+    this.selectedAreaSlugs = const [],
   });
 
   final int? budgetEgp;
@@ -288,6 +294,46 @@ class TripAnswers {
   final String accessibilityNeeds;
   final int? maxDriveTimeHours;
   final Set<String> transportPreferences;
+
+  /// Explore / Build group id (`bali`, `turkiye`) when set.
+  final String? destinationGroupId;
+
+  /// Area the traveler entered Build from (e.g. `ubud`).
+  final String? originatingAreaSlug;
+
+  /// Upfront route choice; null on legacy drafts.
+  final TripRouteIntent? routeIntent;
+
+  /// Areas the traveler wants included (empty when Help me choose).
+  final List<String> selectedAreaSlugs;
+
+  /// Compact reminder of chosen areas for questionnaire chrome.
+  String? get areasSummaryLabel {
+    if (routeIntent == TripRouteIntent.helpMeChoose) {
+      return 'Helm will suggest areas';
+    }
+    final areas = selectedAreaSlugs
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList(growable: false);
+    if (areas.isEmpty) return null;
+    return areas
+        .map((slug) {
+          switch (slug.toLowerCase()) {
+            case 'ubud':
+              return 'Ubud';
+            case 'uluwatu':
+              return 'Uluwatu';
+            case 'canggu':
+              return 'Canggu';
+            case 'seminyak':
+              return 'Seminyak';
+            default:
+              return slug[0].toUpperCase() + slug.substring(1);
+          }
+        })
+        .join(' · ');
+  }
 
   /// Structured items plus any leftover legacy free-text note.
   List<TripFixedReservation> get resolvedReservations {
@@ -367,6 +413,13 @@ class TripAnswers {
     int? maxDriveTimeHours,
     bool clearMaxDriveTime = false,
     Set<String>? transportPreferences,
+    String? destinationGroupId,
+    bool clearDestinationGroupId = false,
+    String? originatingAreaSlug,
+    bool clearOriginatingAreaSlug = false,
+    TripRouteIntent? routeIntent,
+    bool clearRouteIntent = false,
+    List<String>? selectedAreaSlugs,
   }) {
     return TripAnswers(
       budgetEgp: clearBudget ? null : (budgetEgp ?? this.budgetEgp),
@@ -421,6 +474,15 @@ class TripAnswers {
           : (maxDriveTimeHours ?? this.maxDriveTimeHours),
       transportPreferences:
           transportPreferences ?? this.transportPreferences,
+      destinationGroupId: clearDestinationGroupId
+          ? null
+          : (destinationGroupId ?? this.destinationGroupId),
+      originatingAreaSlug: clearOriginatingAreaSlug
+          ? null
+          : (originatingAreaSlug ?? this.originatingAreaSlug),
+      routeIntent:
+          clearRouteIntent ? null : (routeIntent ?? this.routeIntent),
+      selectedAreaSlugs: selectedAreaSlugs ?? this.selectedAreaSlugs,
     );
   }
 }

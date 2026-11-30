@@ -115,6 +115,21 @@ Future<void> selectTripDepartureCity(
   await tester.pump();
 }
 
+/// Accepts the Bali route-intent screen when Build inserts it after destination.
+Future<void> acceptRouteIntentIfPresent(WidgetTester tester) async {
+  final continueBtn = find.byKey(const Key('route-intent-continue'));
+  if (continueBtn.evaluate().isEmpty) return;
+  await tester.tap(continueBtn);
+  await tester.pumpAndSettle();
+}
+
+/// Taps questionnaire Continue and dismisses route intent when it appears.
+Future<void> tapTripQuestionnaireNext(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
+  await tester.pumpAndSettle();
+  await acceptRouteIntentIfPresent(tester);
+}
+
 /// Walks the six-step Build questionnaire to the final submit button.
 ///
 /// Leaves the tester on the last step with required fields filled.
@@ -134,9 +149,8 @@ Future<void> fillTripQuestionnaire(
   String? accessibilityNeeds,
   String? maxDriveHours,
 }) async {
-  // Step 1 — destination (departure city is selected on the budget step)
-  await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
-  await tester.pumpAndSettle();
+  // Step 1 — destination (may open Bali route intent before When)
+  await tapTripQuestionnaireNext(tester);
 
   // Step 2 — when
   await setTripQuestionnaireNights(tester, int.parse(nights));

@@ -111,8 +111,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('discover-list')), findsOneWidget);
-    expect(find.text('Ubud'), findsOneWidget);
-    expect(find.text('Cultural heart of Bali'), findsOneWidget);
+    expect(find.byKey(const Key('explore-group-bali')), findsOneWidget);
+    expect(find.text('Bali, Indonesia'), findsOneWidget);
     expect(destinationCalls, 2);
   });
 
@@ -154,6 +154,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('discover-list')), findsOneWidget);
+    expect(find.byKey(const Key('explore-group-bali')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('explore-group-bali')));
+    await tester.pumpAndSettle();
+    expect(find.text('Cities & areas'), findsOneWidget);
     expect(find.text('Ubud'), findsOneWidget);
     expect(find.text('Cultural heart of Bali'), findsOneWidget);
     expect(find.text('Canggu'), findsOneWidget);
@@ -273,8 +277,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Featured'), findsNothing);
-    expect(find.text('Indonesia'), findsOneWidget);
-    expect(find.text('Thailand'), findsOneWidget);
+    expect(
+      find.byKey(const Key('discover-item-harbor'), skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('discover-item-ridge'), skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('discover-item-cove'), skipOffstage: false),
+      findsOneWidget,
+    );
     expect(find.text('rice terrace'), findsNothing);
     expect(find.text('temple'), findsNothing);
     expect(find.text('walk'), findsNothing);
@@ -396,6 +410,8 @@ void main() {
     await tester.pumpWidget(_wrap(DiscoverTab(apiClient: _client(mock))));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('explore-group-bali')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('discover-item-ubud')));
     await tester.pumpAndSettle();
 
