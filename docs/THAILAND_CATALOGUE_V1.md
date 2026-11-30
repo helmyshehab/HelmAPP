@@ -20,12 +20,13 @@ Detailed business-by-business editorial curation is deferred to **Helm Admin**. 
 
 ## Apply-time prerequisite (blocker for DB import)
 
-Default `supabase/seed.sql` does **not** include:
+The local seed and migration `20261130200000_bootstrap_thailand_thb.sql` provide
+`pricing.currencies` → `THB` and `geo.countries` → `TH`. Apply the migration to
+the target database before importing these payloads. The migration inserts
+missing reference rows and preserves existing values.
 
-- `pricing.currencies` → `THB`
-- `geo.countries` → `TH`
-
-Same class of prerequisite as Bali/`IDR`. **Do not apply Thailand imports until TH/THB exist.** This dataset pass does not modify seeds, migrations, or schema.
+After the prerequisites are available, dry-run each payload in Admin and confirm
+the expected creates and skips before applying it as a draft import.
 
 ---
 
