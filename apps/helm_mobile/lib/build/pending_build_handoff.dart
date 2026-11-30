@@ -7,6 +7,7 @@ enum PendingBuildHandoffKind {
   destination,
   package,
   newJourney,
+  moneyTakesYou,
 }
 
 /// Destination, package, or fresh questionnaire a guest selected before sign-in.
@@ -39,6 +40,16 @@ class PendingBuildHandoff {
         routeIntent = null,
         selectedAreaSlugs = const [],
         kind = PendingBuildHandoffKind.newJourney;
+
+  const PendingBuildHandoff.moneyTakesYou()
+      : destination = null,
+        packageSnapshot = null,
+        interests = const {},
+        originatingAreaSlug = null,
+        destinationGroupId = null,
+        routeIntent = null,
+        selectedAreaSlugs = const [],
+        kind = PendingBuildHandoffKind.moneyTakesYou;
 
   final PendingBuildHandoffKind kind;
   final TripDestinationChoice? destination;

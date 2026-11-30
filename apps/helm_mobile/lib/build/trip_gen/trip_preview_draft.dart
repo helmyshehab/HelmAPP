@@ -1,5 +1,6 @@
 import 'package:helm_api_client/helm_api_client.dart';
 
+import '../money_takes_you/money_budget.dart';
 import 'istanbul_demo_catalog.dart';
 import 'overnight_stops.dart';
 import 'route_intent.dart';
@@ -95,6 +96,9 @@ class TripPreviewDraftSnapshot {
           : ubudTripPreviewConstraintVersion,
       'answers': {
         'budgetEgp': answers.budgetEgp,
+        if (answers.budgetEnteredEgp != null)
+          'budgetEnteredEgp': answers.budgetEnteredEgp,
+        'budgetEntryMode': answers.budgetEntryMode.name,
         'destination': answers.destination.name,
         'travelerCount': answers.travelerCount,
         'lifestyle': answers.resolvedLifestyle.name,
@@ -327,10 +331,16 @@ TripPreviewDraftSnapshot? tryParseTripPreviewDraft(
           maxDriveTimeHours == null;
   final departureCity = answersMap['departureCity'];
   final departureCityId = answersMap['departureCityId'];
+  final budgetEnteredRaw = answersMap['budgetEnteredEgp'];
+  final budgetEntered =
+      budgetEnteredRaw is int ? budgetEnteredRaw : null;
+  final budgetEntryMode = _parseBudgetEntryMode(answersMap['budgetEntryMode']);
 
   final answers = normalizeTripAnswers(
     TripAnswers(
       budgetEgp: budget,
+      budgetEnteredEgp: budgetEntered,
+      budgetEntryMode: budgetEntryMode,
       destination: destination,
       travelerCount: travelers,
       lifestyle: lifestyle,
@@ -658,6 +668,15 @@ TripBudgetKind? _parseBudgetKind(Object? raw) {
     if (value.name == raw) return value;
   }
   return null;
+}
+
+MoneyBudgetEntryMode _parseBudgetEntryMode(Object? raw) {
+  if (raw is String) {
+    for (final value in MoneyBudgetEntryMode.values) {
+      if (value.name == raw) return value;
+    }
+  }
+  return MoneyBudgetEntryMode.groupTotal;
 }
 
 Set<TripBudgetCategory> _parseBudgetCategories(Object? raw) {

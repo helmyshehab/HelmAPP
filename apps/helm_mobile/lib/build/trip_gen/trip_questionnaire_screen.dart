@@ -25,6 +25,8 @@ import 'trip_questionnaire_feel_step.dart';
 import 'trip_questionnaire_progress.dart';
 import 'trip_questionnaire_when_step.dart';
 import 'trip_questionnaire_who_step.dart';
+import '../money_takes_you/money_budget.dart';
+import '../money_takes_you/money_takes_you_options_screen.dart';
 
 /// Collects Build trip answers and opens a local Trip preview.
 class TripQuestionnaireScreen extends StatefulWidget {
@@ -41,6 +43,7 @@ class TripQuestionnaireScreen extends StatefulWidget {
     this.onExitToExplore,
     this.onViewBookingInTrips,
     this.allowDemoStaffConfirmation = false,
+    this.budgetFirst = false,
   });
 
   final TravelerAuth auth;
@@ -61,6 +64,9 @@ class TripQuestionnaireScreen extends StatefulWidget {
   final VoidCallback? onExitToExplore;
   final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
   final bool allowDemoStaffConfirmation;
+
+  /// Money Takes You: skip destination, keep entered budget, compare options.
+  final bool budgetFirst;
 
   @override
   State<TripQuestionnaireScreen> createState() =>
@@ -123,13 +129,15 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     ];
     _syncChildAgeControllers(initial.childCount);
     // Explore → Bali area → route intent already chose the destination; start
-    // at When. Preview direct-edits and Create-my-journey keep step 0.
-    final skipDestination = widget.initialStep == 0 &&
-        !widget.returnAnswersOnSubmit &&
-        initial.routeIntent != null &&
-        (initial.originatingAreaSlug != null ||
-            initial.destinationGroupId != null) &&
-        initial.destination == TripDestinationChoice.ubud;
+    // at When. Money Takes You also skips destination. Preview direct-edits
+    // and Create-my-journey keep step 0.
+    final skipDestination = widget.budgetFirst ||
+        (widget.initialStep == 0 &&
+            !widget.returnAnswersOnSubmit &&
+            initial.routeIntent != null &&
+            (initial.originatingAreaSlug != null ||
+                initial.destinationGroupId != null) &&
+            initial.destination == TripDestinationChoice.ubud);
     _step = (skipDestination ? 1 : widget.initialStep).clamp(0, _stepCount - 1);
     _boundGeneration = widget.auth.authGeneration;
     _boundUserId = widget.auth.session?.userId;
@@ -217,9 +225,13 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         ? {interestFromLifestyle(_answers.lifestyle)}
         : _answers.interests;
 
-    return inertFirmConstraintsIfNothingSpecific(
+    final collected = inertFirmConstraintsIfNothingSpecific(
       TripAnswers(
-        budgetEgp: TripEgpInput.parse(_budgetController.text),
+        budgetEgp: widget.budgetFirst
+            ? _answers.budgetEgp
+            : TripEgpInput.parse(_budgetController.text),
+        budgetEnteredEgp: _answers.budgetEnteredEgp,
+        budgetEntryMode: _answers.budgetEntryMode,
         destination: _answers.destination,
         travelerCount: adults == null ? null : adults + children,
         lifestyle: lifestyleFromInterest(interests.first),
@@ -264,6 +276,10 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         selectedAreaSlugs: [..._answers.selectedAreaSlugs],
       ),
     );
+    if (!widget.budgetFirst) return collected;
+    final synced = syncGroupBudgetFromEntry(collected);
+    _budgetController.text = TripEgpInput.format(synced.budgetEgp);
+    return synced;
   }
 
   void _clearFirmConstraintControllers() {
@@ -421,6 +437,40 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       return;
     }
 
+    if (widget.budgetFirst) {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: 'money-takes-you-options'),
+          builder: (_) => MoneyTakesYouOptionsScreen(
+            auth: widget.auth,
+            apiClient: widget.apiClient,
+            answers: syncGroupBudgetFromEntry(answers),
+            draftId: _draftId,
+            onDraftIdChanged: (id) {
+              _draftId = id;
+              widget.onDraftIdChanged?.call(id);
+            },
+            onAnswersChanged: _updateFromPreview,
+            onExitToExplore: widget.onExitToExplore,
+            onViewBookingInTrips: widget.onViewBookingInTrips,
+            allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
+            onEditBudget: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).maybePop();
+            },
+            onEditTripDetails: () {
+              Navigator.of(context).pop();
+              setState(() {
+                _step = 1;
+                _stepError = null;
+              });
+            },
+          ),
+        ),
+      );
+      return;
+    }
+
     // Rules-based route calculation stays separate from UI so a future AI
     // planner can replace buildSuggestedRoute without changing this handoff.
     var plan = planDemoTrip(answers);
@@ -545,7 +595,9 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     final sectionLabel = _sectionLabels[_step.clamp(0, _sectionLabels.length - 1)];
 
     final primaryLabel = showUpdatePreview
-        ? (editingFromPreview ? 'Update preview' : 'See trip preview')
+        ? (editingFromPreview
+            ? 'Update preview'
+            : (widget.budgetFirst ? 'See trip options' : 'See trip preview'))
         : 'Continue';
     final primaryKey = Key(
       showUpdatePreview ? 'trip-preview-submit' : 'trip-questionnaire-next',
@@ -900,6 +952,14 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
   }
 
   Widget _budgetStep() {
+    final locked = widget.budgetFirst && _answers.budgetEnteredEgp != null;
+    final entered = _answers.budgetEnteredEgp;
+    final modeNote = locked
+        ? (_answers.budgetEntryMode == MoneyBudgetEntryMode.perPerson
+            ? 'You entered ${TripEgpInput.format(entered)} EGP per person · '
+                'group total updates with party size.'
+            : 'You entered ${TripEgpInput.format(entered)} EGP for the whole group.')
+        : null;
     return TripQuestionnaireBudgetStep(
       answers: _answers,
       budgetController: _budgetController,
@@ -907,6 +967,8 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       budgetError: _validation?.budgetError,
       departureError: departureCityError(_answers),
       stepError: _stepError,
+      amountLocked: locked,
+      amountLockedNote: modeNote,
       onBudgetTextChanged: () {
         setState(() {});
         _persistAnswers();
