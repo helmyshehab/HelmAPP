@@ -88,6 +88,13 @@ Future<void> _pumpExplore(
   await tester.pump(const Duration(milliseconds: 100));
 }
 
+Future<void> _openBaliGroup(WidgetTester tester) async {
+  expect(find.byKey(const Key('explore-group-bali')), findsOneWidget);
+  await tester.tap(find.byKey(const Key('explore-group-bali')));
+  await tester.pumpAndSettle();
+  expect(find.byKey(const Key('explore-group-cities-heading')), findsOneWidget);
+}
+
 void main() {
   testWidgets('Explore 390x844 light: search integrated, no dropdown overflow',
       (tester) async {
@@ -101,10 +108,17 @@ void main() {
     expect(find.byKey(const Key('explore-heading')), findsOneWidget);
     expect(find.byKey(const Key('discover-search-field')), findsOneWidget);
     expect(find.byKey(const Key('discover-search-submit')), findsOneWidget);
+    expect(find.byKey(const Key('explore-interest-section')), findsOneWidget);
     expect(find.text('Search'), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Search'), findsNothing);
     expect(find.byKey(const Key('discover-globe-picker')), findsNothing);
+    expect(find.byKey(const Key('explore-group-bali')), findsOneWidget);
     expect(find.text("Through HELM's eyes."), findsOneWidget);
+    final searchTop =
+        tester.getTopLeft(find.byKey(const Key('discover-search-field'))).dy;
+    final interestTop =
+        tester.getTopLeft(find.byKey(const Key('explore-interest-section'))).dy;
+    expect(searchTop, lessThan(interestTop));
     expect(
       tester
           .widget<Text>(find.byKey(const Key('explore-section-subtitle')))
@@ -133,12 +147,13 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
+    await _openBaliGroup(tester);
     final row = tester.widget<Material>(
       find.byKey(const Key('discover-item-ubud')),
     );
     expect(row.color, HelmTheme.darkScheme.surfaceContainer);
 
-    expect(find.byKey(const Key('discover-search-field')), findsOneWidget);
+    expect(find.byKey(const Key('discover-search-field')), findsNothing);
     expect(find.byKey(const Key('discover-globe-picker')), findsNothing);
   });
 
@@ -153,6 +168,9 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('explore-group-bali')), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
+      await _openBaliGroup(tester);
       expect(find.byType(Image), findsOneWidget);
       expect(
         tester.widget<Image>(find.byType(Image)).semanticLabel,
@@ -190,6 +208,7 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
+      await _openBaliGroup(tester);
       expect(find.byType(Image), findsOneWidget);
       expect(
         tester
@@ -231,11 +250,16 @@ void main() {
         final heading = tester.getRect(find.byKey(const Key('explore-heading')));
         final search =
             tester.getRect(find.byKey(const Key('discover-search-field')));
-        final row = tester.getRect(find.byKey(const Key('discover-item-ubud')));
+        final group = tester.getRect(find.byKey(const Key('explore-group-bali')));
         expect(heading.left, closeTo(column.left, 1));
         expect(search.left, closeTo(column.left, 1));
-        expect(row.left, closeTo(column.left, 1));
-        expect(row.right, closeTo(column.right, 1));
+        expect(group.left, closeTo(column.left, 1));
+        expect(group.right, closeTo(column.right, 1));
+
+        await _openBaliGroup(tester);
+        final row = tester.getRect(find.byKey(const Key('discover-item-ubud')));
+        expect(row.left, greaterThanOrEqualTo(0));
+        expect(row.right, lessThanOrEqualTo(viewport.width + 0.5));
 
         final imageSize = tester.getSize(find.byType(Image));
         final expectedThumb = width <= 320

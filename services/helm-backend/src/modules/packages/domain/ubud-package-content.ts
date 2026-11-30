@@ -48,6 +48,19 @@ const ubudPackageContentSchema = z.object({
     flightId: z.enum(packageFlightIds),
     hotelSlug: z.enum(packageHotelSlugs),
     includedActivitySlugs: z.array(z.enum(packageActivitySlugs)).max(packageActivitySlugs.length),
+    /** Optional multi-stop lodging; packages remain single-hotel for publish. */
+    overnightStops: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(64),
+          lodgingSlug: z.string().min(1).max(128),
+          fromNight: z.number().int().min(1).max(14),
+          toNight: z.number().int().min(1).max(14),
+          areaLabel: z.string().min(1).max(64).optional(),
+        }),
+      )
+      .max(8)
+      .optional(),
   }),
   itinerary: z.object({
     days: z

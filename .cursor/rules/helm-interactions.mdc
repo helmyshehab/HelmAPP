@@ -22,10 +22,14 @@ Explore (Discover tab) order:
 
 1. Explore heading
 2. Search
-3. Interactive globe (hidden while a search query is active)
-4. Published destination browsing
+3. Continue your trip (when signed in and eligible)
+4. Find your kind of trip (interest chips: Culture, Nature, Food, Nightlife)
+5. Interactive globe (hidden while a search query is active)
+6. Interest match cards when an interest is selected; otherwise destination groups (Türkiye; Bali, Indonesia) with Cities & areas inside each group, plus any ungrouped published destinations. Direct search still jumps to individual destinations or matching group labels.
 
-Search and browsing stay usable when the globe cannot load. Essential actions have a visible control. Do not require a swipe for them. The former Browse destinations dock is removed; the destination list sits below the globe. The globe has no standalone destination dropdown — marker focus opens a compact preview with an explicit Explore control, and the destination list remains the non-globe alternative.
+Search and browsing stay usable when the globe cannot load. Essential actions have a visible control. Do not require a swipe for them. The former Browse destinations dock is removed. Groups organize published leaf destinations only — do not invent unsupported destinations as plannable. Interest matches use published catalog tags and places only and should make clear which areas match and why; sparse coverage is explained clearly. The globe has no standalone destination dropdown — marker focus opens a compact preview with an explicit Explore control. Pace stays separate from interests (Build Feel step).
+
+Build multi-area (Bali first): when Build starts from a grouped destination detail, collect route intent first (Stay in one area / Choose my areas / Help me choose) before the rest of the questionnaire. Suggested Route reviews that intention after dates, nights, budget, and interests are known. Max two overnight bases; extra areas may be day visits. Single-stop checkout stays available; split-stay checkout stays disabled until both stays can price and book.
 
 ## Flutter navigation
 

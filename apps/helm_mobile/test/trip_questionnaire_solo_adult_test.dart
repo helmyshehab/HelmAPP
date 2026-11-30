@@ -1,4 +1,5 @@
 import 'geo_cities_fixture.dart';
+import 'trip_questionnaire_helpers.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -159,8 +160,7 @@ void main() {
       '2',
     );
 
-    await tester.tap(find.byKey(const Key('trip-preview-submit')));
-    await tester.pumpAndSettle();
+    await submitTripQuestionnaireToPreview(tester);
 
     expect(find.text('open'), findsOneWidget);
     expect(find.byKey(const Key('trip-questionnaire')), findsNothing);

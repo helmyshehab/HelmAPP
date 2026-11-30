@@ -10,16 +10,30 @@ import '../config/api_config.dart';
 import '../discover/continue_your_trip.dart';
 import '../discover/continue_your_trip_card.dart';
 import '../discover/destination_card.dart';
+import '../discover/destination_group.dart';
+import '../discover/destination_group_card.dart';
+import '../discover/destination_group_screen.dart';
 import '../discover/destination_list_item.dart';
 import '../discover/destination_overview_screen.dart';
 import '../discover/discover_globe.dart';
 import '../discover/discover_hero.dart';
 import '../discover/discover_search.dart';
+import '../discover/explore_interest_match.dart';
+import '../discover/explore_interest_section.dart';
+import '../discover/place_list_item.dart';
 import '../geo/country_names.dart';
 import '../theme/helm_tokens.dart';
 import '../theme/helm_typography.dart';
 import '../theme/helm_wrapping_text.dart';
 import 'trips_tab.dart';
+
+/// Explore → Build handoff with optional interest chips and area context.
+typedef ExploreBuildTripCallback = void Function(
+  TripDestinationChoice destination, {
+  Set<TripInterest> interests,
+  String? originatingAreaSlug,
+  String? destinationGroupId,
+});
 
 /// Explore tab — published destination list with overview navigation.
 class DiscoverTab extends StatefulWidget {
@@ -29,6 +43,8 @@ class DiscoverTab extends StatefulWidget {
     this.auth,
     this.onBuildTrip,
     this.onOpenTrip,
+    this.onExitToExplore,
+    this.onViewBookingInTrips,
     this.allowDemoStaffConfirmation = false,
   });
 
@@ -39,10 +55,16 @@ class DiscoverTab extends StatefulWidget {
   final TravelerAuth? auth;
 
   /// Optional handoff into Build (Ubud demo planner) from destination overview.
-  final ValueChanged<TripDestinationChoice>? onBuildTrip;
+  final ExploreBuildTripCallback? onBuildTrip;
 
   /// Opens Trip Mode from a confirmed booking’s Trip Brief (Explore resume).
   final ValueChanged<TripPreviewDraftSnapshot>? onOpenTrip;
+
+  /// Shell: leave Build overlays and select Explore.
+  final VoidCallback? onExitToExplore;
+
+  /// Shell: leave Build overlays, select Trips, open Trip Brief.
+  final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
 
   final bool allowDemoStaffConfirmation;
 
@@ -89,6 +111,11 @@ class _DiscoverTabState extends State<DiscoverTab> {
 
   ContinueYourTripItem? _continueItem;
   int _continueGeneration = 0;
+
+  TripInterest? _selectedInterest;
+  List<InterestDestinationMatch> _interestMatches = const [];
+  bool _interestMatchesLoading = false;
+  int _interestMatchGeneration = 0;
 
   @override
   void initState() {
@@ -187,6 +214,8 @@ class _DiscoverTabState extends State<DiscoverTab> {
           apiClient: _client,
           ownerUserId: session.userId,
           allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
+          onExitToExplore: widget.onExitToExplore,
+          onViewBookingInTrips: widget.onViewBookingInTrips,
         );
         if (mounted) await _loadContinueTrip();
     }
@@ -267,8 +296,15 @@ class _DiscoverTabState extends State<DiscoverTab> {
       );
       if (!mounted || generation != _requestGeneration) return;
 
-      final items = DestinationListItem.parseItems(response);
-      final total = _parseTotal(response, items.length);
+      var items = DestinationListItem.parseItems(response);
+      var total = _parseTotal(response, items.length);
+      // Group labels (e.g. "Bali") are client-side; API leaf search alone
+      // misses them. Supplement published members for matching groups.
+      if (_activeQuery.isNotEmpty) {
+        items = await _supplementGroupSearchMatches(items, _activeQuery);
+        if (items.length > total) total = items.length;
+      }
+      if (!mounted || generation != _requestGeneration) return;
       setState(() {
         _items = items;
         _total = total;
@@ -364,7 +400,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
     );
   }
 
-  Widget _sectionHeader() {
+  Widget _sectionHeader({required String headingKey}) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: HelmSpacing.lg),
@@ -372,8 +408,10 @@ class _DiscoverTabState extends State<DiscoverTab> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           HelmWrappingText(
-            'Where we take you',
-            key: const Key('explore-section-heading'),
+            headingKey == 'explore-ungrouped-heading'
+                ? 'More destinations'
+                : 'Where we take you',
+            key: Key(headingKey),
             style: TextStyle(
               color: scheme.onSurface,
               fontFamily: HelmFonts.fraunces,
@@ -383,19 +421,180 @@ class _DiscoverTabState extends State<DiscoverTab> {
               letterSpacing: -0.3,
             ),
           ),
-          const SizedBox(height: HelmSpacing.sm),
-          Text(
-            "Through HELM's eyes.",
-            key: const Key('explore-section-subtitle'),
-            style: TextStyle(
-              color: scheme.onSurfaceVariant,
-              fontFamily: HelmFonts.outfit,
-              fontSize: 16,
-              fontStyle: FontStyle.italic,
-              height: 1.45,
+          if (headingKey == 'explore-section-heading') ...[
+            const SizedBox(height: HelmSpacing.sm),
+            Text(
+              "Through HELM's eyes.",
+              key: const Key('explore-section-subtitle'),
+              style: TextStyle(
+                color: scheme.onSurfaceVariant,
+                fontFamily: HelmFonts.outfit,
+                fontSize: 16,
+                fontStyle: FontStyle.italic,
+                height: 1.45,
+              ),
             ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// When search matches a group label, merge that group's published members.
+  Future<List<DestinationListItem>> _supplementGroupSearchMatches(
+    List<DestinationListItem> apiItems,
+    String query,
+  ) async {
+    final matchingGroups = [
+      for (final group in destinationGroupDefinitions)
+        if (destinationGroupMatchesQuery(group, query)) group,
+    ];
+    if (matchingGroups.isEmpty) return apiItems;
+
+    final bySlug = <String, DestinationListItem>{
+      for (final item in apiItems) item.slug.trim().toLowerCase(): item,
+    };
+    final missingMember = matchingGroups.any(
+      (group) => group.memberSlugs.any((slug) => !bySlug.containsKey(slug)),
+    );
+    if (missingMember) {
+      try {
+        final browse = await _client.listDestinations(
+          limit: DiscoverTab.pageSize,
+          offset: 0,
+        );
+        for (final item in DestinationListItem.parseItems(browse)) {
+          bySlug.putIfAbsent(item.slug.trim().toLowerCase(), () => item);
+        }
+      } catch (_) {
+        // Keep API hits; group cards simply omit unpublished members.
+      }
+    }
+
+    final merged = <DestinationListItem>[...apiItems];
+    final seen = {
+      for (final item in apiItems) item.slug.trim().toLowerCase(),
+    };
+    for (final group in matchingGroups) {
+      for (final slug in group.memberSlugs) {
+        final item = bySlug[slug];
+        if (item == null || !seen.add(slug)) continue;
+        merged.add(item);
+      }
+    }
+    return merged;
+  }
+
+  List<Widget> _browseDestinationChildren() {
+    // Direct search still jumps to leaf names; group-label matches also show
+    // the Explore group card when published members are present.
+    if (_activeQuery.isNotEmpty) {
+      final matchingGroups = buildDestinationGroupViews(_items)
+          .where(
+            (view) => destinationGroupMatchesQuery(
+              view.definition,
+              _activeQuery,
+              publishedMembers: view.members,
+            ),
+          )
+          .toList(growable: false);
+      if (matchingGroups.isNotEmpty) {
+        final groupedSlugs = {
+          for (final view in matchingGroups)
+            for (final member in view.members) member.slug,
+        };
+        final leftovers = [
+          for (final item in _items)
+            if (!groupedSlugs.contains(item.slug)) item,
+        ];
+        return [
+          const DestinationGroupsSectionHeader(),
+          for (var i = 0; i < matchingGroups.length; i++) ...[
+            if (i > 0) const SizedBox(height: 12),
+            DestinationGroupCard(
+              group: matchingGroups[i],
+              onTap: () => _openGroup(matchingGroups[i]),
+            ),
+          ],
+          if (leftovers.isNotEmpty) ...[
+            const SizedBox(height: HelmSpacing.xl),
+            _sectionHeader(headingKey: 'explore-section-heading'),
+            for (var i = 0; i < leftovers.length; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              DestinationCard(
+                item: leftovers[i],
+                countryNames: _countryNames,
+                onTap: () => _openDestination(leftovers[i]),
+              ),
+            ],
+          ],
+          _loadMoreFooter(),
+        ];
+      }
+      return [
+        _sectionHeader(headingKey: 'explore-section-heading'),
+        for (final item in _items) ...[
+          if (item != _items.first) const SizedBox(height: 12),
+          DestinationCard(
+            item: item,
+            countryNames: _countryNames,
+            onTap: () => _openDestination(item),
           ),
         ],
+        _loadMoreFooter(),
+      ];
+    }
+
+    final groups = buildDestinationGroupViews(_items);
+    final leftovers = ungroupedDestinations(_items);
+    final children = <Widget>[];
+    if (groups.isNotEmpty) {
+      children.add(const DestinationGroupsSectionHeader());
+      for (var i = 0; i < groups.length; i++) {
+        if (i > 0) children.add(const SizedBox(height: 12));
+        children.add(
+          DestinationGroupCard(
+            group: groups[i],
+            onTap: () => _openGroup(groups[i]),
+          ),
+        );
+      }
+      if (leftovers.isNotEmpty) {
+        children.add(const SizedBox(height: HelmSpacing.xl));
+        children.add(
+          _sectionHeader(headingKey: 'explore-ungrouped-heading'),
+        );
+      }
+    } else {
+      children.add(_sectionHeader(headingKey: 'explore-section-heading'));
+    }
+    for (var i = 0; i < leftovers.length; i++) {
+      if (i > 0 || groups.isNotEmpty) {
+        children.add(const SizedBox(height: 12));
+      }
+      children.add(
+        DestinationCard(
+          item: leftovers[i],
+          countryNames: _countryNames,
+          onTap: () => _openDestination(leftovers[i]),
+        ),
+      );
+    }
+    children.add(_loadMoreFooter());
+    return children;
+  }
+
+  void _openGroup(DestinationGroupView group) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DestinationGroupScreen(
+          group: group,
+          countryNames: _countryNames,
+          onDestinationSelected: (item) {
+            Navigator.of(context).pop();
+            _openDestination(item);
+          },
+        ),
       ),
     );
   }
@@ -453,18 +652,62 @@ class _DiscoverTabState extends State<DiscoverTab> {
     );
   }
 
-  List<Widget> _chromeLeading({required bool includeGlobe}) {
+  /// Heading + search only. Continue / interests / globe are ordered separately.
+  List<Widget> _chromeLeading() {
     return [
       const DiscoverHero(),
       _searchSlot(),
-      if (includeGlobe)
-        DiscoverGlobe(
-          apiClient: _client,
-          seedItems: _items,
-          catalogComplete: _reachedEnd,
-          onExplore: _openDestination,
-        ),
     ];
+  }
+
+  Widget _interestSection() {
+    return ExploreInterestSection(
+      selected: _selectedInterest,
+      matches: _interestMatches,
+      loadingMatches: _interestMatchesLoading,
+      onSelected: _onInterestSelected,
+      onMatchTap: (match) => _openDestination(match.destination),
+    );
+  }
+
+  Future<void> _onInterestSelected(TripInterest? interest) async {
+    final generation = ++_interestMatchGeneration;
+    setState(() {
+      _selectedInterest = interest;
+      _interestMatches = const [];
+      _interestMatchesLoading = interest != null;
+    });
+    if (interest == null) return;
+
+    final placesBySlug = <String, List<PlaceListItem>>{};
+    for (final item in _items) {
+      if (!destinationMatchesInterest(item, interest) &&
+          item.tags.isNotEmpty) {
+        // Still fetch a few candidates when tags are empty so Nightlife can
+        // surface venue evidence from published places.
+      }
+      try {
+        final page = PlaceListPage.fromJson(
+          await _client.listCatalogPlaces(
+            destinationSlug: item.slug,
+            limit: 20,
+            offset: 0,
+          ),
+        );
+        placesBySlug[item.slug] = page.items;
+      } catch (_) {
+        placesBySlug[item.slug] = const [];
+      }
+    }
+    if (!mounted || generation != _interestMatchGeneration) return;
+    setState(() {
+      _interestMatchesLoading = false;
+      _interestMatches = buildInterestMatches(
+        interest: interest,
+        destinations: _items,
+        placesByDestinationSlug: placesBySlug,
+      );
+    });
   }
 
   /// Centers Explore chrome and rows within [DiscoverTab.contentMaxWidth].
@@ -511,16 +754,18 @@ class _DiscoverTabState extends State<DiscoverTab> {
         }
         return _exploreList(
           children: [
-            ..._chromeLeading(includeGlobe: false),
+            ..._chromeLeading(),
             if (_continueCardSlot() case final continueCard?) continueCard,
+            if (_activeQuery.isEmpty) _interestSection(),
             _resultsLoading(),
           ],
         );
       case _DiscoverLoadState.empty:
         return _exploreList(
           children: [
-            ..._chromeLeading(includeGlobe: false),
+            ..._chromeLeading(),
             if (_continueCardSlot() case final continueCard?) continueCard,
+            if (_activeQuery.isEmpty) _interestSection(),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Text(
@@ -573,21 +818,25 @@ class _DiscoverTabState extends State<DiscoverTab> {
         );
       case _DiscoverLoadState.success:
         final showGlobe = _activeQuery.isEmpty;
+        final hideDefaultList =
+            _selectedInterest != null && _activeQuery.isEmpty;
         return _exploreList(
           key: const Key('discover-list'),
           children: [
-            ..._chromeLeading(includeGlobe: showGlobe),
+            ..._chromeLeading(),
             if (_continueCardSlot() case final continueCard?) continueCard,
-            _sectionHeader(),
-            for (final item in _items) ...[
-              if (item != _items.first) const SizedBox(height: 12),
-              DestinationCard(
-                item: item,
-                countryNames: _countryNames,
-                onTap: () => _openDestination(item),
-              ),
+            if (_activeQuery.isEmpty) ...[
+              _interestSection(),
+              const SizedBox(height: 16),
             ],
-            _loadMoreFooter(),
+            if (showGlobe)
+              DiscoverGlobe(
+                apiClient: _client,
+                seedItems: _items,
+                catalogComplete: _reachedEnd,
+                onExplore: _openDestination,
+              ),
+            if (!hideDefaultList) ..._browseDestinationChildren(),
           ],
         );
     }
@@ -596,15 +845,26 @@ class _DiscoverTabState extends State<DiscoverTab> {
   void _openDestination(DestinationListItem item) {
     final navigator = Navigator.of(context);
     final discoverRoute = ModalRoute.of(context);
+    final interests = {
+      if (_selectedInterest != null) _selectedInterest!,
+    };
+    final group = destinationGroupForSlug(item.slug);
+    final canBuild =
+        isBaliRouteIntentEntrySlug(item.slug) && widget.onBuildTrip != null;
     navigator.push<void>(
       MaterialPageRoute<void>(
         builder: (_) => DestinationOverviewScreen(
           slug: item.slug,
           apiClient: _client,
-          onBuildTrip: item.slug == 'ubud' && widget.onBuildTrip != null
+          onBuildTrip: canBuild
               ? () {
                   navigator.popUntil((route) => route == discoverRoute);
-                  widget.onBuildTrip?.call(TripDestinationChoice.ubud);
+                  widget.onBuildTrip?.call(
+                    TripDestinationChoice.ubud,
+                    interests: interests,
+                    originatingAreaSlug: item.slug,
+                    destinationGroupId: group?.id ?? 'bali',
+                  );
                 }
               : null,
         ),

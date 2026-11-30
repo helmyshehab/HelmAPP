@@ -10,7 +10,11 @@ import '../../auth/traveler_session.dart';
 import '../../discover/place_list_item.dart';
 import '../../widgets/helm_editorial_row.dart';
 import '../draft_title_patch.dart';
+import 'bali_demo_catalog.dart';
 import 'istanbul_demo_catalog.dart';
+import 'overnight_stops.dart';
+import 'published_catalog.dart';
+import 'suggested_route.dart';
 import 'trip_answers.dart';
 import 'trip_demo_checkout_screen.dart';
 import 'trip_demo_mode_screen.dart';
@@ -36,8 +40,13 @@ class TripPreviewScreen extends StatefulWidget {
     this.initialFlightId,
     this.initialHotelSlug,
     this.initialIncludedActivitySlugs,
+    this.initialOvernightStops = const [],
+    this.routeAdjustmentNote,
+    this.sparseCoverageNote,
     this.onAnswersChanged,
     this.onDraftIdChanged,
+    this.onExitToExplore,
+    this.onViewBookingInTrips,
     this.allowDemoStaffConfirmation = false,
   });
 
@@ -52,8 +61,24 @@ class TripPreviewScreen extends StatefulWidget {
   final String? initialHotelSlug;
   final Set<String>? initialIncludedActivitySlugs;
 
+  /// Optional ordered overnight stops when reopening a multi-stop draft.
+  final List<OvernightStop> initialOvernightStops;
+
+  /// Explains area/fit adjustments from the rules-based route builder.
+  final String? routeAdjustmentNote;
+
+  /// Explains thin published catalog coverage for the proposed route.
+  final String? sparseCoverageNote;
+
   final ValueChanged<TripAnswers>? onAnswersChanged;
   final ValueChanged<String>? onDraftIdChanged;
+
+  /// Shell: leave Build overlays and select Explore.
+  final VoidCallback? onExitToExplore;
+
+  /// Shell: leave Build overlays, select Trips, open Trip Brief.
+  final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
+
   final bool allowDemoStaffConfirmation;
 
   @override
@@ -65,6 +90,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
   late String _flightId;
   late String _hotelSlug;
   late Set<String> _includedActivitySlugs;
+  late List<OvernightStop> _overnightStops;
   late String? _draftId;
   late String? _boundUserId;
   late int _boundGeneration;
@@ -83,8 +109,14 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
   Map<String, PlaceListItem> _publishedPlacesBySlug = const {};
   bool _catalogFailed = false;
   int? _activityPickerDay;
+  bool _addingAnotherStay = false;
+  String? _addStayAreaLabel;
+  String? _addStayLodgingSlug;
+  int _addStayFirstNights = 0;
   Route<void>? _checkoutRoute;
   Route<void>? _tripModeRoute;
+  String? _routeAdjustmentNote;
+  String? _sparseCoverageNote;
 
   /// Stable owner-scoped create key until the first create succeeds.
   String? _createClientRequestKey;
@@ -93,11 +125,29 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
   String? _createReplayTitle;
   Map<String, dynamic>? _createReplayConstraints;
 
+  /// True when local edits are not reflected in a successful save (or never saved).
+  late bool _hasUnsavedEdits;
+
   @override
   void initState() {
     super.initState();
     _plan = widget.plan;
     _draftId = widget.draftId;
+    final nights = widget.plan.answers.nights ?? widget.plan.days.length;
+    final hotelForStops =
+        widget.initialHotelSlug ?? widget.plan.staySuggestion.slug;
+    _overnightStops = widget.initialOvernightStops.isNotEmpty &&
+            overnightStopsAreValid(
+              widget.initialOvernightStops,
+              nights: nights,
+              hotelSlug: hotelForStops,
+            )
+        ? List<OvernightStop>.unmodifiable(widget.initialOvernightStops)
+        : const [];
+    // Reopened drafts start clean; new / package previews need a save first.
+    _hasUnsavedEdits = widget.draftId == null;
+    _routeAdjustmentNote = widget.routeAdjustmentNote;
+    _sparseCoverageNote = widget.sparseCoverageNote;
     _boundUserId = widget.auth.session?.userId;
     _boundGeneration = widget.auth.authGeneration;
     _restoreSelections(
@@ -139,26 +189,15 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       });
     }
     try {
-      final slugs = <String>{};
-      final bySlug = <String, PlaceListItem>{};
-      var offset = 0;
-      while (true) {
-        final page =
-            PlaceListPage.fromJson(await widget.apiClient.listCatalogPlaces(
-          destinationSlug: _plan.destinationSlug,
-          limit: 100,
-          offset: offset,
-        ));
-        for (final place in page.items) {
-          slugs.add(place.slug);
-          bySlug[place.slug] = place;
-        }
-        if (!page.hasMore) break;
-        if (page.items.isEmpty || page.offset != offset) {
-          throw StateError('Incomplete catalog page');
-        }
-        offset += page.items.length;
-      }
+      final coverage = await loadPublishedCatalogCoverage(
+        widget.apiClient,
+        primaryDestinationSlug: _plan.destinationSlug,
+        companionDestinationSlugs: _plan.destinationSlug == 'ubud'
+            ? baliCompanionDestinationSlugs
+            : const [],
+      );
+      final slugs = coverage.slugs;
+      final bySlug = coverage.bySlug;
       if (!mounted || _cleared) return;
       setState(() {
         _publishedSlugs = slugs;
@@ -288,6 +327,8 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         confirmDemoService: widget.allowDemoStaffConfirmation
             ? (bookingId, service) => _confirmDemoService(bookingId, service)
             : null,
+        onExitToExplore: widget.onExitToExplore,
+        onViewBookingInTrips: widget.onViewBookingInTrips,
       ),
     );
     _checkoutRoute = route;
@@ -296,6 +337,52 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     } finally {
       _checkoutRoute = null;
     }
+  }
+
+  void _markUnsaved() {
+    _hasUnsavedEdits = true;
+    _saveMessage = null;
+  }
+
+  void _exitToExplore() {
+    final exit = widget.onExitToExplore;
+    if (exit != null) {
+      exit();
+      return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
+  Future<void> _backToExplore() async {
+    if (_cleared || _saving || _requestingQuote) return;
+    if (!_hasUnsavedEdits) {
+      _exitToExplore();
+      return;
+    }
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const Key('trip-preview-leave-dialog'),
+        title: const Text('Leave without saving?'),
+        content: const Text(
+          'You have unsaved edits on this trip. Leave for Explore, or stay to keep editing.',
+        ),
+        actions: [
+          TextButton(
+            key: const Key('trip-preview-leave-stay'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Stay'),
+          ),
+          TextButton(
+            key: const Key('trip-preview-leave-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Leave'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || leave != true || _cleared) return;
+    _exitToExplore();
   }
 
   Future<void> _continueToPayment() async {
@@ -436,7 +523,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
   void _selectFlight(String id) {
     setState(() {
       _flightId = id;
-      _saveMessage = null;
+      _markUnsaved();
     });
   }
 
@@ -444,21 +531,91 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     if (!_isPublished(slug)) return;
     setState(() {
       _hotelSlug = slug;
-      _saveMessage = null;
+      _markUnsaved();
+    });
+  }
+
+  bool get _canAddAnotherStay {
+    if (_isMultiOvernight || _saving || _cleared) return false;
+    if (_plan.destinationSlug != 'ubud') return false;
+    final nights = _plan.answers.nights ?? _plan.days.length;
+    if (nights < 2) return false;
+    final published = _publishedSlugs;
+    if (published == null) return false;
+    return baliSecondaryOvernightStayOptions()
+        .any((option) => published.contains(option.lodgingSlug));
+  }
+
+  void _toggleAddAnotherStay() {
+    if (!_canAddAnotherStay && !_addingAnotherStay) return;
+    setState(() {
+      if (_addingAnotherStay) {
+        _addingAnotherStay = false;
+        _addStayAreaLabel = null;
+        _addStayLodgingSlug = null;
+        _addStayFirstNights = 0;
+        return;
+      }
+      final nights = _plan.answers.nights ?? _plan.days.length;
+      final published = _publishedSlugs ?? const <String>{};
+      final options = baliSecondaryOvernightStayOptions()
+          .where((option) => published.contains(option.lodgingSlug))
+          .toList(growable: false);
+      final area = options.isEmpty ? null : options.first.areaLabel;
+      final lodging = options.isEmpty ? null : options.first.lodgingSlug;
+      _addingAnotherStay = true;
+      _addStayAreaLabel = area;
+      _addStayLodgingSlug = lodging;
+      _addStayFirstNights = defaultFirstStayNightCount(nights);
+    });
+  }
+
+  void _applyAnotherStay() {
+    if (!_canAddAnotherStay || _saving || _cleared) return;
+    final nights = _plan.answers.nights ?? _plan.days.length;
+    final area = _addStayAreaLabel?.trim();
+    final lodging = _addStayLodgingSlug;
+    if (area == null ||
+        area.isEmpty ||
+        lodging == null ||
+        lodging.isEmpty ||
+        _addStayFirstNights < 1 ||
+        _addStayFirstNights >= nights) {
+      return;
+    }
+    final stops = splitTwoOvernightStays(
+      nights: nights,
+      firstLodgingSlug: _hotelSlug,
+      firstAreaLabel: baliPrimaryOvernightAreaLabel,
+      firstNightCount: _addStayFirstNights,
+      secondLodgingSlug: lodging,
+      secondAreaLabel: area,
+      firstId: 'seg-ubud',
+      secondId: 'seg-$area'.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-'),
+    );
+    if (stops.isEmpty) return;
+    setState(() {
+      _overnightStops = stops;
+      _plan = applyOvernightLabelsToPlan(_plan, stops);
+      _addingAnotherStay = false;
+      _addStayAreaLabel = null;
+      _addStayLodgingSlug = null;
+      _addStayFirstNights = 0;
+      _markUnsaved();
     });
   }
 
   void _removeActivity(String slug) {
     setState(() {
       _includedActivitySlugs.remove(slug);
-      _saveMessage = null;
+      _markUnsaved();
     });
   }
 
   void _restoreActivity(String slug) {
     setState(() {
       _includedActivitySlugs.add(slug);
-      _saveMessage = null;
+      _markUnsaved();
     });
   }
 
@@ -479,7 +636,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
             existing,
       ]);
       _includedActivitySlugs.remove(slug);
-      _saveMessage = null;
+      _markUnsaved();
     });
   }
 
@@ -500,7 +657,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
           else
             existing,
       ]);
-      _saveMessage = null;
+      _markUnsaved();
     });
   }
 
@@ -529,8 +686,131 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       ]);
       _includedActivitySlugs.add(place.slug);
       _activityPickerDay = null;
-      _saveMessage = null;
+      _markUnsaved();
     });
+  }
+
+  Widget _addAnotherStayEditor(ThemeData theme, int nights) {
+    final areas = baliSecondaryOvernightAreaLabels();
+    final area = _addStayAreaLabel;
+    final hotels = area == null
+        ? const <BaliOvernightStayOption>[]
+        : baliSecondaryOvernightStayOptions()
+            .where((option) => option.areaLabel == area)
+            .toList(growable: false);
+    final secondNights = nights - _addStayFirstNights;
+    final canApply = area != null &&
+        _addStayLodgingSlug != null &&
+        _addStayFirstNights >= 1 &&
+        _addStayFirstNights < nights;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Choose a second Bali overnight area and hotel, then split '
+            'your nights between the two stays. Day visits stay on the '
+            'itinerary and do not add overnight bases.',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          Text('Second overnight area', style: theme.textTheme.labelLarge),
+          for (final label in areas)
+            RadioListTile<String>(
+              key: Key('trip-add-stay-area-$label'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(label),
+              value: label,
+              groupValue: area,
+              onChanged: _saving
+                  ? null
+                  : (value) {
+                      if (value == null) return;
+                      String? lodging;
+                      for (final option
+                          in baliSecondaryOvernightStayOptions()) {
+                        if (option.areaLabel == value) {
+                          lodging = option.lodgingSlug;
+                          break;
+                        }
+                      }
+                      setState(() {
+                        _addStayAreaLabel = value;
+                        _addStayLodgingSlug = lodging;
+                      });
+                    },
+            ),
+          const SizedBox(height: 8),
+          Text('Hotel for that stay', style: theme.textTheme.labelLarge),
+          if (hotels.isEmpty)
+            Text(
+              'No overnight hotels are available for this area yet.',
+              style: theme.textTheme.bodySmall,
+            )
+          else
+            for (final option in hotels)
+              RadioListTile<String>(
+                key: Key('trip-add-stay-hotel-${option.lodgingSlug}'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(option.hotelNameEn),
+                value: option.lodgingSlug,
+                groupValue: _addStayLodgingSlug,
+                onChanged: _saving
+                    ? null
+                    : (value) {
+                        if (value == null) return;
+                        setState(() => _addStayLodgingSlug = value);
+                      },
+              ),
+          const SizedBox(height: 8),
+          Text('Split nights', style: theme.textTheme.labelLarge),
+          const SizedBox(height: 4),
+          Text(
+            key: const Key('trip-add-stay-night-summary'),
+            '$baliPrimaryOvernightAreaLabel: $_addStayFirstNights '
+            '${_addStayFirstNights == 1 ? 'night' : 'nights'} · '
+            '${area ?? 'Second stay'}: $secondNights '
+            '${secondNights == 1 ? 'night' : 'nights'}',
+            style: theme.textTheme.bodyMedium,
+          ),
+          Row(
+            children: [
+              IconButton(
+                key: const Key('trip-add-stay-nights-decrease'),
+                tooltip: 'Fewer nights in $baliPrimaryOvernightAreaLabel',
+                onPressed: _saving || _addStayFirstNights <= 1
+                    ? null
+                    : () => setState(() => _addStayFirstNights -= 1),
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              Text(
+                key: const Key('trip-add-stay-first-nights'),
+                '$_addStayFirstNights',
+                style: theme.textTheme.titleMedium,
+              ),
+              IconButton(
+                key: const Key('trip-add-stay-nights-increase'),
+                tooltip: 'More nights in $baliPrimaryOvernightAreaLabel',
+                onPressed: _saving || _addStayFirstNights >= nights - 1
+                    ? null
+                    : () => setState(() => _addStayFirstNights += 1),
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            key: const Key('trip-add-stay-confirm'),
+            onPressed: _saving || !canApply ? null : _applyAnotherStay,
+            child: const Text('Apply stays'),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _activityPicker(TripPreviewDay day, int travelers) {
@@ -615,7 +895,31 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     // Budget amount/kind refresh estimate + feasibility without forcing a
     // day rebuild when the trip shape is unchanged.
     final nextPlan = _publishedPlan(planDemoTrip(updated));
+    final destinationChanged = previous.destination != updated.destination;
+    final nightsChanged = previous.nights != updated.nights;
+    String? overnightAdjustment;
     setState(() {
+      if (destinationChanged) {
+        _overnightStops = const [];
+        _addingAnotherStay = false;
+        _addStayAreaLabel = null;
+        _addStayLodgingSlug = null;
+        _addStayFirstNights = 0;
+      } else if (nightsChanged && _overnightStops.length > 1) {
+        final rebalanced = rebalanceSuggestedRoute(
+          answers: updated,
+          publishedSlugs: _publishedSlugs ?? const {},
+          previousStops: _overnightStops,
+        );
+        _overnightStops = rebalanced.overnightStops.length > 1
+            ? rebalanced.overnightStops
+            : const [];
+        overnightAdjustment = rebalanced.adjustmentNote;
+        _addingAnotherStay = false;
+        _addStayAreaLabel = null;
+        _addStayLodgingSlug = null;
+        _addStayFirstNights = 0;
+      }
       if (keepItinerary && nextPlan.isFeasible && _plan.days.isNotEmpty) {
         _plan = nextPlan.withDays(_plan.days);
       } else {
@@ -631,12 +935,27 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         _plan = nextPlan;
         _activityPickerDay = null;
       }
-      _saveMessage = null;
+      if (_overnightStops.isNotEmpty) {
+        _plan = applyOvernightLabelsToPlan(_plan, _overnightStops);
+      }
+      _markUnsaved();
     });
+    final adjustment = overnightAdjustment;
+    if (adjustment != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(adjustment)),
+      );
+    }
     widget.onAnswersChanged?.call(updated);
   }
 
+  bool get _isMultiOvernight => isMultiOvernightTrip(_overnightStops);
+
+  bool get _hasOvernightStaySummary => _overnightStops.isNotEmpty;
+
   bool get _supportsDemoQuote =>
+      !_isMultiOvernight &&
+      !_hasOvernightStaySummary &&
       _plan.destinationSlug != 'istanbul' &&
       _plan.answers.destination != TripDestinationChoice.istanbul;
 
@@ -646,6 +965,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         flightId: _flightId,
         hotelSlug: _hotelSlug,
         includedActivitySlugs: _includedActivitySlugs,
+        overnightStops: _overnightStops,
       ).toConstraints();
 
   TripDraftQuote? get _currentQuote {
@@ -730,6 +1050,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       if (!mounted || !_isAuthCurrent(generation) || _cleared) return;
       setState(() {
         _draftId = saved.id;
+        _hasUnsavedEdits = false;
         _saveMessage =
             'Trip saved. Reopen it anytime from the Trips tab.';
       });
@@ -1002,29 +1323,103 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
                 selected: selected,
               );
             }),
+            if (_routeAdjustmentNote != null ||
+                _sparseCoverageNote != null) ...[
+              const SizedBox(height: 16),
+              if (_routeAdjustmentNote case final adjustment?)
+                Text(
+                  adjustment,
+                  key: const Key('trip-preview-route-adjustment'),
+                  style: theme.textTheme.bodyMedium,
+                ),
+              if (_sparseCoverageNote case final sparse?) ...[
+                if (_routeAdjustmentNote != null) const SizedBox(height: 8),
+                Text(
+                  sparse,
+                  key: const Key('trip-preview-sparse-coverage'),
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ],
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  key: const Key('trip-preview-adjust-route'),
+                  onPressed: _saving
+                      ? null
+                      : () => _editAnswers(initialStep: 0),
+                  child: const Text('Adjust areas'),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             Text('Lodging', style: theme.textTheme.titleSmall),
             const SizedBox(height: 4),
-            Text(
-              'Demo lodging rates cover the group for the full stay.',
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: 8),
-            for (final tier in DemoHotelTier.values)
-              if (_availableHotels.any((option) => option.tier == tier)) ...[
-                Text(tier == DemoHotelTier.base ? 'Base tier' : 'Upgrade tier',
-                    style: theme.textTheme.labelLarge),
-                for (final option
-                    in _availableHotels.where((option) => option.tier == tier))
-                  _HotelTile(
-                    option: option,
-                    selectedSlug: _hotelSlug,
-                    suggestedSlug: _plan.staySuggestion.slug,
-                    nights: nights,
-                    selectedStayTotal: estimate.lodgingTotalEgp,
-                    onSelect: _selectHotel,
+            if (_hasOvernightStaySummary) ...[
+              Text(
+                _isMultiOvernight
+                    ? 'Overnight bases for this trip (day visits do not add stays):'
+                    : 'Where you stay (day visits do not add stays):',
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              for (final stop in _overnightStops)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    '${stop.areaLabel ?? stop.lodgingSlug}: '
+                    '${stop.nightCount} night${stop.nightCount == 1 ? '' : 's'} '
+                    '(nights ${stop.fromNight}–${stop.toNight}) · '
+                    '${demoPlaceBySlug(stop.lodgingSlug)?.nameEn ?? stop.lodgingSlug}',
+                    key: Key('trip-overnight-stop-${stop.id}'),
+                    style: theme.textTheme.bodyMedium,
                   ),
+                ),
+              if (_isMultiOvernight)
+                Text(
+                  'Move day: day ${_overnightStops[1].fromNight} to '
+                  '${_overnightStops[1].areaLabel ?? _overnightStops[1].lodgingSlug}.',
+                  key: const Key('trip-preview-move-day'),
+                  style: theme.textTheme.bodySmall,
+                ),
+            ] else ...[
+              Text(
+                'Demo lodging rates cover the group for the full stay.',
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              for (final tier in DemoHotelTier.values)
+                if (_availableHotels.any((option) => option.tier == tier)) ...[
+                  Text(
+                      tier == DemoHotelTier.base
+                          ? 'Base tier'
+                          : 'Upgrade tier',
+                      style: theme.textTheme.labelLarge),
+                  for (final option in _availableHotels
+                      .where((option) => option.tier == tier))
+                    _HotelTile(
+                      option: option,
+                      selectedSlug: _hotelSlug,
+                      suggestedSlug: _plan.staySuggestion.slug,
+                      nights: nights,
+                      selectedStayTotal: estimate.lodgingTotalEgp,
+                      onSelect: _selectHotel,
+                    ),
+                ],
+              if (_canAddAnotherStay || _addingAnotherStay) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  key: const Key('trip-add-another-stay'),
+                  onPressed: _saving ? null : _toggleAddAnotherStay,
+                  icon: Icon(_addingAnotherStay ? Icons.close : Icons.add),
+                  label: Text(
+                    _addingAnotherStay
+                        ? 'Close add stay'
+                        : 'Add another stay',
+                  ),
+                ),
+                if (_addingAnotherStay) _addAnotherStayEditor(theme, nights),
               ],
+            ],
             const SizedBox(height: 20),
             Text(
               'Requested preferences',
@@ -1102,7 +1497,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
                       fromDay: day.dayNumber,
                       toDay: targetDay,
                     );
-                    _saveMessage = null;
+                    _markUnsaved();
                   });
                 },
               ),
@@ -1111,10 +1506,12 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
               plan: _plan,
               flight: _flight,
               stay: demoPlaceBySlug(_hotelSlug)!,
+              overnightStops: _overnightStops,
               includedActivitySlugs: _includedActivitySlugs,
               estimate: estimate,
               quote: quote,
               supportsDemoQuote: _supportsDemoQuote,
+              isMultiOvernight: _isMultiOvernight,
               requestingQuote: _requestingQuote,
               onRequestQuote: !_supportsDemoQuote || _saving
                   ? null
@@ -1154,7 +1551,25 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
               onPressed: _saving ? null : () => _saveDraft(),
               child: Text(_saving ? 'Saving…' : 'Save trip'),
             ),
-            if (_supportsDemoQuote) ...[
+            if (_isMultiOvernight) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Split-stay checkout is unavailable until each overnight stay '
+                'can be priced and booked separately. Single-stay trips can '
+                'still use demo checkout.',
+                key: const Key('trip-preview-multistop-checkout-unavailable'),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ] else if (_hasOvernightStaySummary) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Demo checkout is available for single-stay Ubud trips with '
+                'published Ubud lodging. This overnight plan is not on that '
+                'quote path yet.',
+                key: const Key('trip-preview-non-ubud-checkout-unavailable'),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ] else if (_supportsDemoQuote) ...[
               const SizedBox(height: 8),
               FilledButton(
                 key: const Key('trip-demo-checkout'),
@@ -1176,6 +1591,13 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
               key: const Key('trip-preview-edit'),
               onPressed: _saving ? null : _editAnswers,
               child: const Text('Edit answers'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              key: const Key('trip-preview-back-to-explore'),
+              onPressed:
+                  _saving || _requestingQuote ? null : _backToExplore,
+              child: const Text('Back to Explore'),
             ),
           ],
         ),
@@ -1209,10 +1631,12 @@ class _TripReview extends StatelessWidget {
     required this.plan,
     required this.flight,
     required this.stay,
+    required this.overnightStops,
     required this.includedActivitySlugs,
     required this.estimate,
     required this.quote,
     required this.supportsDemoQuote,
+    required this.isMultiOvernight,
     required this.requestingQuote,
     required this.onRequestQuote,
   });
@@ -1220,10 +1644,12 @@ class _TripReview extends StatelessWidget {
   final TripPreviewPlan plan;
   final DemoFlightOption flight;
   final UbudDemoPlace stay;
+  final List<OvernightStop> overnightStops;
   final Set<String> includedActivitySlugs;
   final TripDemoEstimate estimate;
   final TripDraftQuote? quote;
   final bool supportsDemoQuote;
+  final bool isMultiOvernight;
   final bool requestingQuote;
   final VoidCallback? onRequestQuote;
 
@@ -1252,7 +1678,20 @@ class _TripReview extends StatelessWidget {
           Text('${flight.label} · ${formatDemoEgp(estimate.flightTotalEgp)}'),
           const SizedBox(height: 8),
           Text('Stay', style: textTheme.titleSmall),
-          Text('${stay.nameEn} · ${formatDemoEgp(estimate.lodgingTotalEgp)}'),
+          if (isMultiOvernight) ...[
+            for (final stop in overnightStops)
+              Text(
+                '${stop.areaLabel ?? 'Stay'}: nights ${stop.fromNight}–'
+                '${stop.toNight} · '
+                '${demoPlaceBySlug(stop.lodgingSlug)?.nameEn ?? stop.lodgingSlug}',
+              ),
+            Text(
+              'Lodging total is not quoted for split stays yet.',
+              key: const Key('trip-review-multistop-lodging-unpriced'),
+              style: textTheme.bodySmall,
+            ),
+          ] else
+            Text('${stay.nameEn} · ${formatDemoEgp(estimate.lodgingTotalEgp)}'),
           if (estimate.airportTransfersTotalEgp case final transferTotal?) ...[
             const SizedBox(height: 8),
             Text('Airport transfers', style: textTheme.titleSmall),
@@ -1264,6 +1703,7 @@ class _TripReview extends StatelessWidget {
           for (final day in plan.days) ...[
             const SizedBox(height: 12),
             Text(day.title, style: textTheme.titleSmall),
+            if (day.note case final note?) Text(note, style: textTheme.bodySmall),
             if (day.stops.isEmpty) const Text('Open time'),
             for (final stop in day.stops)
               Text(
@@ -1272,7 +1712,14 @@ class _TripReview extends StatelessWidget {
               ),
           ],
           const SizedBox(height: 16),
-          if (!supportsDemoQuote) ...[
+          if (isMultiOvernight) ...[
+            Text(
+              'Split-stay checkout is unavailable until each overnight stay '
+              'can be priced and booked separately.',
+              key: const Key('trip-review-quote-unavailable'),
+              style: textTheme.bodyMedium,
+            ),
+          ] else if (!supportsDemoQuote) ...[
             Text(
               'Demo quote and checkout are available for Ubud only right now.',
               key: const Key('trip-review-quote-unavailable'),

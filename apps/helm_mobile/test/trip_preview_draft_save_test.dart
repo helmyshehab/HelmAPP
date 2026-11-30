@@ -155,8 +155,7 @@ Future<void> _fillAndOpenPreview(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('build-my-trip')));
   await tester.pumpAndSettle();
   await fillTripQuestionnaire(tester);
-  await tester.tap(find.byKey(const Key('trip-preview-submit')));
-  await tester.pumpAndSettle();
+  await submitTripQuestionnaireToPreview(tester);
 }
 
 TripPreviewPlan _samplePlan() {
@@ -377,8 +376,7 @@ void main() {
 
       await _tapPreviewKey(tester, const Key('trip-preview-edit'));
       // Step through destination → when → who → budget.
-      await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
-      await tester.pumpAndSettle();
+      await tapTripQuestionnaireNext(tester);
       await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
       await tester.pumpAndSettle();
       // Adults default to 2; step once to reach 3 travelers.
@@ -442,9 +440,23 @@ void main() {
       expect(find.text('Payment complete'), findsOneWidget);
       expect(checkoutAttempts, 2);
       expect(createCalls, 1);
+      expect(find.text('0 of 4 services confirmed'), findsOneWidget);
+      final checkoutScrollable = find
+          .descendant(
+            of: find.byType(TripDemoCheckoutScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       final openTripMode =
           find.widgetWithText(FilledButton, 'Open Trip Mode');
-      expect(find.text('0 of 4 services confirmed'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Open Trip Mode'),
+        200,
+        scrollable: checkoutScrollable,
+      );
+      expect(find.byKey(const Key('trip-checkout-view-in-trips')),
+          findsOneWidget);
+      expect(openTripMode, findsOneWidget);
       expect(tester.widget<FilledButton>(openTripMode).onPressed, isNull);
 
       Future<void> confirmService(String serviceId) async {
@@ -466,7 +478,9 @@ void main() {
       await tester.tap(openTripMode);
       await tester.pumpAndSettle();
       expect(find.text('Demo Trip Mode'), findsOneWidget);
+      // Short trips stay single-area by default; Trip Mode uses day.title + of N.
       expect(find.text('Day 1 of 2'), findsOneWidget);
+      expect(find.textContaining('Base:'), findsNothing);
       expect(
           tester
               .widget<TextButton>(

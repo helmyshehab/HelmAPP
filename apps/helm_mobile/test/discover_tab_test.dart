@@ -111,8 +111,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('discover-list')), findsOneWidget);
-    expect(find.text('Ubud'), findsOneWidget);
-    expect(find.text('Cultural heart of Bali'), findsOneWidget);
+    expect(find.byKey(const Key('explore-group-bali')), findsOneWidget);
+    expect(find.text('Bali, Indonesia'), findsOneWidget);
     expect(destinationCalls, 2);
   });
 
@@ -154,6 +154,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('discover-list')), findsOneWidget);
+    expect(find.byKey(const Key('explore-group-bali')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('explore-group-bali')));
+    await tester.pumpAndSettle();
+    expect(find.text('Cities & areas'), findsOneWidget);
     expect(find.text('Ubud'), findsOneWidget);
     expect(find.text('Cultural heart of Bali'), findsOneWidget);
     expect(find.text('Canggu'), findsOneWidget);
@@ -273,8 +277,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Featured'), findsNothing);
-    expect(find.text('Indonesia'), findsOneWidget);
-    expect(find.text('Thailand'), findsOneWidget);
+    expect(
+      find.byKey(const Key('discover-item-harbor'), skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('discover-item-ridge'), skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('discover-item-cove'), skipOffstage: false),
+      findsOneWidget,
+    );
     expect(find.text('rice terrace'), findsNothing);
     expect(find.text('temple'), findsNothing);
     expect(find.text('walk'), findsNothing);
@@ -341,10 +355,13 @@ void main() {
         tester.getTopLeft(find.byKey(const Key('explore-heading'))).dy;
     final searchTop =
         tester.getTopLeft(find.byKey(const Key('discover-search-field'))).dy;
+    final interestTop =
+        tester.getTopLeft(find.byKey(const Key('explore-interest-section'))).dy;
     final sectionTop =
         tester.getTopLeft(find.byKey(const Key('explore-section-heading'))).dy;
     expect(headingTop, lessThan(searchTop));
-    expect(searchTop, lessThan(sectionTop));
+    expect(searchTop, lessThan(interestTop));
+    expect(interestTop, lessThan(sectionTop));
     expect(
       tester
           .widget<TextField>(find.byKey(const Key('discover-search-field')))
@@ -393,6 +410,8 @@ void main() {
     await tester.pumpWidget(_wrap(DiscoverTab(apiClient: _client(mock))));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('explore-group-bali')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('discover-item-ubud')));
     await tester.pumpAndSettle();
 
@@ -469,9 +488,11 @@ void main() {
       expect(exploreRect.height, greaterThan(40 * 3.12));
     }
 
+    // Interest chips + globe sit above the destination list; scroll farther
+    // under large text scale to reach the last destination card.
     await tester.drag(
       find.byKey(const Key('discover-list')),
-      const Offset(0, -2400),
+      const Offset(0, -4800),
     );
     await tester.pumpAndSettle();
 
@@ -1244,5 +1265,138 @@ void main() {
 
     expect(find.byKey(const Key('discover-item-ridge')), findsOneWidget);
     expect(find.text('Place 12', skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('Bali search surfaces the group via client-side label match',
+      (tester) async {
+    final mock = MockClient((request) async {
+      if (_isGeoCountries(request)) return _emptyCountries();
+      if (isGlobeCatalogRequest(request)) return emptyGlobeCatalog();
+      final q = request.url.queryParameters['q'];
+      if (q == 'Bali') {
+        return _jsonOk({
+          'items': <Object>[],
+          'total': 0,
+          'limit': 20,
+          'offset': 0,
+        });
+      }
+      return _jsonOk({
+        'items': [
+          {
+            'id': '11111111-1111-1111-1111-111111111111',
+            'slug': 'ubud',
+            'nameEn': 'Ubud',
+            'summaryEn': 'Cultural heart',
+            'countryCode': 'ID',
+            'status': 'published',
+          },
+          {
+            'id': '22222222-2222-2222-2222-222222222222',
+            'slug': 'canggu',
+            'nameEn': 'Canggu',
+            'summaryEn': 'Beach strip',
+            'countryCode': 'ID',
+            'status': 'published',
+          },
+        ],
+        'total': 2,
+        'limit': 20,
+        'offset': 0,
+      });
+    });
+
+    await tester.pumpWidget(_wrap(DiscoverTab(apiClient: _client(mock))));
+    await tester.pumpAndSettle();
+    await submitSearchQuery(tester, 'Bali');
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('explore-group-bali')), findsOneWidget);
+    expect(find.byKey(const Key('discover-empty')), findsNothing);
+  });
+
+  testWidgets('Build my trip from each Bali area preselects that area',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+
+    final capturedOrigins = <String?>[];
+    final mock = MockClient((request) async {
+      if (_isGeoCountries(request)) return _emptyCountries();
+      if (isGlobeCatalogRequest(request)) return emptyGlobeCatalog();
+      if (request.url.path == '/v1/destinations') {
+        const ids = {
+          'ubud': '11111111-1111-1111-1111-111111111111',
+          'uluwatu': '22222222-2222-2222-2222-222222222222',
+          'canggu': '33333333-3333-3333-3333-333333333333',
+          'seminyak': '44444444-4444-4444-4444-444444444444',
+        };
+        return _jsonOk({
+          'items': [
+            for (final slug in ids.keys)
+              {
+                'id': ids[slug],
+                'slug': slug,
+                'nameEn': slug[0].toUpperCase() + slug.substring(1),
+                'countryCode': 'ID',
+                'status': 'published',
+              },
+          ],
+          'total': 4,
+          'limit': 20,
+          'offset': 0,
+        });
+      }
+      if (request.url.path.startsWith('/v1/destinations/')) {
+        final slug = request.url.path.split('/').last;
+        return _jsonOk({
+          'id': '11111111-1111-1111-1111-111111111111',
+          'slug': slug,
+          'nameEn': slug[0].toUpperCase() + slug.substring(1),
+          'countryCode': 'ID',
+          'tags': <String>[],
+          'status': 'published',
+        });
+      }
+      return _jsonOk({
+        'items': <Object>[],
+        'total': 0,
+        'limit': 20,
+        'offset': 0,
+      });
+    });
+
+    await tester.pumpWidget(
+      _wrap(
+        DiscoverTab(
+          apiClient: _client(mock),
+          onBuildTrip: (
+            destination, {
+            interests = const {},
+            originatingAreaSlug,
+            destinationGroupId,
+          }) {
+            capturedOrigins.add(originatingAreaSlug);
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    for (final slug in ['ubud', 'uluwatu', 'canggu', 'seminyak']) {
+      await tester.tap(find.byKey(const Key('explore-group-bali')));
+      await tester.pumpAndSettle();
+      final item = find.byKey(Key('discover-item-$slug'));
+      await tester.ensureVisible(item);
+      await tester.pumpAndSettle();
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+      expect(find.text('Build my trip'), findsOneWidget);
+      await tester.tap(find.text('Build my trip'));
+      await tester.pumpAndSettle();
+      expect(capturedOrigins.last, slug);
+    }
+    expect(capturedOrigins, ['ubud', 'uluwatu', 'canggu', 'seminyak']);
   });
 }

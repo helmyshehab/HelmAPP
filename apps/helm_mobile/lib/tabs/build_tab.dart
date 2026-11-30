@@ -7,12 +7,15 @@ import '../build/build_draft_card_meta.dart';
 import '../build/build_landing_hero.dart';
 import '../build/draft_title_patch.dart';
 import '../build/open_trip_draft.dart';
+import '../build/trip_gen/route_intent.dart';
+import '../build/trip_gen/route_intent_screen.dart';
 import '../build/trip_gen/trip_answers.dart';
 import '../build/trip_gen/trip_flow_routes.dart';
 import '../build/trip_gen/trip_preview_draft.dart';
 import '../build/trip_gen/trip_preview_screen.dart';
 import '../build/trip_gen/trip_questionnaire_screen.dart';
 import '../config/api_config.dart';
+import '../discover/destination_group.dart';
 import '../theme/helm_tokens.dart';
 import '../theme/helm_typography.dart';
 
@@ -23,16 +26,31 @@ class BuildTab extends StatefulWidget {
     required this.auth,
     this.apiClient,
     this.initialDestination,
+    this.initialInterests = const {},
+    this.initialOriginatingAreaSlug,
+    this.initialDestinationGroupId,
     this.initialPackageSnapshot,
     this.initialOpenQuestionnaire = false,
     this.onInitialPackageConsumed,
     this.onInitialOpenQuestionnaireConsumed,
+    this.onInitialDestinationConsumed,
     this.onRequestSignIn,
+    this.onExitToExplore,
+    this.onViewBookingInTrips,
     this.allowDemoStaffConfirmation = false,
   });
 
   final TravelerAuth auth;
   final TripDestinationChoice? initialDestination;
+
+  /// Explore interest chips restored after Profile sign-in.
+  final Set<TripInterest> initialInterests;
+
+  /// Area the traveler opened Build from (e.g. ubud).
+  final String? initialOriginatingAreaSlug;
+
+  /// Explore group id when entering from a grouped destination.
+  final String? initialDestinationGroupId;
 
   /// Packages → Customize handoff; opens the Ubud preview as a new draft.
   final TripPreviewDraftSnapshot? initialPackageSnapshot;
@@ -46,8 +64,17 @@ class BuildTab extends StatefulWidget {
   /// Cleared in the parent after the questionnaire is opened once.
   final VoidCallback? onInitialOpenQuestionnaireConsumed;
 
+  /// Cleared in the parent after destination handoff opens the questionnaire.
+  final VoidCallback? onInitialDestinationConsumed;
+
   /// Opens Profile with a new-journey handoff (or starts Build when signed in).
   final VoidCallback? onRequestSignIn;
+
+  /// Shell: leave Build overlays and select Explore.
+  final VoidCallback? onExitToExplore;
+
+  /// Shell: leave Build overlays, select Trips, open Trip Brief.
+  final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
 
   final bool allowDemoStaffConfirmation;
 
@@ -72,6 +99,9 @@ class _BuildTabState extends State<BuildTab> {
   String? _boundUserId;
   TripAnswers _tripAnswers = const TripAnswers();
   TripDestinationChoice? _pendingDestination;
+  Set<TripInterest> _pendingInterests = const {};
+  String? _pendingOriginatingAreaSlug;
+  String? _pendingDestinationGroupId;
   TripPreviewDraftSnapshot? _pendingPackageSnapshot;
   bool _pendingOpenQuestionnaire = false;
 
@@ -79,6 +109,9 @@ class _BuildTabState extends State<BuildTab> {
   void initState() {
     super.initState();
     _pendingDestination = widget.initialDestination;
+    _pendingInterests = widget.initialInterests;
+    _pendingOriginatingAreaSlug = widget.initialOriginatingAreaSlug;
+    _pendingDestinationGroupId = widget.initialDestinationGroupId;
     _pendingPackageSnapshot = widget.initialPackageSnapshot;
     _pendingOpenQuestionnaire = widget.initialOpenQuestionnaire;
     final injected = widget.apiClient;
@@ -123,6 +156,35 @@ class _BuildTabState extends State<BuildTab> {
         widget.initialDestination != oldWidget.initialDestination &&
         _pendingPackageSnapshot == null) {
       _pendingDestination = widget.initialDestination;
+      _pendingInterests = widget.initialInterests;
+      _pendingOriginatingAreaSlug = widget.initialOriginatingAreaSlug;
+      _pendingDestinationGroupId = widget.initialDestinationGroupId;
+      if (widget.auth.session != null) {
+        final generation = widget.auth.authGeneration;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_isAuthCurrent(generation)) return;
+          final destination = _pendingDestination;
+          if (destination == null) return;
+          final interests = _pendingInterests;
+          final originating = _pendingOriginatingAreaSlug;
+          final groupId = _pendingDestinationGroupId;
+          _pendingDestination = null;
+          _pendingInterests = const {};
+          _pendingOriginatingAreaSlug = null;
+          _pendingDestinationGroupId = null;
+          widget.onInitialDestinationConsumed?.call();
+          _tripAnswers = _tripAnswers.copyWith(
+            destination: destination,
+            interests: interests.isEmpty ? _tripAnswers.interests : interests,
+            lifestyle: interests.isEmpty
+                ? _tripAnswers.lifestyle
+                : lifestyleFromInterest(interests.first),
+            originatingAreaSlug: originating,
+            destinationGroupId: groupId,
+          );
+          _openTripBuilder(collectRouteIntentFirst: true);
+        });
+      }
     }
     if (widget.initialOpenQuestionnaire &&
         !oldWidget.initialOpenQuestionnaire) {
@@ -185,11 +247,26 @@ class _BuildTabState extends State<BuildTab> {
         if (!mounted || !_isAuthCurrent(generation)) return;
         final destination = _pendingDestination;
         if (destination == null) return;
+        final interests = _pendingInterests;
+        final originating = _pendingOriginatingAreaSlug;
+        final groupId = _pendingDestinationGroupId;
         _pendingDestination = null;
+        _pendingInterests = const {};
+        _pendingOriginatingAreaSlug = null;
+        _pendingDestinationGroupId = null;
         _pendingOpenQuestionnaire = false;
+        widget.onInitialDestinationConsumed?.call();
         widget.onInitialOpenQuestionnaireConsumed?.call();
-        _tripAnswers = _tripAnswers.copyWith(destination: destination);
-        _openTripBuilder();
+        _tripAnswers = _tripAnswers.copyWith(
+          destination: destination,
+          interests: interests.isEmpty ? _tripAnswers.interests : interests,
+          lifestyle: interests.isEmpty
+              ? _tripAnswers.lifestyle
+              : lifestyleFromInterest(interests.first),
+          originatingAreaSlug: originating,
+          destinationGroupId: groupId,
+        );
+        _openTripBuilder(collectRouteIntentFirst: true);
       });
       return;
     }
@@ -218,7 +295,10 @@ class _BuildTabState extends State<BuildTab> {
           initialFlightId: snapshot.flightId,
           initialHotelSlug: snapshot.hotelSlug,
           initialIncludedActivitySlugs: snapshot.includedActivitySlugs,
+          initialOvernightStops: snapshot.overnightStops,
           allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
+          onExitToExplore: widget.onExitToExplore,
+          onViewBookingInTrips: widget.onViewBookingInTrips,
           onAnswersChanged: (next) {
             _tripAnswers = next;
           },
@@ -241,16 +321,50 @@ class _BuildTabState extends State<BuildTab> {
     _tripAnswers = const TripAnswers();
   }
 
-  Future<void> _openTripBuilder() async {
+  Future<void> _openTripBuilder({bool collectRouteIntentFirst = false}) async {
     // CTA always starts a new private draft lifecycle; reopen uses the list.
+    var answers = _tripAnswers;
+    final needsIntent = collectRouteIntentFirst &&
+        answers.routeIntent == null &&
+        shouldCollectRouteIntent(
+          destinationGroupId: answers.destinationGroupId,
+          originatingAreaSlug: answers.originatingAreaSlug,
+        );
+    if (needsIntent) {
+      final group = destinationGroupById(answers.destinationGroupId ?? 'bali');
+      final eligible = [
+        for (final slug in group?.memberSlugs ?? const ['ubud']) slug,
+      ];
+      final result = await Navigator.of(context).push<TripAnswers>(
+        MaterialPageRoute<TripAnswers>(
+          settings: const RouteSettings(name: 'route-intent'),
+          builder: (_) => RouteIntentScreen(
+            initialAnswers: answers.copyWith(
+              originatingAreaSlug:
+                  answers.originatingAreaSlug ?? 'ubud',
+              destinationGroupId: answers.destinationGroupId ?? 'bali',
+            ),
+            eligibleAreaSlugs: eligible,
+            groupLabel: group?.labelEn ?? 'Bali',
+          ),
+        ),
+      );
+      if (!mounted) return;
+      if (result == null) return;
+      answers = result;
+      _tripAnswers = answers;
+    }
+
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         settings: const RouteSettings(name: tripQuestionnaireRouteName),
         builder: (_) => TripQuestionnaireScreen(
           auth: widget.auth,
           apiClient: _client,
-          initialAnswers: _tripAnswers,
+          initialAnswers: answers,
           allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
+          onExitToExplore: widget.onExitToExplore,
+          onViewBookingInTrips: widget.onViewBookingInTrips,
           onAnswersChanged: (next) {
             _tripAnswers = next;
           },
@@ -340,6 +454,8 @@ class _BuildTabState extends State<BuildTab> {
       apiClient: _client,
       ownerUserId: ownerUserId,
       allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
+      onExitToExplore: widget.onExitToExplore,
+      onViewBookingInTrips: widget.onViewBookingInTrips,
       onAnswersChanged: (next) {
         _tripAnswers = next;
       },

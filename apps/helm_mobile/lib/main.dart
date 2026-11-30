@@ -100,6 +100,9 @@ class _HelmShellState extends State<HelmShell> {
 
   int index = 0;
   TripDestinationChoice? _buildDestination;
+  Set<TripInterest> _buildInterests = const {};
+  String? _buildOriginatingAreaSlug;
+  String? _buildDestinationGroupId;
   TripPreviewDraftSnapshot? _buildPackageSnapshot;
   bool _openQuestionnaire = false;
   PendingBuildHandoff? _pendingHandoff;
@@ -141,6 +144,9 @@ class _HelmShellState extends State<HelmShell> {
         setState(() {
           _pendingHandoff = null;
           _buildDestination = handoff.destination;
+          _buildInterests = handoff.interests;
+          _buildOriginatingAreaSlug = handoff.originatingAreaSlug;
+          _buildDestinationGroupId = handoff.destinationGroupId;
           _buildPackageSnapshot = handoff.packageSnapshot;
           _openQuestionnaire =
               handoff.kind == PendingBuildHandoffKind.newJourney;
@@ -150,20 +156,36 @@ class _HelmShellState extends State<HelmShell> {
     }
   }
 
-  void _requestBuildDestination(TripDestinationChoice destination) {
+  void _requestBuildDestination(
+    TripDestinationChoice destination, {
+    Set<TripInterest> interests = const {},
+    String? originatingAreaSlug,
+    String? destinationGroupId,
+  }) {
     if (widget.auth.session != null) {
       setState(() {
         _pendingHandoff = null;
         _buildPackageSnapshot = null;
         _buildDestination = destination;
+        _buildInterests = interests;
+        _buildOriginatingAreaSlug = originatingAreaSlug;
+        _buildDestinationGroupId = destinationGroupId;
         index = _buildIndex;
       });
       return;
     }
     setState(() {
       _buildDestination = null;
+      _buildInterests = const {};
+      _buildOriginatingAreaSlug = null;
+      _buildDestinationGroupId = null;
       _buildPackageSnapshot = null;
-      _pendingHandoff = PendingBuildHandoff.destination(destination);
+      _pendingHandoff = PendingBuildHandoff.destination(
+        destination,
+        interests: interests,
+        originatingAreaSlug: originatingAreaSlug,
+        destinationGroupId: destinationGroupId,
+      );
       index = _profileIndex;
     });
   }
@@ -213,6 +235,53 @@ class _HelmShellState extends State<HelmShell> {
     });
   }
 
+  /// Clears Build overlay routes and selects Explore.
+  void _goToExplore() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() {
+      _pendingHandoff = null;
+      _buildDestination = null;
+      _buildInterests = const {};
+      _buildOriginatingAreaSlug = null;
+      _buildDestinationGroupId = null;
+      _buildPackageSnapshot = null;
+      _openQuestionnaire = false;
+      index = _exploreIndex;
+    });
+  }
+
+  /// Clears Build/checkout overlays, selects Trips, and opens Trip Brief.
+  void _goToTripsAndOpenBooking(DemoTripBooking booking) {
+    final session = widget.auth.session;
+    if (session == null) return;
+    final api = widget.apiClient ??
+        HelmApiClient(baseUrl: ApiConfig.apiBaseUrl);
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() {
+      _pendingHandoff = null;
+      _buildDestination = null;
+      _buildPackageSnapshot = null;
+      _openQuestionnaire = false;
+      index = _tripsIndex;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final current = widget.auth.session;
+      if (current == null) return;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => BookingDetailScreen(
+            booking: booking,
+            api: api,
+            auth: widget.auth,
+            accessToken: current.accessToken,
+            onOpenTrip: _openTripMode,
+          ),
+        ),
+      );
+    });
+  }
+
   Future<void> _openTripMode(TripPreviewDraftSnapshot snapshot) async {
     if (widget.auth.session == null || _tripModeRoute != null) return;
     final trip = planFromUbudTripPreviewDraft(snapshot);
@@ -253,6 +322,8 @@ class _HelmShellState extends State<HelmShell> {
         auth: widget.auth,
         onBuildTrip: _requestBuildDestination,
         onOpenTrip: _openTripMode,
+        onExitToExplore: _goToExplore,
+        onViewBookingInTrips: _goToTripsAndOpenBooking,
         allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
       ),
       BuildTab(
@@ -260,6 +331,9 @@ class _HelmShellState extends State<HelmShell> {
         auth: widget.auth,
         apiClient: widget.apiClient,
         initialDestination: _buildDestination,
+        initialInterests: _buildInterests,
+        initialOriginatingAreaSlug: _buildOriginatingAreaSlug,
+        initialDestinationGroupId: _buildDestinationGroupId,
         initialPackageSnapshot: _buildPackageSnapshot,
         initialOpenQuestionnaire: _openQuestionnaire,
         onInitialPackageConsumed: () {
@@ -268,8 +342,20 @@ class _HelmShellState extends State<HelmShell> {
         },
         onInitialOpenQuestionnaireConsumed: () {
           _openQuestionnaire = false;
+          _buildDestination = null;
+          _buildInterests = const {};
+          _buildOriginatingAreaSlug = null;
+          _buildDestinationGroupId = null;
+        },
+        onInitialDestinationConsumed: () {
+          _buildDestination = null;
+          _buildInterests = const {};
+          _buildOriginatingAreaSlug = null;
+          _buildDestinationGroupId = null;
         },
         onRequestSignIn: _requestNewJourney,
+        onExitToExplore: _goToExplore,
+        onViewBookingInTrips: _goToTripsAndOpenBooking,
         allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
       ),
       PackagesTab(

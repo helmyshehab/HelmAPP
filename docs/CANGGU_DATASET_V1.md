@@ -111,4 +111,4 @@ Guest ratings, nightly rates, stars, amenities, and pool fields are **null / omi
 - Accommodation import: `accommodationType` only (`hotel` \| `resort` \| `villa` \| `apartment` \| `guesthouse` \| `boutique_hotel`)
 - Rebuild: `pnpm dataset:canggu:build && pnpm dataset:canggu:validate`
 
-**Apply-time geo prerequisite:** country `ID` and currency `IDR` must exist (not in default seed).
+**Apply-time geo prerequisite:** country `ID` and currency `IDR` via `20261130120000_bootstrap_indonesia_idr.sql` / seed (already on staging). Dry-run before apply — see `docs/BALI_CATALOG_READINESS.md`.

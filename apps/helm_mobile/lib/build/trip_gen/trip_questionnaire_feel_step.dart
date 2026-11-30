@@ -22,6 +22,8 @@ class TripQuestionnaireFeelStep extends StatelessWidget {
     TripInterest.adventure: 'assets/build/interests/interest_adventure.jpg',
     TripInterest.food: 'assets/build/interests/interest_food.jpg',
     TripInterest.nature: 'assets/build/interests/interest_nature.jpg',
+    // Temporary stand-in until a dedicated Nightlife still is approved.
+    TripInterest.nightlife: 'assets/build/interests/interest_nightlife.jpg',
   };
 
   /// Cover crop bias — Food favors the pasta plate (lower in the source).
@@ -32,6 +34,7 @@ class TripQuestionnaireFeelStep extends StatelessWidget {
       case TripInterest.culture:
       case TripInterest.adventure:
       case TripInterest.nature:
+      case TripInterest.nightlife:
         return Alignment.center;
     }
   }
@@ -44,6 +47,7 @@ class TripQuestionnaireFeelStep extends StatelessWidget {
       case TripInterest.adventure:
       case TripInterest.food:
       case TripInterest.nature:
+      case TripInterest.nightlife:
         return const <double>[0.0, 1.0];
     }
   }
@@ -61,6 +65,7 @@ class TripQuestionnaireFeelStep extends StatelessWidget {
       case TripInterest.adventure:
       case TripInterest.food:
       case TripInterest.nature:
+      case TripInterest.nightlife:
         return <Color>[
           Colors.black.withValues(alpha: 0.05),
           Colors.black.withValues(alpha: 0.55),

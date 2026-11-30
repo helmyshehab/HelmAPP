@@ -8,7 +8,8 @@ values
   ('USD', 'US Dollar', 'دولار أمريكي', 2),
   ('EUR', 'Euro', 'يورو', 2),
   ('TRY', 'Turkish Lira', 'ليرة تركية', 2),
-  ('GEL', 'Georgian Lari', 'لاري جورجي', 2)
+  ('GEL', 'Georgian Lari', 'لاري جورجي', 2),
+  ('IDR', 'Indonesian Rupiah', 'روبية إندونيسية', 2)
 on conflict (code) do nothing;
 
 -- Markets: Egypt outbound first (not hardcoded into every table)
@@ -32,7 +33,8 @@ insert into geo.countries (code, name_en, name_ar, default_currency)
 values
   ('EG', 'Egypt', 'مصر', 'EGP'),
   ('TR', 'Türkiye', 'تركيا', 'TRY'),
-  ('GE', 'Georgia', 'جورجيا', 'GEL')
+  ('GE', 'Georgia', 'جورجيا', 'GEL'),
+  ('ID', 'Indonesia', 'إندونيسيا', 'IDR')
 on conflict (code) do nothing;
 
 insert into geo.cities (id, country_code, slug, name_en, name_ar, timezone, latitude, longitude)

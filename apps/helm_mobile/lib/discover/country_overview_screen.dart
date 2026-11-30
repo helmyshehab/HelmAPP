@@ -30,7 +30,7 @@ class CountryOverviewScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
           ],
-          Text('Cities', style: Theme.of(context).textTheme.titleLarge),
+          Text('Cities & areas', style: Theme.of(context).textTheme.titleLarge),
           for (final destination in destinations)
             ListTile(
               key: Key('discover-item-${destination.slug}'),
