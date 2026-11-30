@@ -11,6 +11,7 @@ import '../../discover/destination_group.dart';
 import 'overnight_stops.dart';
 import 'published_catalog.dart';
 import 'route_intent_screen.dart';
+import 'thailand_trip_preview.dart';
 import 'suggested_route.dart';
 import 'trip_answers.dart';
 import 'trip_flow_routes.dart';
@@ -137,7 +138,8 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
             initial.routeIntent != null &&
             (initial.originatingAreaSlug != null ||
                 initial.destinationGroupId != null) &&
-            initial.destination == TripDestinationChoice.ubud);
+            (initial.destination == TripDestinationChoice.ubud ||
+                initial.destination == TripDestinationChoice.thailand));
     _step = (skipDestination ? 1 : widget.initialStep).clamp(0, _stepCount - 1);
     _boundGeneration = widget.auth.authGeneration;
     _boundUserId = widget.auth.session?.userId;
@@ -350,9 +352,10 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     if (!_validateCurrentStep()) return;
     // From Build-tab entry, collect Bali route intent right after destination.
     if (_step == 0 &&
-        _answers.destination == TripDestinationChoice.ubud &&
+        (_answers.destination == TripDestinationChoice.ubud ||
+            _answers.destination == TripDestinationChoice.thailand) &&
         _answers.routeIntent == null) {
-      final group = destinationGroupById('bali');
+      final group = destinationGroupById(_answers.destinationGroupId ?? 'bali');
       final result = await Navigator.of(context).push<TripAnswers>(
         MaterialPageRoute<TripAnswers>(
           settings: const RouteSettings(name: 'route-intent'),
@@ -362,6 +365,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
               originatingAreaSlug: _answers.originatingAreaSlug ?? 'ubud',
             ),
             eligibleAreaSlugs: group?.memberSlugs ?? const ['ubud'],
+            apiClient: widget.apiClient,
             groupLabel: group?.labelEn ?? 'Bali',
           ),
         ),
@@ -473,6 +477,18 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
 
     // Rules-based route calculation stays separate from UI so a future AI
     // planner can replace buildSuggestedRoute without changing this handoff.
+    if (answers.destination == TripDestinationChoice.thailand) {
+      await Navigator.of(context).push<void>(MaterialPageRoute(
+        settings: const RouteSettings(name: tripPreviewRouteName),
+        builder: (_) => ThailandTripPreview(
+          answers: answers,
+          apiClient: widget.apiClient,
+          auth: widget.auth,
+          onExitToExplore: widget.onExitToExplore,
+        ),
+      ));
+      return;
+    }
     var plan = planDemoTrip(answers);
     SuggestedRouteProposal? routeProposal;
     if (answers.destination == TripDestinationChoice.ubud &&
@@ -879,11 +895,12 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       _persistAnswers();
       return;
     }
-    if (!isBaliPlannerEntrySlug(normalized)) return;
+    final group = destinationGroupForSlug(normalized);
+    if (group == null || !isTripPlannerDestinationSlugSupported(normalized)) return;
     setState(() {
       _answers = _answers.copyWith(
         originatingAreaSlug: normalized,
-        destinationGroupId: 'bali',
+        destinationGroupId: group.id,
         clearRouteIntent: true,
         selectedAreaSlugs: const [],
       );
@@ -893,7 +910,8 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
 
   void _selectDestination(TripDestinationChoice destination) {
     setState(() {
-      if (destination != TripDestinationChoice.ubud) {
+      if (destination != TripDestinationChoice.ubud &&
+          destination != TripDestinationChoice.thailand) {
         _answers = _answers.copyWith(
           destination: destination,
           clearOriginatingAreaSlug: true,

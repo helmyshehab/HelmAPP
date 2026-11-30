@@ -11,6 +11,11 @@ const Set<String> tripPlannerSupportedDestinationSlugs = {
   'uluwatu',
   'canggu',
   'seminyak',
+  'bangkok',
+  'phuket',
+  'krabi',
+  'koh-phi-phi',
+  'pattaya',
 };
 
 /// True when [slug] can start Build planning through the questionnaire path.
@@ -37,6 +42,9 @@ TripDestinationChoice? tripDestinationChoiceForSlug(String slug) {
   if (isBaliPlannerEntrySlug(normalized)) {
     return TripDestinationChoice.ubud;
   }
+  if (destinationGroupForSlug(normalized)?.id == 'thailand') {
+    return TripDestinationChoice.thailand;
+  }
   return null;
 }
 
@@ -48,6 +56,8 @@ String? tripDestinationSlugForChoice(TripDestinationChoice choice) {
   switch (choice) {
     case TripDestinationChoice.ubud:
       return 'ubud';
+    case TripDestinationChoice.thailand:
+      return 'bangkok';
     case TripDestinationChoice.surprise:
     case TripDestinationChoice.istanbul:
       return null;

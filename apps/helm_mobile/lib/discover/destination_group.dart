@@ -70,6 +70,7 @@ const destinationGroupDefinitions = <DestinationGroupDefinition>[
     kind: DestinationGroupKind.country,
     countryCode: 'TH',
     memberSlugs: ['bangkok', 'phuket', 'krabi', 'koh-phi-phi', 'pattaya'],
+    plannableMemberSlugs: {'bangkok', 'phuket', 'krabi', 'koh-phi-phi', 'pattaya'},
   ),
 ];
 
@@ -182,6 +183,8 @@ bool destinationGroupMatchesQuery(
 /// Human label for a Bali area slug used in route intent / summary chips.
 String baliAreaLabelForSlug(String slug) {
   switch (slug.trim().toLowerCase()) {
+    case 'koh-phi-phi':
+      return 'Koh Phi Phi';
     case 'ubud':
       return 'Ubud';
     case 'uluwatu':

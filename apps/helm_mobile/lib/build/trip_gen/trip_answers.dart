@@ -4,7 +4,7 @@ library;
 import '../money_takes_you/money_budget.dart';
 import 'route_intent.dart';
 
-enum TripDestinationChoice { ubud, surprise, istanbul }
+enum TripDestinationChoice { ubud, surprise, istanbul, thailand }
 
 /// Legacy single travel-style choice — still serialized for draft compatibility.
 enum TripLifestyle { culture, adventure, food, relaxed }
@@ -836,6 +836,8 @@ String destinationChoiceLabel(TripDestinationChoice choice) {
       return 'Surprise me';
     case TripDestinationChoice.istanbul:
       return 'Istanbul';
+    case TripDestinationChoice.thailand:
+      return 'Thailand';
   }
 }
 

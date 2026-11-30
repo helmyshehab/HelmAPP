@@ -3,6 +3,7 @@ import 'package:helm_api_client/helm_api_client.dart';
 
 import '../auth/traveler_session.dart';
 import 'draft_editor_screen.dart';
+import 'trip_gen/thailand_trip_preview.dart';
 import 'trip_gen/trip_answers.dart';
 import 'trip_gen/trip_flow_routes.dart';
 import 'trip_gen/trip_preview_draft.dart';
@@ -21,6 +22,20 @@ Future<void> openTripDraft({
   ValueChanged<TripAnswers>? onAnswersChanged,
 }) async {
   final snapshot = tryParseUbudTripPreviewDraft(draft.constraints);
+  if (snapshot?.answers.destination == TripDestinationChoice.thailand) {
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      settings: const RouteSettings(name: tripPreviewRouteName),
+      builder: (_) => ThailandTripPreview(
+        answers: snapshot!.answers,
+        apiClient: apiClient,
+        auth: auth,
+        draftId: draft.id,
+        snapshot: snapshot,
+        onExitToExplore: onExitToExplore,
+      ),
+    ));
+    return;
+  }
   if (snapshot != null) {
     final plan = planFromUbudTripPreviewDraft(snapshot);
     await Navigator.of(context).push(
