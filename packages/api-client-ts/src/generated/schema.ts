@@ -1341,6 +1341,8 @@ export interface components {
             /** @enum {string} */
             kind: "flights" | "domestic_flights" | "stay" | "activity" | "transfers";
             activitySlug: string | null;
+            /** @description Set on accommodation (`stay`) rows to distinguish multiple overnight stays on one booking. Null for non-stay kinds. */
+            lodgingSlug: string | null;
             /** @enum {string} */
             status: "pending" | "confirmed" | "needs_attention";
             details: {
@@ -1427,6 +1429,20 @@ export interface components {
             /** @description Client idempotency key for safe send retries. */
             clientRequestKey: string;
         };
+        TripDraftQuoteLodgingLineItem: {
+            overnightStopId: string;
+            lodgingSlug: string;
+            propertyName: string;
+            fromNight: number;
+            toNight: number;
+            nights: number;
+            amountEgp: number;
+            areaLabel?: string;
+            /** Format: date */
+            checkInDate?: string | null;
+            /** Format: date */
+            checkOutDate?: string | null;
+        };
         TripDraftQuote: {
             /** Format: uuid */
             id: string;
@@ -1444,6 +1460,8 @@ export interface components {
             activitiesTotalEgp: number;
             transferTotalEgp: number;
             totalEgp: number;
+            /** @description Per-stay lodging lines when priced. lodgingTotalEgp equals the sum. Omitted on older quote snapshots that only stored category totals. */
+            lodgingLineItems?: components["schemas"]["TripDraftQuoteLodgingLineItem"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */

@@ -30,6 +30,7 @@ export type DemoBookingServiceItem = {
   id: string;
   kind: DemoBookingServiceKind;
   activitySlug: string | null;
+  lodgingSlug: string | null;
   status: DemoBookingServiceStatus;
   details: Record<string, unknown>;
   attentionNote: string | null;
@@ -61,6 +62,7 @@ type ServiceRow = {
   id: string;
   kind: DemoBookingServiceKind;
   activity_slug: string | null;
+  lodging_slug: string | null;
   status: DemoBookingServiceStatus;
   details: Record<string, unknown>;
   attention_note: string | null;
@@ -85,6 +87,7 @@ function mapService(row: ServiceRow): DemoBookingServiceItem {
     id: row.id,
     kind: row.kind,
     activitySlug: row.activity_slug,
+    lodgingSlug: row.lodging_slug,
     status: row.status,
     details: row.details ?? {},
     attentionNote: row.attention_note,
@@ -104,30 +107,83 @@ function bookingStatus(services: DemoBookingServiceItem[]): DemoTripBooking['sta
     : 'pending_confirmation';
 }
 
+type ServiceSeed = {
+  kind: DemoBookingServiceKind;
+  activitySlug: string | null;
+  lodgingSlug: string | null;
+  details: Record<string, unknown>;
+};
+
 function seedKindsFromSnapshot(
   quote: TripDraftQuote,
   constraints: Record<string, unknown>,
-): Array<{ kind: DemoBookingServiceKind; activitySlug: string | null }> {
-  const seeds: Array<{ kind: DemoBookingServiceKind; activitySlug: string | null }> = [];
+): ServiceSeed[] {
+  const seeds: ServiceSeed[] = [];
   if (quote.flightTotalEgp > 0) {
-    seeds.push({ kind: 'flights', activitySlug: null });
+    seeds.push({ kind: 'flights', activitySlug: null, lodgingSlug: null, details: {} });
   }
   const selections = (constraints.selections ?? {}) as Record<string, unknown>;
   const flightId = typeof selections.flightId === 'string' ? selections.flightId : '';
   if (ubudFlightIncludesDomestic(flightId)) {
-    seeds.push({ kind: 'domestic_flights', activitySlug: null });
+    seeds.push({
+      kind: 'domestic_flights',
+      activitySlug: null,
+      lodgingSlug: null,
+      details: {},
+    });
   }
-  if (quote.lodgingTotalEgp > 0) {
-    seeds.push({ kind: 'stay', activitySlug: null });
+
+  const lineItems = Array.isArray(quote.lodgingLineItems) ? quote.lodgingLineItems : [];
+  if (lineItems.length > 0) {
+    for (const line of lineItems) {
+      const lodgingSlug =
+        typeof line.lodgingSlug === 'string' && line.lodgingSlug.trim().length > 0
+          ? line.lodgingSlug.trim()
+          : null;
+      seeds.push({
+        kind: 'stay',
+        activitySlug: null,
+        lodgingSlug,
+        details: {
+          lodgingSlug,
+          overnightStopId:
+            typeof line.overnightStopId === 'string' ? line.overnightStopId : null,
+          propertyName:
+            typeof line.propertyName === 'string' ? line.propertyName : lodgingSlug,
+          nights: typeof line.nights === 'number' ? line.nights : null,
+          amountEgp: typeof line.amountEgp === 'number' ? line.amountEgp : null,
+          fromNight: typeof line.fromNight === 'number' ? line.fromNight : null,
+          toNight: typeof line.toNight === 'number' ? line.toNight : null,
+          ...(typeof line.areaLabel === 'string' ? { areaLabel: line.areaLabel } : {}),
+        },
+      });
+    }
+  } else if (quote.lodgingTotalEgp > 0) {
+    const hotelSlug =
+      typeof selections.hotelSlug === 'string' && selections.hotelSlug.trim().length > 0
+        ? selections.hotelSlug.trim()
+        : null;
+    seeds.push({
+      kind: 'stay',
+      activitySlug: null,
+      lodgingSlug: hotelSlug,
+      details: hotelSlug ? { lodgingSlug: hotelSlug } : {},
+    });
   }
+
   const activities = Array.isArray(selections.includedActivitySlugs)
     ? selections.includedActivitySlugs.filter((s): s is string => typeof s === 'string' && s.length > 0)
     : [];
   for (const activitySlug of activities) {
-    seeds.push({ kind: 'activity', activitySlug });
+    seeds.push({
+      kind: 'activity',
+      activitySlug,
+      lodgingSlug: null,
+      details: { activityName: activitySlug },
+    });
   }
   if ((quote.transferTotalEgp ?? 0) > 0) {
-    seeds.push({ kind: 'transfers', activitySlug: null });
+    seeds.push({ kind: 'transfers', activitySlug: null, lodgingSlug: null, details: {} });
   }
   return seeds;
 }
@@ -156,6 +212,7 @@ export class DemoTripBookingsService {
         id::text as id,
         kind,
         activity_slug,
+        lodging_slug,
         status,
         details,
         attention_note,
@@ -177,6 +234,7 @@ export class DemoTripBookingsService {
           when 'transfers' then 5
           else 9
         end,
+        lodging_slug nulls first,
         activity_slug nulls first,
         id
     `);
@@ -268,6 +326,7 @@ export class DemoTripBookingsService {
           s.id::text as id,
           s.kind,
           s.activity_slug,
+          s.lodging_slug,
           s.status,
           s.details,
           s.attention_note,
@@ -509,17 +568,14 @@ export class DemoTripBookingsService {
       for (const seed of seeds) {
         await tx.execute(sql`
           insert into bookings.demo_booking_services (
-            booking_id, kind, activity_slug, status, details
+            booking_id, kind, activity_slug, lodging_slug, status, details
           ) values (
             ${booked[0].id}::uuid,
             ${seed.kind},
             ${seed.activitySlug},
+            ${seed.lodgingSlug},
             'pending',
-            ${JSON.stringify(
-              seed.kind === 'activity' && seed.activitySlug
-                ? { activityName: seed.activitySlug }
-                : {},
-            )}::jsonb
+            ${JSON.stringify(seed.details)}::jsonb
           )
           on conflict do nothing
         `);

@@ -125,7 +125,7 @@ void main() {
 
       final constraints = snapshot.toConstraints();
       expect(constraints['selections']['overnightStops'], hasLength(2));
-      expect(snapshot.supportsDemoQuote, isFalse);
+      expect(snapshot.supportsDemoQuote, isTrue);
       expect(snapshot.isMultiOvernight, isTrue);
 
       final parsed = tryParseTripPreviewDraft(constraints);

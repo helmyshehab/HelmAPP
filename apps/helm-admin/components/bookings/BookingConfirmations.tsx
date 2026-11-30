@@ -30,6 +30,19 @@ function serviceTitle(service: DemoBookingService): string {
       : service.activitySlug;
     return name ? `Activity · ${name}` : labels.activity;
   }
+  if (service.kind === "stay") {
+    const property =
+      (typeof service.details.property === "string" && service.details.property) ||
+      (typeof service.details.propertyName === "string" &&
+        service.details.propertyName) ||
+      service.lodgingSlug;
+    const area =
+      typeof service.details.areaLabel === "string"
+        ? service.details.areaLabel
+        : null;
+    if (property && area) return `Accommodation · ${property} (${area})`;
+    if (property) return `Accommodation · ${property}`;
+  }
   return labels[service.kind];
 }
 
@@ -49,7 +62,7 @@ function defaultDetails(service: DemoBookingService): Record<string, string> {
       };
     case "stay":
       return {
-        property: read("property"),
+        property: read("property") || read("propertyName"),
         room: read("room"),
         checkInAt: read("checkInAt"),
         checkOutAt: read("checkOutAt"),

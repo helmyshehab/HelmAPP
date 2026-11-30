@@ -146,9 +146,10 @@ void main() {
     );
     expect(find.textContaining('3 night'), findsWidgets);
     expect(find.byKey(const Key('trip-preview-move-day')), findsOneWidget);
+    expect(find.byKey(const Key('trip-demo-checkout')), findsOneWidget);
     expect(
       find.byKey(const Key('trip-preview-multistop-checkout-unavailable')),
-      findsOneWidget,
+      findsNothing,
     );
   });
 
