@@ -2,6 +2,13 @@ import { z } from 'zod';
 import { AppException } from '../../../common/errors/app.exception';
 
 export const ubudQuoteRateVersion = 'ubud-demo-v3';
+export const thailandQuoteRateVersion = 'thailand-demo-v1';
+
+export type CatalogQuoteRates = {
+  flights: ReadonlyMap<string, number>;
+  stays: ReadonlyMap<string, { amountEgp: number; name: string; area: string; areaName: string }>;
+  activities: ReadonlyMap<string, number>;
+};
 
 /**
  * Demo-only airport transfer group total (EGP). Test fixture for simulated
@@ -53,9 +60,9 @@ const activityRates = {
   'ubud-tirta-empul': 400,
 };
 
-function pricedSlug<T extends Record<string, number>>(rates: T) {
-  type Slug = Extract<keyof T, string>;
-  return z.enum(Object.keys(rates) as [Slug, ...Slug[]]);
+export function legacyBaliDemoPlaceRate(slug: string, category: string): number | null {
+  const rates: Record<string, number> = category === 'accommodation' ? stayRates : activityRates;
+  return Object.hasOwn(rates, slug) ? rates[slug]! : null;
 }
 
 const overnightStopSchema = z.object({
@@ -67,17 +74,17 @@ const overnightStopSchema = z.object({
 });
 
 const draftQuoteInput = z.object({
-  kind: z.literal('ubud_trip_preview'),
+  kind: z.enum(['ubud_trip_preview', 'trip_preview']),
   version: z.literal(1),
   answers: z.object({
-    destination: z.enum(['ubud', 'surprise']),
+    destination: z.enum(['ubud', 'surprise', 'thailand']),
     travelerCount: z.number().int().min(1).max(20),
     nights: z.number().int().min(1).max(14),
   }),
   selections: z.object({
-    flightId: pricedSlug(flightRates),
+    flightId: z.string().min(1).max(128),
     hotelSlug: z.string().min(1).max(128),
-    includedActivitySlugs: z.array(pricedSlug(activityRates)).max(Object.keys(activityRates).length),
+    includedActivitySlugs: z.array(z.string().min(1).max(128)).max(30),
     overnightStops: z.array(overnightStopSchema).max(2).optional(),
   }),
   itinerary: z.object({
@@ -140,6 +147,8 @@ function priceLodgingLineItems(
   stops: z.infer<typeof overnightStopSchema>[],
   fallbackHotelSlug: string,
   nights: number,
+  rates?: CatalogQuoteRates,
+  thailand = false,
 ): LodgingLineItem[] {
   const effective =
     stops.length > 0
@@ -154,7 +163,8 @@ function priceLodgingLineItems(
         ];
 
   return effective.map((stop) => {
-    const rate = stayRates[stop.lodgingSlug];
+    const catalogEntry = rates?.stays.get(stop.lodgingSlug);
+    const rate = catalogEntry?.amountEgp ?? (thailand || !Object.hasOwn(stayRates, stop.lodgingSlug) ? undefined : stayRates[stop.lodgingSlug]);
     if (rate === undefined) {
       throw AppException.validation(
         `No demo lodging rate for ${stop.lodgingSlug}. Payment stays unavailable until this stay can be priced.`,
@@ -164,17 +174,19 @@ function priceLodgingLineItems(
     return {
       overnightStopId: stop.id,
       lodgingSlug: stop.lodgingSlug,
-      propertyName: stayPropertyNames[stop.lodgingSlug] ?? stop.lodgingSlug,
+      propertyName: catalogEntry?.name ?? stayPropertyNames[stop.lodgingSlug] ?? stop.lodgingSlug,
       fromNight: stop.fromNight,
       toNight: stop.toNight,
       nights: nightsForStop,
       amountEgp: rate * nightsForStop,
-      ...(stop.areaLabel ? { areaLabel: stop.areaLabel } : {}),
+      ...(thailand && catalogEntry
+        ? { areaLabel: catalogEntry.areaName }
+        : stop.areaLabel ? { areaLabel: stop.areaLabel } : {}),
     };
   });
 }
 
-export function calculateUbudDraftQuote(constraints: unknown) {
+export function calculateUbudDraftQuote(constraints: unknown, rates?: CatalogQuoteRates) {
   const parsed = draftQuoteInput.safeParse(constraints);
   if (!parsed.success) {
     throw AppException.validation('The saved draft does not contain supported Ubud pricing selections');
@@ -183,15 +195,25 @@ export function calculateUbudDraftQuote(constraints: unknown) {
   const { answers, selections, itinerary } = parsed.data;
   const overnightStops = selections.overnightStops ?? [];
   validateOvernightCoverage(overnightStops, answers.nights);
+  const thailand = answers.destination === 'thailand';
+  if ((parsed.data.kind === 'trip_preview') !== thailand) {
+    throw AppException.validation('This draft does not have supported demo pricing selections');
+  }
+  if (thailand && (overnightStops.length === 0 ||
+      overnightStops[0]?.lodgingSlug !== selections.hotelSlug ||
+      new Set(overnightStops.map((stop) => stop.id)).size !== overnightStops.length ||
+      overnightStops.some((stop) => rates?.stays.get(stop.lodgingSlug)?.area !== stop.id))) {
+    throw AppException.validation('Each Thailand stay must have a published property and demo rate');
+  }
 
-  if (overnightStops.length <= 1) {
+  if (!thailand && overnightStops.length <= 1) {
     // Single-stop path keeps hotelSlug in the priced table for older drafts.
     if (stayRates[selections.hotelSlug] === undefined) {
       throw AppException.validation(
         `No demo lodging rate for ${selections.hotelSlug}. Payment stays unavailable until this stay can be priced.`,
       );
     }
-  } else if (stayRates[selections.hotelSlug] === undefined) {
+  } else if (!thailand && stayRates[selections.hotelSlug] === undefined) {
     // Multi-stop: hotelSlug is the primary/first stop for compatibility; when
     // it is not in the rate table, require overnightStops to carry priced slugs.
     const first = overnightStops[0];
@@ -207,7 +229,7 @@ export function calculateUbudDraftQuote(constraints: unknown) {
   const included = selections.includedActivitySlugs;
   if (itinerary.days.length !== answers.nights ||
       itinerary.days.some((day, index) => day.dayNumber !== index + 1) ||
-      scheduledStops.size !== stops.length ||
+      (!thailand && scheduledStops.size !== stops.length) ||
       new Set(included).size !== included.length ||
       included.some((slug) => !scheduledStops.has(slug))) {
     throw AppException.validation('The saved itinerary does not match the selected activities or number of nights');
@@ -217,15 +239,26 @@ export function calculateUbudDraftQuote(constraints: unknown) {
     overnightStops,
     selections.hotelSlug,
     answers.nights,
+    rates,
+    thailand,
   );
   const lodgingTotalEgp = lodgingLineItems.reduce((sum, line) => sum + line.amountEgp, 0);
-  const flightTotalEgp = flightRates[selections.flightId] * answers.travelerCount;
-  const activitiesTotalEgp = included.reduce((sum, slug) => sum + activityRates[slug], 0) * answers.travelerCount;
-  const transferTotalEgp = UBUD_DEMO_AIRPORT_TRANSFER_TOTAL_EGP;
+  const unitFlight = rates?.flights.get(selections.flightId) ??
+    (thailand ? undefined : Object.hasOwn(flightRates, selections.flightId)
+      ? (flightRates as Record<string, number>)[selections.flightId] : undefined);
+  if (unitFlight === undefined) throw AppException.validation('No demo rate for the selected flight');
+  const flightTotalEgp = unitFlight * answers.travelerCount;
+  const activitiesTotalEgp = included.reduce((sum, slug) => {
+    const rate = rates?.activities.get(slug) ??
+      (thailand ? undefined : Object.hasOwn(activityRates, slug) ? (activityRates as Record<string, number>)[slug] : undefined);
+    if (rate === undefined) throw AppException.validation('No demo rate for the selected activity');
+    return sum + rate;
+  }, 0) * answers.travelerCount;
+  const transferTotalEgp = thailand ? 0 : UBUD_DEMO_AIRPORT_TRANSFER_TOTAL_EGP;
   return {
     currency: 'EGP' as const,
     source: 'demo' as const,
-    rateVersion: ubudQuoteRateVersion,
+    rateVersion: thailand ? thailandQuoteRateVersion : ubudQuoteRateVersion,
     travelerCount: answers.travelerCount,
     nights: answers.nights,
     flightTotalEgp,

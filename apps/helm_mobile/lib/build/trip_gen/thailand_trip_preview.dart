@@ -9,6 +9,9 @@ import '../../discover/place_list_item.dart';
 import 'published_catalog.dart';
 import 'route_intent.dart';
 import 'trip_answers.dart';
+import 'trip_demo_checkout_screen.dart';
+import 'trip_planner.dart';
+import 'ubud_demo_catalog.dart';
 import 'trip_preview_draft.dart';
 
 Future<List<String>> loadPublishedThailandAreas(HelmApiClient client) async {
@@ -29,6 +32,154 @@ Future<List<String>> loadPublishedThailandAreas(HelmApiClient client) async {
   return members.where(published.contains).toList();
 }
 
+Future<List<ThailandStay>> loadThailandStays(
+  HelmApiClient client,
+  TripAnswers answers, {
+  List<OvernightStop>? saved,
+}) async {
+  final areas = await loadPublishedThailandAreas(client);
+  final origin = answers.originatingAreaSlug;
+  final nights = answers.nights ?? 1;
+  final chosen = saved != null && saved.isNotEmpty
+      ? saved.map((stop) => stop.id).where(areas.contains).toSet()
+      : <String>{
+          if (answers.routeIntent != TripRouteIntent.chooseAreas &&
+              origin != null &&
+              areas.contains(origin))
+            origin,
+          if (answers.routeIntent == TripRouteIntent.chooseAreas)
+            ...answers.selectedAreaSlugs.where(areas.contains),
+          if (answers.routeIntent == TripRouteIntent.helpMeChoose) ...areas,
+        };
+  final coverage = await Future.wait(chosen.map((area) async {
+    final catalog = await loadPublishedPlacesForDestination(
+      client,
+      destinationSlug: area,
+    );
+    return (area: area, places: catalog.bySlug.values.toList());
+  }));
+  final available = coverage
+      .where((entry) =>
+          entry.places.any((place) => place.category == 'accommodation'))
+      .toList();
+  if (saved != null && saved.isNotEmpty && available.length != saved.length) {
+    return const [];
+  }
+  final maxBases = answers.routeIntent == TripRouteIntent.stayOne ||
+          nights < 2 ||
+          (answers.routeIntent == TripRouteIntent.helpMeChoose && nights < 4)
+      ? 1
+      : 2;
+  if (saved == null &&
+      answers.routeIntent == TripRouteIntent.chooseAreas &&
+      (available.length != answers.selectedAreaSlugs.length ||
+          available.length > maxBases)) {
+    return const [];
+  }
+  if (saved == null && answers.routeIntent == TripRouteIntent.helpMeChoose) {
+    final interests = answers.resolvedInterests;
+    final categories = {
+      if (interests.contains(TripInterest.food)) ...[
+        'dining',
+        'restaurant',
+        'cafe'
+      ],
+      if (interests.contains(TripInterest.nightlife)) ...['nightlife', 'bar'],
+      if (interests.contains(TripInterest.culture) ||
+          interests.contains(TripInterest.nature))
+        'attraction',
+      if (interests.contains(TripInterest.adventure)) 'activity',
+    };
+    final scores = {
+      for (final entry in available)
+        entry.area: entry.places
+            .where((place) => categories.contains(place.category))
+            .length,
+    };
+    final order = scores.keys.toList();
+    available.sort((a, b) {
+      final score = scores[b.area]!.compareTo(scores[a.area]!);
+      return score != 0
+          ? score
+          : order.indexOf(a.area).compareTo(order.indexOf(b.area));
+    });
+  }
+  final bases = available.take(maxBases).toList();
+  return [
+    for (var i = 0; i < bases.length; i++)
+      ThailandStay(
+        area: bases[i].area,
+        nights: saved != null && saved.isNotEmpty
+            ? saved[i].nightCount
+            : bases.length == 1
+                ? nights
+                : (i == 0 ? (nights + 1) ~/ 2 : nights ~/ 2),
+        hotels: bases[i]
+            .places
+            .where((place) => place.category == 'accommodation')
+            .toList(),
+        activities: bases[i]
+            .places
+            .where((place) =>
+                place.category == 'activity' ||
+                place.category == 'attraction' ||
+                (place.category == 'dining' &&
+                    answers.resolvedInterests.contains(TripInterest.food)) ||
+                (place.category == 'nightlife' &&
+                    answers.resolvedInterests.contains(TripInterest.nightlife)))
+            .toList(),
+      ),
+  ];
+}
+
+TripPreviewDraftSnapshot thailandDraftSnapshot({
+  required TripAnswers answers,
+  required List<ThailandStay> stays,
+  String Function(ThailandStay)? hotelFor,
+  String Function(int, int, List<PlaceListItem>)? activityFor,
+  Set<String> includedActivitySlugs = const {},
+}) {
+  var night = 1;
+  final segments = <OvernightStop>[];
+  final days = <List<String>>[];
+  for (final stay in stays) {
+    segments.add(OvernightStop(
+      id: stay.area,
+      lodgingSlug: hotelFor?.call(stay) ?? stay.hotels.first.slug,
+      fromNight: night,
+      toNight: night + stay.nights - 1,
+      areaLabel: baliAreaLabelForSlug(stay.area),
+    ));
+    for (var index = 0; index < stay.nights; index++, night++) {
+      final moving = index == 0 && night > 1;
+      final slug = moving
+          ? ''
+          : activityFor?.call(night, index, stay.activities) ??
+              (index < stay.activities.length
+                  ? stay.activities[index].slug
+                  : '');
+      days.add([if (slug.isNotEmpty) slug]);
+    }
+  }
+  final scheduled = days.expand((day) => day).toSet();
+  return TripPreviewDraftSnapshot(
+    answers: answers,
+    flightId: 'thailand-economy-demo',
+    hotelSlug: segments.first.lodgingSlug,
+    includedActivitySlugs: includedActivitySlugs.intersection(scheduled),
+    dayStopSlugs: days,
+    placeNames: {
+      for (final stay in stays)
+        for (final place in [...stay.hotels, ...stay.activities])
+          if (scheduled.contains(place.slug) ||
+              segments.any((stop) => stop.lodgingSlug == place.slug))
+            place.slug: place.nameEn,
+    },
+    overnightStops: segments,
+    constraintKind: tripPreviewConstraintKind,
+  );
+}
+
 class ThailandTripPreview extends StatefulWidget {
   const ThailandTripPreview({
     super.key,
@@ -38,6 +189,7 @@ class ThailandTripPreview extends StatefulWidget {
     this.snapshot,
     this.draftId,
     this.onExitToExplore,
+    this.onViewBookingInTrips,
   });
 
   final TripAnswers answers;
@@ -46,15 +198,66 @@ class ThailandTripPreview extends StatefulWidget {
   final TripPreviewDraftSnapshot? snapshot;
   final String? draftId;
   final VoidCallback? onExitToExplore;
+  final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
 
   @override
   State<ThailandTripPreview> createState() => _ThailandTripPreviewState();
 }
 
 class _ThailandTripPreviewState extends State<ThailandTripPreview> {
-  late Future<List<_ThailandStay>> _route = _loadRoute();
+  late Future<List<ThailandStay>> _route = _loadRoute();
+  Future<List<ThailandStay>> _loadRoute() async {
+    final stays = await loadThailandStays(
+      widget.apiClient,
+      widget.answers,
+      saved: widget.snapshot?.overnightStops,
+    );
+    final token = widget.auth?.session?.accessToken;
+    if (token != null) {
+      try {
+        final coverage = await widget.apiClient
+            .getThailandPricingCoverage(accessToken: token);
+        _pricedHotels = coverage.lodgingRatesEgp.keys.toSet();
+        _pricedActivities = coverage.activitySlugs;
+      } catch (_) {
+        _pricedHotels = const {};
+        _pricedActivities = const {};
+      }
+    }
+    _refreshEstimate(stays);
+    return stays;
+  }
+
+  Set<String> _pricedHotels = const {};
+  Set<String> _pricedActivities = const {};
+  Future<int?>? _estimate;
+
+  TripPreviewDraftSnapshot _snapshot(List<ThailandStay> stays) =>
+      thailandDraftSnapshot(
+        answers: widget.answers,
+        stays: stays,
+        hotelFor: _hotelFor,
+        activityFor: _activityFor,
+        includedActivitySlugs: _includedActivitySlugs,
+      );
+
+  void _refreshEstimate(List<ThailandStay> stays) {
+    final token = widget.auth?.session?.accessToken;
+    _estimate = token == null ||
+            stays.isEmpty ||
+            stays.any((stay) => !_pricedHotels.contains(_hotelFor(stay)))
+        ? null
+        : widget.apiClient
+            .estimateTripDraftPrice(
+              accessToken: token,
+              constraints: _snapshot(stays).toConstraints(),
+            )
+            .catchError((Object _) => null);
+  }
+
   final _selectedHotels = <String, String>{};
   final _selectedActivities = <int, String>{};
+  final _includedActivitySlugs = <String>{};
 
   late String? _draftId = widget.draftId;
   final _createKey =
@@ -62,6 +265,7 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
   Map<String, dynamic>? _createReplay;
   String? _saveMessage;
   bool _saving = false;
+  Route<void>? _checkoutRoute;
 
   @override
   void initState() {
@@ -74,6 +278,7 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
     }
     final snapshot = widget.snapshot;
     if (snapshot == null) return;
+    _includedActivitySlugs.addAll(snapshot.includedActivitySlugs);
     for (final stop in snapshot.overnightStops) {
       _selectedHotels[stop.id] = stop.lodgingSlug;
     }
@@ -87,6 +292,10 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
 
   void _sessionChanged() {
     if (widget.auth?.authGeneration != _boundGeneration && mounted) {
+      final checkout = _checkoutRoute;
+      if (checkout != null && checkout.isActive) {
+        Navigator.of(context).removeRoute(checkout);
+      }
       final route = ModalRoute.of(context);
       if (route != null && route.isActive) {
         Navigator.of(context).removeRoute(route);
@@ -100,106 +309,7 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
     super.dispose();
   }
 
-  Future<List<_ThailandStay>> _loadRoute() async {
-    final areas = await loadPublishedThailandAreas(widget.apiClient);
-    final answers = widget.answers;
-    final origin = answers.originatingAreaSlug;
-    final nights = answers.nights ?? 1;
-    final saved = widget.snapshot?.overnightStops;
-    final chosen = saved != null && saved.isNotEmpty
-        ? saved.map((stop) => stop.id).where(areas.contains).toSet()
-        : <String>{
-            if (answers.routeIntent != TripRouteIntent.chooseAreas &&
-                origin != null &&
-                areas.contains(origin))
-              origin,
-            if (answers.routeIntent == TripRouteIntent.chooseAreas)
-              ...answers.selectedAreaSlugs.where(areas.contains),
-            if (answers.routeIntent == TripRouteIntent.helpMeChoose) ...areas,
-          };
-    final coverage = await Future.wait(chosen.map((area) async {
-      final catalog = await loadPublishedPlacesForDestination(
-        widget.apiClient,
-        destinationSlug: area,
-      );
-      return (area: area, places: catalog.bySlug.values.toList());
-    }));
-    final available = coverage
-        .where((entry) =>
-            entry.places.any((place) => place.category == 'accommodation'))
-        .toList();
-    if (saved != null && saved.isNotEmpty && available.length != saved.length) {
-      return const [];
-    }
-    final maxBases = answers.routeIntent == TripRouteIntent.stayOne ||
-            nights < 2 ||
-            (answers.routeIntent == TripRouteIntent.helpMeChoose && nights < 4)
-        ? 1
-        : 2;
-    if (saved == null &&
-        answers.routeIntent == TripRouteIntent.chooseAreas &&
-        (available.length != answers.selectedAreaSlugs.length ||
-            available.length > maxBases)) {
-      return const [];
-    }
-    if (saved == null && answers.routeIntent == TripRouteIntent.helpMeChoose) {
-      final interests = answers.resolvedInterests;
-      final categories = {
-        if (interests.contains(TripInterest.food)) ...[
-          'dining',
-          'restaurant',
-          'cafe'
-        ],
-        if (interests.contains(TripInterest.nightlife)) ...['nightlife', 'bar'],
-        if (interests.contains(TripInterest.culture) ||
-            interests.contains(TripInterest.nature))
-          'attraction',
-        if (interests.contains(TripInterest.adventure)) 'activity',
-      };
-      final scores = {
-        for (final entry in available)
-          entry.area: entry.places
-              .where((place) => categories.contains(place.category))
-              .length,
-      };
-      final order = scores.keys.toList();
-      available.sort((a, b) {
-        final score = scores[b.area]!.compareTo(scores[a.area]!);
-        return score != 0
-            ? score
-            : order.indexOf(a.area).compareTo(order.indexOf(b.area));
-      });
-    }
-    final bases = available.take(maxBases).toList();
-    return [
-      for (var i = 0; i < bases.length; i++)
-        _ThailandStay(
-          area: bases[i].area,
-          nights: saved != null && saved.isNotEmpty
-              ? saved[i].nightCount
-              : bases.length == 1
-                  ? nights
-                  : (i == 0 ? (nights + 1) ~/ 2 : nights ~/ 2),
-          hotels: bases[i]
-              .places
-              .where((place) => place.category == 'accommodation')
-              .toList(),
-          activities: bases[i]
-              .places
-              .where((place) =>
-                  place.category == 'activity' ||
-                  place.category == 'attraction' ||
-                  (place.category == 'dining' &&
-                      answers.resolvedInterests.contains(TripInterest.food)) ||
-                  (place.category == 'nightlife' &&
-                      answers.resolvedInterests
-                          .contains(TripInterest.nightlife)))
-              .toList(),
-        ),
-    ];
-  }
-
-  Future<void> _save(List<_ThailandStay> stays) async {
+  Future<void> _save(List<ThailandStay> stays, {bool checkout = false}) async {
     final auth = widget.auth;
     final session = auth?.session;
     if (auth == null ||
@@ -213,33 +323,7 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
       _saveMessage = null;
     });
 
-    var night = 1;
-    final segments = <OvernightStop>[];
-    final days = <List<String>>[];
-    for (final stay in stays) {
-      segments.add(OvernightStop(
-        id: stay.area,
-        lodgingSlug: _hotelFor(stay),
-        fromNight: night,
-        toNight: night + stay.nights - 1,
-        areaLabel: baliAreaLabelForSlug(stay.area),
-      ));
-      for (var index = 0; index < stay.nights; index++, night++) {
-        final slug = index == 0 && night > 1
-            ? ''
-            : _activityFor(night, index, stay.activities);
-        days.add([if (slug.isNotEmpty) slug]);
-      }
-    }
-    final constraints = TripPreviewDraftSnapshot(
-      answers: widget.answers,
-      flightId: 'none',
-      hotelSlug: segments.first.lodgingSlug,
-      includedActivitySlugs: const {},
-      dayStopSlugs: days,
-      overnightStops: segments,
-      constraintKind: tripPreviewConstraintKind,
-    ).toConstraints();
+    final constraints = _snapshot(stays).toConstraints();
     final title = tripPreviewDraftTitle(widget.answers);
     try {
       final client = widget.apiClient;
@@ -273,10 +357,43 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
         );
       }
       if (!mounted || auth.authGeneration != _boundGeneration) return;
-      setState(() => _saveMessage = 'Trip saved. Reopen it from Build.');
+      if (checkout) {
+        final quote = await client.createTripDraftQuote(
+          accessToken: session.accessToken,
+          id: _draftId!,
+          expectedConstraints: constraints,
+        );
+        if (!mounted || auth.authGeneration != _boundGeneration) return;
+        setState(() => _saving = false);
+        final route = MaterialPageRoute<void>(
+          builder: (_) => TripDemoCheckoutScreen(
+            tripLabel: title,
+            quote: quote,
+            destinationName: 'Thailand',
+            days: _checkoutDays(stays),
+            onExitToExplore: widget.onExitToExplore,
+            onViewBookingInTrips: widget.onViewBookingInTrips,
+            createBooking: () async {
+              if (auth.authGeneration != _boundGeneration) return null;
+              return client.createDemoTripBooking(
+                accessToken: session.accessToken,
+                draftId: quote.draftId,
+                quoteId: quote.id,
+              );
+            },
+          ),
+        );
+        _checkoutRoute = route;
+        await Navigator.of(context).push<void>(route);
+        _checkoutRoute = null;
+      } else {
+        setState(() => _saveMessage = 'Trip saved. Reopen it from Build.');
+      }
     } catch (_) {
       if (mounted && auth.authGeneration == _boundGeneration) {
-        setState(() => _saveMessage = 'Could not save this trip. Try again.');
+        setState(() => _saveMessage = checkout
+            ? 'Could not quote this trip. Choose stays with demo rates and try again.'
+            : 'Could not save this trip. Try again.');
       }
     } finally {
       if (mounted && auth.authGeneration == _boundGeneration) {
@@ -285,11 +402,48 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
     }
   }
 
-  String _hotelFor(_ThailandStay stay) {
+  List<TripPreviewDay> _checkoutDays(List<ThailandStay> stays) {
+    var day = 1;
+    final days = <TripPreviewDay>[];
+    for (final stay in stays) {
+      for (var index = 0; index < stay.nights; index++, day++) {
+        final move = index == 0 && day > 1;
+        final selected = _activityFor(day, index, stay.activities);
+        days.add(TripPreviewDay(
+          dayNumber: day,
+          title: move
+              ? 'Day $day · Move to ${baliAreaLabelForSlug(stay.area)}'
+              : 'Day $day',
+          stops: [
+            for (final place in stay.activities
+                .where((item) => !move && item.slug == selected))
+              TripPreviewStop(
+                place: UbudDemoPlace(
+                  slug: place.slug,
+                  externalKey: place.id,
+                  nameEn: place.nameEn,
+                  category: place.category,
+                  shortDescriptionEn: place.shortDescriptionEn ?? '',
+                ),
+                roleLabel: TripPreviewStop.unscheduledRole,
+              ),
+          ],
+        ));
+      }
+    }
+    return days;
+  }
+
+  String _hotelFor(ThailandStay stay) {
     final selected = _selectedHotels[stay.area];
     return stay.hotels.any((item) => item.slug == selected)
         ? selected!
-        : stay.hotels.first.slug;
+        : stay.hotels
+            .firstWhere(
+              (hotel) => _pricedHotels.contains(hotel.slug),
+              orElse: () => stay.hotels.first,
+            )
+            .slug;
   }
 
   String _activityFor(int day, int index, List<PlaceListItem> items) {
@@ -300,27 +454,56 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
     return index < items.length ? items[index].slug : '';
   }
 
-  Widget _activityPicker(int day, int index, List<PlaceListItem> items) {
-    return DropdownButtonFormField<String>(
-      value: _activityFor(day, index, items),
-      decoration: InputDecoration(labelText: 'Day $day'),
-      isExpanded: true,
-      items: [
-        const DropdownMenuItem(value: '', child: Text('Open time')),
-        for (final item in items)
-          DropdownMenuItem(value: item.slug, child: Text(item.nameEn)),
-      ],
-      onChanged: (slug) {
-        if (slug != null) setState(() => _selectedActivities[day] = slug);
-      },
-    );
+  Widget _activityPicker(
+      int day, int index, List<PlaceListItem> items, List<ThailandStay> stays) {
+    final selected = _activityFor(day, index, items);
+    return Column(children: [
+      DropdownButtonFormField<String>(
+        value: selected,
+        decoration: InputDecoration(labelText: 'Day $day'),
+        isExpanded: true,
+        items: [
+          const DropdownMenuItem(value: '', child: Text('Open time')),
+          for (final item in items)
+            DropdownMenuItem(value: item.slug, child: Text(item.nameEn)),
+        ],
+        onChanged: _saving
+            ? null
+            : (slug) {
+                if (slug == null) return;
+                setState(() {
+                  _selectedActivities[day] = slug;
+                  _includedActivitySlugs.remove(selected);
+                  _refreshEstimate(stays);
+                });
+              },
+      ),
+      if (_pricedActivities.contains(selected))
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Include activity in quote'),
+          value: _includedActivitySlugs.contains(selected),
+          onChanged: _saving
+              ? null
+              : (checked) {
+                  setState(() {
+                    if (checked == true) {
+                      _includedActivitySlugs.add(selected);
+                    } else {
+                      _includedActivitySlugs.remove(selected);
+                    }
+                    _refreshEstimate(stays);
+                  });
+                },
+        ),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Thailand trip preview')),
-      body: FutureBuilder<List<_ThailandStay>>(
+      body: FutureBuilder<List<ThailandStay>>(
         future: _route,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
@@ -354,7 +537,7 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Plan from published places. Flights, prices and checkout are unavailable for this route.',
+                'Places come from the published catalog. Checkout uses illustrative rates and simulated payment.',
               ),
               if (widget.answers.exactStartDate case final start?)
                 if (widget.answers.exactEndDate case final end?)
@@ -377,11 +560,16 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
                       DropdownMenuItem(
                           value: hotel.slug, child: Text(hotel.nameEn)),
                   ],
-                  onChanged: (slug) {
-                    if (slug != null) {
-                      setState(() => _selectedHotels[stay.area] = slug);
-                    }
-                  },
+                  onChanged: _saving
+                      ? null
+                      : (slug) {
+                          if (slug != null) {
+                            setState(() {
+                              _selectedHotels[stay.area] = slug;
+                              _refreshEstimate(stays);
+                            });
+                          }
+                        },
                 ),
                 for (var night = 0; night < stay.nights; night++, day++)
                   if (day > 1 && night == 0)
@@ -395,7 +583,8 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
                   else
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
-                      child: _activityPicker(day, night, stay.activities),
+                      child:
+                          _activityPicker(day, night, stay.activities, stays),
                     ),
               ],
               const SizedBox(height: 20),
@@ -404,6 +593,43 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
                 FilledButton(
                   onPressed: _saving ? null : () => _save(stays),
                   child: Text(_saving ? 'Saving…' : 'Save trip'),
+                ),
+              if (widget.auth != null)
+                FutureBuilder<int?>(
+                  future: _estimate,
+                  builder: (context, estimate) {
+                    final total =
+                        estimate.connectionState == ConnectionState.done
+                            ? estimate.data
+                            : null;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(total != null
+                            ? 'Group demo total: EGP $total'
+                            : _estimate == null
+                                ? 'Choose stays with demo rates to continue.'
+                                : estimate.connectionState ==
+                                        ConnectionState.waiting
+                                    ? 'Updating demo total…'
+                                    : 'Could not price these selections.'),
+                        FilledButton(
+                          onPressed: _saving || total == null
+                              ? null
+                              : () => _save(stays, checkout: true),
+                          child: const Text('Continue to payment'),
+                        ),
+                        if (_estimate != null &&
+                            estimate.connectionState == ConnectionState.done &&
+                            total == null)
+                          TextButton(
+                            onPressed: () =>
+                                setState(() => _refreshEstimate(stays)),
+                            child: const Text('Retry price'),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               if (widget.onExitToExplore case final exit?)
                 OutlinedButton(
@@ -418,8 +644,8 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
   }
 }
 
-class _ThailandStay {
-  const _ThailandStay({
+class ThailandStay {
+  const ThailandStay({
     required this.area,
     required this.nights,
     required this.hotels,

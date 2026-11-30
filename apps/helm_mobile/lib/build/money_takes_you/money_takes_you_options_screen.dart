@@ -5,6 +5,8 @@ import '../../auth/traveler_session.dart';
 import '../../theme/helm_tokens.dart';
 import '../../theme/helm_typography.dart';
 import '../trip_gen/published_catalog.dart';
+import '../trip_gen/thailand_trip_preview.dart';
+import 'thailand_budget_options.dart';
 import '../trip_gen/trip_answers.dart';
 import '../trip_gen/trip_demo_pricing.dart';
 import '../trip_gen/trip_egp_input.dart';
@@ -57,6 +59,7 @@ class _MoneyTakesYouOptionsScreenState
   bool _loading = true;
   String? _error;
   List<MoneyTakesYouOption> _options = const [];
+  List<ThailandBudgetOption> _thailandOptions = const [];
   String? _expandedId;
 
   @override
@@ -71,6 +74,11 @@ class _MoneyTakesYouOptionsScreenState
       _error = null;
     });
     try {
+      final token = widget.auth.session?.accessToken;
+      final thailand = token == null
+          ? Future.value(<ThailandBudgetOption>[])
+          : loadThailandBudgetOptions(widget.apiClient, widget.answers, token)
+              .catchError((Object _) => <ThailandBudgetOption>[]);
       final coverage = await loadPublishedCatalogCoverage(
         widget.apiClient,
         primaryDestinationSlug: 'ubud',
@@ -81,10 +89,13 @@ class _MoneyTakesYouOptionsScreenState
         widget.answers,
         publishedSlugs: coverage.slugs,
       );
+      final thailandOptions = await thailand;
+      if (!mounted) return;
       setState(() {
         _loading = false;
         _error = result.errorMessage;
-        _options = result.options;
+        _thailandOptions = thailandOptions;
+        _options = result.options.take(3 - thailandOptions.length).toList();
         _expandedId = _options.isEmpty ? null : _options.first.id.name;
       });
     } catch (error) {
@@ -93,8 +104,23 @@ class _MoneyTakesYouOptionsScreenState
         _loading = false;
         _error = 'Could not load trip options. $error';
         _options = const [];
+        _thailandOptions = const [];
       });
     }
+  }
+
+  Future<void> _openThailand(ThailandBudgetOption option) async {
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      settings: const RouteSettings(name: tripPreviewRouteName),
+      builder: (_) => ThailandTripPreview(
+        answers: option.snapshot.answers,
+        apiClient: widget.apiClient,
+        auth: widget.auth,
+        snapshot: option.snapshot,
+        onExitToExplore: widget.onExitToExplore,
+        onViewBookingInTrips: widget.onViewBookingInTrips,
+      ),
+    ));
   }
 
   Future<void> _openPreview(MoneyTakesYouOption option) async {
@@ -160,7 +186,7 @@ class _MoneyTakesYouOptionsScreenState
                     ),
                     const SizedBox(height: HelmSpacing.md),
                   ],
-                  if (_options.isEmpty) ...[
+                  if (_options.isEmpty && _thailandOptions.isEmpty) ...[
                     Text(
                       key: MoneyTakesYouOptionsScreen.emptyKey,
                       'No trips fit these details with current demo pricing.',
@@ -195,8 +221,8 @@ class _MoneyTakesYouOptionsScreenState
                         child: const Text('Change trip details'),
                       ),
                     ],
-                  ] else
-                    for (final option in _options) ...[
+                  ],
+                  for (final option in _options) ...[
                       _OptionCard(
                         option: option,
                         expanded: _expandedId == option.id.name,
@@ -211,6 +237,38 @@ class _MoneyTakesYouOptionsScreenState
                       ),
                       const SizedBox(height: HelmSpacing.md),
                     ],
+                  for (final option in _thailandOptions) ...[
+                    Card(
+                      child: ExpansionTile(
+                        title: Text(option.snapshot.overnightStops
+                            .map((stop) => stop.areaLabel).join(' → ')),
+                        subtitle: Text(
+                          'Thailand · Group demo total EGP ${TripEgpInput.format(option.totalEgp)}\n'
+                          'Flights and stays included. Activities are optional.',
+                        ),
+                        children: [
+                          for (final stay in option.snapshot.overnightStops)
+                            ListTile(
+                              title: Text(option.snapshot.placeNames[stay.lodgingSlug] ?? stay.lodgingSlug),
+                              subtitle: Text('${stay.areaLabel} · ${stay.nightCount} nights'),
+                            ),
+                          for (var day = 0; day < option.snapshot.dayStopSlugs.length; day++)
+                            if (option.snapshot.dayStopSlugs[day].isNotEmpty)
+                              ListTile(
+                                title: Text('Day ${day + 1}'),
+                                subtitle: Text(option.snapshot.dayStopSlugs[day]
+                                    .map((slug) => option.snapshot.placeNames[slug] ?? slug)
+                                    .join(' · ')),
+                              ),
+                          TextButton(
+                            onPressed: () => _openThailand(option),
+                            child: const Text('Customize'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: HelmSpacing.md),
+                  ],
                 ],
               ),
       ),

@@ -7,6 +7,7 @@ import 'route_intent.dart';
 import 'trip_answers.dart';
 import 'trip_demo_pricing.dart';
 import 'trip_planner.dart';
+import 'ubud_demo_catalog.dart';
 
 List<TripPreviewDay> demoBookingDays(
   TripPreviewPlan plan,
@@ -44,6 +45,7 @@ class TripPreviewDraftSnapshot {
     required this.includedActivitySlugs,
     required this.dayStopSlugs,
     this.overnightStops = const [],
+    this.placeNames = const {},
     this.constraintKind = ubudTripPreviewConstraintKind,
   });
 
@@ -57,6 +59,7 @@ class TripPreviewDraftSnapshot {
 
   /// Optional ordered overnight lodging segments. Empty = single [hotelSlug].
   final List<OvernightStop> overnightStops;
+  final Map<String, String> placeNames;
 
   /// Preserved on save: legacy Ubud drafts keep [ubudTripPreviewConstraintKind].
   final String constraintKind;
@@ -165,6 +168,7 @@ class TripPreviewDraftSnapshot {
             for (final stop in overnightStops) stop.toJson(),
           ],
       },
+      if (placeNames.isNotEmpty) 'placeNames': placeNames,
       'itinerary': {
         'days': [
           for (var i = 0; i < dayStopSlugs.length; i++)
@@ -446,8 +450,15 @@ TripPreviewDraftSnapshot? tryParseTripPreviewDraft(
 
   if (dayStopSlugs.isEmpty) return null;
 
+  final rawNames = constraints['placeNames'];
   return TripPreviewDraftSnapshot(
     answers: answers,
+    placeNames: {
+      if (rawNames is Map)
+        for (final entry in rawNames.entries)
+          if (entry.key is String && entry.value is String)
+            entry.key as String: entry.value as String,
+    },
     flightId: flightId,
     hotelSlug: hotelSlug,
     includedActivitySlugs: included,
@@ -486,6 +497,10 @@ TripPreviewPlan planFromUbudTripPreviewDraft(
 TripPreviewPlan planFromTripPreviewDraft(TripPreviewDraftSnapshot snapshot) {
   if (snapshot.answers.destination == TripDestinationChoice.istanbul) {
     return _planFromIstanbulSnapshot(snapshot);
+  }
+
+  if (snapshot.answers.destination == TripDestinationChoice.thailand) {
+    return _planFromThailandSnapshot(snapshot);
   }
 
   final planned = planDemoTrip(snapshot.answers);
@@ -574,6 +589,41 @@ String? _mergeDayNotes(String? first, String? second) {
   ];
   if (parts.isEmpty) return null;
   return parts.join(' ');
+}
+
+TripPreviewPlan _planFromThailandSnapshot(TripPreviewDraftSnapshot snapshot) {
+  UbudDemoPlace place(String slug, String category) => UbudDemoPlace(
+        slug: slug,
+        externalKey: slug,
+        nameEn: snapshot.placeNames[slug] ?? slug,
+        category: category,
+        shortDescriptionEn: '',
+      );
+  return applyOvernightLabelsToPlan(
+    TripPreviewPlan(
+      destinationName: 'Thailand',
+      destinationSlug: 'thailand',
+      surpriseResolvedToUbud: false,
+      answers: snapshot.answers,
+      staySuggestion: place(snapshot.hotelSlug, 'accommodation'),
+      days: [
+        for (var i = 0; i < snapshot.dayStopSlugs.length; i++)
+          TripPreviewDay(
+            dayNumber: i + 1,
+            title: 'Day ${i + 1}',
+            stops: [
+              for (final slug in snapshot.dayStopSlugs[i])
+                TripPreviewStop(
+                  place: place(slug, 'activity'),
+                  roleLabel: TripPreviewStop.unscheduledRole,
+                ),
+            ],
+          ),
+      ],
+      requestedPreferences: const [],
+    ),
+    snapshot.overnightStops,
+  );
 }
 
 TripPreviewPlan _planFromIstanbulSnapshot(TripPreviewDraftSnapshot snapshot) {

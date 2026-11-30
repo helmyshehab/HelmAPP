@@ -70,6 +70,22 @@ export class TripDraftsController {
     return this.tripDrafts.getItinerary(requireUser(user), id);
   }
 
+  @Get('pricing/thailand')
+  thailandPricingCoverage(@CurrentUser() user: AuthPrincipal | undefined) {
+    requireUser(user);
+    return this.tripDrafts.thailandPricingCoverage();
+  }
+
+  @Post('pricing/estimate')
+  @HttpCode(HttpStatus.OK)
+  estimatePrice(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Body(new ZodValidationPipe(jsonObject)) constraints: Record<string, unknown>,
+  ) {
+    requireUser(user);
+    return this.tripDrafts.estimatePrice(constraints);
+  }
+
   @Post(':id/quote')
   @HttpCode(HttpStatus.CREATED)
   createQuote(

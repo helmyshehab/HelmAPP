@@ -867,6 +867,61 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /v1/trips/drafts/pricing/thailand:
+    get:
+      operationId: getThailandPricingCoverage
+      summary: Find published Thailand places with configured demo rates
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Priced catalog slugs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lodgingRatesEgp, activitySlugs]
+                properties:
+                  lodgingRatesEgp:
+                    type: object
+                    additionalProperties:
+                      type: integer
+                      minimum: 0
+                  activitySlugs:
+                    type: array
+                    items:
+                      type: string
+
+  /v1/trips/drafts/pricing/estimate:
+    post:
+      operationId: estimateTripDraftPrice
+      summary: Calculate an illustrative group total without saving a draft
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Demo price calculated from current catalog rates
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [totalEgp]
+                properties:
+                  totalEgp:
+                    type: integer
+                    minimum: 0
+        '400':
+          description: Selections have no supported complete price
+        '401':
+          description: Authentication required
+
   /v1/trips/drafts/{id}/quote:
     parameters:
       - $ref: "#/components/parameters/TripDraftId"
@@ -1830,6 +1885,105 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/admin/catalog/places/{id}/demo-rate:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getCatalogPlaceDemoRate
+      summary: Read the current staff-managed EGP demo rate for a place
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The current rate or a null amount when unset
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogDemoRate'
+        '403':
+          description: Administrator access required
+    put:
+      operationId: setCatalogPlaceDemoRate
+      summary: Set the EGP demo rate for a place
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetCatalogDemoRate'
+      responses:
+        '200':
+          description: Saved rate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogDemoRate'
+        '403':
+          description: Administrator access required
+
+  /v1/admin/catalog/demo-flight-rates:
+    get:
+      operationId: listCatalogDemoFlightRates
+      summary: List staff-managed demo flight rates
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The configured demo flight rates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - $ref: '#/components/schemas/CatalogDemoRate'
+                    - type: object
+                      required: [code, countryCode, label]
+                      properties:
+                        code:
+                          type: string
+                        countryCode:
+                          type: string
+                        label:
+                          type: string
+        '403':
+          description: Administrator access required
+
+  /v1/admin/catalog/demo-flight-rates/{code}:
+    put:
+      operationId: setCatalogDemoFlightRate
+      summary: Edit an existing illustrative flight rate
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetCatalogDemoRate'
+      responses:
+        '200':
+          description: Saved rate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogDemoRate'
+        '403':
+          description: Administrator access required
+
   /v1/admin/catalog/places/{id}:
     get:
       operationId: adminGetCatalogPlace
@@ -2219,6 +2373,26 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
   schemas:
+    CatalogDemoRate:
+      type: object
+      required: [amountEgp, updatedAt]
+      properties:
+        amountEgp:
+          type: integer
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+    SetCatalogDemoRate:
+      type: object
+      required: [amountEgp]
+      additionalProperties: false
+      properties:
+        amountEgp:
+          type: integer
+          minimum: 0
+          maximum: 1000000
     HealthResponse:
       type: object
       required: [status, service]

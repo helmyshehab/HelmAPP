@@ -8,6 +8,7 @@ import { AppException } from '../../../common/errors/app.exception';
 import {
   calculateUbudDraftQuote,
   ubudQuoteRateVersion,
+  thailandQuoteRateVersion,
   type UbudDraftQuotePrice,
 } from '../domain/ubud-draft-quote';
 
@@ -90,6 +91,73 @@ export class TripDraftsRepository {
     return this.db;
   }
 
+  private async readRates(
+    db: Pick<DrizzleClient, 'execute'>,
+    country: 'TH' | 'ID',
+  ) {
+    const [catalog] = await db.execute<{
+      flights: { code: string; amount: number }[];
+      places: {
+        slug: string; area: string; areaName: string;
+        name: string; category: string; amount: number;
+      }[];
+    }>(sql`
+      select
+        coalesce((
+          select jsonb_agg(jsonb_build_object('code', f.code, 'amount', f.amount_egp))
+          from catalog.flight_demo_rates f where f.country_code = ${country}
+        ), '[]'::jsonb) as flights,
+        coalesce((
+          select jsonb_agg(jsonb_build_object(
+            'slug', p.slug, 'area', d.slug, 'areaName', d.name_en,
+            'name', p.name_en, 'category', p.category, 'amount', r.amount_egp
+          ))
+          from catalog.place_demo_rates r
+          join catalog.places p on p.id = r.place_id
+          join catalog.destinations d on d.id = p.destination_id
+          where d.country_code = ${country}
+            and d.lifecycle_status = 'published' and p.lifecycle_status = 'published'
+        ), '[]'::jsonb) as places
+    `);
+    const places = catalog?.places ?? [];
+    return {
+      flights: new Map(catalog?.flights.map(({ code, amount }) => [code, amount])),
+      stays: new Map(places.filter((place) => place.category === 'accommodation').map(
+        ({ slug, name, area, areaName, amount }) =>
+          [slug, { name, area, areaName, amountEgp: amount }],
+      )),
+      activities: new Map(places.filter((place) =>
+        !['accommodation', 'transport'].includes(place.category),
+      ).map(({ slug, amount }) => [slug, amount])),
+    };
+  }
+
+  private async priceQuote(
+    db: Pick<DrizzleClient, 'execute'>,
+    constraints: unknown,
+  ): Promise<UbudDraftQuotePrice> {
+    const destination = (constraints as { answers?: { destination?: unknown } } | null)
+      ?.answers?.destination;
+    return calculateUbudDraftQuote(
+      constraints,
+      await this.readRates(db, destination === 'thailand' ? 'TH' : 'ID'),
+    );
+  }
+
+  async thailandPricingCoverage() {
+    const rates = await this.readRates(this.requireDb(), 'TH');
+    return {
+      lodgingRatesEgp: Object.fromEntries(
+        [...rates.stays.entries()].map(([slug, rate]) => [slug, rate.amountEgp]),
+      ),
+      activitySlugs: [...rates.activities.keys()],
+    };
+  }
+
+  async estimateQuote(constraints: Record<string, unknown>) {
+    return this.priceQuote(this.requireDb(), constraints);
+  }
+
   async createQuoteForOwner(
     userId: string,
     id: string,
@@ -108,7 +176,7 @@ export class TripDraftsRepository {
       const draft = drafts[0];
       if (!draft) return null;
       if (!draft.matches) throw AppException.conflict('The saved draft changed. Save your selections and request a new quote.');
-      const price = calculateUbudDraftQuote(draft.constraints);
+      const price = await this.priceQuote(tx, draft.constraints);
       const rows = await tx.execute<{ quote: TripDraftQuote }>(sql`
         insert into trips.trip_draft_quotes as q (
           draft_id, draft_updated_at, price_json, created_at, expires_at
@@ -139,7 +207,7 @@ export class TripDraftsRepository {
         and d.deleted_at is null
         and q.draft_updated_at = d.updated_at
         and q.expires_at > statement_timestamp()
-        and q.price_json ->> 'rateVersion' = ${ubudQuoteRateVersion}
+        and q.price_json ->> 'rateVersion' in (${ubudQuoteRateVersion}, ${thailandQuoteRateVersion})
     `);
     return rows[0]?.quote ?? null;
   }

@@ -815,6 +815,94 @@ test('trip drafts: private CRUD, current quotes, and idempotent simulated bookin
         404,
       );
     }
+    const staffToken = await auth.issueAccessToken({
+      userId: randomUUID(),
+      roles: ['administrator'],
+    });
+    const thailandStays = [
+      { area: 'bangkok', areaName: 'Bangkok', price: 4000, firstNight: 1, lastNight: 3 },
+      { area: 'phuket', areaName: 'Phuket', price: 6000, firstNight: 4, lastNight: 6 },
+    ];
+    const stops = [];
+    const placeIds = [];
+    for (const stay of thailandStays) {
+      const destinationId = randomUUID();
+      const placeId = randomUUID();
+      const lodgingSlug = `${stay.area}-quote-test-hotel`;
+      await fixtureDb.execute(sql`
+        insert into catalog.destinations (id, slug, name_en, name_ar, country_code)
+        values (${destinationId}::uuid, ${stay.area}, ${stay.areaName}, ${stay.areaName}, 'TH')
+      `);
+      await fixtureDb.execute(sql`
+        insert into catalog.places (id, destination_id, category, slug, name_en, name_ar, external_key)
+        values (${placeId}::uuid, ${destinationId}::uuid, 'accommodation', ${lodgingSlug},
+          ${stay.areaName}, ${stay.areaName}, ${lodgingSlug})
+      `);
+      for (const [table, id] of [
+        [sql`catalog.destinations`, destinationId],
+        [sql`catalog.places`, placeId],
+      ] as const) {
+        await fixtureDb.execute(sql`update ${table} set lifecycle_status = 'pending_verification' where id = ${id}::uuid`);
+        await fixtureDb.execute(sql`update ${table} set lifecycle_status = 'verified', verified_at = now() where id = ${id}::uuid`);
+        await fixtureDb.execute(sql`update ${table} set lifecycle_status = 'approved', approved_at = now() where id = ${id}::uuid`);
+        await fixtureDb.execute(sql`update ${table} set lifecycle_status = 'published', published_at = now() where id = ${id}::uuid`);
+      }
+      const ratePath = `/v1/admin/catalog/places/${placeId}/demo-rate`;
+      assert.equal((await httpJson(baseUrl, 'PUT', ratePath, tokenA, { amountEgp: stay.price })).status, 403);
+      const saved = await httpJson(baseUrl, 'PUT', ratePath, staffToken, { amountEgp: stay.price });
+      assert.equal(saved.status, 200, JSON.stringify(saved.json));
+      assert.equal(saved.json.amountEgp, stay.price);
+      placeIds.push(placeId);
+      stops.push({
+        id: stay.area, lodgingSlug, fromNight: stay.firstNight, toNight: stay.lastNight,
+      });
+    }
+
+    const thaiConstraints = {
+      kind: 'trip_preview',
+      version: 1,
+      answers: { destination: 'thailand', nights: 6, travelerCount: 2 },
+      selections: {
+        flightId: 'thailand-economy-demo',
+        hotelSlug: stops[0]!.lodgingSlug,
+        includedActivitySlugs: [],
+        overnightStops: stops,
+      },
+      itinerary: {
+        days: Array.from({ length: 6 }, (_, day) => ({ dayNumber: day + 1, stopSlugs: [] })),
+      },
+    };
+    const estimatePath = '/v1/trips/drafts/pricing/estimate';
+    const estimate = await httpJson(baseUrl, 'POST', estimatePath, tokenA, thaiConstraints);
+    assert.equal(estimate.status, 200, JSON.stringify(estimate.json));
+    assert.equal(estimate.json.totalEgp, 62000);
+
+    const thaiDraft = await httpJson(baseUrl, 'POST', '/v1/trips/drafts', tokenA, {
+      title: 'Thailand split trip',
+      constraints: thaiConstraints,
+    });
+    assert.equal(thaiDraft.status, 201);
+    const thaiQuotePath = `/v1/trips/drafts/${thaiDraft.json.id}/quote`;
+    const thaiQuote = await httpJson(baseUrl, 'POST', thaiQuotePath, tokenA);
+    assert.equal(thaiQuote.status, 201, JSON.stringify(thaiQuote.json));
+    assert.equal(thaiQuote.json.totalEgp, estimate.json.totalEgp);
+
+    const changed = await httpJson(baseUrl, 'PUT', `/v1/admin/catalog/places/${placeIds[1]}/demo-rate`,
+      staffToken, { amountEgp: 7000 });
+    assert.equal(changed.status, 200);
+    const newEstimate = await httpJson(baseUrl, 'POST', estimatePath, tokenA, thaiConstraints);
+    assert.equal(newEstimate.json.totalEgp, 65000);
+
+    const payment = { draftId: thaiDraft.json.id, quoteId: thaiQuote.json.id };
+    const thaiBooking = await httpJson(baseUrl, 'POST', '/v1/trips/demo-bookings', tokenA, payment);
+    assert.equal(thaiBooking.status, 201, JSON.stringify(thaiBooking.json));
+    assert.equal((thaiBooking.json.quote as Json).totalEgp, 62000);
+    const thaiServices = thaiBooking.json.services as Json[];
+    assert.equal(thaiServices.filter((service) => service.kind === 'stay').length, 2);
+    assert.ok(thaiServices.every((service) => service.status === 'pending'));
+    const replay = await httpJson(baseUrl, 'POST', '/v1/trips/demo-bookings', tokenA, payment);
+    assert.equal(replay.json.id, thaiBooking.json.id);
+
   } catch (err) {
     primaryError = err;
   } finally {
