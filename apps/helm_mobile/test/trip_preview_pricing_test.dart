@@ -206,6 +206,7 @@ void main() {
     expect(find.text('Payment'), findsNothing);
     await tapVisible(checkout);
     expect(requests.where((request) => !request.endsWith('/bootstrap')), [
+      'GET /v1/destinations/ubud',
       'POST /v1/trips/drafts',
       'POST /v1/trips/drafts/$draftId/quote',
       'PATCH /v1/trips/drafts/$draftId',

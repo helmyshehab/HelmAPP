@@ -103,6 +103,14 @@ Finder _previewScrollable() => find
     )
     .first;
 
+Future<void> _dismissSaveSnackBar(WidgetTester tester) async {
+  expect(find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
+  tester
+      .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+      .hideCurrentSnackBar();
+  await tester.pumpAndSettle();
+}
+
 Future<void> _tapPreviewKey(WidgetTester tester, Key key) async {
   await showPreviewSectionForKey(tester, key);
   final target = find.byKey(key);
@@ -334,6 +342,7 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('Ubud trip · 3 nights'), findsOneWidget);
+      await _dismissSaveSnackBar(tester);
 
       final reopenCard = find.byKey(Key('build-draft-$_draftId'));
       await tester.ensureVisible(reopenCard);
@@ -480,6 +489,7 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('Istanbul trip · 3 nights'), findsOneWidget);
+      await _dismissSaveSnackBar(tester);
 
       final reopenCard = find.byKey(Key('build-draft-$_istanbulDraftId'));
       await tester.ensureVisible(reopenCard);
