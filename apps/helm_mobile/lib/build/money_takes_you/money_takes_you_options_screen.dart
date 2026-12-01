@@ -26,6 +26,7 @@ class MoneyTakesYouOptionsScreen extends StatefulWidget {
     this.onExitToExplore,
     this.onOpenTrips,
     this.onViewBookingInTrips,
+    this.onDraftsChanged,
     this.allowDemoStaffConfirmation = false,
     this.onEditBudget,
     this.onEditTripDetails,
@@ -40,6 +41,7 @@ class MoneyTakesYouOptionsScreen extends StatefulWidget {
   final VoidCallback? onExitToExplore;
   final VoidCallback? onOpenTrips;
   final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
+  final VoidCallback? onDraftsChanged;
   final bool allowDemoStaffConfirmation;
   final VoidCallback? onEditBudget;
   final VoidCallback? onEditTripDetails;
@@ -114,6 +116,7 @@ class _MoneyTakesYouOptionsScreenState
           onExitToExplore: widget.onExitToExplore,
           onOpenTrips: widget.onOpenTrips,
           onViewBookingInTrips: widget.onViewBookingInTrips,
+          onDraftsChanged: widget.onDraftsChanged,
           allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
           initialOvernightStops: option.overnightStops,
           initialFlightId: option.flightId,
@@ -240,8 +243,7 @@ class _OptionCard extends StatelessWidget {
     final statusLabel = switch (option.pricingStatus) {
       MoneyTakesYouPricingStatus.verifiedWithinBudget =>
         'Verified within budget',
-      MoneyTakesYouPricingStatus.verifiedOverBudget =>
-        'Priced · over budget',
+      MoneyTakesYouPricingStatus.verifiedOverBudget => 'Priced · over budget',
       MoneyTakesYouPricingStatus.unverifiedMissingPrice =>
         'Budget fit unverified',
     };

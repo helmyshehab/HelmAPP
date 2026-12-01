@@ -96,6 +96,10 @@ Map<String, dynamic> _istanbulPackageJson() {
 bool _isPackagesList(http.Request request) =>
     request.method == 'GET' && request.url.path.endsWith('/packages');
 
+/// Owner-scoped bookings for paid-draft filtering. Empty = all drafts unpaid.
+bool _isDemoBookingsList(http.Request request) =>
+    request.method == 'GET' && request.url.path.endsWith('/demo-bookings');
+
 Finder _previewScrollable() => find
     .descendant(
       of: find.byKey(const Key('trip-preview')),
@@ -206,6 +210,9 @@ void main() {
         if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
           return _json({'items': <Object>[]});
         }
+        if (_isDemoBookingsList(request)) {
+          return _json({'items': <Object>[]});
+        }
         if (request.url.path.contains('/catalog/places')) {
           return publishedUbudFixture(slugs: _publishedSlugs);
         }
@@ -292,6 +299,10 @@ void main() {
             _draftJson(constraints: storedConstraints!),
             status: 201,
           );
+        }
+        if (_isDemoBookingsList(request)) {
+          // Unpaid draft must stay visible when the owner has no bookings.
+          return _json({'items': <Object>[]});
         }
         return http.Response(
             'unexpected ${request.method} ${request.url}', 500);
@@ -429,6 +440,9 @@ void main() {
             ),
             status: 201,
           );
+        }
+        if (_isDemoBookingsList(request)) {
+          return _json({'items': <Object>[]});
         }
         return http.Response(
             'unexpected ${request.method} ${request.url}', 500);

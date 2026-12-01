@@ -14,8 +14,10 @@ import 'package:helm_mobile/build/trip_gen/trip_answers.dart';
 import 'package:helm_mobile/build/trip_gen/trip_demo_checkout_screen.dart';
 import 'package:helm_mobile/build/trip_gen/trip_planner.dart';
 import 'package:helm_mobile/build/trip_gen/trip_preview_draft.dart';
+import 'package:helm_mobile/build/trip_gen/trip_preview_screen.dart';
 import 'package:helm_mobile/main.dart' show HelmShell;
 import 'package:helm_mobile/tabs/build_tab.dart';
+import 'package:helm_mobile/tabs/trips_tab.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -205,8 +207,11 @@ void main() {
     ));
     await tester.tap(find.text('Simulate payment'));
     await tester.pumpAndSettle();
-    expect(find.text('0 of 3 services confirmed'), findsOneWidget);
+    expect(find.text('Your journey awaits.'), findsOneWidget);
+    expect(find.text('Ubud'), findsOneWidget);
+    expect(find.text('90000 EGP'), findsOneWidget);
     expect(find.textContaining('Activity ·'), findsNothing);
+    expect(find.text('Open Trip Mode'), findsNothing);
   });
 
   testWidgets(
@@ -439,7 +444,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
           find.byKey(const Key('trip-checkout-quote-error')), findsOneWidget);
-      expect(find.text('Payment complete'), findsNothing);
+      expect(find.text('Your journey awaits.'), findsNothing);
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(tester.widget<FilledButton>(find.byKey(checkoutKey)).onPressed,
@@ -447,72 +452,13 @@ void main() {
       await _tapPreviewKey(tester, checkoutKey);
       await tester.tap(find.text('Simulate payment'));
       await tester.pumpAndSettle();
-      expect(find.text('Payment complete'), findsOneWidget);
+      expect(find.text('Your journey awaits.'), findsOneWidget);
+      expect(find.text('Awaiting booking confirmation'), findsOneWidget);
+      expect(find.text('Open Trip Mode'), findsNothing);
       expect(checkoutAttempts, 2);
       expect(createCalls, 1);
-      expect(find.text('0 of 4 services confirmed'), findsOneWidget);
-      final checkoutScrollable = find
-          .descendant(
-            of: find.byType(TripDemoCheckoutScreen),
-            matching: find.byType(Scrollable),
-          )
-          .first;
-      final openTripMode = find.widgetWithText(FilledButton, 'Open Trip Mode');
       await tester.scrollUntilVisible(
-        find.text('Open Trip Mode'),
-        200,
-        scrollable: checkoutScrollable,
-      );
-      expect(
-          find.byKey(const Key('trip-checkout-view-in-trips')), findsOneWidget);
-      expect(openTripMode, findsOneWidget);
-      expect(tester.widget<FilledButton>(openTripMode).onPressed, isNull);
-
-      Future<void> confirmService(String serviceId) async {
-        final button = find.byKey(Key('trip-demo-confirm-$serviceId'));
-        await tester.ensureVisible(button);
-        await tester.tap(button);
-        await tester.pumpAndSettle();
-        expect(tester.widget<TextButton>(button).onPressed, isNull);
-      }
-
-      await confirmService('svc-flights');
-      expect(find.text('1 of 4 services confirmed'), findsOneWidget);
-      expect(tester.widget<FilledButton>(openTripMode).onPressed, isNull);
-      await confirmService('svc-stay');
-      await confirmService('svc-activity');
-      await confirmService('svc-transfers');
-      expect(find.text('4 of 4 services confirmed'), findsOneWidget);
-      await tester.ensureVisible(openTripMode);
-      await tester.tap(openTripMode);
-      await tester.pumpAndSettle();
-      expect(find.text('Demo Trip Mode'), findsOneWidget);
-      // Short trips stay single-area by default; Trip Mode uses day.title + of N.
-      expect(find.text('Day 1 of 2'), findsOneWidget);
-      expect(find.textContaining('Base:'), findsNothing);
-      expect(
-          tester
-              .widget<TextButton>(
-                  find.widgetWithText(TextButton, 'Previous day'))
-              .onPressed,
-          isNull);
-      await tester.tap(find.text('Next day'));
-      await tester.pumpAndSettle();
-      expect(find.text('Day 2 of 2'), findsOneWidget);
-      expect(find.text('Ayung River White-Water Rafting'), findsOneWidget);
-      expect(find.text('Sacred Monkey Forest Sanctuary'), findsNothing);
-      expect(find.text('Balinese Cooking Class & Market Tour'), findsNothing);
-      expect(
-          tester
-              .widget<TextButton>(find.widgetWithText(TextButton, 'Next day'))
-              .onPressed,
-          isNull);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(find.text('Payment complete'), findsOneWidget);
-      expect(find.text('4 of 4 services confirmed'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Back to trip'),
+        find.byKey(const Key('trip-checkout-view-in-trips')),
         200,
         scrollable: find
             .descendant(
@@ -521,17 +467,11 @@ void main() {
             )
             .first,
       );
-      await tester.tap(find.text('Back to trip'));
+      await tester.tap(find.byKey(const Key('trip-checkout-view-in-trips')));
       await tester.pumpAndSettle();
-      expect(_estimateTotal(tester), editedTotal);
-
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('trip-preview-save')),
-          matching: find.byIcon(Icons.bookmark),
-        ),
-        findsOneWidget,
-      );
+      expect(find.byType(BookingDetailScreen), findsOneWidget);
+      expect(find.byType(TripPreviewScreen), findsNothing);
+      expect(find.byType(TripDemoCheckoutScreen), findsNothing);
       expect(createCalls, 1);
       final snapshot = tryParseUbudTripPreviewDraft(storedConstraints!)!;
       expect(snapshot.answers.budgetEgp, 90000);
@@ -551,121 +491,24 @@ void main() {
         ],
       ]);
 
-      // Leave Build trip flow.
-      Navigator.of(tester.element(find.byKey(const Key('trip-preview')))).pop();
+      await tester.pageBack();
       await tester.pumpAndSettle();
-      Navigator.of(tester.element(find.byKey(const Key('trip-questionnaire'))))
-          .pop();
+      await tester.tap(find.text('Build'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('build-draft-list')), findsOneWidget);
+      expect(find.byKey(Key('build-draft-$_draftId')), findsNothing);
+      expect(find.byKey(const Key('build-empty')), findsOneWidget);
       expect(listPhase, greaterThanOrEqualTo(2));
 
-      final reopenCard = find.byKey(Key('build-draft-$_draftId'));
-      await tester.ensureVisible(reopenCard);
-      await tester.pumpAndSettle();
-      await tester.tap(reopenCard);
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('trip-preview')), findsOneWidget);
-      expect(_estimateTotal(tester), editedTotal);
-      expect(removedStop, findsNothing);
-      await showPreviewSection(tester, 'Flights');
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('trip-flight-flexible-example')),
-          matching: find.byIcon(Icons.check_circle),
-        ),
-        findsOneWidget,
-      );
-      await showPreviewSection(tester, 'Stays');
-      expect(
-        find.descendant(
-          of: find.byKey(
-            const Key('trip-hotel-ubud-swasti-eco-cottages'),
-          ),
-          matching: find.byIcon(Icons.check_circle),
-        ),
-        findsOneWidget,
-      );
-      await showPreviewSection(tester, 'Itinerary');
-      await expandPreviewDay(tester, 2);
-      final reopenMenu = find.byKey(Key('trip-stop-menu-$activitySlug'));
-      await tester.scrollUntilVisible(
-        reopenMenu,
-        240,
-        scrollable: _previewScrollable(),
-      );
-      await tester.tap(reopenMenu);
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(Key('trip-activity-add-$activitySlug')),
-        findsOneWidget,
-      );
-      Navigator.of(tester.element(reopenMenu)).pop();
-      await tester.pumpAndSettle();
-      final movedStop = find.byKey(const Key('trip-stop-$activitySlug'));
-      final addedStop = find.byKey(const Key('trip-stop-$addedSlug'));
-      expect(movedStop, findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('trip-preview-day-2')),
-          matching: movedStop,
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('trip-preview-day-2')),
-          matching: addedStop,
-        ),
-        findsOneWidget,
-      );
-      expect(
-        tester.getTopLeft(movedStop).dy,
-        lessThan(tester
-            .getTopLeft(find.byKey(
-              Key('trip-stop-${originalTarget[1].place.slug}'),
-            ))
-            .dy),
-      );
-      final lastStop =
-          find.byKey(Key('trip-stop-${originalTarget.last.place.slug}'));
-      expect(tester.getTopLeft(addedStop).dy,
-          lessThan(tester.getTopLeft(lastStop).dy));
-
-      Navigator.of(tester.element(find.byKey(const Key('trip-preview')))).pop();
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Trips'));
       await tester.pumpAndSettle();
-      final confirmedTrip = find.byKey(const Key('trips-confirmed-demo'));
-      expect(confirmedTrip, findsOneWidget);
-      expect(find.textContaining('Trip ready'), findsOneWidget);
-      await tester.tap(confirmedTrip);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('trips-booking-status')), findsOneWidget);
-      Future<void> openTripModeFromDetail() async {
-        final openTripMode = find.byKey(const Key('trips-open-trip-mode'));
-        await tester.scrollUntilVisible(
-          openTripMode,
-          200,
-          scrollable: find.byType(Scrollable).last,
-        );
-        expect(tester.widget<FilledButton>(openTripMode).onPressed, isNotNull);
-        await tester.tap(openTripMode);
-        await tester.pumpAndSettle();
-      }
-
-      await openTripModeFromDetail();
-      expect(find.text('Demo Trip Mode'), findsOneWidget);
-      await tester.tap(find.text('Next day'));
-      await tester.pumpAndSettle();
-      expect(find.text('Ayung River White-Water Rafting'), findsOneWidget);
+      expect(find.byKey(const Key('trips-demo-booking-$_bookingId')),
+          findsOneWidget);
+      expect(find.textContaining('Booking in progress'), findsOneWidget);
+      expect(find.textContaining('Trip ready'), findsNothing);
 
       auth.setSession(
           const TravelerSession(userId: 'user-b', accessToken: 'token-b'));
       await tester.pumpAndSettle();
-      expect(find.text('Demo Trip Mode'), findsNothing);
-      expect(confirmedTrip, findsNothing);
       expect(find.text('No trips or requests yet'), findsOneWidget);
 
       // A new shell reopens Trip Mode using the server booking alone.
@@ -680,14 +523,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('trips-demo-booking-$_bookingId')),
           findsOneWidget);
-      expect(find.textContaining('Trip ready'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('trips-confirmed-demo')));
-      await tester.pumpAndSettle();
-      await openTripModeFromDetail();
-      expect(find.text('Demo Trip Mode'), findsOneWidget);
-      await tester.tap(find.text('Next day'));
-      await tester.pumpAndSettle();
-      expect(find.text('Ayung River White-Water Rafting'), findsOneWidget);
+      expect(find.textContaining('Booking in progress'), findsOneWidget);
+      expect(find.textContaining('Trip ready'), findsNothing);
       await tester.pumpWidget(const SizedBox());
       restarted.dispose();
 
@@ -709,6 +546,10 @@ void main() {
       }
       if (request.url.path.endsWith('/bootstrap')) {
         return _json(_bootstrap());
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/trips/demo-bookings') {
+        return _json({'items': <Map<String, dynamic>>[]});
       }
       if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
         if (storedConstraints == null) {
@@ -796,6 +637,10 @@ void main() {
       }
       if (request.url.path.endsWith('/bootstrap')) {
         return _json(_bootstrap());
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/trips/demo-bookings') {
+        return _json({'items': <Map<String, dynamic>>[]});
       }
       if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
         if (storedConstraints == null) {
@@ -905,6 +750,10 @@ void main() {
             ..._bootstrap(),
             'userId': forUserB ? 'user-b' : _userId,
           });
+        }
+        if (request.method == 'GET' &&
+            request.url.path == '/v1/trips/demo-bookings') {
+          return _json({'items': <Map<String, dynamic>>[]});
         }
         if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
           if (forUserB) {
@@ -1039,6 +888,10 @@ void main() {
         }
         if (request.url.path.endsWith('/bootstrap')) {
           return _json(_bootstrap());
+        }
+        if (request.method == 'GET' &&
+            request.url.path == '/v1/trips/demo-bookings') {
+          return _json({'items': <Map<String, dynamic>>[]});
         }
         if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
           if (storedConstraints == null) {

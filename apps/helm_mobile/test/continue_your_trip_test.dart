@@ -55,11 +55,12 @@ DemoTripBooking _booking({
   required String status,
   required String createdAt,
   String? title,
+  String draftId = _draftOlder,
   List<DemoBookingService>? services,
 }) {
   return DemoTripBooking(
     id: id,
-    draftId: _draftOlder,
+    draftId: draftId,
     title: title,
     status: status,
     services: services ??
@@ -240,7 +241,8 @@ HelmApiClient _clientFor({
       if (failContinueLookup) {
         return http.Response('boom', 500);
       }
-      if (path.contains('/demo-bookings/') && !path.endsWith('/demo-bookings')) {
+      if (path.contains('/demo-bookings/') &&
+          !path.endsWith('/demo-bookings')) {
         final id = path.split('/').last;
         final match = bookings.where((b) => b.id == id);
         if (match.isEmpty) return http.Response('missing', 404);
@@ -291,71 +293,54 @@ void main() {
       );
     });
 
-    test('prefers needs-attention over awaiting confirmation and drafts', () {
-      final attention = _booking(
+    test('ignores paid bookings and selects the newest unpaid draft', () {
+      final pending = _booking(
         id: _bookingOlder,
-        status: 'pending_confirmation',
-        createdAt: '2026-11-20T00:00:00.000Z',
-        title: 'Needs help',
-        services: [
-          DemoBookingService(
-            id: _transferId,
-            kind: 'transfers',
-            activitySlug: null,
-            status: 'needs_attention',
-            details: const {},
-            attentionNote: 'Confirm pickup time',
-            document: _noDoc,
-            confirmedAt: null,
-          ),
-        ],
-      );
-      final awaiting = _booking(
-        id: _bookingNewer,
         status: 'pending_confirmation',
         createdAt: '2026-11-28T00:00:00.000Z',
-        title: 'Waiting on Helm',
+        title: 'Needs help',
+        draftId: _draftOlder,
       );
-      final draft = _draft(
-        id: _draftNewer,
-        updatedAt: '2026-11-29T00:00:00.000Z',
-        title: 'Newest draft',
+      final confirmed = _booking(
+        id: _bookingNewer,
+        status: 'confirmed',
+        createdAt: '2026-11-29T00:00:00.000Z',
+        title: 'Ready trip',
+        draftId: _draftNewer,
       );
-
-      final selected = selectContinueYourTrip(
-        bookings: [awaiting, attention],
-        drafts: [draft],
+      final olderUnpaid = _draft(
+        id: '88888888-8888-4888-8888-888888888888',
+        updatedAt: '2026-11-20T00:00:00.000Z',
+        title: 'Older unpaid',
       );
-
-      expect(selected, isNotNull);
-      expect(selected!.kind, ContinueTripKind.needsAttention);
-      expect(selected.bookingId, _bookingOlder);
-      expect(selected.actionLabel, 'Review trip');
-      expect(selected.body, 'Your airport transfer needs attention.');
-    });
-
-    test('prefers awaiting confirmation over drafts', () {
-      final awaiting = _booking(
-        id: _bookingOlder,
-        status: 'pending_confirmation',
-        createdAt: '2026-11-20T00:00:00.000Z',
-        title: 'Waiting trip',
-      );
-      final draft = _draft(
-        id: _draftNewer,
-        updatedAt: '2026-11-29T00:00:00.000Z',
-        title: 'Draft plan',
+      final newerUnpaid = _draft(
+        id: '99999999-9999-4999-8999-999999999999',
+        updatedAt: '2026-11-21T00:00:00.000Z',
+        title: 'Newer unpaid',
       );
 
       final selected = selectContinueYourTrip(
-        bookings: [awaiting],
-        drafts: [draft],
+        bookings: [pending, confirmed],
+        drafts: [
+          _draft(
+            id: _draftNewer,
+            updatedAt: '2026-11-30T00:00:00.000Z',
+            title: 'Paid confirmed draft',
+          ),
+          _draft(
+            id: _draftOlder,
+            updatedAt: '2026-11-29T00:00:00.000Z',
+            title: 'Paid pending draft',
+          ),
+          olderUnpaid,
+          newerUnpaid,
+        ],
       );
 
-      expect(selected!.kind, ContinueTripKind.awaitingConfirmation);
-      expect(selected.bookingId, _bookingOlder);
-      expect(selected.actionLabel, 'View trip');
-      expect(selected.body, contains('Helm is confirming'));
+      expect(selected!.kind, ContinueTripKind.draft);
+      expect(selected.draftId, newerUnpaid.id);
+      expect(selected.actionLabel, 'Continue planning');
+      expect(selected.title, 'Newer unpaid');
     });
 
     test('selects newest draft by updatedAt', () {
@@ -381,27 +366,29 @@ void main() {
       expect(selected.title, 'Newer draft');
     });
 
-    test('uses newest createdAt within the same booking priority', () {
-      final older = _booking(
-        id: _bookingOlder,
-        status: 'pending_confirmation',
-        createdAt: '2026-11-20T00:00:00.000Z',
-        title: 'Older awaiting',
-      );
-      final newer = _booking(
-        id: _bookingNewer,
-        status: 'pending_confirmation',
-        createdAt: '2026-11-28T00:00:00.000Z',
-        title: 'Newer awaiting',
-      );
-
+    test('returns null when every draft has a booking', () {
       final selected = selectContinueYourTrip(
-        bookings: [older, newer],
-        drafts: const [],
+        bookings: [
+          _booking(
+            id: _bookingOlder,
+            status: 'pending_confirmation',
+            createdAt: '2026-11-20T00:00:00.000Z',
+            draftId: _draftOlder,
+          ),
+          _booking(
+            id: _bookingNewer,
+            status: 'confirmed',
+            createdAt: '2026-11-28T00:00:00.000Z',
+            draftId: _draftNewer,
+          ),
+        ],
+        drafts: [
+          _draft(id: _draftOlder, updatedAt: '2026-11-29T00:00:00.000Z'),
+          _draft(id: _draftNewer, updatedAt: '2026-11-30T00:00:00.000Z'),
+        ],
       );
 
-      expect(selected!.bookingId, _bookingNewer);
-      expect(selected.title, 'Newer awaiting');
+      expect(selected, isNull);
     });
   });
 
@@ -427,7 +414,7 @@ void main() {
       expect(find.text('Bali, Indonesia'), findsOneWidget);
     });
 
-    testWidgets('shows needs-attention state with Review trip', (tester) async {
+    testWidgets('hides a paid booking from Continue your trip', (tester) async {
       final auth = FakeTravelerAuth(
         initial: const TravelerSession(
           userId: _userId,
@@ -466,14 +453,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('explore-continue-card')), findsOneWidget);
-      expect(find.text('Continue your trip'), findsOneWidget);
-      expect(find.text('Ubud weekend'), findsOneWidget);
-      expect(find.text('Your airport transfer needs attention.'), findsOneWidget);
-      expect(find.text('Review trip'), findsOneWidget);
+      expect(find.byKey(const Key('explore-continue-card')), findsNothing);
+      expect(find.text('Ubud weekend'), findsNothing);
+      expect(find.text('Review trip'), findsNothing);
+      expect(find.byKey(const Key('discover-list')), findsOneWidget);
     });
 
-    testWidgets('shows awaiting-confirmation state with View trip',
+    testWidgets('hides an awaiting paid booking from Continue your trip',
         (tester) async {
       final auth = FakeTravelerAuth(
         initial: const TravelerSession(
@@ -501,10 +487,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('explore-continue-card')), findsOneWidget);
-      expect(find.text('Ubud waiting'), findsOneWidget);
-      expect(find.textContaining('Helm is confirming'), findsOneWidget);
-      expect(find.text('View trip'), findsOneWidget);
+      expect(find.byKey(const Key('explore-continue-card')), findsNothing);
+      expect(find.text('Ubud waiting'), findsNothing);
+      expect(find.text('View trip'), findsNothing);
     });
 
     testWidgets('shows draft state with Continue planning', (tester) async {
@@ -561,12 +546,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('explore-continue-card')), findsNothing);
+      expect(find.byKey(const Key('explore-continue-retry')), findsOneWidget);
+      expect(find.text('Could not check your saved journeys.'), findsOneWidget);
       expect(find.byKey(const Key('discover-list')), findsOneWidget);
       expect(find.byKey(const Key('explore-group-bali')), findsOneWidget);
       expect(find.text('Bali, Indonesia'), findsOneWidget);
     });
 
-    testWidgets('Review trip opens that booking Trip Brief', (tester) async {
+    testWidgets('a paid booking does not open Trip Brief from Explore',
+        (tester) async {
       final auth = FakeTravelerAuth(
         initial: const TravelerSession(
           userId: _userId,
@@ -605,12 +593,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('explore-continue-action')));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(BookingDetailScreen), findsOneWidget);
-      expect(find.text('Brief target'), findsWidgets);
-      expect(find.byKey(const Key('trips-booking-status')), findsOneWidget);
+      expect(find.byKey(const Key('explore-continue-card')), findsNothing);
+      expect(find.text('Brief target'), findsNothing);
+      expect(find.byType(BookingDetailScreen), findsNothing);
     });
 
     testWidgets('Continue planning opens the exact draft preview',
@@ -645,7 +630,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Continue planning'), findsOneWidget);
-      await tester.ensureVisible(find.byKey(const Key('explore-continue-action')));
+      await tester
+          .ensureVisible(find.byKey(const Key('explore-continue-action')));
       await tester.tap(find.byKey(const Key('explore-continue-action')));
       await tester.pumpAndSettle();
 
@@ -688,16 +674,13 @@ void main() {
 
       expect(find.byType(DiscoverTab), findsOneWidget);
       expect(find.byKey(const Key('explore-heading')), findsOneWidget);
-      expect(find.byKey(const Key('explore-continue-card')), findsOneWidget);
-      expect(find.text('Shell resume trip'), findsOneWidget);
-      expect(find.text('View trip'), findsOneWidget);
-
-      await tester.tap(find.byKey(const Key('explore-continue-action')));
-      await tester.pumpAndSettle();
-      expect(find.byType(BookingDetailScreen), findsOneWidget);
+      expect(find.byKey(const Key('explore-continue-card')), findsNothing);
+      expect(find.text('Shell resume trip'), findsNothing);
+      expect(find.text('View trip'), findsNothing);
     });
 
-    testWidgets('priority prefers attention when several items exist',
+    testWidgets(
+        'Continue your trip keeps the unpaid draft beside paid bookings',
         (tester) async {
       final auth = FakeTravelerAuth(
         initial: const TravelerSession(
@@ -752,10 +735,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Attention trip'), findsOneWidget);
-      expect(find.text('Review trip'), findsOneWidget);
+      expect(find.text('Draft trip'), findsOneWidget);
+      expect(find.text('Continue planning'), findsOneWidget);
+      expect(find.text('Attention trip'), findsNothing);
       expect(find.text('Awaiting trip'), findsNothing);
-      expect(find.text('Draft trip'), findsNothing);
       expect(find.byKey(const Key('explore-continue-card')), findsOneWidget);
     });
   });

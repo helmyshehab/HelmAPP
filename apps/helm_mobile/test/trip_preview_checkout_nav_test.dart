@@ -552,7 +552,11 @@ void main() {
     bookingCompleter.complete();
     await tester.pumpAndSettle();
 
-    expect(find.text('Payment complete'), findsOneWidget);
+    expect(find.text('Your journey awaits.'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('trip-checkout-view-in-trips')),
+      100,
+    );
     await tester.tap(find.byKey(const Key('trip-checkout-view-in-trips')));
     await tester.pumpAndSettle();
 

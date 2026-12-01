@@ -21,13 +21,13 @@ import 'published_catalog.dart';
 import 'suggested_route.dart';
 import 'trip_answers.dart';
 import 'trip_demo_checkout_screen.dart';
-import 'trip_demo_mode_screen.dart';
 import 'trip_demo_pricing.dart';
 import 'trip_flow_routes.dart';
 import 'trip_planner.dart';
-import 'trip_preview_chrome.dart';
 import 'trip_preview_draft.dart';
 import 'trip_preview_editorial.dart';
+import 'trip_preview_presentation.dart';
+import 'trip_preview_shell.dart';
 import 'trip_questionnaire_screen.dart';
 import 'ubud_demo_catalog.dart';
 
@@ -54,6 +54,7 @@ class TripPreviewScreen extends StatefulWidget {
     this.onExitToExplore,
     this.onOpenTrips,
     this.onViewBookingInTrips,
+    this.onDraftsChanged,
     this.allowDemoStaffConfirmation = false,
   });
 
@@ -91,6 +92,9 @@ class TripPreviewScreen extends StatefulWidget {
   /// Shell: leave Build overlays, select Trips, open Trip Brief.
   final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
 
+  /// Fired after a booking is created so Build and Explore reload.
+  final VoidCallback? onDraftsChanged;
+
   final bool allowDemoStaffConfirmation;
 
   @override
@@ -117,6 +121,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
   bool _cleared = false;
   Set<String>? _publishedSlugs;
   Map<String, PlaceListItem> _publishedPlacesBySlug = const {};
+
   /// Destination cover from one [getDestination] call (no signed-URL refresh).
   String? _destinationCoverUrl;
   String? _destinationCoverAlt;
@@ -127,14 +132,9 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
   String? _addStayLodgingSlug;
   int _addStayFirstNights = 0;
   Route<void>? _checkoutRoute;
-  Route<void>? _tripModeRoute;
 
-  /// Itinerary is the default panel. Each panel keeps its own scroll offset.
+  /// Itinerary is the default panel. The shared shell keeps each panel's offset.
   int _activeSection = 0;
-  final List<ScrollController> _sectionScrolls = List<ScrollController>.generate(
-    TripPreviewSectionNav.labels.length,
-    (_) => ScrollController(),
-  );
 
   /// Independently collapsible itinerary days. Day 1 starts expanded.
   /// Preserved across tab switches because it lives on this State.
@@ -294,9 +294,6 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
   @override
   void dispose() {
     _quoteExpiration?.cancel();
-    for (final scroll in _sectionScrolls) {
-      scroll.dispose();
-    }
     widget.auth.sessionListenable.removeListener(_onAuthChanged);
     super.dispose();
   }
@@ -388,65 +385,6 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     );
   }
 
-  Widget _itineraryIntro({
-    required String destinationName,
-    required String nightsLabel,
-    required String travelersLabel,
-    required String paceText,
-    required String? interestsLabel,
-    required VoidCallback? onEditPace,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TripPreviewHero(
-          destinationName: destinationName,
-          nightsLabel: nightsLabel,
-          travelersLabel: travelersLabel,
-          imageUrl: _destinationCoverUrl,
-          imageAlt: _destinationCoverAlt,
-        ),
-        TripPreviewInterestPaceTags(
-          paceText: paceText,
-          interestsLabel: interestsLabel,
-          onEditPace: onEditPace,
-        ),
-      ],
-    );
-  }
-
-  Widget _compactJourneyIntro({
-    required String destinationName,
-    required String nightsLabel,
-    required String travelersLabel,
-    required String paceText,
-    required String? interestsLabel,
-    required VoidCallback? onEditPace,
-  }) {
-    return TripPreviewJourneySummary(
-      destinationName: destinationName,
-      nightsLabel: nightsLabel,
-      travelersLabel: travelersLabel,
-      paceText: paceText,
-      interestsLabel: interestsLabel,
-      onEditPace: onEditPace,
-    );
-  }
-
-  Widget _sectionPanel({
-    required int index,
-    required List<Widget> children,
-  }) {
-    return SingleChildScrollView(
-      controller: _sectionScrolls[index],
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
-      ),
-    );
-  }
-
-
   bool _isAuthCurrent(int generation) =>
       widget.auth.authGeneration == generation;
 
@@ -465,32 +403,11 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       _quoteError = null;
     });
     final navigator = Navigator.of(context);
-    final tripMode = _tripModeRoute;
-    if (tripMode != null && tripMode.isActive) navigator.removeRoute(tripMode);
     final checkout = _checkoutRoute;
     if (checkout != null && checkout.isActive) navigator.removeRoute(checkout);
     final self = ModalRoute.of(context);
     if (self != null && self.isActive) {
       navigator.removeRoute(self);
-    }
-  }
-
-  Future<void> _openTripModePreview() async {
-    if (_cleared || _tripModeRoute != null) return;
-    final plan = _plan;
-    final route = MaterialPageRoute<void>(
-      builder: (_) => TripDemoModeScreen(
-        destinationName: plan.destinationName,
-        // Current Build day plan, including stops still being edited.
-        days: plan.days,
-        fromBuildPreview: true,
-      ),
-    );
-    _tripModeRoute = route;
-    try {
-      await Navigator.of(context).push(route);
-    } finally {
-      if (identical(_tripModeRoute, route)) _tripModeRoute = null;
     }
   }
 
@@ -628,6 +545,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       draftId: quote.draftId,
       quoteId: quote.id,
     );
+    if (booking != null) widget.onDraftsChanged?.call();
     if (!mounted || _cleared || !_isAuthCurrent(generation)) return null;
     if (booking != null) return booking;
     _quoteExpiration?.cancel();
@@ -1475,6 +1393,344 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     return 'ubud-preview-${DateTime.now().toUtc().microsecondsSinceEpoch}-$suffix';
   }
 
+  TripPreviewPresentation _feasiblePresentation({
+    required TripDemoEstimate estimate,
+    required int travelers,
+    required int nights,
+    required List<String> fitReasons,
+    required String nightsLabel,
+    required String travelersLabel,
+    required String? checkoutRestriction,
+    required Key? checkoutRestrictionKey,
+    required String? interestsLabel,
+    required String paceText,
+    required VoidCallback? editPace,
+  }) {
+    final stays = _hasOvernightStaySummary
+        ? TripPreviewStaysView(
+            intro: _isMultiOvernight
+                ? 'Overnight bases for this trip (day visits do not add stays):'
+                : 'Where you stay (day visits do not add stays):',
+            moveDayLine: _isMultiOvernight
+                ? 'Move day: day ${_overnightStops[1].fromNight} to '
+                    '${_overnightStops[1].areaLabel ?? _overnightStops[1].lodgingSlug}.'
+                : null,
+            moveDayKey:
+                _isMultiOvernight ? const Key('trip-preview-move-day') : null,
+            groups: [
+              for (final stop in _overnightStops)
+                TripPreviewStayGroupView(
+                  imageKey: Key('trip-overnight-cover-${stop.lodgingSlug}'),
+                  imageUrl: _placeCoverUrl(stop.lodgingSlug),
+                  semanticLabel: _placeCoverAlt(stop.lodgingSlug) ??
+                      demoPlaceBySlug(stop.lodgingSlug)?.nameEn ??
+                      stop.lodgingSlug,
+                  placeholderIcon: Icons.hotel_outlined,
+                  summaryKey: Key('trip-overnight-stop-${stop.id}'),
+                  summaryLine: '${stop.areaLabel ?? stop.lodgingSlug}: '
+                      '${stop.nightCount} night${stop.nightCount == 1 ? '' : 's'} '
+                      '(nights ${stop.fromNight}–${stop.toNight}) · '
+                      '${demoPlaceBySlug(stop.lodgingSlug)?.nameEn ?? stop.lodgingSlug}',
+                ),
+            ],
+          )
+        : TripPreviewStaysView(
+            intro: 'Demo lodging rates cover the group for the full stay.',
+            groups: const [],
+            choices: [
+              for (final option in _availableHotels)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: HelmSpacing.md),
+                  child: _HotelTile(
+                    option: option,
+                    selectedSlug: _hotelSlug,
+                    suggestedSlug: _plan.staySuggestion.slug,
+                    nights: nights,
+                    selectedStayTotal: estimate.lodgingTotalEgp,
+                    imageUrl: _placeCoverUrl(option.slug),
+                    imageAlt: _placeCoverAlt(option.slug),
+                    onSelect: _selectHotel,
+                  ),
+                ),
+            ],
+            addStay: _canAddAnotherStay || _addingAnotherStay
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      OutlinedButton.icon(
+                        key: const Key('trip-add-another-stay'),
+                        onPressed: _saving ? null : _toggleAddAnotherStay,
+                        icon:
+                            Icon(_addingAnotherStay ? Icons.close : Icons.add),
+                        label: Text(
+                          _addingAnotherStay
+                              ? 'Close add stay'
+                              : 'Add another stay',
+                        ),
+                      ),
+                      if (_addingAnotherStay)
+                        _addAnotherStayEditor(Theme.of(context), nights),
+                    ],
+                  )
+                : null,
+          );
+
+    return TripPreviewPresentation(
+      capabilities: const TripPreviewCapabilities(
+        showBudget: true,
+        showFlights: true,
+        showStays: true,
+        showTripMode: false,
+        showEstimateFooter: true,
+      ),
+      activeSection: _activeSection,
+      onSelectSection: _selectSection,
+      onBack: () => Navigator.maybePop(context),
+      onBookmark: _onBookmarkPressed,
+      saving: _saving,
+      saved: _draftId != null,
+      dirty: _draftId != null && _hasUnsavedEdits,
+      budget: TripPreviewBudgetView(
+        totalEgpLabel: formatGroupedDemoEgp(estimate.totalEgp),
+        differenceLabel: budgetDifferenceLabel(estimate),
+        overBudget: estimate.knownCostsExceedBudget,
+        onOpenBreakdown: () => _openBudgetSheet(estimate: estimate),
+      ),
+      footer: TripPreviewFooterView(
+        showCheckout: checkoutRestriction == null && _supportsDemoQuote,
+        continuing: _requestingQuote,
+        onContinue: _saving ? null : _continueToPayment,
+        restriction: checkoutRestriction,
+        restrictionKey: checkoutRestrictionKey,
+        quoteError: _quoteError,
+      ),
+      destinationName: _plan.destinationName,
+      nightsLabel: nightsLabel,
+      travelersLabel: travelersLabel,
+      paceText: paceText,
+      interestsLabel: interestsLabel,
+      onEditPace: editPace,
+      heroImageUrl: _destinationCoverUrl,
+      heroImageAlt: _destinationCoverAlt,
+      routeAdjustmentNote: _routeAdjustmentNote,
+      sparseCoverageNote: _sparseCoverageNote,
+      onAdjustRoute: _saving ? null : () => _editAnswers(initialStep: 0),
+      fitReasons: fitReasons,
+      daysHeading: 'Your days in ${_plan.destinationName}',
+      daysSubtitle: tripPreviewDaysSubtitle(interestsLabel),
+      days: [
+        for (final day in _plan.days) _dayView(day, travelers),
+      ],
+      flights: TripPreviewFlightsView(
+        basisNote: 'Demo rates in EGP per traveler. Not live fares.',
+        choices: [
+          for (final option in demoFlightOptions)
+            TripPreviewFlightChoiceView(
+              optionId: option.id,
+              selected: option.id == _flightId,
+              onTap: () => _selectFlight(option.id),
+              title: tripPreviewFlightTitle(option.id, option.label),
+              priceLabel: formatGroupedDemoEgp(
+                option.rateEgpPerTraveler * travelers,
+              ),
+              basisLabel:
+                  '${formatGroupedDemoEgp(option.rateEgpPerTraveler)} per traveler',
+              statusLabel: _priceChange(
+                option.rateEgpPerTraveler * travelers - estimate.flightTotalEgp,
+                selected: option.id == _flightId,
+              ),
+            ),
+        ],
+      ),
+      stays: stays,
+      details: TripPreviewDetailsView(
+        surpriseText: _plan.surpriseResolvedToUbud
+            ? 'Surprise me resolved to Ubud for this demo preview.'
+            : null,
+        preferences: [
+          for (final entry
+              in _plan.requestedPreferences.toList().asMap().entries)
+            TripPreviewPreferenceView(
+              icon: tripPreviewPreferenceParts(entry.value).icon,
+              label: tripPreviewPreferenceParts(entry.value).label,
+              value: tripPreviewPreferenceParts(entry.value).value,
+              showDivider: entry.key < _plan.requestedPreferences.length - 1,
+            ),
+        ],
+        showPreferenceEdit: true,
+        onEditPreferences: _saving
+            ? null
+            : () => _editAnswers(initialStep: _reservationsEditStep),
+        uncertainties: _plan.uncertainties,
+        catalogNote:
+            'Place details below come from the ${_plan.destinationName} catalog. '
+            'Demo prices are separate from catalog facts and are not '
+            'confirmed rates or amenity inventory.',
+        coverage: _TripCoverage(
+          includesDomesticFlights: _flight.includesDomesticFlights,
+          activities: {
+            for (final day in _plan.days)
+              for (final stop in day.stops)
+                if (_includedActivitySlugs.contains(stop.place.slug))
+                  stop.place.nameEn,
+          },
+        ),
+        requestStatusLabel: _requestStatus == null
+            ? null
+            : 'Trip request status: ${_requestStatusLabel(_requestStatus!)}',
+        showEditAnswers: true,
+        onEditAnswers: _saving ? null : _editAnswers,
+        showBackToExplore: true,
+        onBackToExplore: _saving || _requestingQuote ? null : _backToExplore,
+      ),
+      onOpenTripMode: null,
+    );
+  }
+
+  TripPreviewDayView _dayView(TripPreviewDay day, int travelers) {
+    return TripPreviewDayView(
+      dayNumber: day.dayNumber,
+      title: tripPreviewEditorialDayTitle(day, _plan.destinationName),
+      subtitle:
+          tripPreviewEditorialDaySubtitle(day, _plan.answers.resolvedInterests),
+      dateLabel:
+          tripPreviewExactDayDateLabel(context, _plan.answers, day.dayNumber),
+      note: day.note,
+      expanded: _expandedDays.contains(day.dayNumber),
+      onToggle: () => _toggleDayExpanded(day.dayNumber),
+      openLabel: day.stops.isEmpty ? 'Open time — explore at your pace.' : null,
+      editor: _activityPicker(day, travelers),
+      foodText: _demoFoodText(day),
+      stops: [
+        for (var index = 0; index < day.stops.length; index++)
+          _stopView(
+            day: day,
+            stop: day.stops[index],
+            index: index,
+            travelers: travelers,
+          ),
+      ],
+    );
+  }
+
+  String _demoFoodText(TripPreviewDay day) {
+    final diningStops = [
+      for (final stop in day.stops)
+        if (stop.place.category == 'restaurant' ||
+            stop.place.category == 'cafe')
+          stop.place.nameEn,
+    ];
+    const istanbulSuggestions = [
+      'Try simit and Turkish tea.',
+      'Try a bowl of lentil soup and a pide.',
+      'Try grilled köfte or a plate of meze.',
+    ];
+    const ubudSuggestions = [
+      'Try nasi campur with Balinese side dishes.',
+      'Try satay lilit with rice and sambal.',
+      'Try gado-gado with peanut sauce.',
+    ];
+    final suggestions = _plan.destinationSlug == 'istanbul'
+        ? istanbulSuggestions
+        : ubudSuggestions;
+    if (diningStops.isEmpty) {
+      return suggestions[(day.dayNumber - 1) % suggestions.length];
+    }
+    return diningStops.join(', ');
+  }
+
+  TripPreviewStopView _stopView({
+    required TripPreviewDay day,
+    required TripPreviewStop stop,
+    required int index,
+    required int travelers,
+  }) {
+    final place = stop.place;
+    final priced = isPricedDemoActivity(place);
+    final rate = demoActivityRateForSlug(place.slug);
+    final included = _includedActivitySlugs.contains(place.slug);
+    final slug = place.slug;
+    String? priceLabel;
+    if (priced && rate != null) {
+      priceLabel = travelers == 1
+          ? formatGroupedDemoEgp(rate)
+          : included
+              ? formatGroupedDemoEgp(rate * travelers)
+              : '${formatGroupedDemoEgp(rate)} / traveler';
+    }
+    final actions = <TripPreviewStopActionView>[
+      if (index > 0 && !_saving)
+        TripPreviewStopActionView(
+          key: Key('trip-stop-up-$slug'),
+          label: 'Move earlier',
+          onSelected: () => _reorderStops(day, index, index - 1),
+        ),
+      if (index < day.stops.length - 1 && !_saving)
+        TripPreviewStopActionView(
+          key: Key('trip-stop-down-$slug'),
+          label: 'Move later',
+          onSelected: () => _reorderStops(day, index, index + 1),
+        ),
+      for (final target in _plan.days)
+        if (target.dayNumber != day.dayNumber)
+          TripPreviewStopActionView(
+            key: Key('trip-stop-move-to-${target.dayNumber}'),
+            label: 'Move to ${target.title}',
+            onSelected: () {
+              if (_saving || _cleared) return;
+              setState(() {
+                _plan = movePreviewStop(
+                  _plan,
+                  stop: stop,
+                  fromDay: day.dayNumber,
+                  toDay: target.dayNumber,
+                );
+                _expandedDays.add(target.dayNumber);
+                _markUnsaved();
+              });
+            },
+          ),
+      if (priced && included)
+        TripPreviewStopActionView(
+          key: Key('trip-activity-remove-$slug'),
+          label: 'Remove from estimate',
+          onSelected: () => _removeActivity(slug),
+        ),
+      if (priced && !included)
+        TripPreviewStopActionView(
+          key: Key('trip-activity-add-$slug'),
+          label: 'Add back to estimate',
+          onSelected: () => _restoreActivity(slug),
+        ),
+      if (priced)
+        TripPreviewStopActionView(
+          key: Key('trip-activity-remove-scheduled-$slug'),
+          label: 'Remove from itinerary',
+          enabled: !_saving,
+          onSelected:
+              _saving ? null : () => _removeScheduledActivity(day, slug),
+        ),
+    ];
+    return TripPreviewStopView(
+      slug: slug,
+      name: place.nameEn,
+      categoryLabel: place.category.replaceAll('_', ' '),
+      description: place.shortDescriptionEn,
+      imageUrl: _placeCoverUrl(slug),
+      imageAlt: _placeCoverAlt(slug),
+      roleLabel: stop.roleLabel,
+      showTime: stop.roleLabel != TripPreviewStop.unscheduledRole,
+      isLast: index == day.stops.length - 1,
+      removed: priced && !included,
+      priceLabel: priceLabel,
+      showDetails: priced && place.activityDescriptionEn != null,
+      detailArea: place.area,
+      detailBody: place.activityDescriptionEn,
+      showMenu: true,
+      actions: actions,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_cleared) {
@@ -1564,7 +1820,6 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       );
     }
 
-    final theme = Theme.of(context);
     final estimate = _estimate;
     final travelers = _plan.answers.travelerCount!;
     final nights = _plan.answers.nights!;
@@ -1575,7 +1830,6 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     final nightsLabel = '$nights ${nights == 1 ? 'night' : 'nights'}';
     final travelersLabel =
         '$travelers ${travelers == 1 ? 'traveler' : 'travelers'}';
-    final scheme = theme.colorScheme;
     String? checkoutRestriction;
     Key? checkoutRestrictionKey;
     // Sticky CTA uses [_supportsDemoQuote] (priced ≤2 overnight stays).
@@ -1598,586 +1852,24 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       }
     }
 
-    final editPace = _saving
-        ? null
-        : () => _editAnswers(initialStep: _paceEditStep);
-    final interestsLabel =
-        interestSummary.isEmpty ? null : interestSummary;
+    final editPace =
+        _saving ? null : () => _editAnswers(initialStep: _paceEditStep);
+    final interestsLabel = interestSummary.isEmpty ? null : interestSummary;
     final paceText = paceLabel(_plan.answers.pace);
 
-    return Scaffold(
-      // Keep the sticky checkout chrome in bottomNavigationBar so floating
-      // bookmark snackbars clear it for visibility and action hit-testing.
-      bottomNavigationBar: TripPreviewStickyFooter(
-        showCheckout: checkoutRestriction == null && _supportsDemoQuote,
-        continuing: _requestingQuote,
-        onContinue: _saving ? null : _continueToPayment,
-        restriction: checkoutRestriction,
-        restrictionKey: checkoutRestrictionKey,
-        quoteError: _quoteError,
-      ),
-      body: Column(
-        children: [
-          TripPreviewHeader(
-            onBack: () => Navigator.maybePop(context),
-            onBookmark: () => _onBookmarkPressed(),
-            saving: _saving,
-            saved: _draftId != null,
-            dirty: _draftId != null && _hasUnsavedEdits,
-          ),
-          TripPreviewBudgetSummary(
-            totalEgpLabel: formatGroupedDemoEgp(estimate.totalEgp),
-            differenceLabel: budgetDifferenceLabel(estimate),
-            overBudget: estimate.knownCostsExceedBudget,
-            onOpenBreakdown: () => _openBudgetSheet(estimate: estimate),
-          ),
-          TripPreviewSectionNav(
-            activeIndex: _activeSection,
-            onSelected: _selectSection,
-          ),
-          Expanded(
-            child: IndexedStack(
-              key: const Key('trip-preview'),
-              index: _activeSection,
-              sizing: StackFit.expand,
-              children: [
-                _sectionPanel(
-                  index: 0,
-                  children: [
-                    _itineraryIntro(
-                      destinationName: _plan.destinationName,
-                      nightsLabel: nightsLabel,
-                      travelersLabel: travelersLabel,
-                      paceText: paceText,
-                      interestsLabel: interestsLabel,
-                      onEditPace: editPace,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        HelmSpacing.screen,
-                        HelmSpacing.md,
-                        HelmSpacing.screen,
-                        HelmSpacing.sm,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (_routeAdjustmentNote != null ||
-                              _sparseCoverageNote != null) ...[
-                            if (_routeAdjustmentNote case final adjustment?)
-                              Text(
-                                adjustment,
-                                key: const Key('trip-preview-route-adjustment'),
-                                style: theme.textTheme.bodyMedium,
-                              ),
-                            if (_sparseCoverageNote case final sparse?) ...[
-                              if (_routeAdjustmentNote != null)
-                                const SizedBox(height: HelmSpacing.sm),
-                              Text(
-                                sparse,
-                                key: const Key('trip-preview-sparse-coverage'),
-                                style: theme.textTheme.bodyMedium,
-                              ),
-                            ],
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: TextButton(
-                                key: const Key('trip-preview-adjust-route'),
-                                onPressed: _saving
-                                    ? null
-                                    : () => _editAnswers(initialStep: 0),
-                                child: const Text('Adjust areas'),
-                              ),
-                            ),
-                            const SizedBox(height: HelmSpacing.lg),
-                          ],
-                          if (fitReasons.isNotEmpty) ...[
-                            ExpansionTile(
-                              key: const Key('trip-preview-fit-title'),
-                              initiallyExpanded: true,
-                              tilePadding: EdgeInsets.zero,
-                              childrenPadding: EdgeInsets.zero,
-                              title: Text(
-                                'Why this fits your trip',
-                                style: TextStyle(
-                                  color: scheme.onSurfaceVariant,
-                                  fontFamily: HelmFonts.outfit,
-                                  fontFamilyFallback: HelmFonts.arabicFallback,
-                                  fontSize: HelmTypeSize.meta,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              children: [
-                                Align(
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: Text(
-                                    fitReasons.join(' · '),
-                                    key: const Key(
-                                      'trip-preview-fit-reason-0',
-                                    ),
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: HelmSpacing.lg),
-                          ],
-                          TripPreviewSectionHeading(
-                            'Your days in ${_plan.destinationName}',
-                            subtitle: interestsLabel == null
-                                ? 'At your own pace.'
-                                : 'A little ${interestsLabel.toLowerCase()}, at your own pace.',
-                          ),
-                          const SizedBox(height: HelmSpacing.md),
-                          ..._plan.days.map(
-                            (day) => _DayCard(
-                              day: day,
-                              destinationName: _plan.destinationName,
-                              destinationSlug: _plan.destinationSlug,
-                              interests: _plan.answers.resolvedInterests,
-                              dateLabel: tripPreviewExactDayDateLabel(
-                                context,
-                                _plan.answers,
-                                day.dayNumber,
-                              ),
-                              expanded: _expandedDays.contains(day.dayNumber),
-                              onToggleExpanded: () =>
-                                  _toggleDayExpanded(day.dayNumber),
-                              activityPicker:
-                                  _activityPicker(day, travelers),
-                              includedActivitySlugs: _includedActivitySlugs,
-                              travelers: travelers,
-                              coverUrlForSlug: _placeCoverUrl,
-                              coverAltForSlug: _placeCoverAlt,
-                              onRemove: _removeActivity,
-                              onRestore: _restoreActivity,
-                              onRemoveScheduled: _saving
-                                  ? null
-                                  : (slug) =>
-                                      _removeScheduledActivity(day, slug),
-                              onReorder: _saving
-                                  ? null
-                                  : (from, to) =>
-                                      _reorderStops(day, from, to),
-                              moveTargets: [
-                                for (final target in _plan.days)
-                                  if (target.dayNumber != day.dayNumber)
-                                    target,
-                              ],
-                              onMove: (stop, targetDay) {
-                                if (_saving || _cleared) return;
-                                setState(() {
-                                  _plan = movePreviewStop(
-                                    _plan,
-                                    stop: stop,
-                                    fromDay: day.dayNumber,
-                                    toDay: targetDay,
-                                  );
-                                  _expandedDays.add(targetDay);
-                                  _markUnsaved();
-                                });
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                _sectionPanel(
-                  index: 1,
-                  children: [
-                    _compactJourneyIntro(
-                      destinationName: _plan.destinationName,
-                      nightsLabel: nightsLabel,
-                      travelersLabel: travelersLabel,
-                      paceText: paceText,
-                      interestsLabel: interestsLabel,
-                      onEditPace: editPace,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        HelmSpacing.screen,
-                        HelmSpacing.sm,
-                        HelmSpacing.screen,
-                        HelmSpacing.sm,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const TripPreviewSectionHeading('Getting there'),
-                          const SizedBox(height: HelmSpacing.xs),
-                          Text(
-                            'Demo rates in EGP per traveler. Not live fares.',
-                            style: theme.textTheme.bodySmall,
-                          ),
-                          const SizedBox(height: HelmSpacing.md),
-                          ...demoFlightOptions.map((option) {
-                            final selected = option.id == _flightId;
-                            final groupFare =
-                                option.rateEgpPerTraveler * travelers;
-                            return Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: HelmSpacing.md,
-                              ),
-                              child: TripPreviewFlightCard(
-                                key: Key('trip-flight-${option.id}'),
-                                selected: selected,
-                                onTap: () => _selectFlight(option.id),
-                                title: tripPreviewFlightTitle(
-                                  option.id,
-                                  option.label,
-                                ),
-                                priceLabel:
-                                    formatGroupedDemoEgp(groupFare),
-                                basisLabel:
-                                    '${formatGroupedDemoEgp(option.rateEgpPerTraveler)} per traveler',
-                                statusLabel: _priceChange(
-                                  groupFare - estimate.flightTotalEgp,
-                                  selected: selected,
-                                ),
-                              ),
-                            );
-                          }),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                _sectionPanel(
-                  index: 2,
-                  children: [
-                    _compactJourneyIntro(
-                      destinationName: _plan.destinationName,
-                      nightsLabel: nightsLabel,
-                      travelersLabel: travelersLabel,
-                      paceText: paceText,
-                      interestsLabel: interestsLabel,
-                      onEditPace: editPace,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        HelmSpacing.screen,
-                        HelmSpacing.sm,
-                        HelmSpacing.screen,
-                        HelmSpacing.sm,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const TripPreviewSectionHeading(
-                            'Somewhere to unwind',
-                          ),
-                          const SizedBox(height: HelmSpacing.sm),
-                          if (_hasOvernightStaySummary) ...[
-                            Text(
-                              _isMultiOvernight
-                                  ? 'Overnight bases for this trip (day visits do not add stays):'
-                                  : 'Where you stay (day visits do not add stays):',
-                              style: theme.textTheme.bodySmall,
-                            ),
-                            const SizedBox(height: HelmSpacing.sm),
-                            for (final stop in _overnightStops)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  bottom: HelmSpacing.md,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    LayoutBuilder(
-                                      builder: (context, constraints) {
-                                        return HelmPreviewMediaFrame(
-                                          key: Key(
-                                            'trip-overnight-cover-${stop.lodgingSlug}',
-                                          ),
-                                          imageUrl:
-                                              _placeCoverUrl(stop.lodgingSlug),
-                                          semanticLabel: _placeCoverAlt(
-                                                stop.lodgingSlug,
-                                              ) ??
-                                              demoPlaceBySlug(stop.lodgingSlug)
-                                                  ?.nameEn ??
-                                              stop.lodgingSlug,
-                                          placeholderIcon:
-                                              Icons.hotel_outlined,
-                                          height: HelmPreviewMediaFrame
-                                              .experienceHeightForWidth(
-                                            constraints.maxWidth,
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                    const SizedBox(height: HelmSpacing.sm),
-                                    Text(
-                                      '${stop.areaLabel ?? stop.lodgingSlug}: '
-                                      '${stop.nightCount} night${stop.nightCount == 1 ? '' : 's'} '
-                                      '(nights ${stop.fromNight}–${stop.toNight}) · '
-                                      '${demoPlaceBySlug(stop.lodgingSlug)?.nameEn ?? stop.lodgingSlug}',
-                                      key: Key(
-                                        'trip-overnight-stop-${stop.id}',
-                                      ),
-                                      style: theme.textTheme.bodyMedium,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            if (_isMultiOvernight)
-                              Text(
-                                'Move day: day ${_overnightStops[1].fromNight} to '
-                                '${_overnightStops[1].areaLabel ?? _overnightStops[1].lodgingSlug}.',
-                                key: const Key('trip-preview-move-day'),
-                                style: theme.textTheme.bodySmall,
-                              ),
-                          ] else ...[
-                            Text(
-                              'Demo lodging rates cover the group for the full stay.',
-                              style: theme.textTheme.bodySmall,
-                            ),
-                            const SizedBox(height: HelmSpacing.md),
-                            for (final option in _availableHotels)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  bottom: HelmSpacing.md,
-                                ),
-                                child: _HotelTile(
-                                  option: option,
-                                  selectedSlug: _hotelSlug,
-                                  suggestedSlug: _plan.staySuggestion.slug,
-                                  nights: nights,
-                                  selectedStayTotal: estimate.lodgingTotalEgp,
-                                  imageUrl: _placeCoverUrl(option.slug),
-                                  imageAlt: _placeCoverAlt(option.slug),
-                                  onSelect: _selectHotel,
-                                ),
-                              ),
-                            if (_canAddAnotherStay || _addingAnotherStay) ...[
-                              const SizedBox(height: HelmSpacing.sm),
-                              OutlinedButton.icon(
-                                key: const Key('trip-add-another-stay'),
-                                onPressed:
-                                    _saving ? null : _toggleAddAnotherStay,
-                                icon: Icon(
-                                  _addingAnotherStay
-                                      ? Icons.close
-                                      : Icons.add,
-                                ),
-                                label: Text(
-                                  _addingAnotherStay
-                                      ? 'Close add stay'
-                                      : 'Add another stay',
-                                ),
-                              ),
-                              if (_addingAnotherStay)
-                                _addAnotherStayEditor(theme, nights),
-                            ],
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                _sectionPanel(
-                  index: 3,
-                  children: [
-                    _compactJourneyIntro(
-                      destinationName: _plan.destinationName,
-                      nightsLabel: nightsLabel,
-                      travelersLabel: travelersLabel,
-                      paceText: paceText,
-                      interestsLabel: interestsLabel,
-                      onEditPace: editPace,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        HelmSpacing.screen,
-                        HelmSpacing.sm,
-                        HelmSpacing.screen,
-                        HelmSpacing.xl,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const TripPreviewSectionHeading(
-                            'The finer details',
-                          ),
-                          const SizedBox(height: HelmSpacing.md),
-                          if (_plan.surpriseResolvedToUbud) ...[
-                            Text(
-                              'Surprise me resolved to Ubud for this demo preview.',
-                              key: const Key('trip-preview-surprise'),
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                            const SizedBox(height: HelmSpacing.md),
-                          ],
-                          Material(
-                            color: scheme.surface,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: const BorderRadius.all(
-                                Radius.circular(HelmRadius.lg),
-                              ),
-                              side: BorderSide(color: scheme.outlineVariant),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                HelmSpacing.lg,
-                                HelmSpacing.md,
-                                HelmSpacing.sm,
-                                HelmSpacing.md,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          'Your travel preferences',
-                                          style: TextStyle(
-                                            color: scheme.onSurface,
-                                            fontFamily: HelmFonts.fraunces,
-                                            fontFamilyFallback:
-                                                HelmFonts.arabicFallback,
-                                            fontSize: HelmTypeSize.card,
-                                            height: 1.2,
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                        ),
-                                      ),
-                                      IconButton(
-                                        key: const Key(
-                                          'trip-preview-edit-reservations',
-                                        ),
-                                        tooltip: 'Edit reservations',
-                                        onPressed: _saving
-                                            ? null
-                                            : () => _editAnswers(
-                                                  initialStep:
-                                                      _reservationsEditStep,
-                                                ),
-                                        icon: const Icon(
-                                          Icons.edit_outlined,
-                                          size: 20,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  ..._plan.requestedPreferences
-                                      .toList()
-                                      .asMap()
-                                      .entries
-                                      .map((entry) {
-                                    final parts = tripPreviewPreferenceParts(
-                                      entry.value,
-                                    );
-                                    return TripPreviewPreferenceRow(
-                                      icon: parts.icon,
-                                      label: parts.label,
-                                      value: parts.value,
-                                      showDivider: entry.key <
-                                          _plan.requestedPreferences.length -
-                                              1,
-                                    );
-                                  }),
-                                ],
-                              ),
-                            ),
-                          ),
-                          if (_plan.uncertainties.isNotEmpty) ...[
-                            const SizedBox(height: HelmSpacing.md),
-                            ExpansionTile(
-                              key: const Key(
-                                'trip-preview-uncertainty-title',
-                              ),
-                              initiallyExpanded: true,
-                              tilePadding: EdgeInsets.zero,
-                              childrenPadding: EdgeInsets.zero,
-                              title: Text(
-                                'Demo limitations & unconfirmed preferences',
-                                style: theme.textTheme.titleSmall,
-                              ),
-                              children: [
-                                for (final line in _plan.uncertainties)
-                                  Align(
-                                    alignment: AlignmentDirectional.centerStart,
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: HelmSpacing.xs,
-                                      ),
-                                      child: Text(
-                                        '• $line',
-                                        style: theme.textTheme.bodyMedium,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
-                          const SizedBox(height: HelmSpacing.md),
-                          Text(
-                            'Place details below come from the ${_plan.destinationName} catalog. '
-                            'Demo prices are separate from catalog facts and are not '
-                            'confirmed rates or amenity inventory.',
-                            style: theme.textTheme.bodySmall,
-                          ),
-                          const SizedBox(height: HelmSpacing.lg),
-                          _TripCoverage(
-                            includesDomesticFlights:
-                                _flight.includesDomesticFlights,
-                            activities: {
-                              for (final day in _plan.days)
-                                for (final stop in day.stops)
-                                  if (_includedActivitySlugs
-                                      .contains(stop.place.slug))
-                                    stop.place.nameEn,
-                            },
-                          ),
-                          if (_requestStatus case final requestStatus?) ...[
-                            const SizedBox(height: HelmSpacing.sm),
-                            Text(
-                              'Trip request status: ${_requestStatusLabel(requestStatus)}',
-                              key: const Key('trip-preview-request-status'),
-                            ),
-                          ],
-                          const SizedBox(height: HelmSpacing.lg),
-                          _DetailsExitButton(
-                            key: const Key('trip-preview-edit'),
-                            icon: Icons.edit_outlined,
-                            label: 'Edit answers',
-                            filled: false,
-                            onPressed: _saving ? null : _editAnswers,
-                          ),
-                          const SizedBox(height: HelmSpacing.sm),
-                          _DetailsExitButton(
-                            key: const Key('trip-preview-back-to-explore'),
-                            icon: Icons.explore_outlined,
-                            label: 'Back to Explore',
-                            filled: false,
-                            quiet: true,
-                            onPressed: _saving || _requestingQuote
-                                ? null
-                                : _backToExplore,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                _sectionPanel(
-                  index: 4,
-                  children: [
-                    TripPreviewTripModePanel(
-                      onPreview: _cleared || _saving
-                          ? null
-                          : _openTripModePreview,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
+    return TripPreviewScaffold(
+      presentation: _feasiblePresentation(
+        estimate: estimate,
+        travelers: travelers,
+        nights: nights,
+        fitReasons: fitReasons,
+        nightsLabel: nightsLabel,
+        travelersLabel: travelersLabel,
+        checkoutRestriction: checkoutRestriction,
+        checkoutRestrictionKey: checkoutRestrictionKey,
+        interestsLabel: interestsLabel,
+        paceText: paceText,
+        editPace: editPace,
       ),
     );
   }
@@ -2223,9 +1915,8 @@ String _tripLabel(TripPreviewPlan plan) {
 /// Short comparison for the budget overview. Incomplete known costs do not
 /// claim a confirmed under-target result.
 String budgetDifferenceLabel(TripDemoEstimate estimate) {
-  final noun = estimate.budgetKind == TripBudgetKind.firmCap
-      ? 'the firm cap'
-      : 'target';
+  final noun =
+      estimate.budgetKind == TripBudgetKind.firmCap ? 'the firm cap' : 'target';
   final gap = estimate.amountOverBudgetEgp.abs();
   if (estimate.knownCostsExceedBudget) {
     return '${formatGroupedDemoEgp(gap)} above $noun';
@@ -2343,9 +2034,8 @@ class _EstimateBreakdown extends StatelessWidget {
       target: estimate.budgetEgp,
       covered: estimate.coveredTotalEgp,
     );
-    final statusColor = vsIsWarning
-        ? budgetOverrunColor(scheme.brightness)
-        : scheme.onSurface;
+    final statusColor =
+        vsIsWarning ? budgetOverrunColor(scheme.brightness) : scheme.onSurface;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2758,9 +2448,8 @@ class _BudgetMeter extends StatelessWidget {
     // Incomplete comparisons stay a muted forest, not a confirmed primary fill
     // and not the overrun color. onSurfaceVariant is already a translucent
     // primary, so it reads as unfinished rather than another sand track.
-    final withinColor = knownExceeds || comparable
-        ? scheme.primary
-        : scheme.onSurfaceVariant;
+    final withinColor =
+        knownExceeds || comparable ? scheme.primary : scheme.onSurfaceVariant;
     final overrun = budgetOverrunColor(scheme.brightness);
     return Semantics(
       label: knownExceeds
@@ -2886,553 +2575,4 @@ class _TripCoverage extends StatelessWidget {
       activities: activities,
     );
   }
-}
-
-class _DetailsExitButton extends StatelessWidget {
-  const _DetailsExitButton({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.filled,
-    required this.onPressed,
-    this.quiet = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool filled;
-  final bool quiet;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final bg = quiet
-        ? Colors.transparent
-        : filled
-            ? (scheme.brightness == Brightness.dark
-                ? scheme.surfaceContainerHighest
-                : HelmColors.sand.withValues(alpha: 0.7))
-            : scheme.surface;
-    final border = quiet || filled
-        ? BorderSide.none
-        : BorderSide(color: scheme.primary, width: 1.2);
-    final labelColor = quiet ? scheme.onSurfaceVariant : scheme.onSurface;
-    final iconColor = quiet ? scheme.onSurfaceVariant : scheme.primary;
-    return Material(
-      color: bg,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(HelmRadius.md)),
-        side: border,
-      ),
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: const BorderRadius.all(Radius.circular(HelmRadius.md)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: HelmSpacing.lg,
-              vertical: HelmSpacing.md,
-            ),
-            child: Row(
-              children: [
-                Icon(icon, size: 20, color: iconColor),
-                const SizedBox(width: HelmSpacing.md),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      color: labelColor,
-                      fontFamily: HelmFonts.outfit,
-                      fontFamilyFallback: HelmFonts.arabicFallback,
-                      fontSize: HelmTypeSize.action,
-                      fontWeight: quiet ? FontWeight.w500 : FontWeight.w600,
-                      height: 1.2,
-                    ),
-                  ),
-                ),
-                Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DayCard extends StatelessWidget {
-  const _DayCard({
-    required this.day,
-    required this.destinationName,
-    required this.destinationSlug,
-    required this.interests,
-    required this.dateLabel,
-    required this.expanded,
-    required this.onToggleExpanded,
-    required this.activityPicker,
-    required this.includedActivitySlugs,
-    required this.travelers,
-    required this.coverUrlForSlug,
-    required this.coverAltForSlug,
-    required this.onRemove,
-    required this.onRestore,
-    required this.onRemoveScheduled,
-    required this.onReorder,
-    required this.moveTargets,
-    required this.onMove,
-  });
-
-  final TripPreviewDay day;
-  final String destinationName;
-  final String destinationSlug;
-  final Set<TripInterest> interests;
-  final String? dateLabel;
-  final bool expanded;
-  final VoidCallback onToggleExpanded;
-  final Widget activityPicker;
-  final Set<String> includedActivitySlugs;
-  final int travelers;
-  final String? Function(String slug) coverUrlForSlug;
-  final String? Function(String slug) coverAltForSlug;
-  final ValueChanged<String> onRemove;
-  final ValueChanged<String> onRestore;
-  final ValueChanged<String>? onRemoveScheduled;
-  final void Function(int, int)? onReorder;
-  final List<TripPreviewDay> moveTargets;
-  final void Function(TripPreviewStop, int) onMove;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final diningStops = [
-      for (final stop in day.stops)
-        if (stop.place.category == 'restaurant' ||
-            stop.place.category == 'cafe')
-          stop.place.nameEn,
-    ];
-    const istanbulSuggestions = [
-      'Try simit and Turkish tea.',
-      'Try a bowl of lentil soup and a pide.',
-      'Try grilled köfte or a plate of meze.',
-    ];
-    const ubudSuggestions = [
-      'Try nasi campur with Balinese side dishes.',
-      'Try satay lilit with rice and sambal.',
-      'Try gado-gado with peanut sauce.',
-    ];
-    final suggestions =
-        destinationSlug == 'istanbul' ? istanbulSuggestions : ubudSuggestions;
-    final foodText = diningStops.isEmpty
-        ? suggestions[(day.dayNumber - 1) % suggestions.length]
-        : diningStops.join(', ');
-    return Padding(
-      key: Key('trip-preview-day-${day.dayNumber}'),
-      padding: const EdgeInsets.only(bottom: HelmSpacing.xl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TripPreviewDayHeader(
-            dayNumber: day.dayNumber,
-            title: tripPreviewEditorialDayTitle(day, destinationName),
-            subtitle: tripPreviewEditorialDaySubtitle(day, interests),
-            dateLabel: dateLabel,
-            expanded: expanded,
-            onToggle: onToggleExpanded,
-          ),
-          if (expanded) ...[
-            if (day.note != null) ...[
-              const SizedBox(height: HelmSpacing.sm),
-              Text(
-                day.note!,
-                key: Key('trip-preview-day-note-${day.dayNumber}'),
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
-            const SizedBox(height: HelmSpacing.md),
-            if (day.stops.isEmpty)
-              Text(
-                'Open time — explore at your pace.',
-                key: Key('trip-preview-day-${day.dayNumber}-open'),
-                style: theme.textTheme.bodyMedium,
-              )
-            else
-              ...day.stops.asMap().entries.map((entry) {
-                final index = entry.key;
-                final stop = entry.value;
-                final isLast = index == day.stops.length - 1;
-                return _StopBlock(
-                  key: Key('trip-stop-${stop.place.slug}'),
-                  stop: stop,
-                  included: includedActivitySlugs.contains(stop.place.slug),
-                  travelers: travelers,
-                  imageUrl: coverUrlForSlug(stop.place.slug),
-                  imageAlt: coverAltForSlug(stop.place.slug),
-                  isLast: isLast,
-                  onRemove: onRemove,
-                  onRestore: onRestore,
-                  onRemoveScheduled: onRemoveScheduled,
-                  onMoveUp: index > 0 && onReorder != null
-                      ? () => onReorder!(index, index - 1)
-                      : null,
-                  onMoveDown: index < day.stops.length - 1 && onReorder != null
-                      ? () => onReorder!(index, index + 1)
-                      : null,
-                  moveTargets: moveTargets,
-                  onMove: (targetDay) => onMove(stop, targetDay),
-                );
-              }),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 36),
-              child: activityPicker,
-            ),
-            const SizedBox(height: HelmSpacing.md),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 36),
-              child: TripPreviewFoodSuggestion(
-                key: Key('trip-preview-day-${day.dayNumber}-food'),
-                text: foodText,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _StopBlock extends StatelessWidget {
-  const _StopBlock({
-    super.key,
-    required this.stop,
-    required this.included,
-    required this.travelers,
-    required this.imageUrl,
-    required this.imageAlt,
-    required this.isLast,
-    required this.onRemove,
-    required this.onRestore,
-    required this.onRemoveScheduled,
-    required this.onMoveUp,
-    required this.onMoveDown,
-    required this.moveTargets,
-    required this.onMove,
-  });
-
-  final TripPreviewStop stop;
-  final bool included;
-  final int travelers;
-  final String? imageUrl;
-  final String? imageAlt;
-  final bool isLast;
-  final ValueChanged<String> onRemove;
-  final ValueChanged<String> onRestore;
-  final ValueChanged<String>? onRemoveScheduled;
-  final VoidCallback? onMoveUp;
-  final VoidCallback? onMoveDown;
-  final List<TripPreviewDay> moveTargets;
-  final ValueChanged<int> onMove;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final place = stop.place;
-    final priced = isPricedDemoActivity(place);
-    final rate = demoActivityRateForSlug(place.slug);
-    final removed = priced && !included;
-    final timeIcon = tripPreviewTimeOfDayIcon(stop.roleLabel);
-    final showTime = stop.roleLabel != TripPreviewStop.unscheduledRole;
-    final timelineColor = scheme.brightness == Brightness.dark
-        ? scheme.primary.withValues(alpha: 0.45)
-        : HelmColors.sage.withValues(alpha: 0.85);
-    final category = place.category.replaceAll('_', ' ');
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: HelmSpacing.md),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: 28,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: EdgeInsets.only(top: showTime ? 2 : 0),
-                    child: Icon(timeIcon, size: 18, color: scheme.primary),
-                  ),
-                  if (!isLast)
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Center(
-                          child: ColoredBox(
-                            color: timelineColor,
-                            child: const SizedBox(
-                              width: 2,
-                              height: double.infinity,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: HelmSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (showTime)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: HelmSpacing.xs),
-                      child: Text(
-                        stop.roleLabel.toUpperCase(),
-                        style: TextStyle(
-                          color: scheme.onSurfaceVariant,
-                          fontFamily: HelmFonts.outfit,
-                          fontFamilyFallback: HelmFonts.arabicFallback,
-                          fontSize: HelmTypeSize.meta,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.6,
-                          height: 1.3,
-                        ),
-                      ),
-                    ),
-                  Material(
-                    color: scheme.surface,
-                    elevation:
-                        scheme.brightness == Brightness.dark ? 1 : 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: const BorderRadius.all(
-                        Radius.circular(HelmRadius.md),
-                      ),
-                      side: BorderSide(color: scheme.outlineVariant),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Padding(
-                      padding: const EdgeInsets.all(HelmSpacing.sm),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              SizedBox(
-                                width: 72,
-                                height: 72,
-                                child: HelmPreviewMediaFrame(
-                                  key: Key('trip-stop-cover-${place.slug}'),
-                                  imageUrl: imageUrl,
-                                  semanticLabel: imageAlt ?? place.nameEn,
-                                  placeholderIcon: Icons.hiking,
-                                  borderRadius: const BorderRadius.all(
-                                    Radius.circular(HelmRadius.sm),
-                                  ),
-                                  height: 72,
-                                ),
-                              ),
-                              const SizedBox(width: HelmSpacing.sm),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      category,
-                                      style: TextStyle(
-                                        color: scheme.onSurfaceVariant,
-                                        fontFamily: HelmFonts.outfit,
-                                        fontFamilyFallback:
-                                            HelmFonts.arabicFallback,
-                                        fontSize: HelmTypeSize.meta,
-                                        height: HelmArabicType.bodyLineHeight,
-                                      ),
-                                    ),
-                                    Text(
-                                      place.nameEn,
-                                      style: TextStyle(
-                                        color: scheme.onSurface,
-                                        fontFamily: HelmFonts.fraunces,
-                                        fontFamilyFallback:
-                                            HelmFonts.arabicFallback,
-                                        fontSize: HelmTypeSize.bodySmall,
-                                        height: 1.25,
-                                        fontWeight: FontWeight.w600,
-                                        decoration: removed
-                                            ? TextDecoration.lineThrough
-                                            : null,
-                                      ),
-                                    ),
-                                    Text(
-                                      place.shortDescriptionEn,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodySmall,
-                                    ),
-                                    if (priced && rate != null)
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          top: HelmSpacing.xs,
-                                        ),
-                                        child: Text(
-                                          travelers == 1
-                                              ? formatGroupedDemoEgp(rate)
-                                              : included
-                                                  ? formatGroupedDemoEgp(
-                                                      rate * travelers,
-                                                    )
-                                                  : '${formatGroupedDemoEgp(rate)} / traveler',
-                                          key: Key(
-                                            'trip-activity-price-${place.slug}',
-                                          ),
-                                          style: TextStyle(
-                                            color: scheme.onSurface,
-                                            fontFamily: HelmFonts.fraunces,
-                                            fontFamilyFallback:
-                                                HelmFonts.arabicFallback,
-                                            fontSize: HelmTypeSize.meta,
-                                            fontWeight: FontWeight.w500,
-                                            height: 1.2,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              PopupMenuButton<_StopMenuAction>(
-                                key: Key('trip-stop-menu-${place.slug}'),
-                                tooltip: 'Experience actions',
-                                onSelected: (action) {
-                                  switch (action) {
-                                    case _StopMenuAction.up:
-                                      onMoveUp?.call();
-                                    case _StopMenuAction.down:
-                                      onMoveDown?.call();
-                                    case _StopMenuAction.removeEstimate:
-                                      onRemove(place.slug);
-                                    case _StopMenuAction.restoreEstimate:
-                                      onRestore(place.slug);
-                                    case _StopMenuAction.removeScheduled:
-                                      onRemoveScheduled?.call(place.slug);
-                                    case _StopMenuAction.moveDay:
-                                      break;
-                                  }
-                                },
-                                itemBuilder: (_) => [
-                                  if (onMoveUp != null)
-                                    PopupMenuItem(
-                                      key: Key('trip-stop-up-${place.slug}'),
-                                      value: _StopMenuAction.up,
-                                      child: const Text('Move earlier'),
-                                    ),
-                                  if (onMoveDown != null)
-                                    PopupMenuItem(
-                                      key: Key('trip-stop-down-${place.slug}'),
-                                      value: _StopMenuAction.down,
-                                      child: const Text('Move later'),
-                                    ),
-                                  for (final day in moveTargets)
-                                    PopupMenuItem(
-                                      key: Key(
-                                        'trip-stop-move-to-${day.dayNumber}',
-                                      ),
-                                      value: _StopMenuAction.moveDay,
-                                      onTap: () => onMove(day.dayNumber),
-                                      child: Text('Move to ${day.title}'),
-                                    ),
-                                  if (priced && included)
-                                    PopupMenuItem(
-                                      key: Key(
-                                        'trip-activity-remove-${place.slug}',
-                                      ),
-                                      value: _StopMenuAction.removeEstimate,
-                                      child:
-                                          const Text('Remove from estimate'),
-                                    ),
-                                  if (priced && !included)
-                                    PopupMenuItem(
-                                      key: Key(
-                                        'trip-activity-add-${place.slug}',
-                                      ),
-                                      value: _StopMenuAction.restoreEstimate,
-                                      child:
-                                          const Text('Add back to estimate'),
-                                    ),
-                                  if (priced)
-                                    PopupMenuItem(
-                                      key: Key(
-                                        'trip-activity-remove-scheduled-${place.slug}',
-                                      ),
-                                      value: _StopMenuAction.removeScheduled,
-                                      enabled: onRemoveScheduled != null,
-                                      child:
-                                          const Text('Remove from itinerary'),
-                                    ),
-                                ],
-                                child: const SizedBox(
-                                  width: 48,
-                                  height: 48,
-                                  child: Icon(Icons.more_vert),
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (priced &&
-                              place.activityDescriptionEn != null) ...[
-                            ExpansionTile(
-                              key: Key(
-                                'trip-activity-details-${place.slug}',
-                              ),
-                              tilePadding: EdgeInsets.zero,
-                              expandedAlignment: Alignment.centerLeft,
-                              expandedCrossAxisAlignment:
-                                  CrossAxisAlignment.start,
-                              title: Text(
-                                'Activity details',
-                                style: theme.textTheme.labelLarge,
-                              ),
-                              children: [
-                                if (place.area case final area?)
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      bottom: HelmSpacing.xs,
-                                    ),
-                                    child: Text(
-                                      area,
-                                      style: theme.textTheme.titleSmall,
-                                    ),
-                                  ),
-                                Text(place.activityDescriptionEn!),
-                                const SizedBox(height: HelmSpacing.xs),
-                                Text(
-                                  'Confirm the duration, meeting point, and what to bring with the activity provider.',
-                                  style: theme.textTheme.bodySmall,
-                                ),
-                              ],
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-enum _StopMenuAction {
-  up,
-  down,
-  moveDay,
-  removeEstimate,
-  restoreEstimate,
-  removeScheduled,
 }

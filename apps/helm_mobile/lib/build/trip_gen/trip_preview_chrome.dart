@@ -265,11 +265,15 @@ class TripPreviewInterestPaceTags extends StatelessWidget {
     required this.paceText,
     required this.onEditPace,
     this.interestsLabel,
+    this.showPaceEdit = true,
   });
 
   final String paceText;
   final VoidCallback? onEditPace;
   final String? interestsLabel;
+
+  /// Bali and Istanbul keep the pace control. Thailand omits it.
+  final bool showPaceEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -323,12 +327,13 @@ class TripPreviewInterestPaceTags extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
-            key: const Key('trip-preview-edit-pace'),
-            tooltip: 'Edit pace',
-            onPressed: onEditPace,
-            icon: const Icon(Icons.edit_outlined, size: 18),
-          ),
+          if (showPaceEdit)
+            IconButton(
+              key: const Key('trip-preview-edit-pace'),
+              tooltip: 'Edit pace',
+              onPressed: onEditPace,
+              icon: const Icon(Icons.edit_outlined, size: 18),
+            ),
         ],
       ),
     );
@@ -470,12 +475,16 @@ class TripPreviewBudgetSummary extends StatelessWidget {
   }
 }
 
-/// Pinned Itinerary / Flights / Stays / Details / Trip Mode control.
+/// Pinned section control.
+///
+/// [sections] defaults to Itinerary, Flights, Stays, and Details. Trip Mode is
+/// paid Trip Brief only — adapters pass labels from [TripPreviewCapabilities].
 class TripPreviewSectionNav extends StatelessWidget {
   const TripPreviewSectionNav({
     super.key,
     required this.activeIndex,
     required this.onSelected,
+    this.sections,
   });
 
   static const labels = <String>[
@@ -483,16 +492,19 @@ class TripPreviewSectionNav extends StatelessWidget {
     'Flights',
     'Stays',
     'Details',
-    'Trip Mode',
   ];
   static const extent = 48.0;
 
   final int activeIndex;
   final ValueChanged<int> onSelected;
 
+  /// Null keeps [labels]. Prefer capability-derived section labels from the shell.
+  final List<String>? sections;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final items = sections ?? labels;
     return Material(
       color: scheme.surface,
       child: DecoratedBox(
@@ -503,10 +515,10 @@ class TripPreviewSectionNav extends StatelessWidget {
         ),
         child: Row(
           children: [
-            for (var i = 0; i < labels.length; i++)
+            for (var i = 0; i < items.length; i++)
               Expanded(
                 child: _SectionTab(
-                  label: labels[i],
+                  label: items[i],
                   selected: i == activeIndex,
                   onPressed: () => onSelected(i),
                 ),

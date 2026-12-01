@@ -44,6 +44,7 @@ class TripQuestionnaireScreen extends StatefulWidget {
     this.onExitToExplore,
     this.onOpenTrips,
     this.onViewBookingInTrips,
+    this.onDraftsChanged,
     this.allowDemoStaffConfirmation = false,
     this.budgetFirst = false,
   });
@@ -66,6 +67,7 @@ class TripQuestionnaireScreen extends StatefulWidget {
   final VoidCallback? onExitToExplore;
   final VoidCallback? onOpenTrips;
   final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
+  final VoidCallback? onDraftsChanged;
   final bool allowDemoStaffConfirmation;
 
   /// Money Takes You: skip destination, keep entered budget, compare options.
@@ -222,9 +224,8 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       if (age != null) ages.add(age);
     }
     final nothingSpecific = _answers.nothingSpecific;
-    final maxDrive = nothingSpecific
-        ? null
-        : int.tryParse(_maxDriveController.text.trim());
+    final maxDrive =
+        nothingSpecific ? null : int.tryParse(_maxDriveController.text.trim());
     final interests = _answers.interests.isEmpty
         ? {interestFromLifestyle(_answers.lifestyle)}
         : _answers.interests;
@@ -454,6 +455,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
             onExitToExplore: widget.onExitToExplore,
             onOpenTrips: widget.onOpenTrips,
             onViewBookingInTrips: widget.onViewBookingInTrips,
+            onDraftsChanged: widget.onDraftsChanged,
             allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
             onEditBudget: () {
               Navigator.of(context).pop();
@@ -481,7 +483,15 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
           answers: answers,
           apiClient: widget.apiClient,
           auth: widget.auth,
+          draftId: _draftId,
+          onDraftIdChanged: (id) {
+            _draftId = id;
+            widget.onDraftIdChanged?.call(id);
+          },
           onExitToExplore: widget.onExitToExplore,
+          onOpenTrips: widget.onOpenTrips,
+          onViewBookingInTrips: widget.onViewBookingInTrips,
+          onDraftsChanged: widget.onDraftsChanged,
         ),
       ));
       return;
@@ -547,8 +557,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         apiClient: widget.apiClient,
         draftId: _draftId,
         initialHotelSlug: primaryHotelSlug,
-        initialOvernightStops:
-            keepOvernightStops ? overnightStops : const [],
+        initialOvernightStops: keepOvernightStops ? overnightStops : const [],
         routeAdjustmentNote: routeProposal?.adjustmentNote,
         sparseCoverageNote: routeProposal?.sparseCoverageNote,
         onAnswersChanged: _updateFromPreview,
@@ -556,6 +565,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         onExitToExplore: widget.onExitToExplore,
         onOpenTrips: widget.onOpenTrips,
         onViewBookingInTrips: widget.onViewBookingInTrips,
+        onDraftsChanged: widget.onDraftsChanged,
         onDraftIdChanged: (id) {
           _draftId = id;
           widget.onDraftIdChanged?.call(id);
@@ -594,7 +604,8 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     final titleSlot =
         HelmWordmark.titleSlotWidth(MediaQuery.sizeOf(context).width) -
             2 * sideSlot;
-    final sectionLabel = _sectionLabels[_step.clamp(0, _sectionLabels.length - 1)];
+    final sectionLabel =
+        _sectionLabels[_step.clamp(0, _sectionLabels.length - 1)];
 
     final primaryLabel = showUpdatePreview
         ? (editingFromPreview
@@ -882,7 +893,9 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       return;
     }
     final group = destinationGroupForSlug(normalized);
-    if (group == null || !isTripPlannerDestinationSlugSupported(normalized)) return;
+    if (group == null || !isTripPlannerDestinationSlugSupported(normalized)) {
+      return;
+    }
     setState(() {
       _answers = _answers.copyWith(
         originatingAreaSlug: normalized,
@@ -1012,9 +1025,8 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
   }
 
   Widget _constraintsStep() {
-    final nights = int.tryParse(_nightsController.text.trim()) ??
-        _answers.nights ??
-        3;
+    final nights =
+        int.tryParse(_nightsController.text.trim()) ?? _answers.nights ?? 3;
     return TripQuestionnaireConstraintsStep(
       answers: _answers,
       dietaryController: _dietaryController,

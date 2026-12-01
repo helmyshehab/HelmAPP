@@ -8,7 +8,16 @@ import 'booking_timeline.dart';
 /// Traveler-facing primary CTA on the Trips booking detail (Trip Brief).
 enum TripBriefPrimaryAction {
   /// Opens the existing Trip Mode / day companion for a confirmed booking.
-  viewItinerary,
+  openTripMode,
+}
+
+/// Editorial Trip Mode card state on paid Trip Brief.
+///
+/// Preparing: paid but not yet confirmed (or draft unreadable). Open: confirmed
+/// with a parseable preview snapshot — same gate as [TripBriefPrimaryAction].
+enum TripBriefTripModeState {
+  preparing,
+  open,
 }
 
 /// One substantiated upcoming stop or dated service for the brief header area.
@@ -36,6 +45,7 @@ class TripBrief {
     required this.statusLabel,
     required this.pendingExplanation,
     required this.primaryAction,
+    required this.tripModeState,
     required this.nextUpcoming,
     required this.itineraryDays,
     required this.services,
@@ -55,6 +65,9 @@ class TripBrief {
 
   /// At most one primary action the traveler can take from this screen.
   final TripBriefPrimaryAction? primaryAction;
+
+  /// Paid Trip Brief always surfaces Trip Mode; [open] only when confirmed.
+  final TripBriefTripModeState tripModeState;
 
   final TripBriefUpcomingItem? nextUpcoming;
 
@@ -113,8 +126,11 @@ TripBrief buildTripBrief(
 
   TripBriefPrimaryAction? primary;
   if (canViewItinerary) {
-    primary = TripBriefPrimaryAction.viewItinerary;
+    primary = TripBriefPrimaryAction.openTripMode;
   }
+  final tripModeState = canViewItinerary
+      ? TripBriefTripModeState.open
+      : TripBriefTripModeState.preparing;
 
   final services = [
     for (final service in booking.services)
@@ -142,6 +158,7 @@ TripBrief buildTripBrief(
     statusLabel: bookingPhaseLabel(booking),
     pendingExplanation: pendingExplanation,
     primaryAction: primary,
+    tripModeState: tripModeState,
     nextUpcoming: _nextUpcoming(
       booking: booking,
       days: itineraryDays,
@@ -155,8 +172,8 @@ TripBrief buildTripBrief(
 
 String tripBriefPrimaryActionLabel(TripBriefPrimaryAction action) {
   switch (action) {
-    case TripBriefPrimaryAction.viewItinerary:
-      return 'View itinerary';
+    case TripBriefPrimaryAction.openTripMode:
+      return 'Open Trip Mode';
   }
 }
 

@@ -50,7 +50,8 @@ MockClient _previewMock({
       return _json(destination);
     }
     if (request.url.path == '/v1/catalog/places') {
-      final base = jsonDecode(publishedUbudFixture().body) as Map<String, dynamic>;
+      final base =
+          jsonDecode(publishedUbudFixture().body) as Map<String, dynamic>;
       final items = <Map<String, dynamic>>[
         for (final raw in (base['items'] as List).whereType<Map>())
           () {
@@ -153,7 +154,8 @@ void main() {
     });
   });
 
-  testWidgets('missing destination cover keeps hero placeholder', (tester) async {
+  testWidgets('missing destination cover keeps hero placeholder',
+      (tester) async {
     await withTestNetworkImages(() async {
       final auth = FakeTravelerAuth(
         initial: const TravelerSession(userId: 'user-a', accessToken: 't'),
@@ -307,45 +309,56 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('thailand-area-cover-bangkok')),
-          findsOneWidget);
       expect(
-        _networkIn(const Key('thailand-area-cover-bangkok')),
+        find.byKey(const Key('trip-preview-destination-media')),
         findsOneWidget,
       );
+      expect(
+        _networkIn(const Key('trip-preview-destination-media')),
+        findsOneWidget,
+      );
+      final hero = tester.widget<Image>(
+        _networkIn(const Key('trip-preview-destination-media')),
+      );
+      expect(
+        (hero.image as NetworkImage).url,
+        'https://cdn.example.com/bangkok.jpg',
+      );
+      expect(
+          find.byKey(const Key('thailand-area-cover-bangkok')), findsNothing);
+      expect(
+        find.byKey(const Key('trip-stop-cover-bangkok-tour')),
+        findsOneWidget,
+      );
+      expect(
+        _networkIn(const Key('trip-stop-cover-bangkok-tour')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.widgetWithText(TextButton, 'Stays'));
+      await tester.pumpAndSettle();
       expect(
         _networkIn(const Key('thailand-hotel-cover-bangkok-hotel')),
         findsOneWidget,
       );
-      expect(
-        find.byKey(const Key('thailand-activity-cover-1-bangkok-tour')),
-        findsOneWidget,
-      );
-
+      // Phuket lodging has no cover, so the later base uses its own area photo.
       await tester.scrollUntilVisible(
-        find.byKey(const Key('thailand-area-cover-phuket')),
+        find.byKey(const Key('trip-stay-area-cover-phuket')),
         300,
       );
       expect(
-        _networkIn(const Key('thailand-area-cover-phuket')),
+        _networkIn(const Key('trip-stay-area-cover-phuket')),
         findsOneWidget,
-      );
-      // Phuket hotel has no cover → reserved placeholder frame.
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('thailand-hotel-cover-phuket-hotel')),
-        300,
       );
       expect(
-        find.descendant(
-          of: find.byKey(const Key('thailand-hotel-cover-phuket-hotel')),
-          matching: find.byIcon(Icons.hotel_outlined),
-        ),
-        findsOneWidget,
+        find.byKey(const Key('trip-preview-destination-media')),
+        findsNothing,
       );
     });
   });
 
-  testWidgets('hero and overnight frames fit 390 light and dark', (tester) async {
+  testWidgets('hero and overnight frames fit 390 light and dark',
+      (tester) async {
     await withTestNetworkImages(() async {
       for (final dark in [false, true]) {
         final view = tester.view;

@@ -1,6 +1,7 @@
 import 'package:helm_api_client/helm_api_client.dart';
 
 import '../build/draft_title_patch.dart';
+import '../build/paid_drafts.dart';
 import '../tabs/trip_brief.dart';
 
 /// Why Explore surfaces a single “Continue your trip” card.
@@ -109,57 +110,24 @@ String _bookingTitle(DemoTripBooking booking) {
   return 'Your trip';
 }
 
-bool _bookingNeedsAttention(DemoTripBooking booking) {
-  return booking.services.any((service) => service.status == 'needs_attention');
-}
-
 int _compareIsoNewestFirst(String a, String b) => b.compareTo(a);
 
-/// Picks at most one resume target using Explore priority + timestamp ties.
+/// Picks at most one unpaid draft for Explore.
 ///
-/// Priority:
-/// 1. Booking with a service that needs attention (newest [DemoTripBooking.createdAt])
-/// 2. Booking awaiting Helm confirmation (newest [DemoTripBooking.createdAt])
-/// 3. Editable saved draft (newest [TripDraft.updatedAt])
-///
+/// Paid bookings, including `pending_confirmation` and `confirmed`, stay in
+/// Trips. The winner is the newest editable draft by [TripDraft.updatedAt].
 /// Returns null when nothing is eligible or the winner lacks a valid destination.
 ContinueYourTripItem? selectContinueYourTrip({
   required List<DemoTripBooking> bookings,
   required List<TripDraft> drafts,
 }) {
-  final attentionBookings = bookings
-      .where(_bookingNeedsAttention)
-      .where((booking) => booking.id.trim().isNotEmpty)
-      .toList(growable: false);
-  if (attentionBookings.isNotEmpty) {
-    final sorted = [...attentionBookings]
-      ..sort((a, b) => _compareIsoNewestFirst(a.createdAt, b.createdAt));
-    final item = ContinueYourTripItem.needsAttention(sorted.first);
-    return item.hasValidDestination ? item : null;
-  }
-
-  final awaitingBookings = bookings
-      .where((booking) => booking.status == 'pending_confirmation')
-      .where((booking) => !_bookingNeedsAttention(booking))
-      .where((booking) => booking.id.trim().isNotEmpty)
-      .toList(growable: false);
-  if (awaitingBookings.isNotEmpty) {
-    final sorted = [...awaitingBookings]
-      ..sort((a, b) => _compareIsoNewestFirst(a.createdAt, b.createdAt));
-    final item = ContinueYourTripItem.awaitingConfirmation(sorted.first);
-    return item.hasValidDestination ? item : null;
-  }
-
-  final editableDrafts = drafts
+  final editableDrafts = unpaidTripDrafts(drafts: drafts, bookings: bookings)
       .where((draft) => draft.status == 'draft')
       .where((draft) => draft.id.trim().isNotEmpty)
       .toList(growable: false);
-  if (editableDrafts.isNotEmpty) {
-    final sorted = [...editableDrafts]
-      ..sort((a, b) => _compareIsoNewestFirst(a.updatedAt, b.updatedAt));
-    final item = ContinueYourTripItem.draft(sorted.first);
-    return item.hasValidDestination ? item : null;
-  }
-
-  return null;
+  if (editableDrafts.isEmpty) return null;
+  final sorted = [...editableDrafts]
+    ..sort((a, b) => _compareIsoNewestFirst(a.updatedAt, b.updatedAt));
+  final item = ContinueYourTripItem.draft(sorted.first);
+  return item.hasValidDestination ? item : null;
 }

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 import 'package:helm_mobile/auth/fake_traveler_auth.dart';
 import 'package:helm_mobile/auth/traveler_session.dart';
+import 'package:helm_mobile/build/trip_gen/trip_preview_draft.dart';
 import 'package:helm_mobile/tabs/trip_brief.dart';
 import 'package:helm_mobile/tabs/trips_tab.dart';
 import 'package:http/http.dart' as http;
@@ -110,11 +111,12 @@ void main() {
       now: DateTime.utc(2026, 11, 29),
     );
     expect(brief.primaryAction, isNull);
+    expect(brief.tripModeState, TripBriefTripModeState.preparing);
     expect(brief.pendingExplanation, contains('nothing you need to do'));
     expect(brief.statusLabel, 'Booking in progress');
   });
 
-  test('confirmed booking with parseable draft offers View itinerary', () {
+  test('confirmed booking with parseable draft offers Open Trip Mode', () {
     final brief = buildTripBrief(
       _booking(
         status: 'confirmed',
@@ -143,8 +145,9 @@ void main() {
       ),
       now: DateTime.utc(2026, 11, 29),
     );
-    expect(brief.primaryAction, TripBriefPrimaryAction.viewItinerary);
-    expect(tripBriefPrimaryActionLabel(brief.primaryAction!), 'View itinerary');
+    expect(brief.primaryAction, TripBriefPrimaryAction.openTripMode);
+    expect(tripBriefPrimaryActionLabel(brief.primaryAction!), 'Open Trip Mode');
+    expect(brief.tripModeState, TripBriefTripModeState.open);
     expect(brief.destinationLabel, 'Ubud');
     expect(brief.datesLabel, contains('Dec'));
     expect(brief.pendingExplanation, isNull);
@@ -198,6 +201,7 @@ void main() {
     );
 
     expect(brief.primaryAction, isNull);
+    expect(brief.tripModeState, TripBriefTripModeState.preparing);
     expect(brief.statusLabel, 'Booking in progress · Needs attention');
     expect(brief.pendingExplanation, contains('need your attention'));
     expect(brief.services, hasLength(2));
@@ -716,8 +720,14 @@ void main() {
       expect(find.byKey(const Key('trips-booking-status')), findsOneWidget);
       expect(find.textContaining('Needs attention'), findsWidgets);
       expect(find.byKey(const Key('trips-brief-pending')), findsOneWidget);
+      expect(find.byKey(const Key('trips-trip-mode-companion')), findsOneWidget);
+      expect(find.text('The adventure is getting closer.'), findsOneWidget);
+      expect(
+        find.text('Unlocks after booking confirmation'),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('trips-open-trip-mode')), findsNothing);
-      expect(find.byType(FilledButton), findsNothing);
+      expect(find.text('Open Trip Mode'), findsNothing);
 
       final detailScroll = find.byType(Scrollable).last;
       await tester.scrollUntilVisible(
@@ -769,6 +779,129 @@ void main() {
       // Opening Contact Helm must not auto-send; composer stays editable.
       expect(find.byKey(const Key('support-conversation-send')), findsOneWidget);
       expect(find.text('Send'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      auth.dispose();
+    },
+  );
+
+  testWidgets(
+    'confirmed Trip Brief shows Open Trip Mode companion and opens Trip Mode',
+    (tester) async {
+      final bookingJson = {
+        'id': _bookingId,
+        'draftId': _draftId,
+        'title': 'Ubud trip',
+        'status': 'confirmed',
+        'services': [
+          {
+            'id': _stayId,
+            'kind': 'stay',
+            'status': 'confirmed',
+            'details': {
+              'property': 'Demo lodge',
+              'room': 'Garden',
+              'checkInAt': '2026-12-01T14:00:00.000Z',
+              'checkOutAt': '2026-12-03T11:00:00.000Z',
+              'reservationReference': 'STAY-1',
+            },
+            'attentionNote': null,
+            'document': {
+              'available': false,
+              'fileName': null,
+              'contentType': null,
+            },
+            'confirmedAt': '2026-11-28T12:00:00.000Z',
+          },
+        ],
+        'quote': {
+          'id': _quoteId,
+          'draftId': _draftId,
+          'currency': 'EGP',
+          'source': 'demo',
+          'rateVersion': 'ubud-demo-v2',
+          'travelerCount': 2,
+          'nights': 2,
+          'flightTotalEgp': 1000,
+          'lodgingTotalEgp': 2000,
+          'activitiesTotalEgp': 0,
+          'transferTotalEgp': 1500,
+          'totalEgp': 4500,
+          'createdAt': '2026-11-28T00:00:00.000Z',
+          'expiresAt': '2026-11-28T01:00:00.000Z',
+        },
+        'constraints': _ubudConstraints(
+          exactStart: '2026-12-01T00:00:00.000Z',
+          exactEnd: '2026-12-03T00:00:00.000Z',
+        ),
+        'createdAt': '2026-11-28T00:00:00.000Z',
+      };
+
+      DemoTripBooking? openedBooking;
+      TripPreviewDraftSnapshot? openedSnapshot;
+      final api = HelmApiClient(
+        baseUrl: 'https://api.test',
+        httpClient: MockClient((request) async {
+          final path = request.url.path;
+          if (path == '/v1/trips/demo-bookings') {
+            return http.Response(
+              jsonEncode({'items': [bookingJson]}),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          if (path == '/v1/trips/requests') {
+            return http.Response(
+              jsonEncode({'items': <Map<String, dynamic>>[]}),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          return http.Response('unexpected $path', 500);
+        }),
+      );
+      final auth = FakeTravelerAuth(
+        initial: const TravelerSession(userId: 'user-a', accessToken: 'token'),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TripsTab(
+              auth: auth,
+              apiClient: api,
+              onOpenTrip: (booking, snapshot) {
+                openedBooking = booking;
+                openedSnapshot = snapshot;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(Key('trips-demo-booking-$_bookingId')));
+      await tester.pumpAndSettle();
+
+      final detailScroll = find.byType(Scrollable).last;
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('trips-open-trip-mode')),
+        200,
+        scrollable: detailScroll,
+      );
+      expect(find.byKey(const Key('trips-trip-mode-companion')), findsOneWidget);
+      expect(find.text('Your world awaits.'), findsOneWidget);
+      expect(find.byKey(const Key('trips-open-trip-mode')), findsOneWidget);
+      expect(find.text('The adventure is getting closer.'), findsNothing);
+      expect(find.text('Unlocks after booking confirmation'), findsNothing);
+
+      await tester.ensureVisible(find.byKey(const Key('trips-open-trip-mode')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('trips-open-trip-mode')));
+      await tester.pumpAndSettle();
+      expect(openedBooking?.id, _bookingId);
+      expect(openedBooking?.status, 'confirmed');
+      expect(openedSnapshot, isNotNull);
 
       await tester.pumpWidget(const SizedBox());
       auth.dispose();

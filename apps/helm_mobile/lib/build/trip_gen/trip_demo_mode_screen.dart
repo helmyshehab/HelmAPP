@@ -2,17 +2,63 @@ import 'package:flutter/material.dart';
 
 import 'trip_planner.dart';
 
+/// Destination-independent day shown in Trip Mode.
+class TripModeStopRead {
+  const TripModeStopRead({required this.name, this.subtitle});
+
+  final String name;
+  final String? subtitle;
+}
+
+class TripModeDayRead {
+  const TripModeDayRead({
+    required this.title,
+    required this.stops,
+    this.emptyLabel,
+  });
+
+  final String title;
+  final List<TripModeStopRead> stops;
+
+  /// Replaces the open-time line when the day has no stops.
+  final String? emptyLabel;
+
+  factory TripModeDayRead.fromPreviewDay(TripPreviewDay day) {
+    return TripModeDayRead(
+      title: day.title,
+      stops: [
+        for (final stop in day.stops)
+          TripModeStopRead(
+            name: stop.place.nameEn,
+            subtitle: [
+              if (stop.roleLabel != TripPreviewStop.unscheduledRole)
+                stop.roleLabel,
+              if (stop.place.area case final area?) area,
+              stop.place.shortDescriptionEn,
+            ].where((part) => part.trim().isNotEmpty).join(' · '),
+          ),
+      ],
+    );
+  }
+}
+
 class TripDemoModeScreen extends StatefulWidget {
   const TripDemoModeScreen({
     super.key,
     required this.destinationName,
-    required this.days,
+    this.days = const [],
+    this.itinerary,
     this.onBack,
     this.fromBuildPreview = false,
   });
 
   final String destinationName;
+
+  /// Planner days. Used when [itinerary] is null.
   final List<TripPreviewDay> days;
+
+  /// Normalized days for planners that do not use [TripPreviewDay].
+  final List<TripModeDayRead>? itinerary;
   final VoidCallback? onBack;
 
   /// When true, copy describes a Build itinerary preview and marks Trip alerts /
@@ -26,11 +72,16 @@ class TripDemoModeScreen extends StatefulWidget {
 class _TripDemoModeScreenState extends State<TripDemoModeScreen> {
   int _dayIndex = 0;
 
+  List<TripModeDayRead> get _days =>
+      widget.itinerary ??
+      [for (final day in widget.days) TripModeDayRead.fromPreviewDay(day)];
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final day = widget.days[_dayIndex];
-    final dayCount = widget.days.length;
+    final days = _days;
+    final day = days[_dayIndex];
+    final dayCount = days.length;
     final fromBuild = widget.fromBuildPreview;
     return PopScope<void>(
       canPop: widget.onBack == null,
@@ -45,7 +96,7 @@ class _TripDemoModeScreenState extends State<TripDemoModeScreen> {
           title: Text(fromBuild ? 'Trip Mode preview' : 'Demo Trip Mode'),
         ),
         body: ListView(
-          key: ValueKey(day.dayNumber),
+          key: ValueKey(_dayIndex),
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           children: [
             Card(
@@ -90,21 +141,20 @@ class _TripDemoModeScreenState extends State<TripDemoModeScreen> {
             ),
             const Divider(),
             if (day.stops.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Text('Open time to explore at your pace.'),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text(
+                  day.emptyLabel ?? 'Open time to explore at your pace.',
+                ),
               ),
             for (final stop in day.stops)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.place_outlined),
-                title: Text(stop.place.nameEn),
-                subtitle: Text([
-                  if (stop.roleLabel != TripPreviewStop.unscheduledRole)
-                    stop.roleLabel,
-                  if (stop.place.area case final area?) area,
-                  stop.place.shortDescriptionEn,
-                ].join(' · ')),
+                title: Text(stop.name),
+                subtitle: stop.subtitle == null || stop.subtitle!.isEmpty
+                    ? null
+                    : Text(stop.subtitle!),
               ),
             if (fromBuild) ...[
               const SizedBox(height: 16),

@@ -98,9 +98,8 @@ void main() {
       findsNothing,
     );
     expect(find.text('Domestic flights'), findsNothing);
-    await showPreviewSection(tester, 'Trip Mode');
-    expect(find.textContaining('Trip Mode'), findsWidgets);
-    expect(find.byKey(const Key('trip-preview-open-trip-mode')), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Trip Mode'), findsNothing);
+    expect(find.byKey(const Key('trip-preview-open-trip-mode')), findsNothing);
     await showPreviewSection(tester, 'Itinerary');
     expect(find.byKey(const Key('trip-preview-day-1-food')), findsOneWidget);
     expect(find.byKey(const Key('trip-preview-day-2-food')), findsNothing);

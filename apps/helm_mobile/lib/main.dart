@@ -297,8 +297,8 @@ class _HelmShellState extends State<HelmShell> {
   void _goToTripsAndOpenBooking(DemoTripBooking booking) {
     final session = widget.auth.session;
     if (session == null) return;
-    final api = widget.apiClient ??
-        HelmApiClient(baseUrl: ApiConfig.apiBaseUrl);
+    final api =
+        widget.apiClient ?? HelmApiClient(baseUrl: ApiConfig.apiBaseUrl);
     _goToTrips();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -318,8 +318,14 @@ class _HelmShellState extends State<HelmShell> {
     });
   }
 
-  Future<void> _openTripMode(TripPreviewDraftSnapshot snapshot) async {
+  Future<void> _openTripMode(
+    DemoTripBooking booking,
+    TripPreviewDraftSnapshot snapshot,
+  ) async {
     if (widget.auth.session == null || _tripModeRoute != null) return;
+    // Trip Mode is exclusive to confirmed paid journeys — same gate as Trip Brief.
+    if (booking.status != 'confirmed') return;
+    if (tryParseTripPreviewDraft(booking.constraints) == null) return;
     final trip = planFromUbudTripPreviewDraft(snapshot);
     final route = MaterialPageRoute<void>(
       builder: (_) => TripDemoModeScreen(
@@ -338,8 +344,8 @@ class _HelmShellState extends State<HelmShell> {
   Future<void> _openSupportInbox() async {
     final session = widget.auth.session;
     if (session == null) return;
-    final api = widget.apiClient ??
-        HelmApiClient(baseUrl: ApiConfig.apiBaseUrl);
+    final api =
+        widget.apiClient ?? HelmApiClient(baseUrl: ApiConfig.apiBaseUrl);
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SupportInboxPage(
@@ -361,6 +367,9 @@ class _HelmShellState extends State<HelmShell> {
         onOpenTrip: _openTripMode,
         onExitToExplore: _goToExplore,
         onViewBookingInTrips: _goToTripsAndOpenBooking,
+        onDraftsChanged: () {
+          setState(() => _continueRefreshEpoch += 1);
+        },
         continueRefreshEpoch: _continueRefreshEpoch,
         allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
       ),
@@ -419,7 +428,8 @@ class _HelmShellState extends State<HelmShell> {
         themeController: widget.themeController,
         hasPendingBuildHandoff: _pendingHandoff != null,
         onOpenTrips: _goToTrips,
-        onOpenSupportInbox: widget.auth.session == null ? null : _openSupportInbox,
+        onOpenSupportInbox:
+            widget.auth.session == null ? null : _openSupportInbox,
         onCancelBuildHandoff: _cancelBuildHandoff,
       ),
     ];
