@@ -893,8 +893,9 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       return;
     }
     final group = destinationGroupForSlug(normalized);
-    if (group == null || !isTripPlannerDestinationSlugSupported(normalized))
+    if (group == null || !isTripPlannerDestinationSlugSupported(normalized)) {
       return;
+    }
     setState(() {
       _answers = _answers.copyWith(
         originatingAreaSlug: normalized,
