@@ -303,6 +303,22 @@ void main() {
         .tap(find.byKey(const Key('trips-demo-booking-legacy-booking')));
     await tester.pumpAndSettle();
     await withTestNetworkImages(() async {
+      // Trip Mode companion lengthens Trip Brief; scroll to the ticket control.
+      final openDoc = find.byKey(
+        const Key('trips-open-doc-stay-service'),
+        skipOffstage: false,
+      );
+      await tester.scrollUntilVisible(
+        openDoc,
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(BookingDetailScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('trips-open-doc-stay-service')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));

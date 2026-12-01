@@ -64,8 +64,9 @@ HelmApiClient _emptyClient() => HelmApiClient(
         if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
           return _json({'items': []});
         }
-        if (request.url.path.endsWith('/demo-bookings')) {
-          return _json([]);
+        if (request.url.path.endsWith('/demo-bookings') &&
+            request.method == 'GET') {
+          return _json({'items': <Object>[]});
         }
         if (request.url.path.endsWith('/trips/requests') ||
             request.url.path.endsWith('/requests')) {
@@ -488,7 +489,6 @@ void main() {
   });
 
   testWidgets('account switch clears private Build drafts', (tester) async {
-    var listCalls = 0;
     final mock = MockClient((request) async {
       if (request.url.path.endsWith('/destinations')) {
         return _json({'items': [], 'total': 0, 'limit': 20, 'offset': 0});
@@ -504,8 +504,11 @@ void main() {
         });
       }
       if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
-        listCalls += 1;
-        final title = listCalls == 1 ? 'Account A draft' : 'Account B draft';
+        // Explore Continue and Build both list drafts; scope by access token
+        // so call order does not leak Account B into Account A's Build list.
+        final auth = request.headers['Authorization'] ?? '';
+        final title =
+            auth.contains('token-b') ? 'Account B draft' : 'Account A draft';
         return _json({
           'items': [
             {
@@ -519,6 +522,12 @@ void main() {
             },
           ],
         });
+      }
+      if (request.url.path.endsWith('/demo-bookings') &&
+          request.method == 'GET') {
+        // Per-account empty bookings keep unpaid drafts visible and preserve
+        // fail-closed behavior when this endpoint is omitted (500).
+        return _json({'items': <Object>[]});
       }
       return http.Response('unexpected ${request.method} ${request.url}', 500);
     });
