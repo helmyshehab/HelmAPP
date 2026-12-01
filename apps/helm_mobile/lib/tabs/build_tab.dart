@@ -7,6 +7,7 @@ import '../build/build_draft_card_meta.dart';
 import '../build/build_landing_hero.dart';
 import '../build/draft_title_patch.dart';
 import '../build/open_trip_draft.dart';
+import '../build/paid_drafts.dart';
 import '../build/trip_gen/route_intent.dart';
 import '../build/trip_gen/route_intent_screen.dart';
 import '../build/trip_gen/trip_answers.dart';
@@ -94,7 +95,7 @@ class BuildTab extends StatefulWidget {
   /// Shell: leave Build overlays, select Trips, open Trip Brief.
   final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
 
-  /// Fired after a successful draft delete so Explore can refresh Continue.
+  /// Fired after a draft delete or a paid booking so Explore can refresh.
   final VoidCallback? onDraftsChanged;
 
   final bool allowDemoStaffConfirmation;
@@ -351,6 +352,7 @@ class _BuildTabState extends State<BuildTab> {
           onExitToExplore: widget.onExitToExplore,
           onOpenTrips: widget.onOpenTrips,
           onViewBookingInTrips: widget.onViewBookingInTrips,
+          onDraftsChanged: _onJourneyPaid,
           onAnswersChanged: (next) {
             _tripAnswers = next;
           },
@@ -399,6 +401,7 @@ class _BuildTabState extends State<BuildTab> {
           onExitToExplore: widget.onExitToExplore,
           onOpenTrips: widget.onOpenTrips,
           onViewBookingInTrips: widget.onViewBookingInTrips,
+          onDraftsChanged: _onJourneyPaid,
           onAnswersChanged: (next) {
             _tripAnswers = next;
           },
@@ -438,8 +441,7 @@ class _BuildTabState extends State<BuildTab> {
           settings: const RouteSettings(name: 'route-intent'),
           builder: (_) => RouteIntentScreen(
             initialAnswers: answers.copyWith(
-              originatingAreaSlug:
-                  answers.originatingAreaSlug ?? 'ubud',
+              originatingAreaSlug: answers.originatingAreaSlug ?? 'ubud',
               destinationGroupId: answers.destinationGroupId ?? 'bali',
             ),
             eligibleAreaSlugs: eligible,
@@ -465,6 +467,7 @@ class _BuildTabState extends State<BuildTab> {
           onExitToExplore: widget.onExitToExplore,
           onOpenTrips: widget.onOpenTrips,
           onViewBookingInTrips: widget.onViewBookingInTrips,
+          onDraftsChanged: _onJourneyPaid,
           onAnswersChanged: (next) {
             _tripAnswers = next;
           },
@@ -498,12 +501,18 @@ class _BuildTabState extends State<BuildTab> {
       await _client.bootstrapCustomerProfile(accessToken: session.accessToken);
       final response =
           await _client.listTripDrafts(accessToken: session.accessToken);
+      final bookings = await _client.listDemoTripBookings(
+        accessToken: session.accessToken,
+      );
       if (!mounted || !_isAuthCurrent(generation)) return;
+      final visible = unpaidTripDrafts(
+        drafts: response.items,
+        bookings: bookings,
+      );
       setState(() {
-        _drafts = response.items;
-        _state = response.items.isEmpty
-            ? _BuildLoadState.empty
-            : _BuildLoadState.success;
+        _drafts = visible;
+        _state =
+            visible.isEmpty ? _BuildLoadState.empty : _BuildLoadState.success;
       });
     } catch (e) {
       if (!mounted || !_isAuthCurrent(generation)) return;
@@ -542,6 +551,14 @@ class _BuildTabState extends State<BuildTab> {
     }
   }
 
+  /// Reloads Your journeys and asks Explore to reload Continue your trip.
+  void _onJourneyPaid() {
+    widget.onDraftsChanged?.call();
+    final session = widget.auth.session;
+    if (!mounted || session == null || session.userId != _boundUserId) return;
+    _loadDrafts();
+  }
+
   Future<void> _openDraft(TripDraft draft, String ownerUserId) async {
     final snapshot = tryParseUbudTripPreviewDraft(draft.constraints);
     if (snapshot != null) {
@@ -557,6 +574,7 @@ class _BuildTabState extends State<BuildTab> {
       onExitToExplore: widget.onExitToExplore,
       onOpenTrips: widget.onOpenTrips,
       onViewBookingInTrips: widget.onViewBookingInTrips,
+      onDraftsChanged: _onJourneyPaid,
       onAnswersChanged: (next) {
         _tripAnswers = next;
       },
@@ -691,9 +709,8 @@ class _BuildTabState extends State<BuildTab> {
     final previous = List<TripDraft>.from(_drafts);
     setState(() {
       _drafts = _drafts.where((d) => d.id != draft.id).toList(growable: false);
-      _state = _drafts.isEmpty
-          ? _BuildLoadState.empty
-          : _BuildLoadState.success;
+      _state =
+          _drafts.isEmpty ? _BuildLoadState.empty : _BuildLoadState.success;
       _error = null;
     });
     try {
@@ -713,12 +730,11 @@ class _BuildTabState extends State<BuildTab> {
       if (!mounted || !_isAuthCurrent(generation)) return;
       setState(() {
         _drafts = previous;
-        _state = previous.isEmpty
-            ? _BuildLoadState.empty
-            : _BuildLoadState.success;
+        _state =
+            previous.isEmpty ? _BuildLoadState.empty : _BuildLoadState.success;
       });
-      final conflict = e.toString().contains('conflict') ||
-          e.toString().contains('409');
+      final conflict =
+          e.toString().contains('conflict') || e.toString().contains('409');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           key: Key('build-delete-error-${draft.id}'),

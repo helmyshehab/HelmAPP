@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
-import 'trip_demo_mode_screen.dart';
+import '../../theme/helm_colors.dart';
+import '../../theme/helm_tokens.dart';
+import '../../theme/helm_wordmark.dart';
 import 'trip_demo_pricing.dart';
 import 'trip_planner.dart';
 
@@ -40,11 +42,8 @@ class TripDemoCheckoutScreen extends StatefulWidget {
 
 class _TripDemoCheckoutScreenState extends State<TripDemoCheckoutScreen> {
   DemoTripBooking? _booking;
-  bool _showTripMode = false;
   bool _checkingQuote = false;
   String? _quoteError;
-  bool _confirming = false;
-  String? _confirmationError;
 
   Future<void> _simulatePayment() async {
     if (_checkingQuote || _booking != null) return;
@@ -67,26 +66,6 @@ class _TripDemoCheckoutScreenState extends State<TripDemoCheckoutScreen> {
             'Could not complete simulated payment. The quote may be missing a required rate or expired — go back to edit the draft and request a new quote.';
       }
     });
-  }
-
-  Future<void> _confirm(String bookingId, DemoBookingService service) async {
-    final confirm = widget.confirmDemoService;
-    if (confirm == null || _confirming || service.status == 'confirmed') return;
-    setState(() {
-      _confirming = true;
-      _confirmationError = null;
-    });
-    try {
-      final booking = await confirm(bookingId, service);
-      if (mounted) setState(() => _booking = booking);
-    } catch (_) {
-      if (mounted) {
-        setState(() =>
-            _confirmationError = 'Could not confirm this service. Try again.');
-      }
-    } finally {
-      if (mounted) setState(() => _confirming = false);
-    }
   }
 
   void _backToExplore() {
@@ -112,22 +91,32 @@ class _TripDemoCheckoutScreenState extends State<TripDemoCheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_showTripMode) {
-      return TripDemoModeScreen(
-        destinationName: widget.destinationName,
-        days: widget.days,
-        onBack: () => setState(() => _showTripMode = false),
-      );
-    }
     final textTheme = Theme.of(context).textTheme;
     final quote = widget.quote;
     final booking = _booking;
+    final paid = booking != null;
     return PopScope(
-      canPop: !_checkingQuote,
+      canPop: !_checkingQuote && !paid,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && paid) _viewInTrips();
+      },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Payment')),
+        appBar: AppBar(
+          title: paid ? null : const Text('Payment'),
+          automaticallyImplyLeading: !paid,
+          leading: paid
+              ? BackButton(
+                  key: const Key('trip-checkout-back-to-trips'),
+                  onPressed: _viewInTrips,
+                )
+              : null,
+        ),
         body: booking != null
-            ? _buildBookingProgress(context, booking)
+            ? _PaymentReceived(
+                booking: booking,
+                destinationName: widget.destinationName,
+                onViewInTrips: _viewInTrips,
+              )
             : ListView(
                 padding: const EdgeInsets.all(24),
                 children: [
@@ -154,7 +143,8 @@ class _TripDemoCheckoutScreenState extends State<TripDemoCheckoutScreen> {
                         '${line.areaLabel == null ? '' : ' (${line.areaLabel})'}'
                         ' · nights ${line.fromNight}–${line.toNight}'
                         ' · ${formatDemoEgp(line.amountEgp)}',
-                        key: Key('trip-demo-checkout-stay-${line.overnightStopId}'),
+                        key: Key(
+                            'trip-demo-checkout-stay-${line.overnightStopId}'),
                       ),
                     Text(
                       'Stay total · ${formatDemoEgp(quote.lodgingTotalEgp)}',
@@ -187,9 +177,8 @@ class _TripDemoCheckoutScreenState extends State<TripDemoCheckoutScreen> {
                         key: const Key('trip-checkout-quote-error')),
                   FilledButton(
                     onPressed: _checkingQuote ? null : _simulatePayment,
-                    child: Text(_checkingQuote
-                        ? 'Processing…'
-                        : 'Simulate payment'),
+                    child: Text(
+                        _checkingQuote ? 'Processing…' : 'Simulate payment'),
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton(
@@ -202,98 +191,226 @@ class _TripDemoCheckoutScreenState extends State<TripDemoCheckoutScreen> {
       ),
     );
   }
+}
 
-  Widget _buildBookingProgress(BuildContext context, DemoTripBooking booking) {
-    final textTheme = Theme.of(context).textTheme;
-    final services = booking.services;
-    final confirmedCount =
-        services.where((service) => service.status == 'confirmed').length;
-    final tripReady = booking.status == 'confirmed';
-    return ListView(
-      padding: const EdgeInsets.all(24),
+/// Traveler-facing receipt after a booking row exists.
+class _PaymentReceived extends StatelessWidget {
+  const _PaymentReceived({
+    required this.booking,
+    required this.destinationName,
+    required this.onViewInTrips,
+  });
+
+  final DemoTripBooking booking;
+  final String destinationName;
+  final VoidCallback onViewInTrips;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final success =
+        dark ? HelmSuccessColors.darkSuccess : HelmSuccessColors.lightSuccess;
+    final successContainer = dark
+        ? HelmSuccessColors.darkSuccessContainer
+        : HelmSuccessColors.lightSuccessContainer;
+    final quote = booking.quote;
+    final destination = destinationName.trim().isEmpty
+        ? 'Your journey'
+        : destinationName.trim();
+    final confirmation = _confirmationStatus(booking);
+    final confirmationIcon =
+        confirmation.complete ? Icons.check_circle : Icons.schedule;
+    final confirmationColor =
+        confirmation.needsAttention ? scheme.error : scheme.onSurfaceVariant;
+
+    return SafeArea(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            key: const Key('trip-payment-success'),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  HelmSpacing.screen,
+                  HelmSpacing.lg,
+                  HelmSpacing.screen,
+                  HelmSpacing.xxl,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Center(
+                      child: DefaultTextStyle(
+                        style: TextStyle(fontSize: 22),
+                        child: HelmWordmark(),
+                      ),
+                    ),
+                    const SizedBox(height: HelmSpacing.xl),
+                    Center(
+                      child: Container(
+                        key: const Key('trip-payment-success-mark'),
+                        width: 64,
+                        height: 64,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: successContainer,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(Icons.check, color: success, size: 32),
+                      ),
+                    ),
+                    const SizedBox(height: HelmSpacing.lg),
+                    Text(
+                      'Your journey awaits.',
+                      key: const Key('trip-payment-success-heading'),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineMedium,
+                    ),
+                    const SizedBox(height: HelmSpacing.sm),
+                    Text(
+                      "Your payment has been received. We're taking care of the finer details.",
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: HelmSpacing.xl),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: scheme.surface,
+                        borderRadius: BorderRadius.circular(HelmRadius.lg),
+                        border: Border.all(color: scheme.outlineVariant),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(HelmSpacing.lg),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(destination,
+                                style: theme.textTheme.titleLarge),
+                            const SizedBox(height: HelmSpacing.xs),
+                            Text(
+                              '${_countLabel(quote.nights, 'night', 'nights')} · '
+                              '${_countLabel(quote.travelerCount, 'traveler', 'travelers')}',
+                              key: const Key('trip-payment-success-party'),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: HelmSpacing.sm),
+                            Text(
+                              formatDemoEgp(quote.totalEgp),
+                              key: const Key('trip-payment-paid-total'),
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: HelmSpacing.lg),
+                            _StatusRow(
+                              icon: Icons.check_circle,
+                              color: success,
+                              label: 'Payment received',
+                            ),
+                            const SizedBox(height: HelmSpacing.sm),
+                            _StatusRow(
+                              key:
+                                  const Key('trip-payment-confirmation-status'),
+                              icon: confirmationIcon,
+                              color: confirmationColor,
+                              label: confirmation.label,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: HelmSpacing.xl),
+                    Text(
+                      'Follow your journey and manage your bookings from Trips.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: HelmSpacing.sm),
+                    Text(
+                      'Simulated payment. No card details or charge are involved.',
+                      key: const Key('trip-payment-demo-disclosure'),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: HelmSpacing.xl),
+                    FilledButton(
+                      key: const Key('trip-checkout-view-in-trips'),
+                      onPressed: onViewInTrips,
+                      child: const Text('View in Trips'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _StatusRow extends StatelessWidget {
+  const _StatusRow({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.label,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
       children: [
-        Text('Payment complete', style: textTheme.headlineSmall),
-        const SizedBox(height: 8),
-        Text(widget.tripLabel),
-        Text('Paid total · ${formatDemoEgp(booking.quote.totalEgp)}'),
-        const SizedBox(height: 20),
-        Text(
-          tripReady ? 'Trip ready' : 'Booking in progress',
-          style: textTheme.titleLarge,
-        ),
-        Text('$confirmedCount of ${services.length} services confirmed'),
-        const SizedBox(height: 8),
-        Text(widget.confirmDemoService == null
-            ? 'Open Trips to see tickets as staff confirm each service. Trip Mode unlocks when every service is confirmed.'
-            : 'Simulate staff confirming each service in this demo.'),
-        const SizedBox(height: 8),
-        for (final service in services)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(_serviceLabel(service)),
-            subtitle: Text(_serviceStatusLabel(service)),
-            trailing: widget.confirmDemoService == null
-                ? null
-                : TextButton(
-                    key: Key('trip-demo-confirm-${service.id}'),
-                    onPressed: _confirming || service.status == 'confirmed'
-                        ? null
-                        : () => _confirm(booking.id, service),
-                    child: const Text('Confirm'),
-                  ),
-          ),
-        if (_confirmationError != null) Text(_confirmationError!),
-        const SizedBox(height: 16),
-        FilledButton(
-          key: const Key('trip-checkout-view-in-trips'),
-          onPressed: _viewInTrips,
-          child: const Text('View in Trips'),
-        ),
-        const SizedBox(height: 8),
-        FilledButton(
-          key: const Key('trip-checkout-open-trip-mode'),
-          onPressed:
-              tripReady ? () => setState(() => _showTripMode = true) : null,
-          child: const Text('Open Trip Mode'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Back to trip'),
+        Icon(icon, size: 20, color: color),
+        const SizedBox(width: HelmSpacing.sm),
+        Expanded(
+          child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
         ),
       ],
     );
   }
 }
 
-String _serviceLabel(DemoBookingService service) {
-  switch (service.kind) {
-    case 'flights':
-      return 'Flights';
-    case 'domestic_flights':
-      return 'Domestic flights';
-    case 'stay':
-      return 'Accommodation';
-    case 'activity':
-      final name = service.details['activityName'] as String? ??
-          service.activitySlug ??
-          'Activity';
-      return 'Activity · $name';
-    case 'transfers':
-      return 'Airport transfers';
-    default:
-      return service.kind;
+({String label, bool complete, bool needsAttention}) _confirmationStatus(
+  DemoTripBooking booking,
+) {
+  if (booking.status == 'confirmed') {
+    return (
+      label: 'Booking confirmed',
+      complete: true,
+      needsAttention: false,
+    );
   }
+  final needsAttention =
+      booking.services.any((service) => service.status == 'needs_attention');
+  if (needsAttention) {
+    return (
+      label: 'Needs attention',
+      complete: false,
+      needsAttention: true,
+    );
+  }
+  return (
+    label: 'Awaiting booking confirmation',
+    complete: false,
+    needsAttention: false,
+  );
 }
 
-String _serviceStatusLabel(DemoBookingService service) {
-  switch (service.status) {
-    case 'confirmed':
-      return 'Confirmed';
-    case 'needs_attention':
-      return service.attentionNote == null || service.attentionNote!.isEmpty
-          ? 'Needs attention'
-          : 'Needs attention · ${service.attentionNote}';
-    default:
-      return 'Pending';
-  }
+String _countLabel(int count, String singular, String plural) {
+  return '$count ${count == 1 ? singular : plural}';
 }

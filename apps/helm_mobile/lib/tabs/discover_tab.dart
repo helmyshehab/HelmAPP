@@ -50,6 +50,7 @@ class DiscoverTab extends StatefulWidget {
     this.onOpenTrip,
     this.onExitToExplore,
     this.onViewBookingInTrips,
+    this.onDraftsChanged,
     this.continueRefreshEpoch = 0,
     this.allowDemoStaffConfirmation = false,
   });
@@ -75,7 +76,10 @@ class DiscoverTab extends StatefulWidget {
   /// Shell: leave Build overlays, select Trips, open Trip Brief.
   final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
 
-  /// Bumped by the shell after Build deletes a draft so Continue reloads.
+  /// Fired after a paid booking so Build and Explore can reload.
+  final VoidCallback? onDraftsChanged;
+
+  /// Bumped by the shell after a draft delete or paid booking so Continue reloads.
   final int continueRefreshEpoch;
 
   final bool allowDemoStaffConfirmation;
@@ -135,6 +139,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
   Map<String, String> _countryNames = const {};
 
   ContinueYourTripItem? _continueItem;
+  bool _continueFailed = false;
   int _continueGeneration = 0;
 
   @override
@@ -187,7 +192,10 @@ class _DiscoverTabState extends State<DiscoverTab> {
     final session = auth?.session;
     if (auth == null || session == null) {
       if (!mounted || generation != _continueGeneration) return;
-      setState(() => _continueItem = null);
+      setState(() {
+        _continueItem = null;
+        _continueFailed = false;
+      });
       return;
     }
 
@@ -201,15 +209,19 @@ class _DiscoverTabState extends State<DiscoverTab> {
       );
       if (!mounted || generation != _continueGeneration) return;
       setState(() {
+        _continueFailed = false;
         _continueItem = selectContinueYourTrip(
           bookings: bookings,
           drafts: drafts.items,
         );
       });
     } catch (_) {
-      // Keep Explore usable when resume lookup fails.
+      // Keep Explore usable, and do not show a draft we could not classify.
       if (!mounted || generation != _continueGeneration) return;
-      setState(() => _continueItem = null);
+      setState(() {
+        _continueItem = null;
+        _continueFailed = true;
+      });
     }
   }
 
@@ -247,12 +259,37 @@ class _DiscoverTabState extends State<DiscoverTab> {
           allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
           onExitToExplore: widget.onExitToExplore,
           onViewBookingInTrips: widget.onViewBookingInTrips,
+          onDraftsChanged: widget.onDraftsChanged,
         );
         if (mounted) await _loadContinueTrip();
     }
   }
 
   Widget? _continueCardSlot() {
+    if (_continueFailed) {
+      final theme = Theme.of(context);
+      return Padding(
+        key: const Key('explore-continue-retry'),
+        padding: const EdgeInsets.only(bottom: HelmSpacing.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Could not check your saved journeys.',
+              style: theme.textTheme.bodyMedium,
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('explore-continue-retry-button'),
+                onPressed: _loadContinueTrip,
+                child: const Text('Retry'),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     final item = _continueItem;
     if (item == null || !item.hasValidDestination) return null;
     return ContinueYourTripCard(
@@ -268,9 +305,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
   }
 
   bool get _canLoadMore =>
-      _state == _DiscoverLoadState.success &&
-      !_reachedEnd &&
-      _offset < _total;
+      _state == _DiscoverLoadState.success && !_reachedEnd && _offset < _total;
 
   String _normalizeQuery(String raw) {
     final trimmed = raw.trim();
@@ -886,7 +921,8 @@ class _DiscoverTabState extends State<DiscoverTab> {
     return result.items.take(end).toList(growable: false);
   }
 
-  List<PlaceListItem> _visiblePlaces(ExploreEntityResult<PlaceListItem> result) {
+  List<PlaceListItem> _visiblePlaces(
+      ExploreEntityResult<PlaceListItem> result) {
     if (!result.localComplete) return result.items;
     final end = _placeWindow.clamp(0, result.items.length);
     return result.items.take(end).toList(growable: false);
@@ -934,7 +970,8 @@ class _DiscoverTabState extends State<DiscoverTab> {
           if (result.error != null)
             Text(
               result.error is StateError &&
-                      (result.error! as StateError).message == 'package-list-capped'
+                      (result.error! as StateError).message ==
+                          'package-list-capped'
                   ? 'Package results are capped, so these filters were not applied.'
                   : 'Could not load ${title.toLowerCase()}. Try again.',
               key: Key('$sectionKey-error'),

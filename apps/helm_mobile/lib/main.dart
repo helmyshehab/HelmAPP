@@ -361,6 +361,9 @@ class _HelmShellState extends State<HelmShell> {
         onOpenTrip: _openTripMode,
         onExitToExplore: _goToExplore,
         onViewBookingInTrips: _goToTripsAndOpenBooking,
+        onDraftsChanged: () {
+          setState(() => _continueRefreshEpoch += 1);
+        },
         continueRefreshEpoch: _continueRefreshEpoch,
         allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
       ),

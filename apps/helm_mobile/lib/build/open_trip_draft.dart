@@ -20,6 +20,7 @@ Future<void> openTripDraft({
   VoidCallback? onExitToExplore,
   VoidCallback? onOpenTrips,
   ValueChanged<DemoTripBooking>? onViewBookingInTrips,
+  VoidCallback? onDraftsChanged,
   ValueChanged<TripAnswers>? onAnswersChanged,
 }) async {
   final snapshot = tryParseUbudTripPreviewDraft(draft.constraints);
@@ -33,6 +34,9 @@ Future<void> openTripDraft({
         draftId: draft.id,
         snapshot: snapshot,
         onExitToExplore: onExitToExplore,
+        onOpenTrips: onOpenTrips,
+        onViewBookingInTrips: onViewBookingInTrips,
+        onDraftsChanged: onDraftsChanged,
       ),
     ));
     return;
@@ -55,6 +59,7 @@ Future<void> openTripDraft({
           onExitToExplore: onExitToExplore,
           onOpenTrips: onOpenTrips,
           onViewBookingInTrips: onViewBookingInTrips,
+          onDraftsChanged: onDraftsChanged,
           onAnswersChanged: onAnswersChanged,
         ),
       ),

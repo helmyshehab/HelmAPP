@@ -19,6 +19,39 @@ http.Response _json(Object body, {int status = 200}) => http.Response(
       headers: {'content-type': 'application/json; charset=utf-8'},
     );
 
+Map<String, dynamic> _quoteJson(String draftId) => {
+      'id': '55555555-5555-4555-8555-555555555555',
+      'draftId': draftId,
+      'currency': 'EGP',
+      'source': 'demo',
+      'rateVersion': 'ubud-demo-v2',
+      'travelerCount': 1,
+      'nights': 2,
+      'flightTotalEgp': 0,
+      'lodgingTotalEgp': 0,
+      'activitiesTotalEgp': 0,
+      'transferTotalEgp': 0,
+      'totalEgp': 0,
+      'createdAt': '2026-01-01T00:00:00.000Z',
+      'expiresAt': '2026-01-01T01:00:00.000Z',
+    };
+
+Map<String, dynamic> _bookingJson({
+  required String id,
+  required String draftId,
+  required String status,
+}) =>
+    {
+      'id': id,
+      'draftId': draftId,
+      'title': 'Paid journey',
+      'status': status,
+      'services': <Map<String, dynamic>>[],
+      'quote': _quoteJson(draftId),
+      'constraints': <String, dynamic>{},
+      'createdAt': '2026-01-03T00:00:00.000Z',
+    };
+
 Map<String, dynamic> _draftJson({
   required String id,
   String? title,
@@ -45,6 +78,10 @@ MockClient _emptyDraftsClient() {
         'accountCreated': false,
         'profileCreated': false,
       });
+    }
+    if (request.url.path.endsWith('/demo-bookings') &&
+        request.method == 'GET') {
+      return _json({'items': <Map<String, dynamic>>[]});
     }
     if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
       return _json({'items': <Map<String, dynamic>>[]});
@@ -106,8 +143,8 @@ void main() {
     final auth = FakeTravelerAuth(
       initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
     );
-    final client =
-        HelmApiClient(baseUrl: 'https://api.test', httpClient: _emptyDraftsClient());
+    final client = HelmApiClient(
+        baseUrl: 'https://api.test', httpClient: _emptyDraftsClient());
 
     await _pumpBuild(tester, auth: auth, client: client);
 
@@ -154,6 +191,10 @@ void main() {
           'profileCreated': false,
         });
       }
+      if (request.url.path.endsWith('/demo-bookings') &&
+          request.method == 'GET') {
+        return _json({'items': <Map<String, dynamic>>[]});
+      }
       if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
         return _json({
           'items': [
@@ -191,8 +232,8 @@ void main() {
     final auth = FakeTravelerAuth(
       initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
     );
-    final client =
-        HelmApiClient(baseUrl: 'https://api.test', httpClient: _emptyDraftsClient());
+    final client = HelmApiClient(
+        baseUrl: 'https://api.test', httpClient: _emptyDraftsClient());
 
     for (final theme in [HelmTheme.light(), HelmTheme.dark()]) {
       for (final size in [const Size(320, 640), const Size(1024, 900)]) {
@@ -215,7 +256,8 @@ void main() {
     auth.dispose();
   });
 
-  testWidgets('Build clears draft list when the account changes', (tester) async {
+  testWidgets('Build clears draft list when the account changes',
+      (tester) async {
     var listCalls = 0;
     final mock = MockClient((request) async {
       if (request.url.path.endsWith('/bootstrap')) {
@@ -228,14 +270,49 @@ void main() {
           'profileCreated': false,
         });
       }
+      if (request.url.path.endsWith('/demo-bookings') &&
+          request.method == 'GET') {
+        final token = request.headers['authorization'];
+        if (token == 'Bearer token-a') {
+          return _json({
+            'items': [
+              {
+                'id': 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+                'draftId': '22222222-2222-4222-8222-222222222222',
+                'title': 'Paid A',
+                'status': 'confirmed',
+                'services': <Map<String, dynamic>>[],
+                'quote': _quoteJson('22222222-2222-4222-8222-222222222222'),
+                'constraints': <String, dynamic>{},
+                'createdAt': '2026-01-03T00:00:00.000Z',
+              },
+            ],
+          });
+        }
+        return _json({'items': <Map<String, dynamic>>[]});
+      }
       if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
         listCalls += 1;
-        final title = listCalls == 1 ? 'Account A draft' : 'Account B draft';
+        final token = request.headers['authorization'];
+        if (token == 'Bearer token-a') {
+          return _json({
+            'items': [
+              _draftJson(
+                id: '22222222-2222-4222-8222-222222222222',
+                title: 'Paid A journey',
+              ),
+              _draftJson(
+                id: '11111111-1111-4111-8111-111111111111',
+                title: 'Account A draft',
+              ),
+            ],
+          });
+        }
         return _json({
           'items': [
             _draftJson(
-              id: '11111111-1111-1111-1111-111111111111',
-              title: title,
+              id: '33333333-3333-4333-8333-333333333333',
+              title: 'Account B draft',
             ),
           ],
         });
@@ -251,6 +328,7 @@ void main() {
     await _pumpBuild(tester, auth: auth, client: client);
 
     expect(find.text('Account A draft'), findsOneWidget);
+    expect(find.text('Paid A journey'), findsNothing);
 
     auth.setSession(
       const TravelerSession(userId: 'user-b', accessToken: 'token-b'),
@@ -281,6 +359,10 @@ void main() {
             'profileCreated': false,
           });
         }
+        if (request.url.path.endsWith('/demo-bookings') &&
+            request.method == 'GET') {
+          return _json({'items': <Map<String, dynamic>>[]});
+        }
         if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
           return _json({'items': <Map<String, dynamic>>[]});
         }
@@ -302,7 +384,8 @@ void main() {
       });
 
       final auth = FakeTravelerAuth(
-        initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+        initial:
+            const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
       );
       final client =
           HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
@@ -336,4 +419,176 @@ void main() {
       auth.dispose();
     },
   );
+
+  testWidgets('Your journeys hides paid drafts and reopens an unpaid one',
+      (tester) async {
+    const unpaidId = '11111111-1111-4111-8111-111111111111';
+    const pendingId = '22222222-2222-4222-8222-222222222222';
+    const confirmedId = '33333333-3333-4333-8333-333333333333';
+    final mock = MockClient((request) async {
+      if (request.url.path.endsWith('/bootstrap')) {
+        return _json({
+          'userId': 'user-a',
+          'accountStatus': 'active',
+          'preferredLocale': 'en',
+          'preferredCurrency': 'USD',
+          'accountCreated': false,
+          'profileCreated': false,
+        });
+      }
+      if (request.url.path.endsWith('/demo-bookings') &&
+          request.method == 'GET') {
+        return _json({
+          'items': [
+            _bookingJson(
+              id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+              draftId: pendingId,
+              status: 'pending_confirmation',
+            ),
+            _bookingJson(
+              id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+              draftId: confirmedId,
+              status: 'confirmed',
+            ),
+          ],
+        });
+      }
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('/drafts/$unpaidId')) {
+        return _json(_draftJson(id: unpaidId, title: 'Unpaid journey'));
+      }
+      if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
+        return _json({
+          'items': [
+            _draftJson(id: unpaidId, title: 'Unpaid journey'),
+            _draftJson(id: pendingId, title: 'Pending payment journey'),
+            _draftJson(id: confirmedId, title: 'Confirmed journey'),
+          ],
+        });
+      }
+      return http.Response('unexpected ${request.method} ${request.url}', 500);
+    });
+    final auth = FakeTravelerAuth(
+      initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+    );
+    final client = HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
+
+    await _pumpBuild(tester, auth: auth, client: client);
+
+    expect(find.text('Unpaid journey'), findsOneWidget);
+    expect(find.text('Pending payment journey'), findsNothing);
+    expect(find.text('Confirmed journey'), findsNothing);
+    expect(find.byKey(Key('build-draft-$unpaidId')), findsOneWidget);
+
+    await tester.tap(find.byKey(Key('build-draft-$unpaidId')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(DraftEditorScreen), findsOneWidget);
+
+    auth.dispose();
+  });
+
+  testWidgets('all paid drafts use the empty journeys state', (tester) async {
+    const paidId = '22222222-2222-4222-8222-222222222222';
+    final mock = MockClient((request) async {
+      if (request.url.path.endsWith('/bootstrap')) {
+        return _json({
+          'userId': 'user-a',
+          'accountStatus': 'active',
+          'preferredLocale': 'en',
+          'preferredCurrency': 'USD',
+          'accountCreated': false,
+          'profileCreated': false,
+        });
+      }
+      if (request.url.path.endsWith('/demo-bookings') &&
+          request.method == 'GET') {
+        return _json({
+          'items': [
+            _bookingJson(
+              id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+              draftId: paidId,
+              status: 'confirmed',
+            ),
+          ],
+        });
+      }
+      if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
+        return _json({
+          'items': [
+            _draftJson(id: paidId, title: 'Paid only'),
+          ],
+        });
+      }
+      return http.Response('unexpected', 500);
+    });
+    final auth = FakeTravelerAuth(
+      initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+    );
+    final client = HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
+
+    await _pumpBuild(tester, auth: auth, client: client);
+
+    expect(find.text('Paid only'), findsNothing);
+    expect(find.byKey(const Key('build-empty')), findsOneWidget);
+    expect(find.text('No saved journeys yet'), findsOneWidget);
+    expect(find.text('Your journeys'), findsOneWidget);
+
+    auth.dispose();
+  });
+
+  testWidgets('booking lookup failure retries instead of listing drafts',
+      (tester) async {
+    var bookingAttempts = 0;
+    final mock = MockClient((request) async {
+      if (request.url.path.endsWith('/bootstrap')) {
+        return _json({
+          'userId': 'user-a',
+          'accountStatus': 'active',
+          'preferredLocale': 'en',
+          'preferredCurrency': 'USD',
+          'accountCreated': false,
+          'profileCreated': false,
+        });
+      }
+      if (request.url.path.endsWith('/demo-bookings') &&
+          request.method == 'GET') {
+        bookingAttempts += 1;
+        if (bookingAttempts == 1) return http.Response('boom', 500);
+        return _json({'items': <Map<String, dynamic>>[]});
+      }
+      if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
+        return _json({
+          'items': [
+            _draftJson(
+              id: '11111111-1111-4111-8111-111111111111',
+              title: 'Hidden until bookings load',
+            ),
+          ],
+        });
+      }
+      return http.Response('unexpected', 500);
+    });
+    final auth = FakeTravelerAuth(
+      initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+    );
+    final client = HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
+
+    await _pumpBuild(tester, auth: auth, client: client);
+
+    expect(find.text('Hidden until bookings load'), findsNothing);
+    expect(find.byKey(const Key('build-failure')), findsOneWidget);
+    expect(find.byKey(const Key('build-retry')), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('build-retry')));
+    await tester.tap(find.byKey(const Key('build-retry')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('Hidden until bookings load'), findsOneWidget);
+    expect(find.byKey(const Key('build-draft-list')), findsOneWidget);
+    expect(bookingAttempts, 2);
+
+    auth.dispose();
+  });
 }
