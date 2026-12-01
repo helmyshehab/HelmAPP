@@ -68,7 +68,7 @@ class DiscoverTab extends StatefulWidget {
   final ValueChanged<TripPreviewDraftSnapshot>? onCustomizePackage;
 
   /// Opens Trip Mode from a confirmed booking’s Trip Brief (Explore resume).
-  final ValueChanged<TripPreviewDraftSnapshot>? onOpenTrip;
+  final OpenTripModeCallback? onOpenTrip;
 
   /// Shell: leave Build overlays and select Explore.
   final VoidCallback? onExitToExplore;

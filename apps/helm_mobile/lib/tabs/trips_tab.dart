@@ -11,6 +11,13 @@ import '../support/support_conversation_page.dart';
 import '../theme/helm_tokens.dart';
 import 'booking_timeline.dart';
 import 'trip_brief.dart';
+import 'trip_mode_companion_card.dart';
+
+/// Opens Trip Mode for a paid booking that already passed Trip Brief eligibility.
+typedef OpenTripModeCallback = void Function(
+  DemoTripBooking booking,
+  TripPreviewDraftSnapshot snapshot,
+);
 
 class TripsTab extends StatefulWidget {
   const TripsTab(
@@ -18,7 +25,7 @@ class TripsTab extends StatefulWidget {
 
   final TravelerAuth auth;
   final HelmApiClient? apiClient;
-  final ValueChanged<TripPreviewDraftSnapshot>? onOpenTrip;
+  final OpenTripModeCallback? onOpenTrip;
 
   @override
   State<TripsTab> createState() => _TripsTabState();
@@ -237,7 +244,7 @@ class BookingDetailScreen extends StatefulWidget {
   final HelmApiClient api;
   final TravelerAuth auth;
   final String accessToken;
-  final ValueChanged<TripPreviewDraftSnapshot>? onOpenTrip;
+  final OpenTripModeCallback? onOpenTrip;
 
   @override
   State<BookingDetailScreen> createState() => _BookingDetailScreenState();
@@ -453,20 +460,15 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
               style: textTheme.bodyMedium,
             ),
           ],
-          if (brief.primaryAction != null) ...[
-            const SizedBox(height: HelmSpacing.lg),
-            FilledButton(
-              key: const Key('trips-open-trip-mode'),
-              onPressed: snapshot == null
-                  ? null
-                  : () => widget.onOpenTrip?.call(snapshot),
-              child: Text(
-                tripBriefPrimaryActionLabel(brief.primaryAction!),
-              ),
-            ),
-          ],
           const SizedBox(height: HelmSpacing.xl),
           BookingTimeline(booking: _booking),
+          const SizedBox(height: HelmSpacing.xl),
+          TripModeCompanionCard(
+            state: brief.tripModeState,
+            onOpenTripMode: brief.primaryAction == null || snapshot == null
+                ? null
+                : () => widget.onOpenTrip?.call(_booking, snapshot),
+          ),
           if (brief.nextUpcoming != null) ...[
             const SizedBox(height: HelmSpacing.xl),
             Text('Up next', style: textTheme.titleMedium),
