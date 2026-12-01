@@ -87,14 +87,24 @@ class MoneyTakesYouOption {
 class MoneyTakesYouGenerationResult {
   const MoneyTakesYouGenerationResult({
     required this.options,
+    this.alternatives = const [],
     this.errorMessage,
   });
 
-  /// Up to three options after filtering and ranking.
+  /// Budget matches only — verified within the traveler's budget.
+  ///
+  /// Never includes [MoneyTakesYouPricingStatus.verifiedOverBudget].
   final List<MoneyTakesYouOption> options;
+
+  /// Over-budget (or unverified) candidates shown only when [options] is empty.
+  ///
+  /// Clearly separated in UI — never presented as budget matches.
+  final List<MoneyTakesYouOption> alternatives;
 
   /// Non-null when generation failed before producing options.
   final String? errorMessage;
 
-  bool get isEmpty => options.isEmpty;
+  bool get isEmpty => options.isEmpty && alternatives.isEmpty;
+
+  bool get hasBudgetMatches => options.isNotEmpty;
 }
