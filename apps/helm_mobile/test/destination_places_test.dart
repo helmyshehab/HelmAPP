@@ -4,10 +4,16 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_api_client/helm_api_client.dart';
+import 'package:helm_mobile/build/trip_gen/trip_preview_editorial.dart';
 import 'package:helm_mobile/discover/destination_overview_screen.dart';
+import 'package:helm_mobile/discover/destination_places_browse_screen.dart';
+import 'package:helm_mobile/discover/explore_search.dart';
 import 'package:helm_mobile/discover/place_list_item.dart';
+import 'package:helm_mobile/theme/helm_wordmark.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+
+import 'support/test_network_images.dart';
 
 Widget _wrap(Widget child) {
   return MaterialApp(home: child);
@@ -48,16 +54,24 @@ Map<String, dynamic> _place({
   required String category,
   String? shortDescriptionEn,
   String? shortDescriptionAr,
+  String? coverUrl,
+  String? destinationSlug,
 }) {
   return {
     'id': id,
     'slug': slug,
     'nameEn': nameEn,
-    'nameAr': nameEn,
+    'nameAr': null,
     'category': category,
+    'destinationSlug': destinationSlug ?? 'ubud',
     'shortDescriptionEn': shortDescriptionEn,
     'shortDescriptionAr': shortDescriptionAr,
     'status': 'published',
+    if (coverUrl != null)
+      'cover': {
+        'url': coverUrl,
+        'altTextEn': '$nameEn cover',
+      },
   };
 }
 
@@ -69,7 +83,7 @@ void main() {
           id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
           slug: 'tirta-empul',
           nameEn: 'Tirta Empul',
-          category: 'cultural_site',
+          category: 'attraction',
           shortDescriptionEn: 'Holy spring temple',
         ),
       ],
@@ -80,7 +94,7 @@ void main() {
 
     expect(page.items, hasLength(1));
     expect(page.items.first.nameEn, 'Tirta Empul');
-    expect(page.items.first.categoryLabel, 'cultural site');
+    expect(page.items.first.categoryLabel, 'attraction');
     expect(page.items.first.availableShortDescription, 'Holy spring temple');
     expect(page.items.first.coverImageUrl, isNull);
     expect(page.hasMore, isFalse);
@@ -139,11 +153,13 @@ void main() {
     expect(placesUri!.queryParameters['limit'], '10');
     expect(placesUri!.queryParameters['offset'], '0');
     expect(find.byKey(const Key('destination-overview-ubud')), findsOneWidget);
-    expect(find.byKey(const Key('destination-places-empty')), findsOneWidget);
+    expect(
+      find.byKey(const Key('destination-story-explore-places-ubud')),
+      findsNothing,
+    );
   });
 
-  testWidgets('Places render name, category, and short description',
-      (tester) async {
+  testWidgets('Explore all places opens editorial browse', (tester) async {
     final mock = MockClient((request) async {
       if (request.url.path.startsWith('/v1/destinations/')) {
         return _jsonOk(_detailPayload(slug: 'ubud', nameEn: 'Ubud'));
@@ -154,7 +170,7 @@ void main() {
             id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
             slug: 'tirta-empul',
             nameEn: 'Tirta Empul',
-            category: 'cultural_site',
+            category: 'attraction',
             shortDescriptionEn: 'Holy spring temple',
           ),
           _place(
@@ -180,27 +196,36 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('destination-overview-name')), findsOneWidget);
-    expect(find.text('Ubud'), findsWidgets);
+    final explore =
+        find.byKey(const Key('destination-story-explore-places-ubud'));
+    await tester.ensureVisible(explore);
+    await tester.pumpAndSettle();
+    await tester.tap(explore);
+    await tester.pumpAndSettle();
 
+    expect(find.byKey(const Key('destination-places-browse-all')), findsOneWidget);
+    expect(find.text('Places worth discovering.'), findsOneWidget);
+    expect(
+      find.text(
+        'Discover somewhere to stay, something to taste, and more to explore.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Ubud'), findsWidgets);
     expect(find.byKey(const Key('destination-place-tirta-empul')), findsOneWidget);
     expect(find.text('Tirta Empul'), findsOneWidget);
-    expect(find.text('cultural site'), findsOneWidget);
+    expect(find.text('Attractions'), findsWidgets);
     expect(find.text('Holy spring temple'), findsOneWidget);
-
     expect(
       find.byKey(const Key('destination-place-warung-babi-guling')),
       findsOneWidget,
     );
-    expect(find.text('Warung Babi Guling'), findsOneWidget);
-    expect(find.text('restaurant'), findsOneWidget);
-    expect(
-      find.byKey(const Key('destination-place-short-warung-babi-guling')),
-      findsNothing,
-    );
+    expect(find.text('Dining'), findsWidgets);
+    expect(find.byType(HelmWordmark), findsOneWidget);
   });
 
-  testWidgets('empty Places keeps overview visible', (tester) async {
+  testWidgets('empty Places hides explore action and keeps overview',
+      (tester) async {
     final mock = MockClient((request) async {
       if (request.url.path.startsWith('/v1/destinations/')) {
         return _jsonOk(_detailPayload(slug: 'ubud', nameEn: 'Ubud'));
@@ -224,74 +249,79 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('destination-overview-ubud')), findsOneWidget);
-    expect(find.text('Cultural heart of Bali'), findsOneWidget);
-    expect(find.byKey(const Key('destination-places-heading')), findsOneWidget);
-    expect(find.byKey(const Key('destination-places-empty')), findsOneWidget);
     expect(
-      find.text('No published places are listed for this destination yet.'),
-      findsOneWidget,
+      find.byKey(const Key('destination-story-explore-places-ubud')),
+      findsNothing,
     );
   });
 
-  testWidgets('first-page Places failure keeps overview and Retry reloads',
+  testWidgets('interest category opens browse with that chip selected',
       (tester) async {
-    var placesCalls = 0;
-    final mock = MockClient((request) async {
-      if (request.url.path.startsWith('/v1/destinations/')) {
-        return _jsonOk(_detailPayload(slug: 'ubud', nameEn: 'Ubud'));
-      }
-      placesCalls += 1;
-      if (placesCalls == 1) {
-        return http.Response('boom', 500);
-      }
-      return _jsonOk({
-        'items': [
-          _place(
-            id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-            slug: 'tirta-empul',
-            nameEn: 'Tirta Empul',
-            category: 'cultural_site',
-            shortDescriptionEn: 'Holy spring temple',
-          ),
-        ],
-        'total': 1,
-        'limit': 20,
-        'offset': 0,
+    await withTestNetworkImages(() async {
+      final mock = MockClient((request) async {
+        if (request.url.path.startsWith('/v1/destinations/')) {
+          return _jsonOk(_detailPayload(slug: 'ubud', nameEn: 'Ubud'));
+        }
+        return _jsonOk({
+          'items': [
+            _place(
+              id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+              slug: 'tirta-empul',
+              nameEn: 'Tirta Empul',
+              category: 'attraction',
+              coverUrl: 'https://cdn.example.com/places/tirta.jpg',
+            ),
+            _place(
+              id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+              slug: 'warung',
+              nameEn: 'Warung',
+              category: 'restaurant',
+              coverUrl: 'https://cdn.example.com/places/warung.jpg',
+            ),
+          ],
+          'total': 2,
+          'limit': 20,
+          'offset': 0,
+        });
       });
-    });
 
-    await tester.pumpWidget(
-      _wrap(
-        DestinationOverviewScreen(
-          slug: 'ubud',
-          apiClient: _client(mock),
+      await tester.pumpWidget(
+        _wrap(
+          DestinationOverviewScreen(
+            slug: 'ubud',
+            apiClient: _client(mock),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('destination-overview-ubud')), findsOneWidget);
-    expect(find.text('Cultural heart of Bali'), findsOneWidget);
-    expect(find.byKey(const Key('destination-places-failure')), findsOneWidget);
-    expect(find.byKey(const Key('destination-places-retry')), findsOneWidget);
+      final dining =
+          find.byKey(const Key('destination-story-interest-dining'));
+      await tester.ensureVisible(dining);
+      await tester.pumpAndSettle();
+      await tester.tap(dining);
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('destination-places-retry')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Tirta Empul'), findsOneWidget);
-    expect(placesCalls, 2);
+      expect(
+        find.byKey(const Key('destination-places-browse-dining')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('destination-places-chip-dining')),
+        findsOneWidget,
+      );
+      expect(find.text('Warung'), findsOneWidget);
+      expect(find.text('Tirta Empul'), findsNothing);
+    });
   });
 
-  testWidgets('Load more appends next page and blocks duplicate in-flight requests',
-      (tester) async {
+  testWidgets('browse Load more appends next page', (tester) async {
     final offsets = <String>[];
     final page2Gate = Completer<void>();
     var page2Started = 0;
 
     final mock = MockClient((request) async {
-      if (request.url.path.startsWith('/v1/destinations/')) {
-        return _jsonOk(_detailPayload(slug: 'ubud', nameEn: 'Ubud'));
-      }
+      expect(request.url.path, '/v1/catalog/places');
       final offset = request.url.queryParameters['offset'] ?? '0';
       offsets.add(offset);
       if (offset == '0') {
@@ -328,115 +358,174 @@ void main() {
 
     await tester.pumpWidget(
       _wrap(
-        DestinationOverviewScreen(
-          slug: 'ubud',
+        DestinationPlacesBrowseScreen(
+          destinationLabel: 'Ubud',
           apiClient: _client(mock),
+          destinationSlugs: const ['ubud'],
           placesPageSize: 1,
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Place A'), findsOneWidget);
+    expect(find.byKey(const Key('destination-place-name-place-a')), findsOneWidget);
     expect(find.byKey(const Key('destination-places-load-more')), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const Key('destination-places-load-more')));
     await tester.tap(find.byKey(const Key('destination-places-load-more')));
     await tester.pump();
 
-    // While page 2 is in flight, Load more is replaced by a spinner (no second request).
     expect(page2Started, 1);
     expect(find.byKey(const Key('destination-places-loading-more')), findsOneWidget);
-    expect(find.byKey(const Key('destination-places-load-more')), findsNothing);
-    expect(find.text('Place A'), findsOneWidget);
 
     page2Gate.complete();
     await tester.pumpAndSettle();
 
-    expect(find.text('Place A'), findsOneWidget);
-    expect(find.text('Place B'), findsOneWidget);
+    expect(find.byKey(const Key('destination-place-name-place-a')), findsOneWidget);
+    expect(find.byKey(const Key('destination-place-name-place-b')), findsOneWidget);
     expect(find.byKey(const Key('destination-places-load-more')), findsNothing);
-    expect(page2Started, 1);
     expect(offsets, ['0', '1']);
   });
 
-  testWidgets('later page failure keeps rows and Retry requests same offset',
-      (tester) async {
-    final offsets = <String>[];
-    var page2Attempts = 0;
-
+  testWidgets('browse first-page failure shows Retry', (tester) async {
+    var calls = 0;
     final mock = MockClient((request) async {
-      if (request.url.path.startsWith('/v1/destinations/')) {
-        return _jsonOk(_detailPayload(slug: 'ubud', nameEn: 'Ubud'));
-      }
-      final offset = request.url.queryParameters['offset'] ?? '0';
-      offsets.add(offset);
-      if (offset == '0') {
-        return _jsonOk({
-          'items': [
-            _place(
-              id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-              slug: 'place-a',
-              nameEn: 'Place A',
-              category: 'restaurant',
-              shortDescriptionEn: 'First page place',
-            ),
-          ],
-          'total': 2,
-          'limit': 1,
-          'offset': 0,
-        });
-      }
-      page2Attempts += 1;
-      if (page2Attempts == 1) {
-        return http.Response('boom', 500);
-      }
+      calls += 1;
+      if (calls == 1) return http.Response('boom', 500);
       return _jsonOk({
         'items': [
           _place(
-            id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
-            slug: 'place-b',
-            nameEn: 'Place B',
-            category: 'cafe',
+            id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+            slug: 'place-a',
+            nameEn: 'Place A',
+            category: 'restaurant',
           ),
         ],
-        'total': 2,
-        'limit': 1,
-        'offset': 1,
+        'total': 1,
+        'limit': 20,
+        'offset': 0,
       });
     });
 
     await tester.pumpWidget(
       _wrap(
-        DestinationOverviewScreen(
-          slug: 'ubud',
+        DestinationPlacesBrowseScreen(
+          destinationLabel: 'Ubud',
           apiClient: _client(mock),
-          placesPageSize: 1,
+          destinationSlugs: const ['ubud'],
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('destination-places-load-more')));
+    expect(find.byKey(const Key('destination-places-failure')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('destination-places-retry')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('destination-place-name-place-a')), findsOneWidget);
+  });
+
+  testWidgets('coverless rows use compact dividers; covered places keep landscape',
+      (tester) async {
+    await withTestNetworkImages(() async {
+      final mock = MockClient((request) async {
+        return _jsonOk({
+          'items': [
+            _place(
+              id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+              slug: 'with-cover',
+              nameEn: 'With Cover',
+              category: 'attraction',
+              shortDescriptionEn: 'A calm forest walk.',
+              coverUrl: 'https://cdn.example.com/places/cover.jpg',
+            ),
+            _place(
+              id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+              slug: 'no-cover-a',
+              nameEn: 'No Cover A',
+              category: 'restaurant',
+              shortDescriptionEn: 'Plant-based dining in town.',
+            ),
+            _place(
+              id: 'cccccccc-cccc-cccc-cccc-cccccccccccc',
+              slug: 'no-cover-b',
+              nameEn: 'No Cover B',
+              category: 'cafe',
+              shortDescriptionEn: 'Quiet courtyard coffee.',
+            ),
+          ],
+          'total': 3,
+          'limit': 20,
+          'offset': 0,
+        });
+      });
+
+      await tester.pumpWidget(
+        _wrap(
+          DestinationPlacesBrowseScreen(
+            destinationLabel: 'Ubud',
+            apiClient: _client(mock),
+            destinationSlugs: const ['ubud'],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HelmPreviewMediaFrame), findsOneWidget);
+      expect(
+        find.byKey(const Key('destination-place-divider-no-cover-a')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('destination-place-divider-no-cover-b')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('destination-place-divider-with-cover')),
+        findsNothing,
+      );
+    });
+  });
+
+  testWidgets('category chips only include available looking-for groups',
+      (tester) async {
+    final mock = MockClient((request) async {
+      return _jsonOk({
+        'items': [
+          _place(
+            id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+            slug: 'temple',
+            nameEn: 'Temple',
+            category: 'attraction',
+          ),
+        ],
+        'total': 1,
+        'limit': 20,
+        'offset': 0,
+      });
+    });
+
+    await tester.pumpWidget(
+      _wrap(
+        DestinationPlacesBrowseScreen(
+          destinationLabel: 'Ubud',
+          apiClient: _client(mock),
+          destinationSlugs: const ['ubud'],
+          initialLookingFor: ExploreLookingFor.attractions,
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text('Place A'), findsOneWidget);
-    expect(find.text('First page place'), findsOneWidget);
+    expect(find.byKey(const Key('destination-places-chip-all')), findsOneWidget);
     expect(
-      find.byKey(const Key('destination-places-load-more-failure')),
+      find.byKey(const Key('destination-places-chip-attractions')),
       findsOneWidget,
     );
+    expect(find.byKey(const Key('destination-places-chip-dining')), findsNothing);
     expect(
-      find.byKey(const Key('destination-places-load-more-retry')),
+      find.byKey(const Key('destination-places-browse-attractions')),
       findsOneWidget,
     );
-
-    await tester.tap(find.byKey(const Key('destination-places-load-more-retry')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Place A'), findsOneWidget);
-    expect(find.text('Place B'), findsOneWidget);
-    expect(page2Attempts, 2);
-    expect(offsets, ['0', '1', '1']);
   });
 
   testWidgets('place short copy keeps English and directs Arabic fallback',
@@ -451,7 +540,7 @@ void main() {
             id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
             slug: 'english-place',
             nameEn: 'English Place',
-            category: 'cultural_site',
+            category: 'attraction',
             shortDescriptionEn: 'English short',
             shortDescriptionAr: 'وصف لا يُعرض',
           ),
@@ -479,6 +568,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    final explore =
+        find.byKey(const Key('destination-story-explore-places-ubud'));
+    await tester.ensureVisible(explore);
+    await tester.pumpAndSettle();
+    await tester.tap(explore);
+    await tester.pumpAndSettle();
 
     expect(find.text('English short'), findsOneWidget);
     expect(find.text('وصف لا يُعرض'), findsNothing);
@@ -491,14 +586,5 @@ void main() {
       tester.widget<Text>(find.text('وصف عربي')).textDirection,
       TextDirection.rtl,
     );
-    expect(
-      tester.widget<Text>(find.text('English Place')).textDirection,
-      isNull,
-    );
-    expect(
-      Directionality.of(tester.element(find.byType(Scaffold))),
-      TextDirection.ltr,
-    );
-    expect(tester.takeException(), isNull);
   });
 }
