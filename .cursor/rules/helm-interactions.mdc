@@ -22,15 +22,14 @@ Explore (Discover tab) order when search is inactive:
 
 1. Explore heading
 2. Search
-3. Continue your trip (when signed in and eligible)
-4. Interactive globe
-5. Destination groups (Türkiye; Bali, Indonesia) with Cities & areas inside each group, plus any ungrouped published destinations
+3. Interactive globe
+4. Destination groups (Türkiye; Bali, Indonesia) with Cities & areas inside each group, plus any ungrouped published destinations
 
 Search is live: wait 300ms after typing, then query. The field has clear and a compact filter button that shows the active filter count. There is no submit arrow. Filters open in a bottom sheet. Reset all clears the draft. Show results applies it. Dismissing the sheet does not apply.
 
 The sheet is, in order: Where to? (country menu, then a destination menu after a country is chosen), What are you looking for? (Everything, Stays, Dining, Activities, Attractions, Nightlife, and Transportation when that category is published), contextual subcategories, Your interests, Refine your search (collapsed until opened), and HELM's picks as a toggle when featured places or destinations exist. Refine lists only populated, human-readable preferences for the current category and location. Aliases such as temple and temples are one preference. Neighborhood tags are not preferences. Minimum rating and highest-rated sorting appear only for Stays when valid accommodation ratings exist.
 
-Active search means a non-empty query or any applied filter. Hide Continue your trip, the globe, and the browse groups. Show separate Destinations, Places, and Packages sections. Omit an entity when a filter cannot apply to it. Do not return that entity unfiltered. Clear a dependent selection when its parent changes and it would no longer be visible.
+Active search means a non-empty query or any applied filter. Hide the globe and the browse groups. Show separate Destinations, Places, and Packages sections. Omit an entity when a filter cannot apply to it. Do not return that entity unfiltered. Clear a dependent selection when its parent changes and it would no longer be visible.
 
 Filters, combined with AND across groups: interests (Culture, Nature, Food, Nightlife, and Adventure; multi-select, OR within the group), a looking-for group (OR across its categories), country, a destination that depends on the country, one subcategory, preferences (OR within a preference, AND across preferences), and HELM's picks. Place text results default to alphabetical order. Do not offer recently updated, price, or availability filters.
 

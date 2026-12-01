@@ -4,13 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 import 'package:http/http.dart' as http;
 
-import '../auth/traveler_session.dart';
-import '../build/open_trip_draft.dart';
 import '../build/trip_gen/trip_answers.dart';
 import '../build/trip_gen/trip_preview_draft.dart';
 import '../config/api_config.dart';
-import '../discover/continue_your_trip.dart';
-import '../discover/continue_your_trip_card.dart';
 import '../discover/destination_card.dart';
 import '../discover/destination_group.dart';
 import '../discover/destination_group_card.dart';
@@ -29,7 +25,6 @@ import '../theme/helm_tokens.dart';
 import '../widgets/helm_editorial_row.dart';
 import '../theme/helm_typography.dart';
 import '../theme/helm_wrapping_text.dart';
-import 'trips_tab.dart';
 
 /// Explore → Build handoff with optional interest chips and area context.
 typedef ExploreBuildTripCallback = void Function(
@@ -44,45 +39,18 @@ class DiscoverTab extends StatefulWidget {
   const DiscoverTab({
     super.key,
     this.apiClient,
-    this.auth,
     this.onBuildTrip,
     this.onCustomizePackage,
-    this.onOpenTrip,
-    this.onExitToExplore,
-    this.onViewBookingInTrips,
-    this.onDraftsChanged,
-    this.continueRefreshEpoch = 0,
-    this.allowDemoStaffConfirmation = false,
   });
 
   /// Injectable for tests; production uses [ApiConfig.apiBaseUrl].
   final HelmApiClient? apiClient;
-
-  /// When set, signed-in travelers may see a single “Continue your trip” card.
-  final TravelerAuth? auth;
 
   /// Optional handoff into Build (Ubud demo planner) from destination overview.
   final ExploreBuildTripCallback? onBuildTrip;
 
   /// Packages found in search use the same Build handoff as the Packages tab.
   final ValueChanged<TripPreviewDraftSnapshot>? onCustomizePackage;
-
-  /// Opens Trip Mode from a confirmed booking’s Trip Brief (Explore resume).
-  final OpenTripModeCallback? onOpenTrip;
-
-  /// Shell: leave Build overlays and select Explore.
-  final VoidCallback? onExitToExplore;
-
-  /// Shell: leave Build overlays, select Trips, open Trip Brief.
-  final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
-
-  /// Fired after a paid booking so Build and Explore can reload.
-  final VoidCallback? onDraftsChanged;
-
-  /// Bumped by the shell after a draft delete or paid booking so Continue reloads.
-  final int continueRefreshEpoch;
-
-  final bool allowDemoStaffConfirmation;
 
   static const int pageSize = 12;
 
@@ -138,10 +106,6 @@ class _DiscoverTabState extends State<DiscoverTab> {
   /// Cached English country names from one `listGeoCountries` pass.
   Map<String, String> _countryNames = const {};
 
-  ContinueYourTripItem? _continueItem;
-  bool _continueFailed = false;
-  int _continueGeneration = 0;
-
   @override
   void initState() {
     super.initState();
@@ -157,26 +121,13 @@ class _DiscoverTabState extends State<DiscoverTab> {
         httpClient: _ownedHttp,
       );
     }
-    widget.auth?.sessionListenable.addListener(_onAuthChanged);
     _searchController.addListener(_onSearchEdited);
     _load();
     _loadCountryNames();
-    _loadContinueTrip();
-  }
-
-  void _onAuthChanged() => _loadContinueTrip();
-
-  @override
-  void didUpdateWidget(DiscoverTab oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.continueRefreshEpoch != oldWidget.continueRefreshEpoch) {
-      _loadContinueTrip();
-    }
   }
 
   @override
   void dispose() {
-    widget.auth?.sessionListenable.removeListener(_onAuthChanged);
     _searchDebounce?.cancel();
     _searchController.removeListener(_onSearchEdited);
     _searchController.dispose();
@@ -184,118 +135,6 @@ class _DiscoverTabState extends State<DiscoverTab> {
       _ownedHttp?.close();
     }
     super.dispose();
-  }
-
-  Future<void> _loadContinueTrip() async {
-    final generation = ++_continueGeneration;
-    final auth = widget.auth;
-    final session = auth?.session;
-    if (auth == null || session == null) {
-      if (!mounted || generation != _continueGeneration) return;
-      setState(() {
-        _continueItem = null;
-        _continueFailed = false;
-      });
-      return;
-    }
-
-    try {
-      await _client.bootstrapCustomerProfile(accessToken: session.accessToken);
-      final bookings = await _client.listDemoTripBookings(
-        accessToken: session.accessToken,
-      );
-      final drafts = await _client.listTripDrafts(
-        accessToken: session.accessToken,
-      );
-      if (!mounted || generation != _continueGeneration) return;
-      setState(() {
-        _continueFailed = false;
-        _continueItem = selectContinueYourTrip(
-          bookings: bookings,
-          drafts: drafts.items,
-        );
-      });
-    } catch (_) {
-      // Keep Explore usable, and do not show a draft we could not classify.
-      if (!mounted || generation != _continueGeneration) return;
-      setState(() {
-        _continueItem = null;
-        _continueFailed = true;
-      });
-    }
-  }
-
-  Future<void> _openContinueItem(ContinueYourTripItem item) async {
-    final auth = widget.auth;
-    final session = auth?.session;
-    if (auth == null || session == null || !item.hasValidDestination) return;
-
-    switch (item.kind) {
-      case ContinueTripKind.needsAttention:
-      case ContinueTripKind.awaitingConfirmation:
-        final booking = item.booking;
-        if (booking == null) return;
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => BookingDetailScreen(
-              booking: booking,
-              api: _client,
-              auth: auth,
-              accessToken: session.accessToken,
-              onOpenTrip: widget.onOpenTrip,
-            ),
-          ),
-        );
-        if (mounted) await _loadContinueTrip();
-      case ContinueTripKind.draft:
-        final draft = item.draft;
-        if (draft == null) return;
-        await openTripDraft(
-          context: context,
-          draft: draft,
-          auth: auth,
-          apiClient: _client,
-          ownerUserId: session.userId,
-          allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
-          onExitToExplore: widget.onExitToExplore,
-          onViewBookingInTrips: widget.onViewBookingInTrips,
-          onDraftsChanged: widget.onDraftsChanged,
-        );
-        if (mounted) await _loadContinueTrip();
-    }
-  }
-
-  Widget? _continueCardSlot() {
-    if (_continueFailed) {
-      final theme = Theme.of(context);
-      return Padding(
-        key: const Key('explore-continue-retry'),
-        padding: const EdgeInsets.only(bottom: HelmSpacing.xl),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Could not check your saved journeys.',
-              style: theme.textTheme.bodyMedium,
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                key: const Key('explore-continue-retry-button'),
-                onPressed: _loadContinueTrip,
-                child: const Text('Retry'),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    final item = _continueItem;
-    if (item == null || !item.hasValidDestination) return null;
-    return ContinueYourTripCard(
-      item: item,
-      onAction: () => _openContinueItem(item),
-    );
   }
 
   Future<void> _loadCountryNames() async {
@@ -650,15 +489,39 @@ class _DiscoverTabState extends State<DiscoverTab> {
   }
 
   void _openGroup(DestinationGroupView group) {
-    Navigator.of(context).push<void>(
+    final navigator = Navigator.of(context);
+    final discoverRoute = ModalRoute.of(context);
+    final interests = _filters.interests;
+    final plannable = group.members
+        .where(
+          (m) => group.definition.plannableMemberSlugs.contains(m.slug),
+        )
+        .toList(growable: false);
+    final canBuild = plannable.isNotEmpty && widget.onBuildTrip != null;
+
+    navigator.push<void>(
       MaterialPageRoute<void>(
         builder: (_) => DestinationGroupScreen(
           group: group,
-          countryNames: _countryNames,
+          apiClient: _client,
           onDestinationSelected: (item) {
-            Navigator.of(context).pop();
+            navigator.pop();
             _openDestination(item);
           },
+          onBuildTrip: canBuild
+              ? () {
+                  final area = plannable.first;
+                  navigator.popUntil((route) => route == discoverRoute);
+                  widget.onBuildTrip?.call(
+                    group.id == 'thailand'
+                        ? TripDestinationChoice.thailand
+                        : TripDestinationChoice.ubud,
+                    interests: interests,
+                    originatingAreaSlug: area.slug,
+                    destinationGroupId: group.id,
+                  );
+                }
+              : null,
         ),
       ),
     );
@@ -717,7 +580,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
     );
   }
 
-  /// Heading + search. Continue, the globe, and browse stay on the dashboard.
+  /// Heading + search. Globe and browse follow with standard spacing.
   List<Widget> _chromeLeading() {
     return [
       const DiscoverHero(),
@@ -770,8 +633,6 @@ class _DiscoverTabState extends State<DiscoverTab> {
         return _exploreList(
           children: [
             ..._chromeLeading(),
-            if (!_searchActive)
-              if (_continueCardSlot() case final continueCard?) continueCard,
             _resultsLoading(),
           ],
         );
@@ -779,8 +640,6 @@ class _DiscoverTabState extends State<DiscoverTab> {
         return _exploreList(
           children: [
             ..._chromeLeading(),
-            if (!_searchActive)
-              if (_continueCardSlot() case final continueCard?) continueCard,
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Text(
@@ -805,8 +664,6 @@ class _DiscoverTabState extends State<DiscoverTab> {
           return _exploreList(
             children: [
               ..._chromeLeading(),
-              if (!_searchActive)
-                if (_continueCardSlot() case final continueCard?) continueCard,
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Text(
@@ -857,8 +714,6 @@ class _DiscoverTabState extends State<DiscoverTab> {
           key: const Key('discover-list'),
           children: [
             ..._chromeLeading(),
-            if (!_searchActive)
-              if (_continueCardSlot() case final continueCard?) continueCard,
             if (!_searchActive)
               DiscoverGlobe(
                 apiClient: _client,
@@ -1104,6 +959,8 @@ class _DiscoverTabState extends State<DiscoverTab> {
         builder: (_) => DestinationOverviewScreen(
           slug: item.slug,
           apiClient: _client,
+          fallbackHeroImageUrl: item.coverImageUrl,
+          fallbackHeroImageAlt: item.availableCoverAlt,
           onBuildTrip: canBuild
               ? () {
                   navigator.popUntil((route) => route == discoverRoute);

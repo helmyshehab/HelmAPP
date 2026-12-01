@@ -39,7 +39,6 @@ class BuildTab extends StatefulWidget {
     this.onInitialDestinationConsumed,
     this.onInitialOpenMoneyTakesYouConsumed,
     this.onRequestSignIn,
-    this.onRequestMoneyTakesYouSignIn,
     this.onExitToExplore,
     this.onOpenTrips,
     this.onViewBookingInTrips,
@@ -83,9 +82,6 @@ class BuildTab extends StatefulWidget {
   /// Opens Profile with a new-journey handoff (or starts Build when signed in).
   final VoidCallback? onRequestSignIn;
 
-  /// Opens Profile with a Money Takes You handoff when signed out.
-  final VoidCallback? onRequestMoneyTakesYouSignIn;
-
   /// Shell: leave Build overlays and select Explore.
   final VoidCallback? onExitToExplore;
 
@@ -95,7 +91,7 @@ class BuildTab extends StatefulWidget {
   /// Shell: leave Build overlays, select Trips, open Trip Brief.
   final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
 
-  /// Fired after a draft delete or a paid booking so Explore can refresh.
+  /// Optional notify after a draft delete or a paid booking.
   final VoidCallback? onDraftsChanged;
 
   final bool allowDemoStaffConfirmation;
@@ -551,7 +547,7 @@ class _BuildTabState extends State<BuildTab> {
     }
   }
 
-  /// Reloads Your journeys and asks Explore to reload Continue your trip.
+  /// Reloads Your journeys after a paid booking.
   void _onJourneyPaid() {
     widget.onDraftsChanged?.call();
     final session = widget.auth.session;
@@ -805,22 +801,6 @@ class _BuildTabState extends State<BuildTab> {
             ),
           ),
           const SizedBox(height: HelmSpacing.sm),
-          OutlinedButton(
-            key: const Key('build-money-takes-you'),
-            onPressed: _openMoneyTakesYou,
-            child: const Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Where does your money take you?',
-                    textAlign: TextAlign.start,
-                  ),
-                ),
-                Icon(Icons.arrow_forward, size: 18),
-              ],
-            ),
-          ),
-          const SizedBox(height: HelmSpacing.sm),
           Text(
             'Local planning estimates — demo pricing in EGP, no paid AI.',
             key: const Key('build-demo-disclosure'),
@@ -897,23 +877,6 @@ class _BuildTabState extends State<BuildTab> {
                     Expanded(
                       child: Text(
                         'Create my journey',
-                        textAlign: TextAlign.start,
-                      ),
-                    ),
-                    Icon(Icons.arrow_forward, size: 18),
-                  ],
-                ),
-              ),
-              const SizedBox(height: HelmSpacing.sm),
-              OutlinedButton(
-                key: const Key('build-money-takes-you'),
-                onPressed: widget.onRequestMoneyTakesYouSignIn ??
-                    widget.onRequestSignIn,
-                child: const Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Where does your money take you?',
                         textAlign: TextAlign.start,
                       ),
                     ),

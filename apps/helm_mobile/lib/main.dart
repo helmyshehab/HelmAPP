@@ -99,7 +99,6 @@ class _HelmShellState extends State<HelmShell> {
   static const int _profileIndex = 4;
 
   int index = 0;
-  int _continueRefreshEpoch = 0;
   TripDestinationChoice? _buildDestination;
   Set<TripInterest> _buildInterests = const {};
   String? _buildOriginatingAreaSlug;
@@ -234,28 +233,6 @@ class _HelmShellState extends State<HelmShell> {
     });
   }
 
-  void _requestMoneyTakesYou() {
-    if (widget.auth.session != null) {
-      setState(() {
-        _pendingHandoff = null;
-        _buildDestination = null;
-        _buildPackageSnapshot = null;
-        _openQuestionnaire = false;
-        _openMoneyTakesYou = true;
-        index = _buildIndex;
-      });
-      return;
-    }
-    setState(() {
-      _buildDestination = null;
-      _buildPackageSnapshot = null;
-      _openQuestionnaire = false;
-      _openMoneyTakesYou = false;
-      _pendingHandoff = const PendingBuildHandoff.moneyTakesYou();
-      index = _profileIndex;
-    });
-  }
-
   void _cancelBuildHandoff() {
     setState(() {
       _pendingHandoff = null;
@@ -361,17 +338,8 @@ class _HelmShellState extends State<HelmShell> {
     final tabs = <Widget>[
       DiscoverTab(
         apiClient: widget.apiClient,
-        auth: widget.auth,
         onBuildTrip: _requestBuildDestination,
         onCustomizePackage: _requestCustomizePackage,
-        onOpenTrip: _openTripMode,
-        onExitToExplore: _goToExplore,
-        onViewBookingInTrips: _goToTripsAndOpenBooking,
-        onDraftsChanged: () {
-          setState(() => _continueRefreshEpoch += 1);
-        },
-        continueRefreshEpoch: _continueRefreshEpoch,
-        allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
       ),
       BuildTab(
         key: _buildTabKey,
@@ -405,13 +373,9 @@ class _HelmShellState extends State<HelmShell> {
           _openMoneyTakesYou = false;
         },
         onRequestSignIn: _requestNewJourney,
-        onRequestMoneyTakesYouSignIn: _requestMoneyTakesYou,
         onExitToExplore: _goToExplore,
         onOpenTrips: _goToTrips,
         onViewBookingInTrips: _goToTripsAndOpenBooking,
-        onDraftsChanged: () {
-          setState(() => _continueRefreshEpoch += 1);
-        },
         allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
       ),
       PackagesTab(
