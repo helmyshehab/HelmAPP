@@ -27,6 +27,7 @@ import 'trip_questionnaire_progress.dart';
 import 'trip_questionnaire_when_step.dart';
 import 'trip_questionnaire_who_step.dart';
 import '../money_takes_you/money_budget.dart';
+import '../money_takes_you/money_takes_you_entry_screen.dart';
 import '../money_takes_you/money_takes_you_options_screen.dart';
 
 /// Collects Build trip answers and opens a local Trip preview.
@@ -345,8 +346,51 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     return error == null;
   }
 
+  /// Hands Surprise me into the shared Money Takes You budget-first path.
+  Future<void> _openMoneyTakesYouFromSurprise() async {
+    final seed = _collectAnswers();
+    _persistAnswers(seed);
+    final entryResult = await Navigator.of(context).push<TripAnswers>(
+      MaterialPageRoute<TripAnswers>(
+        settings: const RouteSettings(name: 'money-takes-you-budget'),
+        builder: (_) => MoneyTakesYouEntryScreen(
+          initialAnswers: seed,
+          onContinue: (next) => Navigator.of(context).pop(next),
+        ),
+      ),
+    );
+    if (!mounted || entryResult == null) return;
+    _persistAnswers(entryResult);
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: tripQuestionnaireRouteName),
+        builder: (_) => TripQuestionnaireScreen(
+          auth: widget.auth,
+          apiClient: widget.apiClient,
+          initialAnswers: entryResult,
+          budgetFirst: true,
+          draftId: _draftId,
+          onDraftIdChanged: widget.onDraftIdChanged,
+          allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
+          onExitToExplore: widget.onExitToExplore,
+          onOpenTrips: widget.onOpenTrips,
+          onViewBookingInTrips: widget.onViewBookingInTrips,
+          onDraftsChanged: widget.onDraftsChanged,
+          onAnswersChanged: widget.onAnswersChanged,
+        ),
+      ),
+    );
+  }
+
   Future<void> _goNext() async {
     if (!_validateCurrentStep()) return;
+    // Surprise me → existing Money Takes You budget-first compare flow.
+    if (_step == 0 &&
+        !widget.budgetFirst &&
+        _answers.destination == TripDestinationChoice.surprise) {
+      await _openMoneyTakesYouFromSurprise();
+      return;
+    }
     // From Build-tab entry, collect Bali route intent right after destination.
     if (_step == 0 &&
         (_answers.destination == TripDestinationChoice.ubud ||
@@ -607,13 +651,20 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     final sectionLabel =
         _sectionLabels[_step.clamp(0, _sectionLabels.length - 1)];
 
+    final surpriseDiscover = !widget.budgetFirst &&
+        _step == 0 &&
+        _answers.destination == TripDestinationChoice.surprise;
     final primaryLabel = showUpdatePreview
         ? (editingFromPreview
             ? 'Update preview'
             : (widget.budgetFirst ? 'See trip options' : 'See trip preview'))
-        : 'Continue';
+        : (surpriseDiscover ? 'Discover my possibilities' : 'Continue');
     final primaryKey = Key(
-      showUpdatePreview ? 'trip-preview-submit' : 'trip-questionnaire-next',
+      showUpdatePreview
+          ? 'trip-preview-submit'
+          : (surpriseDiscover
+              ? 'trip-questionnaire-discover'
+              : 'trip-questionnaire-next'),
     );
     final VoidCallback primaryAction = showUpdatePreview
         ? (editingFromPreview ? _updatePreviewFromEdit : _goNext)
