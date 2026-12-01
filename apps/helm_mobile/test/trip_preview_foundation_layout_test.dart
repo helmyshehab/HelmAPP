@@ -91,7 +91,7 @@ void main() {
           reason: '$item');
       expect(find.byKey(const Key('trip-preview-estimate-meter')), findsNothing,
           reason: '$item');
-      expect(find.widgetWithText(TextButton, 'Trip Mode'), findsOneWidget,
+      expect(find.widgetWithText(TextButton, 'Trip Mode'), findsNothing,
           reason: '$item');
       await _expandBudget(tester);
       expect(find.byKey(const Key('trip-preview-estimate-meter')),
@@ -196,14 +196,8 @@ void main() {
       expect(_tabUnderline(tester, 'Details').color, scheme.primary,
           reason: '$item');
 
-      await _selectTab(tester, 'Trip Mode');
-      expect(find.text("The journey doesn't end here."), findsOneWidget,
-          reason: '$item');
-      expect(find.text('BEYOND THE PLANNING'), findsOneWidget, reason: '$item');
-      expect(find.byKey(const Key('trip-preview-open-trip-mode')),
-          findsOneWidget,
-          reason: '$item');
-      expect(_tabUnderline(tester, 'Trip Mode').color, scheme.primary,
+      expect(find.text('BEYOND THE PLANNING'), findsNothing, reason: '$item');
+      expect(find.byKey(const Key('trip-preview-open-trip-mode')), findsNothing,
           reason: '$item');
 
       await _selectTab(tester, 'Itinerary');

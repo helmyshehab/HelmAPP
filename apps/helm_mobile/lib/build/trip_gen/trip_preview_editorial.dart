@@ -49,8 +49,7 @@ class _HelmPreviewMediaFrameState extends State<HelmPreviewMediaFrame> {
     }
   }
 
-  bool get _showImage =>
-      !_failed && helmResolvableMediaUrl(widget.imageUrl);
+  bool get _showImage => !_failed && helmResolvableMediaUrl(widget.imageUrl);
 
   @override
   Widget build(BuildContext context) {
@@ -130,7 +129,8 @@ String tripPreviewEditorialDayTitle(
   String destinationName,
 ) {
   // Overnight-base move labels are planner-authored context, not invented.
-  final move = RegExp(r'Move to .+$', caseSensitive: false).firstMatch(day.title);
+  final move =
+      RegExp(r'Move to .+$', caseSensitive: false).firstMatch(day.title);
   if (move != null) return move.group(0)!;
 
   final featured = day.stops.where((stop) {
@@ -199,6 +199,7 @@ class TripPreviewJourneySummary extends StatelessWidget {
     required this.paceText,
     required this.onEditPace,
     this.interestsLabel,
+    this.showPaceEdit = true,
   });
 
   final String destinationName;
@@ -207,6 +208,9 @@ class TripPreviewJourneySummary extends StatelessWidget {
   final String paceText;
   final VoidCallback? onEditPace;
   final String? interestsLabel;
+
+  /// Bali and Istanbul keep the pace control. Thailand omits it.
+  final bool showPaceEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -272,17 +276,18 @@ class TripPreviewJourneySummary extends StatelessWidget {
                   ],
                 ),
               ),
-              IconButton(
-                key: const Key('trip-preview-edit-pace'),
-                tooltip: 'Edit pace',
-                onPressed: onEditPace,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(
-                  width: 48,
-                  height: 48,
+              if (showPaceEdit)
+                IconButton(
+                  key: const Key('trip-preview-edit-pace'),
+                  tooltip: 'Edit pace',
+                  onPressed: onEditPace,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 48,
+                    height: 48,
+                  ),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
                 ),
-                icon: const Icon(Icons.edit_outlined, size: 18),
-              ),
             ],
           ),
         ),
@@ -541,9 +546,8 @@ class TripPreviewFlightCard extends StatelessWidget {
                       selected
                           ? Icons.check_circle
                           : Icons.radio_button_unchecked,
-                      color: selected
-                          ? scheme.primary
-                          : scheme.onSurfaceVariant,
+                      color:
+                          selected ? scheme.primary : scheme.onSurfaceVariant,
                     ),
                   ],
                 ),
@@ -586,9 +590,8 @@ class TripPreviewFlightCard extends StatelessWidget {
                     Text(
                       statusLabel,
                       style: TextStyle(
-                        color: selected
-                            ? scheme.primary
-                            : scheme.onSurfaceVariant,
+                        color:
+                            selected ? scheme.primary : scheme.onSurfaceVariant,
                         fontFamily: HelmFonts.outfit,
                         fontFamilyFallback: HelmFonts.arabicFallback,
                         fontSize: HelmTypeSize.meta,
@@ -676,8 +679,7 @@ class TripPreviewChoiceCard extends StatelessWidget {
                 ),
                 Icon(
                   selected ? Icons.check_circle : Icons.radio_button_unchecked,
-                  color:
-                      selected ? scheme.primary : scheme.onSurfaceVariant,
+                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
                   size: 20,
                 ),
               ],
@@ -891,6 +893,81 @@ class TripPreviewPreferenceRow extends StatelessWidget {
         ),
         if (showDivider) Divider(height: 1, color: scheme.outlineVariant),
       ],
+    );
+  }
+}
+
+/// Quiet or bordered row used at the bottom of preview Details.
+class TripPreviewDetailAction extends StatelessWidget {
+  const TripPreviewDetailAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.filled,
+    required this.onPressed,
+    this.quiet = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool filled;
+  final bool quiet;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final bg = quiet
+        ? Colors.transparent
+        : filled
+            ? (scheme.brightness == Brightness.dark
+                ? scheme.surfaceContainerHighest
+                : HelmColors.sand.withValues(alpha: 0.7))
+            : scheme.surface;
+    final border = quiet || filled
+        ? BorderSide.none
+        : BorderSide(color: scheme.primary, width: 1.2);
+    final labelColor = quiet ? scheme.onSurfaceVariant : scheme.onSurface;
+    final iconColor = quiet ? scheme.onSurfaceVariant : scheme.primary;
+    return Material(
+      color: bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(HelmRadius.md)),
+        side: border,
+      ),
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: const BorderRadius.all(Radius.circular(HelmRadius.md)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: HelmSpacing.lg,
+              vertical: HelmSpacing.md,
+            ),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: iconColor),
+                const SizedBox(width: HelmSpacing.md),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: labelColor,
+                      fontFamily: HelmFonts.outfit,
+                      fontFamilyFallback: HelmFonts.arabicFallback,
+                      fontSize: HelmTypeSize.action,
+                      fontWeight: quiet ? FontWeight.w500 : FontWeight.w600,
+                      height: 1.2,
+                    ),
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1164,8 +1241,7 @@ class TripPreviewCoverageCard extends StatelessWidget {
             const SizedBox(height: HelmSpacing.sm),
             const _CoverageLine(
               icon: Icons.remove,
-              label:
-                  'Meals and drinks. See suggestions in each day.',
+              label: 'Meals and drinks. See suggestions in each day.',
               positive: false,
             ),
             const _CoverageLine(
