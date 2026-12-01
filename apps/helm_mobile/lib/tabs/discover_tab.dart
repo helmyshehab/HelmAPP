@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 import 'package:http/http.dart' as http;
@@ -18,11 +20,13 @@ import '../discover/destination_overview_screen.dart';
 import '../discover/discover_globe.dart';
 import '../discover/discover_hero.dart';
 import '../discover/discover_search.dart';
-import '../discover/explore_interest_match.dart';
-import '../discover/explore_interest_section.dart';
+import '../discover/explore_filter_sheet.dart';
+import '../discover/explore_search.dart';
+import '../discover/explore_search_loader.dart';
 import '../discover/place_list_item.dart';
 import '../geo/country_names.dart';
 import '../theme/helm_tokens.dart';
+import '../widgets/helm_editorial_row.dart';
 import '../theme/helm_typography.dart';
 import '../theme/helm_wrapping_text.dart';
 import 'trips_tab.dart';
@@ -42,6 +46,7 @@ class DiscoverTab extends StatefulWidget {
     this.apiClient,
     this.auth,
     this.onBuildTrip,
+    this.onCustomizePackage,
     this.onOpenTrip,
     this.onExitToExplore,
     this.onViewBookingInTrips,
@@ -57,6 +62,9 @@ class DiscoverTab extends StatefulWidget {
 
   /// Optional handoff into Build (Ubud demo planner) from destination overview.
   final ExploreBuildTripCallback? onBuildTrip;
+
+  /// Packages found in search use the same Build handoff as the Packages tab.
+  final ValueChanged<TripPreviewDraftSnapshot>? onCustomizePackage;
 
   /// Opens Trip Mode from a confirmed booking’s Trip Brief (Explore resume).
   final ValueChanged<TripPreviewDraftSnapshot>? onOpenTrip;
@@ -95,8 +103,21 @@ class _DiscoverTabState extends State<DiscoverTab> {
   List<DestinationListItem> _items = const [];
   Object? _error;
 
-  /// Last submitted query (trimmed). Empty means the full published list.
+  /// Last debounced query (trimmed). Empty means no text search.
   String _activeQuery = '';
+
+  ExploreSearchFilters _filters = ExploreSearchFilters.empty;
+  Timer? _searchDebounce;
+  bool _ignoreSearchEdits = false;
+  ExploreSearchSession? _searchSession;
+  int _destinationWindow = exploreDestinationPageSize;
+  int _placeWindow = explorePlacePageSize;
+  ExploreSearchFacets? _facets;
+  Future<ExploreSearchFacets>? _facetRequest;
+
+  bool get _searchActive => _activeQuery.isNotEmpty || !_filters.isEmpty;
+
+  static const Duration _searchDebounceDelay = Duration(milliseconds: 300);
 
   /// After the first success/empty paint, keep search mounted across reloads.
   bool _shellReady = false;
@@ -116,11 +137,6 @@ class _DiscoverTabState extends State<DiscoverTab> {
   ContinueYourTripItem? _continueItem;
   int _continueGeneration = 0;
 
-  TripInterest? _selectedInterest;
-  List<InterestDestinationMatch> _interestMatches = const [];
-  bool _interestMatchesLoading = false;
-  int _interestMatchGeneration = 0;
-
   @override
   void initState() {
     super.initState();
@@ -137,6 +153,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
       );
     }
     widget.auth?.sessionListenable.addListener(_onAuthChanged);
+    _searchController.addListener(_onSearchEdited);
     _load();
     _loadCountryNames();
     _loadContinueTrip();
@@ -155,6 +172,8 @@ class _DiscoverTabState extends State<DiscoverTab> {
   @override
   void dispose() {
     widget.auth?.sessionListenable.removeListener(_onAuthChanged);
+    _searchDebounce?.cancel();
+    _searchController.removeListener(_onSearchEdited);
     _searchController.dispose();
     if (_ownsHttpClient) {
       _ownedHttp?.close();
@@ -266,24 +285,131 @@ class _DiscoverTabState extends State<DiscoverTab> {
     return fallback;
   }
 
-  void _submitSearch() {
-    final next = _normalizeQuery(_searchController.text);
+  void _onSearchEdited() {
+    if (_ignoreSearchEdits) return;
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(_searchDebounceDelay, _flushSearch);
+  }
+
+  void _flushSearch() {
+    _searchDebounce?.cancel();
+    _applyQuery(_normalizeQuery(_searchController.text));
+  }
+
+  void _commitQueryText(String next) {
+    if (_searchController.text == next) return;
+    _ignoreSearchEdits = true;
     _searchController.value = TextEditingValue(
       text: next,
       selection: TextSelection.collapsed(offset: next.length),
     );
-    if (next == _activeQuery && _state != _DiscoverLoadState.failure) {
-      return;
-    }
+    _ignoreSearchEdits = false;
+  }
+
+  void _applyQuery(String next) {
+    _commitQueryText(next);
+    if (next == _activeQuery && _state != _DiscoverLoadState.failure) return;
     setState(() => _activeQuery = next);
-    _load();
+    if (_searchActive) {
+      _runSearch();
+    } else {
+      _load();
+    }
   }
 
   void _clearSearch() {
+    _searchDebounce?.cancel();
+    _ignoreSearchEdits = true;
     _searchController.clear();
+    _ignoreSearchEdits = false;
     if (_activeQuery.isEmpty) return;
     setState(() => _activeQuery = '');
-    _load();
+    if (_filters.isEmpty) {
+      _load();
+    } else {
+      _runSearch();
+    }
+  }
+
+  void _applyFilters(ExploreSearchFilters filters) {
+    _searchDebounce?.cancel();
+    final nextQuery = _normalizeQuery(_searchController.text);
+    _commitQueryText(nextQuery);
+    setState(() {
+      _filters = filters;
+      _activeQuery = nextQuery;
+    });
+    if (nextQuery.isEmpty && filters.isEmpty) {
+      _load();
+    } else {
+      _runSearch();
+    }
+  }
+
+  Future<ExploreSearchFacets> _loadFacets() {
+    final cached = _facets;
+    if (cached != null) return Future.value(cached);
+    return _facetRequest ??= loadExploreSearchFacets(_client).then((facets) {
+      _facets = facets;
+      return facets;
+    });
+  }
+
+  Future<void> _openFilters() async {
+    final next = await showModalBottomSheet<ExploreSearchFilters>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => ExploreFilterSheet(
+        initial: _filters,
+        facets: _loadFacets(),
+        countryNames: _countryNames,
+      ),
+    );
+    if (!mounted || next == null) return;
+    _applyFilters(next);
+  }
+
+  Future<void> _runSearch() async {
+    final generation = ++_requestGeneration;
+    final session = ExploreSearchSession(
+      client: _client,
+      query: _activeQuery,
+      filters: _filters,
+    );
+    _searchSession = session;
+    _listInFlight = true;
+    setState(() {
+      _state = _DiscoverLoadState.loading;
+      _error = null;
+      _pageError = null;
+      _pageLoading = false;
+      _destinationWindow = exploreDestinationPageSize;
+      _placeWindow = explorePlacePageSize;
+    });
+    try {
+      final results = await session.load(
+        cancelled: () => !mounted || generation != _requestGeneration,
+      );
+      if (!mounted || generation != _requestGeneration) return;
+      setState(() {
+        _searchSession = session;
+        _shellReady = true;
+        _pageLoading = false;
+        _state = results.hasVisibleResults || results.hasError
+            ? _DiscoverLoadState.success
+            : _DiscoverLoadState.empty;
+      });
+    } catch (error) {
+      if (!mounted || generation != _requestGeneration) return;
+      setState(() {
+        _error = error;
+        _state = _DiscoverLoadState.failure;
+        _pageLoading = false;
+      });
+    } finally {
+      if (generation == _requestGeneration) _listInFlight = false;
+    }
   }
 
   Future<void> _load() async {
@@ -308,14 +434,8 @@ class _DiscoverTabState extends State<DiscoverTab> {
       );
       if (!mounted || generation != _requestGeneration) return;
 
-      var items = DestinationListItem.parseItems(response);
-      var total = _parseTotal(response, items.length);
-      // Group labels (e.g. "Bali") are client-side; API leaf search alone
-      // misses them. Supplement published members for matching groups.
-      if (_activeQuery.isNotEmpty) {
-        items = await _supplementGroupSearchMatches(items, _activeQuery);
-        if (items.length > total) total = items.length;
-      }
+      final items = DestinationListItem.parseItems(response);
+      final total = _parseTotal(response, items.length);
       if (!mounted || generation != _requestGeneration) return;
       setState(() {
         _items = items;
@@ -407,8 +527,10 @@ class _DiscoverTabState extends State<DiscoverTab> {
     return DiscoverSearch(
       controller: _searchController,
       activeQuery: _activeQuery,
-      onSubmit: _submitSearch,
+      activeFilterCount: _filters.activeCount,
+      onSubmit: _flushSearch,
       onClear: _clearSearch,
+      onOpenFilters: _openFilters,
     );
   }
 
@@ -452,111 +574,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
     );
   }
 
-  /// When search matches a group label, merge that group's published members.
-  Future<List<DestinationListItem>> _supplementGroupSearchMatches(
-    List<DestinationListItem> apiItems,
-    String query,
-  ) async {
-    final matchingGroups = [
-      for (final group in destinationGroupDefinitions)
-        if (destinationGroupMatchesQuery(group, query)) group,
-    ];
-    if (matchingGroups.isEmpty) return apiItems;
-
-    final bySlug = <String, DestinationListItem>{
-      for (final item in apiItems) item.slug.trim().toLowerCase(): item,
-    };
-    final missingMember = matchingGroups.any(
-      (group) => group.memberSlugs.any((slug) => !bySlug.containsKey(slug)),
-    );
-    if (missingMember) {
-      try {
-        final browse = await _client.listDestinations(
-          limit: DiscoverTab.pageSize,
-          offset: 0,
-        );
-        for (final item in DestinationListItem.parseItems(browse)) {
-          bySlug.putIfAbsent(item.slug.trim().toLowerCase(), () => item);
-        }
-      } catch (_) {
-        // Keep API hits; group cards simply omit unpublished members.
-      }
-    }
-
-    final merged = <DestinationListItem>[...apiItems];
-    final seen = {
-      for (final item in apiItems) item.slug.trim().toLowerCase(),
-    };
-    for (final group in matchingGroups) {
-      for (final slug in group.memberSlugs) {
-        final item = bySlug[slug];
-        if (item == null || !seen.add(slug)) continue;
-        merged.add(item);
-      }
-    }
-    return merged;
-  }
-
   List<Widget> _browseDestinationChildren() {
-    // Direct search still jumps to leaf names; group-label matches also show
-    // the Explore group card when published members are present.
-    if (_activeQuery.isNotEmpty) {
-      final matchingGroups = buildDestinationGroupViews(_items)
-          .where(
-            (view) => destinationGroupMatchesQuery(
-              view.definition,
-              _activeQuery,
-              publishedMembers: view.members,
-            ),
-          )
-          .toList(growable: false);
-      if (matchingGroups.isNotEmpty) {
-        final groupedSlugs = {
-          for (final view in matchingGroups)
-            for (final member in view.members) member.slug,
-        };
-        final leftovers = [
-          for (final item in _items)
-            if (!groupedSlugs.contains(item.slug)) item,
-        ];
-        return [
-          const DestinationGroupsSectionHeader(),
-          for (var i = 0; i < matchingGroups.length; i++) ...[
-            if (i > 0) const SizedBox(height: 12),
-            DestinationGroupCard(
-              group: matchingGroups[i],
-              onTap: () => _openGroup(matchingGroups[i]),
-            ),
-          ],
-          if (leftovers.isNotEmpty) ...[
-            const SizedBox(height: HelmSpacing.xl),
-            _sectionHeader(headingKey: 'explore-section-heading'),
-            for (var i = 0; i < leftovers.length; i++) ...[
-              if (i > 0) const SizedBox(height: 12),
-              DestinationCard(
-                item: leftovers[i],
-                countryNames: _countryNames,
-                onTap: () => _openDestination(leftovers[i]),
-              ),
-            ],
-          ],
-          _loadMoreFooter(),
-        ];
-      }
-      return [
-        _sectionHeader(headingKey: 'explore-section-heading'),
-        for (final item in _items) ...[
-          if (item != _items.first) const SizedBox(height: 12),
-          DestinationCard(
-            item: item,
-            countryNames: _countryNames,
-            onTap: () => _openDestination(item),
-          ),
-        ],
-        _loadMoreFooter(),
-      ];
-    }
-
     final groups = buildDestinationGroupViews(_items);
     final leftovers = ungroupedDestinations(_items);
     final children = <Widget>[];
@@ -664,62 +682,12 @@ class _DiscoverTabState extends State<DiscoverTab> {
     );
   }
 
-  /// Heading + search only. Continue / interests / globe are ordered separately.
+  /// Heading + search. Continue, the globe, and browse stay on the dashboard.
   List<Widget> _chromeLeading() {
     return [
       const DiscoverHero(),
       _searchSlot(),
     ];
-  }
-
-  Widget _interestSection() {
-    return ExploreInterestSection(
-      selected: _selectedInterest,
-      matches: _interestMatches,
-      loadingMatches: _interestMatchesLoading,
-      onSelected: _onInterestSelected,
-      onMatchTap: (match) => _openDestination(match.destination),
-    );
-  }
-
-  Future<void> _onInterestSelected(TripInterest? interest) async {
-    final generation = ++_interestMatchGeneration;
-    setState(() {
-      _selectedInterest = interest;
-      _interestMatches = const [];
-      _interestMatchesLoading = interest != null;
-    });
-    if (interest == null) return;
-
-    final placesBySlug = <String, List<PlaceListItem>>{};
-    for (final item in _items) {
-      if (!destinationMatchesInterest(item, interest) &&
-          item.tags.isNotEmpty) {
-        // Still fetch a few candidates when tags are empty so Nightlife can
-        // surface venue evidence from published places.
-      }
-      try {
-        final page = PlaceListPage.fromJson(
-          await _client.listCatalogPlaces(
-            destinationSlug: item.slug,
-            limit: 20,
-            offset: 0,
-          ),
-        );
-        placesBySlug[item.slug] = page.items;
-      } catch (_) {
-        placesBySlug[item.slug] = const [];
-      }
-    }
-    if (!mounted || generation != _interestMatchGeneration) return;
-    setState(() {
-      _interestMatchesLoading = false;
-      _interestMatches = buildInterestMatches(
-        interest: interest,
-        destinations: _items,
-        placesByDestinationSlug: placesBySlug,
-      );
-    });
   }
 
   /// Centers Explore chrome and rows within [DiscoverTab.contentMaxWidth].
@@ -767,8 +735,8 @@ class _DiscoverTabState extends State<DiscoverTab> {
         return _exploreList(
           children: [
             ..._chromeLeading(),
-            if (_continueCardSlot() case final continueCard?) continueCard,
-            if (_activeQuery.isEmpty) _interestSection(),
+            if (!_searchActive)
+              if (_continueCardSlot() case final continueCard?) continueCard,
             _resultsLoading(),
           ],
         );
@@ -776,23 +744,21 @@ class _DiscoverTabState extends State<DiscoverTab> {
         return _exploreList(
           children: [
             ..._chromeLeading(),
-            if (_continueCardSlot() case final continueCard?) continueCard,
-            if (_activeQuery.isEmpty) _interestSection(),
+            if (!_searchActive)
+              if (_continueCardSlot() case final continueCard?) continueCard,
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Text(
-                _activeQuery.isEmpty
-                    ? 'No destinations yet'
-                    : 'No matching destinations',
+                _searchActive ? 'No matching results' : 'No destinations yet',
                 key: const Key('discover-empty'),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
-            if (_activeQuery.isNotEmpty)
+            if (_searchActive)
               Text(
-                'No published destinations match “$_activeQuery”. '
-                'Clear the search to browse the full catalog.',
+                'Nothing published matches this search. '
+                'Clear the text or reset filters to browse.',
                 key: const Key('discover-empty-search'),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium,
@@ -800,6 +766,29 @@ class _DiscoverTabState extends State<DiscoverTab> {
           ],
         );
       case _DiscoverLoadState.failure:
+        if (_shellReady) {
+          return _exploreList(
+            children: [
+              ..._chromeLeading(),
+              if (!_searchActive)
+                if (_continueCardSlot() case final continueCard?) continueCard,
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Text(
+                  'Could not load destinations',
+                  key: const Key('discover-failure'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              FilledButton(
+                key: const Key('discover-retry'),
+                onPressed: _searchActive ? _runSearch : _load,
+                child: const Text('Retry'),
+              ),
+            ],
+          );
+        }
         return Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -829,37 +818,247 @@ class _DiscoverTabState extends State<DiscoverTab> {
           ),
         );
       case _DiscoverLoadState.success:
-        final showGlobe = _activeQuery.isEmpty;
-        final hideDefaultList =
-            _selectedInterest != null && _activeQuery.isEmpty;
         return _exploreList(
           key: const Key('discover-list'),
           children: [
             ..._chromeLeading(),
-            if (_continueCardSlot() case final continueCard?) continueCard,
-            if (_activeQuery.isEmpty) ...[
-              _interestSection(),
-              const SizedBox(height: 16),
-            ],
-            if (showGlobe)
+            if (!_searchActive)
+              if (_continueCardSlot() case final continueCard?) continueCard,
+            if (!_searchActive)
               DiscoverGlobe(
                 apiClient: _client,
                 seedItems: _items,
                 catalogComplete: _reachedEnd,
                 onExplore: _openDestination,
               ),
-            if (!hideDefaultList) ..._browseDestinationChildren(),
+            if (_searchActive)
+              ..._searchResultChildren()
+            else
+              ..._browseDestinationChildren(),
           ],
         );
     }
   }
 
+  List<Widget> _searchResultChildren() {
+    final results = _searchSession?.results;
+    if (results == null) return const [];
+    return [
+      _searchEntity(
+        title: 'Destinations',
+        sectionKey: 'explore-search-destinations',
+        result: results.destinations,
+        visible: _visibleDestinations(results.destinations),
+        itemBuilder: (destination) => DestinationCard(
+          item: destination,
+          countryNames: _countryNames,
+          onTap: () => _openDestination(destination),
+        ),
+        canRevealMore: _canRevealDestinations(results.destinations),
+        onLoadMore: _loadMoreSearchDestinations,
+      ),
+      _searchEntity(
+        title: 'Places',
+        sectionKey: 'explore-search-places',
+        result: results.places,
+        visible: _visiblePlaces(results.places),
+        itemBuilder: (place) => _placeResult(place),
+        canRevealMore: _canRevealPlaces(results.places),
+        onLoadMore: _loadMoreSearchPlaces,
+      ),
+      _searchEntity(
+        title: 'Packages',
+        sectionKey: 'explore-search-packages',
+        result: results.packages,
+        visible: results.packages.items,
+        itemBuilder: _packageResult,
+        canRevealMore: false,
+        onLoadMore: () {},
+      ),
+    ];
+  }
+
+  List<DestinationListItem> _visibleDestinations(
+    ExploreEntityResult<DestinationListItem> result,
+  ) {
+    if (!result.localComplete) return result.items;
+    final end = _destinationWindow.clamp(0, result.items.length);
+    return result.items.take(end).toList(growable: false);
+  }
+
+  List<PlaceListItem> _visiblePlaces(ExploreEntityResult<PlaceListItem> result) {
+    if (!result.localComplete) return result.items;
+    final end = _placeWindow.clamp(0, result.items.length);
+    return result.items.take(end).toList(growable: false);
+  }
+
+  bool _canRevealDestinations(ExploreEntityResult<DestinationListItem> result) {
+    if (result.localComplete) return _destinationWindow < result.items.length;
+    return result.canLoadMore;
+  }
+
+  bool _canRevealPlaces(ExploreEntityResult<PlaceListItem> result) {
+    if (result.localComplete) return _placeWindow < result.items.length;
+    return result.canLoadMore;
+  }
+
+  Widget _searchEntity<T>({
+    required String title,
+    required String sectionKey,
+    required ExploreEntityResult<T> result,
+    required List<T> visible,
+    required Widget Function(T item) itemBuilder,
+    required bool canRevealMore,
+    required VoidCallback onLoadMore,
+  }) {
+    if (!result.applicable) return const SizedBox.shrink();
+    if (result.error == null && visible.isEmpty) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: HelmSpacing.lg),
+      child: Column(
+        key: Key(sectionKey),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              color: scheme.onSurface,
+              fontFamily: HelmFonts.fraunces,
+              fontSize: HelmTypeSize.section,
+              fontWeight: FontWeight.w600,
+              height: 1.25,
+            ),
+          ),
+          const SizedBox(height: HelmSpacing.md),
+          if (result.error != null)
+            Text(
+              result.error is StateError &&
+                      (result.error! as StateError).message == 'package-list-capped'
+                  ? 'Package results are capped, so these filters were not applied.'
+                  : 'Could not load ${title.toLowerCase()}. Try again.',
+              key: Key('$sectionKey-error'),
+              style: TextStyle(
+                color: scheme.onSurfaceVariant,
+                fontFamily: HelmFonts.outfit,
+                fontSize: HelmTypeSize.bodySmall,
+                height: 1.4,
+              ),
+            )
+          else
+            for (var i = 0; i < visible.length; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              itemBuilder(visible[i]),
+            ],
+          if (result.error != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: Key('$sectionKey-retry'),
+                onPressed: _runSearch,
+                child: const Text('Retry'),
+              ),
+            )
+          else if (canRevealMore)
+            Padding(
+              padding: const EdgeInsets.only(top: HelmSpacing.lg),
+              child: FilledButton(
+                key: Key('$sectionKey-more'),
+                onPressed: _pageLoading ? null : onLoadMore,
+                child: Text(_pageLoading ? 'Loading' : 'Load more'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _placeResult(PlaceListItem place) {
+    final slug = place.destinationSlug;
+    return HelmEditorialRow(
+      rowKey: Key('discover-place-${place.slug}'),
+      meta: exploreCategoryLabel(place.category),
+      title: place.nameEn,
+      subtitle: place.nameAr,
+      body: place.availableShortDescription,
+      imageUrl: place.coverImageUrl,
+      imageAlt: place.availableCoverAlt,
+      onTap: () {
+        if (slug == null || slug.isEmpty) return;
+        _openDestination(
+          DestinationListItem(
+            id: place.id,
+            slug: slug,
+            nameEn: place.nameEn,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _packageResult(ExplorePackageHit package) {
+    final snapshot = package.snapshot;
+    final callback = widget.onCustomizePackage;
+    final days = package.durationDays;
+    return HelmEditorialRow(
+      rowKey: Key('discover-package-${package.slug}'),
+      meta: days == null ? null : '$days days',
+      title: package.title,
+      subtitle: package.titleAr,
+      body: package.summary,
+      imageUrl: package.coverUrl,
+      imageAlt: package.coverAlt,
+      actionLabel: snapshot != null && callback != null ? 'Customize' : 'View',
+      onTap: () {
+        if (snapshot != null && callback != null) callback(snapshot);
+      },
+    );
+  }
+
+  Future<void> _loadMoreSearchDestinations() async {
+    final session = _searchSession;
+    final current = session?.results?.destinations;
+    if (session == null || current == null) return;
+    if (current.localComplete) {
+      setState(() => _destinationWindow += exploreDestinationPageSize);
+      return;
+    }
+    final generation = _requestGeneration;
+    setState(() {
+      _pageLoading = true;
+      _pageError = null;
+    });
+    await session.loadMoreDestinations(
+      cancelled: () => !mounted || generation != _requestGeneration,
+    );
+    if (!mounted || generation != _requestGeneration) return;
+    setState(() => _pageLoading = false);
+  }
+
+  Future<void> _loadMoreSearchPlaces() async {
+    final session = _searchSession;
+    final current = session?.results?.places;
+    if (session == null || current == null) return;
+    if (current.localComplete) {
+      setState(() => _placeWindow += explorePlacePageSize);
+      return;
+    }
+    final generation = _requestGeneration;
+    setState(() {
+      _pageLoading = true;
+      _pageError = null;
+    });
+    await session.loadMorePlaces(
+      cancelled: () => !mounted || generation != _requestGeneration,
+    );
+    if (!mounted || generation != _requestGeneration) return;
+    setState(() => _pageLoading = false);
+  }
+
   void _openDestination(DestinationListItem item) {
     final navigator = Navigator.of(context);
     final discoverRoute = ModalRoute.of(context);
-    final interests = {
-      if (_selectedInterest != null) _selectedInterest!,
-    };
+    final interests = _filters.interests;
     final group = destinationGroupForSlug(item.slug);
     final canBuild = group?.plannableMemberSlugs.contains(item.slug) == true &&
         widget.onBuildTrip != null;

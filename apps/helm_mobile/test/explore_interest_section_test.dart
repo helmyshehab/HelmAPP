@@ -23,7 +23,7 @@ http.Response _jsonOk(Object body) => http.Response(
 
 void main() {
   testWidgets(
-    'Explore order is search, interests, then globe; interest chips match',
+    'Explore dashboard keeps search and groups without the interest block',
     (tester) async {
       final mock = MockClient((request) async {
         if (request.url.path.contains('/geo/countries')) {
@@ -82,22 +82,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('discover-search-field')), findsOneWidget);
-      expect(find.byKey(const Key('explore-interest-section')), findsOneWidget);
-      expect(find.byKey(const Key('explore-interest-nightlife')), findsOneWidget);
-
-      final searchIndex = tester
-          .widgetList(find.byKey(const Key('discover-search-field')))
-          .length;
-      expect(searchIndex, 1);
-
-      await tester.tap(find.byKey(const Key('explore-interest-nightlife')));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(const Key('explore-interest-match-ubud')),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Donna'), findsWidgets);
+      expect(find.byKey(const Key('explore-interest-section')), findsNothing);
+      expect(find.byKey(const Key('discover-search-filters')), findsOneWidget);
+      expect(find.byKey(const Key('explore-group-bali')), findsOneWidget);
     },
   );
 }

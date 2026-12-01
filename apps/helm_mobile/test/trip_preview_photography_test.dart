@@ -443,10 +443,18 @@ class _ThailandCoverCatalog extends Fake implements HelmApiClient {
 
   @override
   Future<Map<String, dynamic>> listCatalogPlaces({
-    String? destinationSlug,
-    String? country,
-    String? q,
     String? category,
+    String? subcategory,
+    String? country,
+    String? city,
+    String? area,
+    String? destinationSlug,
+    String? tag,
+    bool? featured,
+    num? minRating,
+    int? priceLevel,
+    String? q,
+    String? sort,
     int? limit,
     int? offset,
   }) async {

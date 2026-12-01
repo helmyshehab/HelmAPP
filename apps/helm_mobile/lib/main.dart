@@ -357,6 +357,7 @@ class _HelmShellState extends State<HelmShell> {
         apiClient: widget.apiClient,
         auth: widget.auth,
         onBuildTrip: _requestBuildDestination,
+        onCustomizePackage: _requestCustomizePackage,
         onOpenTrip: _openTripMode,
         onExitToExplore: _goToExplore,
         onViewBookingInTrips: _goToTripsAndOpenBooking,

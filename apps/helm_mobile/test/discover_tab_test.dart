@@ -30,6 +30,37 @@ http.Response _jsonOk(Object body) => http.Response(
 bool _isGeoCountries(http.BaseRequest request) =>
     request.url.path.contains('/geo/countries');
 
+bool _isPlaceList(http.BaseRequest request) =>
+    request.url.path.contains('/catalog/places');
+
+bool _isPackageList(http.BaseRequest request) =>
+    request.url.path.contains('/packages');
+
+bool _isTagList(http.BaseRequest request) =>
+    request.url.path.contains('/catalog/tags');
+
+bool _isDestinationList(http.BaseRequest request) =>
+    request.url.path == '/v1/destinations';
+
+http.Response _emptyPlaces() => _jsonOk({
+      'items': <Object>[],
+      'total': 0,
+      'limit': 20,
+      'offset': 0,
+    });
+
+http.Response _emptyPackages() => _jsonOk({'items': <Object>[]});
+
+http.Response _emptyTags() => _jsonOk({'items': <Object>[]});
+
+/// Places, packages, and tags are fetched only while search or filters run.
+http.Response? _ancillaryCatalog(http.BaseRequest request) {
+  if (_isPlaceList(request)) return _emptyPlaces();
+  if (_isPackageList(request)) return _emptyPackages();
+  if (_isTagList(request)) return _emptyTags();
+  return null;
+}
+
 http.Response _emptyCountries() => _jsonOk({
       'items': <Object>[],
       'total': 0,
@@ -355,13 +386,12 @@ void main() {
         tester.getTopLeft(find.byKey(const Key('explore-heading'))).dy;
     final searchTop =
         tester.getTopLeft(find.byKey(const Key('discover-search-field'))).dy;
-    final interestTop =
-        tester.getTopLeft(find.byKey(const Key('explore-interest-section'))).dy;
     final sectionTop =
         tester.getTopLeft(find.byKey(const Key('explore-section-heading'))).dy;
+    expect(find.byKey(const Key('explore-interest-section')), findsNothing);
+    expect(find.byKey(const Key('discover-search-filters')), findsOneWidget);
     expect(headingTop, lessThan(searchTop));
-    expect(searchTop, lessThan(interestTop));
-    expect(interestTop, lessThan(sectionTop));
+    expect(searchTop, lessThan(sectionTop));
     expect(
       tester
           .widget<TextField>(find.byKey(const Key('discover-search-field')))
@@ -578,6 +608,7 @@ void main() {
     var calls = 0;
     final mock = MockClient((request) async {
       if (_isGeoCountries(request)) return _emptyCountries();
+      if (_ancillaryCatalog(request) case final ancillary?) return ancillary;
       calls += 1;
       if (calls == 1) {
         return _jsonOk({
@@ -621,7 +652,9 @@ void main() {
       find.byKey(const Key('discover-search-field')),
       'Ridge',
     );
-    await tester.tap(find.byKey(const Key('discover-search-submit')));
+    await tester.pump(const Duration(milliseconds: 299));
+    expect(find.byKey(const Key('discover-item-harbor')), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1));
     await tester.pump();
 
     expect(find.byKey(const Key('discover-search-field')), findsOneWidget);
@@ -647,6 +680,7 @@ void main() {
     final queries = <String?>[];
     final mock = MockClient((request) async {
       if (_isGeoCountries(request)) return _emptyCountries();
+      if (_ancillaryCatalog(request) case final ancillary?) return ancillary;
       expect(request.url.path, '/v1/destinations');
       queries.add(request.url.queryParameters['q']);
       final q = request.url.queryParameters['q'];
@@ -705,7 +739,7 @@ void main() {
       find.byKey(const Key('discover-search-field')),
       '  Ridge  ',
     );
-    await tester.tap(find.byKey(const Key('discover-search-submit')));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
 
     expect(queries, [null, 'Ridge']);
@@ -722,6 +756,10 @@ void main() {
     final queries = <String?>[];
     final mock = MockClient((request) async {
       if (_isGeoCountries(request)) return _emptyCountries();
+      if (_ancillaryCatalog(request) case final ancillary?) return ancillary;
+      if (!_isDestinationList(request)) {
+        return _jsonOk({'items': <Object>[], 'total': 0, 'limit': 12, 'offset': 0});
+      }
       queries.add(request.url.queryParameters['q']);
       final q = request.url.queryParameters['q'];
       if (q == 'Ridge') {
@@ -773,7 +811,7 @@ void main() {
       find.byKey(const Key('discover-search-field')),
       'Ridge',
     );
-    await tester.tap(find.byKey(const Key('discover-search-submit')));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     expect(find.text('Harbor'), findsNothing);
 
@@ -794,6 +832,7 @@ void main() {
       (tester) async {
     final mock = MockClient((request) async {
       if (_isGeoCountries(request)) return _emptyCountries();
+      if (_ancillaryCatalog(request) case final ancillary?) return ancillary;
       final q = request.url.queryParameters['q'];
       if (q == 'zzzznofit') {
         return _jsonOk({'items': [], 'total': 0, 'limit': 20, 'offset': 0});
@@ -826,7 +865,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('discover-empty')), findsOneWidget);
-    expect(find.text('No matching destinations'), findsOneWidget);
+    expect(find.text('No matching results'), findsOneWidget);
     expect(find.byKey(const Key('discover-empty-search')), findsOneWidget);
     expect(find.byKey(const Key('discover-search-field')), findsOneWidget);
     expect(find.byKey(const Key('discover-search-clear')), findsOneWidget);
@@ -862,6 +901,7 @@ void main() {
       'ميناء',
     );
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(
       tester.widget<TextField>(find.byKey(const Key('discover-search-field'))).textDirection,
@@ -949,9 +989,6 @@ void main() {
   Finder searchField() =>
       find.byKey(const Key('discover-search-field'), skipOffstage: false);
 
-  Finder searchSubmit() =>
-      find.byKey(const Key('discover-search-submit'), skipOffstage: false);
-
   Future<void> submitSearchQuery(WidgetTester tester, String query) async {
     await jumpToTop(tester);
     final field = tester.widget<TextField>(searchField());
@@ -960,7 +997,7 @@ void main() {
       selection: TextSelection.collapsed(offset: query.length),
     );
     await tester.pump();
-    tester.widget<IconButton>(searchSubmit()).onPressed!();
+    await tester.pump(const Duration(milliseconds: 300));
   }
 
   testWidgets('Discover pagination loads first page of 12 from 25',
@@ -972,6 +1009,7 @@ void main() {
     final offsets = <String?>[];
     final mock = MockClient((request) async {
       if (_isGeoCountries(request)) return _emptyCountries();
+      if (_ancillaryCatalog(request) case final ancillary?) return ancillary;
       if (isGlobeCatalogRequest(request)) return emptyGlobeCatalog();
       expect(request.url.queryParameters['limit'], '12');
       offsets.add(request.url.queryParameters['offset']);
@@ -1008,6 +1046,7 @@ void main() {
     final requests = <Map<String, String>>[];
     final mock = MockClient((request) async {
       if (_isGeoCountries(request)) return _emptyCountries();
+      if (_ancillaryCatalog(request) case final ancillary?) return ancillary;
       if (isGlobeCatalogRequest(request)) return emptyGlobeCatalog();
       requests.add(Map<String, String>.from(request.url.queryParameters));
       final offset = int.parse(request.url.queryParameters['offset'] ?? '0');
@@ -1047,6 +1086,7 @@ void main() {
     final requests = <Map<String, String>>[];
     final mock = MockClient((request) async {
       if (_isGeoCountries(request)) return _emptyCountries();
+      if (_ancillaryCatalog(request) case final ancillary?) return ancillary;
       if (isGlobeCatalogRequest(request)) return emptyGlobeCatalog();
       final params = Map<String, String>.from(request.url.queryParameters);
       requests.add(params);
@@ -1107,6 +1147,7 @@ void main() {
     final offsets = <String?>[];
     final mock = MockClient((request) async {
       if (_isGeoCountries(request)) return _emptyCountries();
+      if (_ancillaryCatalog(request) case final ancillary?) return ancillary;
       if (isGlobeCatalogRequest(request)) return emptyGlobeCatalog();
       offsets.add(request.url.queryParameters['offset']);
       final offset = int.parse(request.url.queryParameters['offset'] ?? '0');
@@ -1159,6 +1200,7 @@ void main() {
     var listCalls = 0;
     final mock = MockClient((request) async {
       if (_isGeoCountries(request)) return _emptyCountries();
+      if (_ancillaryCatalog(request) case final ancillary?) return ancillary;
       if (isGlobeCatalogRequest(request)) return emptyGlobeCatalog();
       listCalls += 1;
       final offset = int.parse(request.url.queryParameters['offset'] ?? '0');
@@ -1210,6 +1252,7 @@ void main() {
     var listCalls = 0;
     final mock = MockClient((request) async {
       if (_isGeoCountries(request)) return _emptyCountries();
+      if (_ancillaryCatalog(request) case final ancillary?) return ancillary;
       if (isGlobeCatalogRequest(request)) return emptyGlobeCatalog();
       listCalls += 1;
       final q = request.url.queryParameters['q'];
@@ -1271,7 +1314,23 @@ void main() {
       (tester) async {
     final mock = MockClient((request) async {
       if (_isGeoCountries(request)) return _emptyCountries();
+      if (_ancillaryCatalog(request) case final ancillary?) return ancillary;
       if (isGlobeCatalogRequest(request)) return emptyGlobeCatalog();
+      final path = request.url.path;
+      if (path.startsWith('/v1/destinations/')) {
+        final slug = path.split('/').last;
+        if (slug == 'ubud' || slug == 'canggu') {
+          return _jsonOk({
+            'id': slug,
+            'slug': slug,
+            'nameEn': slug == 'ubud' ? 'Ubud' : 'Canggu',
+            'summaryEn': slug == 'ubud' ? 'Cultural heart' : 'Beach strip',
+            'countryCode': 'ID',
+            'status': 'published',
+          });
+        }
+        return http.Response('missing', 404);
+      }
       final q = request.url.queryParameters['q'];
       if (q == 'Bali') {
         return _jsonOk({
@@ -1311,8 +1370,12 @@ void main() {
     await submitSearchQuery(tester, 'Bali');
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('explore-group-bali')), findsOneWidget);
+    expect(find.byKey(const Key('explore-search-destinations')), findsOneWidget);
+    expect(find.byKey(const Key('discover-item-ubud')), findsOneWidget);
+    expect(find.byKey(const Key('discover-item-canggu')), findsOneWidget);
+    expect(find.byKey(const Key('explore-group-bali')), findsNothing);
     expect(find.byKey(const Key('discover-empty')), findsNothing);
+    expect(find.byKey(const Key('discover-globe-status')), findsNothing);
   });
 
   for (final (group, country, areas) in [
