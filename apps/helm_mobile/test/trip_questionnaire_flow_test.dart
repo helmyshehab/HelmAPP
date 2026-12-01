@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'geo_cities_fixture.dart';
 import 'published_ubud_fixture.dart';
+import 'support/preview_section.dart';
 import 'trip_questionnaire_helpers.dart';
 
 import 'package:flutter/material.dart';
@@ -80,6 +81,7 @@ void main() {
     expect(find.byKey(const Key('trip-preview-day-3')), findsOneWidget);
     expect(find.byKey(const Key('trip-preview-day-4')), findsNothing);
 
+    await showPreviewSection(tester, 'Details');
     await tester.scrollUntilVisible(
       find.byKey(const Key('trip-preview-edit')),
       300,
@@ -287,6 +289,7 @@ void main() {
     );
     await submitTripQuestionnaireToPreview(tester);
 
+    await showPreviewSection(tester, 'Details');
     expect(find.byKey(const Key('trip-preview-uncertainty-title')), findsOneWidget);
     expect(find.textContaining('Halal only'), findsWidgets);
     expect(find.textContaining('Maximum drive time'), findsWidgets);

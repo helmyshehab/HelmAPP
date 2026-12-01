@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'published_ubud_fixture.dart';
+import 'support/preview_section.dart';
 import 'support/test_network_images.dart';
 
 import 'package:flutter/material.dart';
@@ -73,12 +74,23 @@ Finder _previewScrollable() => find
     .first;
 
 Future<void> _tapPreviewKey(WidgetTester tester, Key key) async {
-  await tester.scrollUntilVisible(
-    find.byKey(key),
-    200,
-    scrollable: _previewScrollable(),
+  await showPreviewSectionForKey(tester, key);
+  final target = find.byKey(key);
+  final inside = find.descendant(
+    of: find.byKey(const Key('trip-preview')),
+    matching: target,
   );
-  await tester.tap(find.byKey(key));
+  if (inside.evaluate().isNotEmpty) {
+    await tester.scrollUntilVisible(
+      inside,
+      200,
+      scrollable: _previewScrollable(),
+    );
+    await tester.tap(inside);
+  } else {
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+  }
   await tester.pumpAndSettle();
 }
 
@@ -144,7 +156,8 @@ void main() {
         calls.where((call) => call.contains('/v1/trips/requests')),
         isEmpty,
       );
-      expect(calls.where((call) => call.contains('/v1/trips/demo-bookings')), isEmpty);
+      expect(calls.where((call) => call.contains('/v1/trips/demo-bookings')),
+          isEmpty);
 
       await tester.pumpWidget(const SizedBox());
       auth.dispose();
@@ -187,6 +200,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('trip-preview-request')), findsNothing);
+      await showPreviewSection(tester, 'Details');
       expect(
         find.byKey(const Key('trip-preview-request-status')),
         findsOneWidget,
@@ -198,7 +212,8 @@ void main() {
     },
   );
 
-  testWidgets('Trips shows legacy bookings alongside submitted requests', (tester) async {
+  testWidgets('Trips shows legacy bookings alongside submitted requests',
+      (tester) async {
     final api = HelmApiClient(
       baseUrl: 'https://api.test',
       httpClient: MockClient((request) async {
@@ -246,7 +261,9 @@ void main() {
           });
         }
         if (path == '/v1/trips/requests') {
-          return _json({'items': [_requestJson()]});
+          return _json({
+            'items': [_requestJson()]
+          });
         }
         if (path.endsWith('/stay-service/document')) {
           return _json({
@@ -282,18 +299,21 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('trips-demo-booking-legacy-booking')));
+    await tester
+        .tap(find.byKey(const Key('trips-demo-booking-legacy-booking')));
     await tester.pumpAndSettle();
     await withTestNetworkImages(() async {
       await tester.tap(find.byKey(const Key('trips-open-doc-stay-service')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.text('voucher.png'), findsOneWidget);
-      expect(find.byKey(const Key('trips-doc-image-stay-service')), findsOneWidget);
+      expect(find.byKey(const Key('trips-doc-image-stay-service')),
+          findsOneWidget);
       expect(find.text('https://storage.test/voucher/signed'), findsNothing);
       auth.setSession(null);
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('trips-doc-dialog-stay-service')), findsNothing);
+      expect(
+          find.byKey(const Key('trips-doc-dialog-stay-service')), findsNothing);
       expect(find.text('Open ticket'), findsNothing);
     });
 

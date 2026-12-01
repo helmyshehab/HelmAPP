@@ -18,16 +18,27 @@ Search and browsing stay usable when the globe cannot load. Show published desti
 
 ## Flutter discovery
 
-Explore (Discover tab) order:
+Explore (Discover tab) order when search is inactive:
 
 1. Explore heading
 2. Search
 3. Continue your trip (when signed in and eligible)
-4. Find your kind of trip (interest chips: Culture, Nature, Food, Nightlife)
-5. Interactive globe (hidden while a search query is active)
-6. Interest match cards when an interest is selected; otherwise destination groups (Türkiye; Bali, Indonesia) with Cities & areas inside each group, plus any ungrouped published destinations. Direct search still jumps to individual destinations or matching group labels.
+4. Interactive globe
+5. Destination groups (Türkiye; Bali, Indonesia) with Cities & areas inside each group, plus any ungrouped published destinations
 
-Search and browsing stay usable when the globe cannot load. Essential actions have a visible control. Do not require a swipe for them. The former Browse destinations dock is removed. Groups organize published leaf destinations only — do not invent unsupported destinations as plannable. Interest matches use published catalog tags and places only and should make clear which areas match and why; sparse coverage is explained clearly. The globe has no standalone destination dropdown — marker focus opens a compact preview with an explicit Explore control. Pace stays separate from interests (Build Feel step).
+Search is live: wait 300ms after typing, then query. The field has clear and a compact filter button that shows the active filter count. There is no submit arrow. Filters open in a bottom sheet. Reset all clears the draft. Show results applies it. Dismissing the sheet does not apply.
+
+The sheet is, in order: Where to? (country menu, then a destination menu after a country is chosen), What are you looking for? (Everything, Stays, Dining, Activities, Attractions, Nightlife, and Transportation when that category is published), contextual subcategories, Your interests, Refine your search (collapsed until opened), and HELM's picks as a toggle when featured places or destinations exist. Refine lists only populated, human-readable preferences for the current category and location. Aliases such as temple and temples are one preference. Neighborhood tags are not preferences. Minimum rating and highest-rated sorting appear only for Stays when valid accommodation ratings exist.
+
+Active search means a non-empty query or any applied filter. Hide Continue your trip, the globe, and the browse groups. Show separate Destinations, Places, and Packages sections. Omit an entity when a filter cannot apply to it. Do not return that entity unfiltered. Clear a dependent selection when its parent changes and it would no longer be visible.
+
+Filters, combined with AND across groups: interests (Culture, Nature, Food, Nightlife, and Adventure; multi-select, OR within the group), a looking-for group (OR across its categories), country, a destination that depends on the country, one subcategory, preferences (OR within a preference, AND across preferences), and HELM's picks. Place text results default to alphabetical order. Do not offer recently updated, price, or availability filters.
+
+Interest evidence uses published destination tags and place category, subcategory, and tag queries. Page every branch of an OR before deduplicating and sorting. Do not filter or sort only the first page. A group-label query still resolves that group's published members. Place rows open the existing destination overview. Package rows use the existing Customize in Build handoff.
+
+Clearing the query and the filters restores the dashboard.
+
+Search and browsing stay usable when the globe cannot load. Essential actions have a visible control. Do not require a swipe for them. The former Browse destinations dock is removed. Groups organize published leaf destinations only — do not invent unsupported destinations as plannable. The globe has no standalone destination dropdown — marker focus opens a compact preview with an explicit Explore control. Pace stays separate from interests (Build Feel step).
 
 Build multi-area (Bali first): when Build starts from a grouped destination detail, collect route intent first (Stay in one area / Choose my areas / Help me choose) before the rest of the questionnaire. Suggested Route reviews that intention after dates, nights, budget, and interests are known. Max two overnight bases; extra areas may be day visits. Single-stop checkout stays available; split-stay checkout stays disabled until both stays can price and book.
 

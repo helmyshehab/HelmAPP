@@ -278,20 +278,28 @@ class _HelmShellState extends State<HelmShell> {
     });
   }
 
+  /// Clears Build overlay routes and selects Trips.
+  void _goToTrips() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() {
+      _pendingHandoff = null;
+      _buildDestination = null;
+      _buildInterests = const {};
+      _buildOriginatingAreaSlug = null;
+      _buildDestinationGroupId = null;
+      _buildPackageSnapshot = null;
+      _openQuestionnaire = false;
+      index = _tripsIndex;
+    });
+  }
+
   /// Clears Build/checkout overlays, selects Trips, and opens Trip Brief.
   void _goToTripsAndOpenBooking(DemoTripBooking booking) {
     final session = widget.auth.session;
     if (session == null) return;
     final api = widget.apiClient ??
         HelmApiClient(baseUrl: ApiConfig.apiBaseUrl);
-    Navigator.of(context).popUntil((route) => route.isFirst);
-    setState(() {
-      _pendingHandoff = null;
-      _buildDestination = null;
-      _buildPackageSnapshot = null;
-      _openQuestionnaire = false;
-      index = _tripsIndex;
-    });
+    _goToTrips();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final current = widget.auth.session;
@@ -349,6 +357,7 @@ class _HelmShellState extends State<HelmShell> {
         apiClient: widget.apiClient,
         auth: widget.auth,
         onBuildTrip: _requestBuildDestination,
+        onCustomizePackage: _requestCustomizePackage,
         onOpenTrip: _openTripMode,
         onExitToExplore: _goToExplore,
         onViewBookingInTrips: _goToTripsAndOpenBooking,
@@ -389,6 +398,7 @@ class _HelmShellState extends State<HelmShell> {
         onRequestSignIn: _requestNewJourney,
         onRequestMoneyTakesYouSignIn: _requestMoneyTakesYou,
         onExitToExplore: _goToExplore,
+        onOpenTrips: _goToTrips,
         onViewBookingInTrips: _goToTripsAndOpenBooking,
         onDraftsChanged: () {
           setState(() => _continueRefreshEpoch += 1);
@@ -408,7 +418,7 @@ class _HelmShellState extends State<HelmShell> {
         auth: widget.auth,
         themeController: widget.themeController,
         hasPendingBuildHandoff: _pendingHandoff != null,
-        onOpenTrips: () => setState(() => index = _tripsIndex),
+        onOpenTrips: _goToTrips,
         onOpenSupportInbox: widget.auth.session == null ? null : _openSupportInbox,
         onCancelBuildHandoff: _cancelBuildHandoff,
       ),

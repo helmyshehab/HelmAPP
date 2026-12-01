@@ -5,6 +5,14 @@ class PlaceListItem {
     required this.slug,
     required this.nameEn,
     required this.category,
+    this.nameAr,
+    this.subcategory,
+    this.destinationSlug,
+    this.countryCode,
+    this.isFeatured = false,
+    this.ratingValue,
+    this.ratingScale,
+    this.ratingSource,
     this.shortDescriptionEn,
     this.shortDescriptionAr,
     this.coverImageUrl,
@@ -15,7 +23,15 @@ class PlaceListItem {
   final String id;
   final String slug;
   final String nameEn;
+  final String? nameAr;
   final String category;
+  final String? subcategory;
+  final String? destinationSlug;
+  final String? countryCode;
+  final bool isFeatured;
+  final double? ratingValue;
+  final double? ratingScale;
+  final String? ratingSource;
   final String? shortDescriptionEn;
   final String? shortDescriptionAr;
 
@@ -64,7 +80,15 @@ class PlaceListItem {
       id: json['id'] as String,
       slug: json['slug'] as String,
       nameEn: json['nameEn'] as String,
+      nameAr: json['nameAr'] as String?,
       category: json['category'] as String,
+      subcategory: _optionalNonEmpty(json['subcategory']),
+      destinationSlug: _optionalNonEmpty(json['destinationSlug']),
+      countryCode: _optionalNonEmpty(json['countryCode']),
+      isFeatured: json['isFeatured'] == true,
+      ratingValue: _parseDouble(json['ratingValue']),
+      ratingScale: _parseDouble(json['ratingScale']),
+      ratingSource: _optionalNonEmpty(json['ratingSource']),
       shortDescriptionEn: json['shortDescriptionEn'] as String?,
       shortDescriptionAr: json['shortDescriptionAr'] as String?,
       coverImageUrl: cover.url,
@@ -72,6 +96,18 @@ class PlaceListItem {
       coverAltAr: cover.altAr,
     );
   }
+}
+
+String? _optionalNonEmpty(Object? raw) {
+  if (raw is! String) return null;
+  final trimmed = raw.trim();
+  return trimmed.isEmpty ? null : trimmed;
+}
+
+double? _parseDouble(Object? raw) {
+  if (raw is num) return raw.toDouble();
+  if (raw is String) return double.tryParse(raw.trim());
+  return null;
 }
 
 class _CoverFields {

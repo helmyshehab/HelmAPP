@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
 import '../../auth/traveler_session.dart';
@@ -21,6 +20,7 @@ import 'trip_preview_draft.dart';
 import 'trip_preview_screen.dart';
 import 'trip_egp_input.dart';
 import 'trip_questionnaire_budget_step.dart';
+import 'trip_questionnaire_constraints_step.dart';
 import 'trip_questionnaire_destination_step.dart';
 import 'trip_questionnaire_feel_step.dart';
 import 'trip_questionnaire_progress.dart';
@@ -42,6 +42,7 @@ class TripQuestionnaireScreen extends StatefulWidget {
     this.draftId,
     this.onDraftIdChanged,
     this.onExitToExplore,
+    this.onOpenTrips,
     this.onViewBookingInTrips,
     this.allowDemoStaffConfirmation = false,
     this.budgetFirst = false,
@@ -61,8 +62,9 @@ class TripQuestionnaireScreen extends StatefulWidget {
 
   /// Optional draft id when continuing an already-saved preview.
   final String? draftId;
-  final ValueChanged<String>? onDraftIdChanged;
+  final ValueChanged<String?>? onDraftIdChanged;
   final VoidCallback? onExitToExplore;
+  final VoidCallback? onOpenTrips;
   final ValueChanged<DemoTripBooking>? onViewBookingInTrips;
   final bool allowDemoStaffConfirmation;
 
@@ -284,12 +286,6 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     return synced;
   }
 
-  void _clearFirmConstraintControllers() {
-    _dietaryController.clear();
-    _accessibilityController.clear();
-    _maxDriveController.clear();
-  }
-
   void _persistAnswers([TripAnswers? answers]) {
     final next = answers ?? _collectAnswers();
     _answers = next;
@@ -456,6 +452,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
             },
             onAnswersChanged: _updateFromPreview,
             onExitToExplore: widget.onExitToExplore,
+            onOpenTrips: widget.onOpenTrips,
             onViewBookingInTrips: widget.onViewBookingInTrips,
             allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
             onEditBudget: () {
@@ -557,6 +554,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         onAnswersChanged: _updateFromPreview,
         allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
         onExitToExplore: widget.onExitToExplore,
+        onOpenTrips: widget.onOpenTrips,
         onViewBookingInTrips: widget.onViewBookingInTrips,
         onDraftIdChanged: (id) {
           _draftId = id;
@@ -574,25 +572,13 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     }
   }
 
-  Future<void> _pickTime({
-    required int? currentMinutes,
-    required ValueChanged<int?> onPicked,
-  }) async {
-    final initial = currentMinutes == null
-        ? const TimeOfDay(hour: 14, minute: 0)
-        : TimeOfDay(hour: currentMinutes ~/ 60, minute: currentMinutes % 60);
-    final picked = await showTimePicker(context: context, initialTime: initial);
-    if (picked == null) return;
-    onPicked(picked.hour * 60 + picked.minute);
-  }
-
   static const _sectionLabels = <String>[
     'DESTINATION',
     'WHEN',
     'WHO',
     'BUDGET',
     'PREFERENCES',
-    'CONSTRAINTS',
+    'THE FINER DETAILS',
   ];
 
   @override
@@ -811,7 +797,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       case 4:
         return _feelStep();
       default:
-        return _constraintsStep(theme);
+        return _constraintsStep();
     }
   }
 
@@ -1025,358 +1011,21 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     );
   }
 
-  Widget _constraintsStep(ThemeData theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _stepIntro(
-          theme,
-          'Is there anything we must include, avoid, or plan around?',
-          'Firm requirements are treated as constraints. Amenities and '
-              'transport notes are optional preferences.',
-        ),
-        CheckboxListTile(
-          key: const Key('trip-nothing-specific'),
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Nothing specific'),
-          value: _answers.nothingSpecific,
-          onChanged: (value) {
-            final nothingSpecific = value ?? true;
-            if (nothingSpecific) {
-              _clearFirmConstraintControllers();
-            }
-            setState(() {
-              _answers = inertFirmConstraintsIfNothingSpecific(
-                _answers.copyWith(
-                  nothingSpecific: nothingSpecific,
-                  mustSeePlaces:
-                      nothingSpecific ? const {} : _answers.mustSeePlaces,
-                  fixedReservations:
-                      nothingSpecific ? '' : _answers.fixedReservations,
-                  reservationItems: nothingSpecific
-                      ? const []
-                      : _answers.reservationItems,
-                  dietaryNeeds: nothingSpecific ? '' : _answers.dietaryNeeds,
-                  accessibilityNeeds: nothingSpecific
-                      ? ''
-                      : _answers.accessibilityNeeds,
-                  clearMaxDriveTime: nothingSpecific,
-                ),
-              );
-            });
-            _persistAnswers();
-          },
-        ),
-        if (!_answers.nothingSpecific) ...[
-          Text('Must-see places', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: tripMustSeeOptions.map((label) {
-              final selected = _answers.mustSeePlaces.contains(label);
-              return FilterChip(
-                key: Key('trip-must-see-$label'),
-                label: Text(label),
-                selected: selected,
-                onSelected: (on) {
-                  setState(() {
-                    final next = {..._answers.mustSeePlaces};
-                    if (on) {
-                      next.add(label);
-                    } else {
-                      next.remove(label);
-                    }
-                    _answers = _answers.copyWith(mustSeePlaces: next);
-                  });
-                  _persistAnswers();
-                },
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: HelmSpacing.md),
-          Text('Fixed reservations', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 4),
-          Text(
-            'Add a name, trip day, and start/end time so the planner can '
-            'leave that slot open.',
-            style: theme.textTheme.bodySmall,
-          ),
-          if (_answers.fixedReservations.trim().isNotEmpty &&
-              _answers.reservationItems.isEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Saved note: ${_answers.fixedReservations.trim()}',
-              key: const Key('trip-fixed-reservations-legacy'),
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
-          const SizedBox(height: 8),
-          for (var i = 0; i < _answers.reservationItems.length; i++)
-            _reservationEditor(theme, i),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              key: const Key('trip-reservation-add'),
-              onPressed: () {
-                setState(() {
-                  _answers = _answers.copyWith(
-                    nothingSpecific: false,
-                    reservationItems: [
-                      ..._answers.reservationItems,
-                      const TripFixedReservation(
-                        name: '',
-                        dayNumber: 1,
-                        startTimeMinutes: 12 * 60,
-                        durationMinutes: 120,
-                      ),
-                    ],
-                  );
-                });
-                _persistAnswers();
-              },
-              icon: const Icon(Icons.add),
-              label: const Text('Add reservation'),
-            ),
-          ),
-          const SizedBox(height: HelmSpacing.md),
-          TextField(
-            key: const Key('trip-dietary'),
-            controller: _dietaryController,
-            decoration: const InputDecoration(
-              labelText: 'Dietary needs (optional)',
-              border: OutlineInputBorder(),
-            ),
-            onChanged: (_) => _persistAnswers(),
-          ),
-          const SizedBox(height: HelmSpacing.md),
-          TextField(
-            key: const Key('trip-accessibility'),
-            controller: _accessibilityController,
-            decoration: const InputDecoration(
-              labelText: 'Accessibility needs (optional)',
-              border: OutlineInputBorder(),
-            ),
-            onChanged: (_) => _persistAnswers(),
-          ),
-          const SizedBox(height: HelmSpacing.md),
-          TextField(
-            key: const Key('trip-max-drive'),
-            controller: _maxDriveController,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(
-              labelText: 'Max drive time in hours (optional)',
-              border: OutlineInputBorder(),
-            ),
-            onChanged: (_) => _persistAnswers(),
-          ),
-        ],
-        const SizedBox(height: HelmSpacing.lg),
-        Text(
-          'Hotel amenities (optional)',
-          style: theme.textTheme.titleSmall,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Requested only — catalog amenities are not verified yet.',
-          style: theme.textTheme.bodySmall,
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: tripAmenityOptions.map((amenity) {
-            final selected = _answers.amenities.contains(amenity);
-            return FilterChip(
-              key: Key('trip-amenity-$amenity'),
-              label: Text(amenity),
-              selected: selected,
-              onSelected: (on) {
-                setState(() {
-                  final next = {..._answers.amenities};
-                  if (on) {
-                    next.add(amenity);
-                  } else {
-                    next.remove(amenity);
-                  }
-                  _answers = _answers.copyWith(amenities: next);
-                });
-                _persistAnswers();
-              },
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: HelmSpacing.lg),
-        Text(
-          'Transport preferences (optional)',
-          style: theme.textTheme.titleSmall,
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: tripTransportPreferenceOptions.map((pref) {
-            final selected = _answers.transportPreferences.contains(pref);
-            return FilterChip(
-              key: Key('trip-transport-$pref'),
-              label: Text(pref),
-              selected: selected,
-              onSelected: (on) {
-                setState(() {
-                  final next = {..._answers.transportPreferences};
-                  if (on) {
-                    next.add(pref);
-                  } else {
-                    next.remove(pref);
-                  }
-                  _answers = _answers.copyWith(transportPreferences: next);
-                });
-                _persistAnswers();
-              },
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-
-  Widget _reservationEditor(ThemeData theme, int index) {
-    final item = _answers.reservationItems[index];
+  Widget _constraintsStep() {
     final nights = int.tryParse(_nightsController.text.trim()) ??
         _answers.nights ??
         3;
-    return Card(
-      key: Key('trip-reservation-$index'),
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    key: Key('trip-reservation-name-$index'),
-                    initialValue: item.name,
-                    decoration: const InputDecoration(
-                      labelText: 'Reservation name',
-                      border: OutlineInputBorder(),
-                    ),
-                    onChanged: (value) {
-                      _updateReservation(
-                        index,
-                        item.copyWith(name: value),
-                      );
-                    },
-                  ),
-                ),
-                IconButton(
-                  key: Key('trip-reservation-remove-$index'),
-                  onPressed: () {
-                    setState(() {
-                      final next = [..._answers.reservationItems]..removeAt(index);
-                      _answers = _answers.copyWith(reservationItems: next);
-                    });
-                    _persistAnswers();
-                  },
-                  icon: const Icon(Icons.delete_outline),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<int>(
-              key: Key('trip-reservation-day-$index'),
-              value: (item.dayNumber ?? 1).clamp(1, nights),
-              decoration: const InputDecoration(
-                labelText: 'Trip day',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                for (var day = 1; day <= nights; day++)
-                  DropdownMenuItem(value: day, child: Text('Day $day')),
-              ],
-              onChanged: (value) {
-                if (value == null) return;
-                _updateReservation(index, item.copyWith(dayNumber: value));
-              },
-            ),
-            ListTile(
-              key: Key('trip-reservation-start-$index'),
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Start time'),
-              subtitle: Text(formatTripTimeMinutes(item.startTimeMinutes)),
-              onTap: () => _pickTime(
-                currentMinutes: item.startTimeMinutes,
-                onPicked: (minutes) {
-                  _updateReservation(
-                    index,
-                    item.copyWith(startTimeMinutes: minutes),
-                  );
-                },
-              ),
-            ),
-            ListTile(
-              key: Key('trip-reservation-end-$index'),
-              contentPadding: EdgeInsets.zero,
-              title: const Text('End time'),
-              subtitle: Text(
-                formatTripTimeMinutes(
-                  item.endTimeMinutes ?? item.resolvedEndMinutes,
-                ),
-              ),
-              onTap: () => _pickTime(
-                currentMinutes:
-                    item.endTimeMinutes ?? item.resolvedEndMinutes,
-                onPicked: (minutes) {
-                  _updateReservation(
-                    index,
-                    item.copyWith(
-                      endTimeMinutes: minutes,
-                      clearDuration: true,
-                    ),
-                  );
-                },
-              ),
-            ),
-            TextFormField(
-              key: Key('trip-reservation-duration-$index'),
-              initialValue: item.durationMinutes?.toString() ?? '',
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(
-                labelText: 'Duration (minutes, optional if end time set)',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (value) {
-                final minutes = int.tryParse(value.trim());
-                _updateReservation(
-                  index,
-                  item.copyWith(
-                    durationMinutes: minutes,
-                    clearDuration: minutes == null,
-                    clearEnd: minutes != null,
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
+    return TripQuestionnaireConstraintsStep(
+      answers: _answers,
+      dietaryController: _dietaryController,
+      accessibilityController: _accessibilityController,
+      maxDriveController: _maxDriveController,
+      nights: nights < 1 ? 1 : nights,
+      stepError: _stepError,
+      onAnswersChanged: (next) {
+        setState(() => _answers = next);
+        _persistAnswers();
+      },
     );
   }
-
-  void _updateReservation(int index, TripFixedReservation updated) {
-    setState(() {
-      final next = [..._answers.reservationItems];
-      next[index] = updated;
-      _answers = _answers.copyWith(
-        nothingSpecific: false,
-        reservationItems: next,
-      );
-    });
-    _persistAnswers();
-  }
-
 }

@@ -189,25 +189,21 @@ class TripDemoEstimate {
   /// Positive when known covered costs exceed the questionnaire budget.
   int get amountOverBudgetEgp => comparisonTotalEgp - budgetEgp;
 
-  bool get hasUnpricedCoveredCategories =>
-      unpricedCoveredCategories.isNotEmpty;
+  bool get hasUnpricedCoveredCategories => unpricedCoveredCategories.isNotEmpty;
 
   bool get hasPartiallyEstimatedCoveredCategories =>
       partiallyEstimatedCoveredCategories.isNotEmpty;
 
   /// True only when every covered category is fully priced in this demo.
   bool get canConfirmAgainstBudget =>
-      !hasUnpricedCoveredCategories &&
-      !hasPartiallyEstimatedCoveredCategories;
+      !hasUnpricedCoveredCategories && !hasPartiallyEstimatedCoveredCategories;
 
   /// Known covered costs already exceed the budget/cap.
   bool get knownCostsExceedBudget => amountOverBudgetEgp > 0;
 
   bool get isOverBudget => knownCostsExceedBudget;
-  bool get isUnderBudget =>
-      canConfirmAgainstBudget && amountOverBudgetEgp < 0;
-  bool get isOnBudget =>
-      canConfirmAgainstBudget && amountOverBudgetEgp == 0;
+  bool get isUnderBudget => canConfirmAgainstBudget && amountOverBudgetEgp < 0;
+  bool get isOnBudget => canConfirmAgainstBudget && amountOverBudgetEgp == 0;
 }
 
 /// Plain Dart estimate:
@@ -283,3 +279,16 @@ TripDemoEstimate calculateTripDemoEstimate({
 }
 
 String formatDemoEgp(int amount) => '$amount EGP';
+
+/// Display-only grouping for the preview summary and footer.
+/// Estimate math and [formatDemoEgp] stay unchanged.
+String formatGroupedDemoEgp(int amount) {
+  final negative = amount < 0;
+  final digits = amount.abs().toString();
+  final grouped = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) grouped.write(',');
+    grouped.write(digits[i]);
+  }
+  return '${negative ? '-' : ''}$grouped EGP';
+}

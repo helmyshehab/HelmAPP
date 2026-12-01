@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'geo_cities_fixture.dart';
 import 'published_ubud_fixture.dart';
+import 'support/preview_section.dart';
 import 'trip_questionnaire_helpers.dart';
 
 import 'package:flutter/material.dart';
@@ -69,17 +70,59 @@ Finder _previewScrollable() => find
     .first;
 
 Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
-  await tester.scrollUntilVisible(
-    finder,
-    300,
-    scrollable: _previewScrollable(),
+  final key = finder.evaluate().isEmpty
+      ? null
+      : finder.evaluate().first.widget.key;
+  if (key is ValueKey<String>) {
+    final match = RegExp(r'^trip-preview-day-note-(\d+)$').firstMatch(key.value);
+    if (match != null) {
+      await expandPreviewDay(tester, int.parse(match.group(1)!));
+    }
+  } else if (finder.evaluate().isEmpty) {
+    // Finder may be empty until the day body is expanded.
+    for (var day = 2; day <= 8; day++) {
+      await expandPreviewDay(tester, day);
+      if (finder.evaluate().isNotEmpty) break;
+    }
+  }
+  final inside = find.descendant(
+    of: find.byKey(const Key('trip-preview')),
+    matching: finder,
   );
+  if (inside.evaluate().isNotEmpty) {
+    await tester.scrollUntilVisible(
+      inside,
+      300,
+      scrollable: _previewScrollable(),
+    );
+  } else {
+    await tester.ensureVisible(finder);
+  }
   await tester.pumpAndSettle();
 }
 
 Future<void> _tapPreviewKey(WidgetTester tester, Key key) async {
+  await showPreviewSectionForKey(tester, key);
   await _scrollTo(tester, find.byKey(key));
   await tester.tap(find.byKey(key));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _expandEstimateBreakdown(WidgetTester tester) async {
+  if (find.byKey(const Key('trip-preview-estimate-meter')).evaluate().isNotEmpty) {
+    return;
+  }
+  final open = find.byKey(const Key('trip-preview-estimate-breakdown'));
+  expect(open, findsOneWidget);
+  await tester.ensureVisible(open);
+  await tester.tap(open);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _closeEstimateBreakdown(WidgetTester tester) async {
+  final close = find.byKey(const Key('trip-preview-budget-sheet-close'));
+  if (close.evaluate().isEmpty) return;
+  await tester.tap(close);
   await tester.pumpAndSettle();
 }
 
@@ -88,8 +131,9 @@ Finder _dayStopFinder(int dayNumber) => find.descendant(
       matching: find.byWidgetPredicate((widget) {
         if (widget.key is! ValueKey<String>) return false;
         final key = (widget.key! as ValueKey<String>).value;
-        // Match stop blocks only, not move/cover/reorder controls.
-        return RegExp(r'^trip-stop-(?!move-|cover-|up-|down-)').hasMatch(key);
+        // Match stop blocks only, not menu/cover/reorder controls.
+        return RegExp(r'^trip-stop-(?!move-|cover-|up-|down-|menu-)')
+            .hasMatch(key);
       }),
     );
 
@@ -120,7 +164,8 @@ void main() {
       });
 
       final auth = FakeTravelerAuth(
-        initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+        initial:
+            const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
       );
       final client =
           HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
@@ -172,6 +217,7 @@ void main() {
       );
 
       await _scrollTo(tester, find.byKey(const Key('trip-preview-estimate')));
+      await _expandEstimateBreakdown(tester);
       expect(
         find.byKey(const Key('trip-preview-estimate-covered-total')),
         findsOneWidget,
@@ -188,6 +234,7 @@ void main() {
         find.textContaining('Cannot confirm within the firm cap'),
         findsOneWidget,
       );
+      await _closeEstimateBreakdown(tester);
 
       // Canceling a direct edit preserves the prior itinerary and answers.
       await _tapPreviewKey(tester, const Key('trip-preview-edit-pace'));
@@ -207,11 +254,17 @@ void main() {
       );
       expect(_dayStopFinder(1), findsNWidgets(originalDay1Stops));
 
+      await showPreviewSection(tester, 'Flights');
+      await _tapPreviewKey(tester, const Key('trip-preview-edit-pace'));
+      await tester.tap(find.byKey(const Key('trip-questionnaire-back')));
+      await tester.pumpAndSettle();
+      expect(find.text('Getting there'), findsOneWidget);
+      expect(find.byKey(const Key('trip-preview-day-1')), findsNothing);
+      await showPreviewSection(tester, 'Itinerary');
+
       final packedPlan = planDemoTrip(_previewAnswers(pace: TripPace.packed));
-      final packedDay3Stops = packedPlan.days
-          .firstWhere((day) => day.dayNumber == 3)
-          .stops
-          .length;
+      final packedDay3Stops =
+          packedPlan.days.firstWhere((day) => day.dayNumber == 3).stops.length;
       expect(packedDay3Stops, greaterThan(originalDay1Stops));
 
       // Edit pace and regenerate — schedule changes; budget/reservations stay.
@@ -224,7 +277,9 @@ void main() {
 
       expect(find.byKey(const Key('trip-preview')), findsOneWidget);
       expect(find.textContaining(paceLabel(TripPace.packed)), findsWidgets);
+      await expandPreviewDay(tester, 3);
       expect(_dayStopFinder(3), findsNWidgets(packedDay3Stops));
+      await _expandEstimateBreakdown(tester);
       await _scrollTo(tester, find.byKey(const Key('trip-preview-day-note-2')));
       expect(
         find.byKey(const Key('trip-preview-day-note-2')),
@@ -243,6 +298,7 @@ void main() {
       await tester.enterText(find.byKey(const Key('trip-budget')), '55000');
       await submitTripQuestionnaireToPreview(tester);
       expect(find.byKey(const Key('trip-preview')), findsOneWidget);
+      await _expandEstimateBreakdown(tester);
       expect(
         find.byKey(const Key('trip-preview-estimate-vs-budget')),
         findsOneWidget,
@@ -261,6 +317,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Full questionnaire edit remains available.
+      await showPreviewSection(tester, 'Details');
       await _scrollTo(tester, find.byKey(const Key('trip-preview-edit')));
       expect(find.byKey(const Key('trip-preview-edit')), findsOneWidget);
       expect(find.text('Edit answers'), findsOneWidget);
@@ -282,8 +339,7 @@ void main() {
     final auth = FakeTravelerAuth(
       initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
     );
-    final client =
-        HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
+    final client = HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -296,6 +352,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await _expandEstimateBreakdown(tester);
     await _tapPreviewKey(tester, const Key('trip-preview-edit-budget'));
     expect(find.byKey(const Key('trip-budget')), findsOneWidget);
     expect(
@@ -326,6 +383,8 @@ void main() {
     await submitTripQuestionnaireToPreview(tester);
 
     expect(find.byKey(const Key('trip-preview')), findsOneWidget);
+    expect(find.byKey(const Key('trip-preview-edit')), findsOneWidget);
+    await showPreviewSection(tester, 'Itinerary');
     await _scrollTo(tester, find.byKey(const Key('trip-preview-day-note-2')));
     expect(
       tester
@@ -389,7 +448,8 @@ void main() {
       });
 
       final auth = FakeTravelerAuth(
-        initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+        initial:
+            const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
       );
       final client =
           HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
@@ -419,11 +479,13 @@ void main() {
             .data,
         contains('Spa booking'),
       );
+      await _expandEstimateBreakdown(tester);
       expect(
         find.textContaining('Cannot confirm within the firm cap'),
         findsOneWidget,
       );
-      expect(find.text('Save trip'), findsOneWidget);
+      await _closeEstimateBreakdown(tester);
+      expect(find.byTooltip('Remove saved trip'), findsOneWidget);
       expect(find.byKey(const Key('trip-demo-checkout')), findsOneWidget);
 
       await _tapPreviewKey(tester, const Key('trip-preview-edit-pace'));

@@ -173,4 +173,42 @@ void main() {
       expect(captured.queryParameters.containsKey('featured'), isFalse);
     });
   });
+
+  group('listCatalogPlaces supported filters', () {
+    test('sends category, tag, rating, and sort when provided', () async {
+      late Uri captured;
+      final mock = MockClient((request) async {
+        captured = request.url;
+        return http.Response(
+          '{"items":[],"total":0}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final client = HelmApiClient(
+        baseUrl: 'https://api.example.com',
+        httpClient: mock,
+      );
+
+      await client.listCatalogPlaces(
+        category: 'accommodation',
+        subcategory: 'hotel',
+        tag: 'wellness',
+        featured: true,
+        minRating: 4,
+        sort: 'rating',
+        q: 'ubud',
+        limit: 20,
+        offset: 0,
+      );
+
+      expect(captured.queryParameters['category'], 'accommodation');
+      expect(captured.queryParameters['subcategory'], 'hotel');
+      expect(captured.queryParameters['tag'], 'wellness');
+      expect(captured.queryParameters['featured'], 'true');
+      expect(captured.queryParameters['minRating'], '4');
+      expect(captured.queryParameters['sort'], 'rating');
+      expect(captured.queryParameters['q'], 'ubud');
+    });
+  });
 }

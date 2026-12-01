@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'published_ubud_fixture.dart';
+import 'support/preview_section.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -243,6 +244,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('trip-preview')), findsOneWidget);
+      await showPreviewSection(tester, 'Stays');
       expect(
         find.byKey(const Key('trip-hotel-ubud-village-hotel')),
         findsOneWidget,

@@ -5,6 +5,11 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
+String _queryNumber(num value) {
+  if (value == value.roundToDouble()) return value.toInt().toString();
+  return value.toString();
+}
+
 class HealthResponse {
   HealthResponse({required this.status, required this.service, this.timestamp});
   final String status;
@@ -1099,17 +1104,34 @@ class HelmApiClient {
 
   Future<Map<String, dynamic>> listCatalogPlaces({
     String? category,
+    String? subcategory,
     String? country,
+    String? city,
+    String? area,
     String? destinationSlug,
+    String? tag,
+    bool? featured,
+    num? minRating,
+    int? priceLevel,
     String? q,
+    String? sort,
     int? limit,
     int? offset,
   }) {
     final params = <String, String>{};
     if (category != null) params['category'] = category;
+    if (subcategory != null) params['subcategory'] = subcategory;
     if (country != null) params['country'] = country;
+    if (city != null) params['city'] = city;
+    if (area != null) params['area'] = area;
     if (destinationSlug != null) params['destinationSlug'] = destinationSlug;
+    if (tag != null) params['tag'] = tag;
+    // OpenAPI FeaturedFilter is the string enum "true" | "false".
+    if (featured != null) params['featured'] = featured ? 'true' : 'false';
+    if (minRating != null) params['minRating'] = _queryNumber(minRating);
+    if (priceLevel != null) params['priceLevel'] = '$priceLevel';
     if (q != null) params['q'] = q;
+    if (sort != null) params['sort'] = sort;
     if (limit != null) params['limit'] = '$limit';
     if (offset != null) params['offset'] = '$offset';
     final query = params.isEmpty ? '' : '?${Uri(queryParameters: params).query}';

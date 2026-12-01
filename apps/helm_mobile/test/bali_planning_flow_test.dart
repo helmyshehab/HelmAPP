@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'support/preview_section.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_api_client/helm_api_client.dart';
@@ -139,6 +141,7 @@ void main() {
 
     expect(find.byKey(const Key('trip-preview')), findsOneWidget);
     expect(find.byKey(const Key('suggested-route-screen')), findsNothing);
+    await showPreviewSection(tester, 'Stays');
     expect(find.byKey(const Key('trip-overnight-stop-seg-ubud')), findsOneWidget);
     expect(
       find.byKey(const Key('trip-overnight-stop-seg-uluwatu')),

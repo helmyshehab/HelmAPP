@@ -43,7 +43,9 @@ const tripAmenityOptions = <String>[
 ];
 
 const tripTransportPreferenceOptions = <String>[
+  // Legacy draft key. The constraints step labels this chip "Walking".
   'Prefer walking / short hops',
+  'Short journeys',
   'Private transfers OK',
   'Avoid long drives',
 ];

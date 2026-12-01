@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'geo_cities_fixture.dart';
 import 'published_ubud_fixture.dart';
+import 'support/preview_section.dart';
 import 'trip_questionnaire_helpers.dart';
 
 import 'package:flutter/material.dart';
@@ -144,12 +145,23 @@ Finder _previewScrollable() => find
     .first;
 
 Future<void> _tapPreviewKey(WidgetTester tester, Key key) async {
-  await tester.scrollUntilVisible(
-    find.byKey(key),
-    200,
-    scrollable: _previewScrollable(),
+  await showPreviewSectionForKey(tester, key);
+  final target = find.byKey(key);
+  final inside = find.descendant(
+    of: find.byKey(const Key('trip-preview')),
+    matching: target,
   );
-  await tester.tap(find.byKey(key));
+  if (inside.evaluate().isNotEmpty) {
+    await tester.scrollUntilVisible(
+      inside,
+      200,
+      scrollable: _previewScrollable(),
+    );
+    await tester.tap(inside);
+  } else {
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+  }
   await tester.pumpAndSettle();
 }
 
@@ -219,8 +231,7 @@ void main() {
     final auth = FakeTravelerAuth(
       initial: const TravelerSession(userId: _userId, accessToken: 'token-a'),
     );
-    final client =
-        HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
+    final client = HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -233,7 +244,18 @@ void main() {
     await _fillAndOpenPreview(tester);
 
     await _tapPreviewKey(tester, const Key('trip-preview-save'));
-    expect(find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('trip-preview-save')),
+        matching: find.byIcon(Icons.bookmark),
+      ),
+      findsOneWidget,
+    );
+    // Save success snackbar sits above the sticky footer and can cover Details
+    // exit actions; dismiss before tapping Back to Explore.
+    ScaffoldMessenger.of(tester.element(find.byType(TripPreviewScreen)))
+        .hideCurrentSnackBar();
+    await tester.pumpAndSettle();
 
     await _tapPreviewKey(tester, const Key('trip-preview-back-to-explore'));
     expect(find.byKey(const Key('trip-preview-leave-dialog')), findsNothing);
@@ -272,8 +294,7 @@ void main() {
     final auth = FakeTravelerAuth(
       initial: const TravelerSession(userId: _userId, accessToken: 'token-a'),
     );
-    final client =
-        HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
+    final client = HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -313,8 +334,7 @@ void main() {
     _expectOnExplore(tester);
   });
 
-  testWidgets(
-      'payment Back to Explore and normal Back return correctly',
+  testWidgets('payment Back to Explore and normal Back return correctly',
       (tester) async {
     Map<String, dynamic>? storedConstraints;
     var quote = _quoteJson();
@@ -385,8 +405,7 @@ void main() {
     final auth = FakeTravelerAuth(
       initial: const TravelerSession(userId: _userId, accessToken: 'token-a'),
     );
-    final client =
-        HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
+    final client = HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -399,8 +418,8 @@ void main() {
     await _fillAndOpenPreview(tester);
     await _tapPreviewKey(tester, const Key('trip-demo-checkout'));
     expect(find.text('Payment'), findsOneWidget);
-    expect(find.byKey(const Key('trip-checkout-back-to-explore')),
-        findsOneWidget);
+    expect(
+        find.byKey(const Key('trip-checkout-back-to-explore')), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -505,8 +524,7 @@ void main() {
     final auth = FakeTravelerAuth(
       initial: const TravelerSession(userId: _userId, accessToken: 'token-a'),
     );
-    final client =
-        HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
+    final client = HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -602,8 +620,7 @@ void main() {
     final auth = FakeTravelerAuth(
       initial: const TravelerSession(userId: _userId, accessToken: 'token-a'),
     );
-    final client =
-        HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
+    final client = HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
 
     await tester.pumpWidget(
       MaterialApp(

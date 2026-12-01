@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'geo_cities_fixture.dart';
 import 'published_ubud_fixture.dart';
+import 'support/preview_section.dart';
 import 'trip_questionnaire_helpers.dart';
 
 import 'package:flutter/material.dart';
@@ -142,12 +143,23 @@ Finder _previewScrollable() => find
     .first;
 
 Future<void> _tapPreviewKey(WidgetTester tester, Key key) async {
-  await tester.scrollUntilVisible(
-    find.byKey(key),
-    200,
-    scrollable: _previewScrollable(),
+  await showPreviewSectionForKey(tester, key);
+  final target = find.byKey(key);
+  final inside = find.descendant(
+    of: find.byKey(const Key('trip-preview')),
+    matching: target,
   );
-  await tester.tap(find.byKey(key));
+  if (inside.evaluate().isNotEmpty) {
+    await tester.scrollUntilVisible(
+      inside,
+      200,
+      scrollable: _previewScrollable(),
+    );
+    await tester.tap(inside);
+  } else {
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+  }
   await tester.pumpAndSettle();
 }
 
@@ -319,7 +331,7 @@ void main() {
       await tester.pumpAndSettle();
       await _fillAndOpenPreview(tester);
 
-      expect(_estimateTotal(tester), '62000 EGP');
+      expect(_estimateTotal(tester), '62,000 EGP');
       await _tapPreviewKey(tester, const Key('trip-flight-flexible-example'));
       await _tapPreviewKey(
         tester,
@@ -327,7 +339,11 @@ void main() {
       );
       const activitySlug = 'ubud-sacred-monkey-forest';
       final totalBeforeMove = _estimateTotal(tester);
-      await _tapPreviewKey(tester, const Key('trip-stop-move-$activitySlug'));
+      await showPreviewSection(tester, 'Itinerary');
+      final menu = find.byKey(Key('trip-stop-menu-$activitySlug'));
+      await tester.ensureVisible(menu);
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
       expect(
         find.byKey(const Key('trip-stop-move-to-1')),
         findsNothing,
@@ -335,8 +351,12 @@ void main() {
       await tester.tap(find.byKey(const Key('trip-stop-move-to-2')));
       await tester.pumpAndSettle();
       expect(_estimateTotal(tester), totalBeforeMove);
-      await _tapPreviewKey(tester, Key('trip-activity-remove-$activitySlug'));
-      expect(_estimateTotal(tester), '66700 EGP');
+      await tapStopMenuAction(
+        tester,
+        activitySlug,
+        Key('trip-activity-remove-$activitySlug'),
+      );
+      expect(_estimateTotal(tester), '66,700 EGP');
 
       const addedSlug = 'ubud-ayung-river-rafting';
       const addOnDayTwo = Key('trip-day-add-activity-2');
@@ -351,24 +371,27 @@ void main() {
           findsNothing);
       await _tapPreviewKey(
           tester, const Key('trip-catalog-activity-$addedSlug'));
-      expect(_estimateTotal(tester), '69700 EGP');
+      expect(_estimateTotal(tester), '69,700 EGP');
       await _tapPreviewKey(tester, addOnDayTwo);
       expect(catalogTile, findsNothing);
       await _tapPreviewKey(tester, addOnDayTwo);
-      final moveAddedDown = find.byKey(const Key('trip-stop-down-$addedSlug'));
-      expect(tester.widget<IconButton>(moveAddedDown).onPressed, isNull);
-      await _tapPreviewKey(tester, const Key('trip-stop-up-$addedSlug'));
-      expect(_estimateTotal(tester), '69700 EGP');
+      await tester.tap(find.byKey(const Key('trip-stop-menu-$addedSlug')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('trip-stop-down-$addedSlug')), findsNothing);
+      await tester.tap(find.byKey(const Key('trip-stop-up-$addedSlug')));
+      await tester.pumpAndSettle();
+      expect(_estimateTotal(tester), '69,700 EGP');
 
       const removedSlug = 'ubud-balinese-cooking-class';
       final removedStop = find.byKey(const Key('trip-stop-$removedSlug'));
       expect(removedStop, findsOneWidget);
-      await _tapPreviewKey(
+      await tapStopMenuAction(
         tester,
+        removedSlug,
         const Key('trip-activity-remove-scheduled-$removedSlug'),
       );
       expect(removedStop, findsNothing);
-      expect(_estimateTotal(tester), '67300 EGP');
+      expect(_estimateTotal(tester), '67,300 EGP');
       await _tapPreviewKey(tester, addOnDayTwo);
       expect(find.byKey(const Key('trip-catalog-activity-$removedSlug')),
           findsOneWidget);
@@ -395,24 +418,11 @@ void main() {
       await tester.tap(find.text('Update preview'));
       await tester.pumpAndSettle();
       final editedTotal = _estimateTotal(tester);
-      expect(editedTotal, '95700 EGP');
+      expect(editedTotal, '95,700 EGP');
       expect(removedStop, findsNothing);
 
-      const reviewKey = Key('trip-review');
-      await _tapPreviewKey(tester, reviewKey);
-      final review = find.byKey(reviewKey);
-      Finder reviewText(String text) =>
-          find.descendant(of: review, matching: find.text(text));
-      expect(reviewText('Ubud · 3 travelers · 2 nights'), findsOneWidget);
-      expect(reviewText('Example flexible round-trip · 79500 EGP'),
-          findsOneWidget);
-      expect(reviewText('Swasti Eco Cottages · 9000 EGP'), findsOneWidget);
-      expect(reviewText(editedTotal), findsOneWidget);
-      expect(reviewText('Ayung River White-Water Rafting'), findsOneWidget);
-      expect(
-          reviewText('Sacred Monkey Forest Sanctuary (excluded from estimate)'),
-          findsOneWidget);
-      expect(reviewText('Balinese Cooking Class & Market Tour'), findsNothing);
+      // Sticky checkout without opening Details / Review dropdown.
+      expect(_estimateTotal(tester), '95,700 EGP');
       const checkoutKey = Key('trip-demo-checkout');
       expect(tester.widget<FilledButton>(find.byKey(checkoutKey)).onPressed,
           isNotNull);
@@ -447,15 +457,14 @@ void main() {
             matching: find.byType(Scrollable),
           )
           .first;
-      final openTripMode =
-          find.widgetWithText(FilledButton, 'Open Trip Mode');
+      final openTripMode = find.widgetWithText(FilledButton, 'Open Trip Mode');
       await tester.scrollUntilVisible(
         find.text('Open Trip Mode'),
         200,
         scrollable: checkoutScrollable,
       );
-      expect(find.byKey(const Key('trip-checkout-view-in-trips')),
-          findsOneWidget);
+      expect(
+          find.byKey(const Key('trip-checkout-view-in-trips')), findsOneWidget);
       expect(openTripMode, findsOneWidget);
       expect(tester.widget<FilledButton>(openTripMode).onPressed, isNull);
 
@@ -515,13 +524,14 @@ void main() {
       await tester.tap(find.text('Back to trip'));
       await tester.pumpAndSettle();
       expect(_estimateTotal(tester), editedTotal);
-      final reviewTitle = find.text('Review your trip');
-      await tester.ensureVisible(reviewTitle);
-      await tester.tap(reviewTitle);
-      await tester.pumpAndSettle();
 
       expect(
-          find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
+        find.descendant(
+          of: find.byKey(const Key('trip-preview-save')),
+          matching: find.byIcon(Icons.bookmark),
+        ),
+        findsOneWidget,
+      );
       expect(createCalls, 1);
       final snapshot = tryParseUbudTripPreviewDraft(storedConstraints!)!;
       expect(snapshot.answers.budgetEgp, 90000);
@@ -559,18 +569,40 @@ void main() {
       expect(find.byKey(const Key('trip-preview')), findsOneWidget);
       expect(_estimateTotal(tester), editedTotal);
       expect(removedStop, findsNothing);
-      final flightTile = tester.widget<RadioListTile<String>>(
-        find.byKey(const Key('trip-flight-flexible-example')),
+      await showPreviewSection(tester, 'Flights');
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('trip-flight-flexible-example')),
+          matching: find.byIcon(Icons.check_circle),
+        ),
+        findsOneWidget,
       );
-      expect(flightTile.groupValue, flightTile.value);
-      final hotelTile = tester.widget<RadioListTile<String>>(
-        find.byKey(const Key('trip-hotel-ubud-swasti-eco-cottages')),
+      await showPreviewSection(tester, 'Stays');
+      expect(
+        find.descendant(
+          of: find.byKey(
+            const Key('trip-hotel-ubud-swasti-eco-cottages'),
+          ),
+          matching: find.byIcon(Icons.check_circle),
+        ),
+        findsOneWidget,
       );
-      expect(hotelTile.groupValue, hotelTile.value);
+      await showPreviewSection(tester, 'Itinerary');
+      await expandPreviewDay(tester, 2);
+      final reopenMenu = find.byKey(Key('trip-stop-menu-$activitySlug'));
+      await tester.scrollUntilVisible(
+        reopenMenu,
+        240,
+        scrollable: _previewScrollable(),
+      );
+      await tester.tap(reopenMenu);
+      await tester.pumpAndSettle();
       expect(
         find.byKey(Key('trip-activity-add-$activitySlug')),
         findsOneWidget,
       );
+      Navigator.of(tester.element(reopenMenu)).pop();
+      await tester.pumpAndSettle();
       final movedStop = find.byKey(const Key('trip-stop-$activitySlug'));
       final addedStop = find.byKey(const Key('trip-stop-$addedSlug'));
       expect(movedStop, findsOneWidget);
@@ -811,11 +843,22 @@ void main() {
       const Key('trip-hotel-ubud-swasti-eco-cottages'),
     );
     const activitySlug = 'ubud-sacred-monkey-forest';
-    await _tapPreviewKey(tester, Key('trip-activity-remove-$activitySlug'));
+    await tapStopMenuAction(
+      tester,
+      activitySlug,
+      Key('trip-activity-remove-$activitySlug'),
+    );
     final editedTotal = _estimateTotal(tester);
 
     await _tapPreviewKey(tester, const Key('trip-preview-save'));
-    expect(find.byKey(const Key('trip-preview-save-error')), findsOneWidget);
+    // Failed create stays unsaved (outlined); error is a temporary snackbar.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('trip-preview-save')),
+        matching: find.byIcon(Icons.bookmark_border),
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('Trip saved'), findsNothing);
     expect(_estimateTotal(tester), editedTotal);
     expect(createCalls, 1);
@@ -823,9 +866,11 @@ void main() {
 
     await _tapPreviewKey(tester, const Key('trip-preview-save'));
     expect(createCalls, 2);
-    expect(find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
     expect(
-      find.text('Trip saved. Reopen it anytime from the Trips tab.'),
+      find.descendant(
+        of: find.byKey(const Key('trip-preview-save')),
+        matching: find.byIcon(Icons.bookmark),
+      ),
       findsOneWidget,
     );
     expect(_estimateTotal(tester), editedTotal);
@@ -941,8 +986,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('trip-preview')), findsOneWidget);
 
-      await _tapPreviewKey(tester, const Key('trip-review'));
-      await _tapPreviewKey(tester, const Key('trip-review-request-quote'));
       await _tapPreviewKey(tester, const Key('trip-demo-checkout'));
       expect(find.text('Payment'), findsOneWidget);
       auth.setSession(
@@ -1081,7 +1124,14 @@ void main() {
       await _fillAndOpenPreview(tester);
 
       await _tapPreviewKey(tester, const Key('trip-preview-save'));
-      expect(find.byKey(const Key('trip-preview-save-error')), findsOneWidget);
+      // Dropped response leaves the preview unsaved; error snackbar is temporary.
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('trip-preview-save')),
+          matching: find.byIcon(Icons.bookmark_border),
+        ),
+        findsOneWidget,
+      );
       expect(committedCreates, 1);
       expect(createAttempts, 1);
 
@@ -1091,7 +1141,12 @@ void main() {
 
       await _tapPreviewKey(tester, const Key('trip-preview-save'));
       expect(
-          find.byKey(const Key('trip-preview-save-success')), findsOneWidget);
+        find.descendant(
+          of: find.byKey(const Key('trip-preview-save')),
+          matching: find.byIcon(Icons.bookmark),
+        ),
+        findsOneWidget,
+      );
       expect(createAttempts, 2);
       expect(committedCreates, 1);
       expect(patchCalls, 1);

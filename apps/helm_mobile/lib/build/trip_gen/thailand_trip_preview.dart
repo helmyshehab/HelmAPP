@@ -3,30 +3,72 @@ import 'package:helm_api_client/helm_api_client.dart';
 
 import '../../auth/traveler_session.dart';
 import '../../discover/destination_group.dart';
-import 'overnight_stops.dart';
 import '../../discover/destination_list_item.dart';
 import '../../discover/place_list_item.dart';
+import '../../theme/helm_tokens.dart';
+import '../../widgets/helm_editorial_row.dart';
+import 'overnight_stops.dart';
 import 'published_catalog.dart';
 import 'route_intent.dart';
 import 'trip_answers.dart';
 import 'trip_preview_draft.dart';
+import 'trip_preview_editorial.dart';
 
-Future<List<String>> loadPublishedThailandAreas(HelmApiClient client) async {
+/// Published Thailand group members with optional destination covers from list.
+Future<({List<String> slugs, Map<String, DestinationListItem> bySlug})>
+    loadPublishedThailandAreaCatalog(HelmApiClient client) async {
   final members = destinationGroupById('thailand')!.memberSlugs;
-  final published = <String>{};
+  final bySlug = <String, DestinationListItem>{};
   var offset = 0;
   while (true) {
     final page =
         await client.listDestinations(country: 'TH', limit: 50, offset: offset);
     final items = DestinationListItem.parseItems(page);
-    published.addAll(items.map((item) => item.slug));
+    for (final item in items) {
+      bySlug[item.slug] = item;
+    }
     offset += items.length;
     final total = page['total'];
     if (items.isEmpty || (total is num ? offset >= total : items.length < 50)) {
       break;
     }
   }
-  return members.where(published.contains).toList();
+  final slugs = members.where(bySlug.containsKey).toList();
+  return (
+    slugs: slugs,
+    bySlug: {
+      for (final slug in slugs) slug: bySlug[slug]!,
+    },
+  );
+}
+
+Future<List<String>> loadPublishedThailandAreas(HelmApiClient client) async {
+  final catalog = await loadPublishedThailandAreaCatalog(client);
+  return catalog.slugs;
+}
+
+String? _resolvableCoverUrl(String? raw) =>
+    helmResolvableMediaUrl(raw) ? raw!.trim() : null;
+
+Widget _thailandCoverFrame({
+  required Key key,
+  required String? imageUrl,
+  required String semanticLabel,
+  required IconData placeholderIcon,
+}) {
+  return LayoutBuilder(
+    builder: (context, constraints) {
+      return HelmPreviewMediaFrame(
+        key: key,
+        imageUrl: imageUrl,
+        semanticLabel: semanticLabel,
+        placeholderIcon: placeholderIcon,
+        height: HelmPreviewMediaFrame.experienceHeightForWidth(
+          constraints.maxWidth,
+        ),
+      );
+    },
+  );
 }
 
 class ThailandTripPreview extends StatefulWidget {
@@ -101,7 +143,8 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
   }
 
   Future<List<_ThailandStay>> _loadRoute() async {
-    final areas = await loadPublishedThailandAreas(widget.apiClient);
+    final areaCatalog = await loadPublishedThailandAreaCatalog(widget.apiClient);
+    final areas = areaCatalog.slugs;
     final answers = widget.answers;
     final origin = answers.originatingAreaSlug;
     final nights = answers.nights ?? 1;
@@ -117,6 +160,7 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
               ...answers.selectedAreaSlugs.where(areas.contains),
             if (answers.routeIntent == TripRouteIntent.helpMeChoose) ...areas,
           };
+    // Places per area only — destination covers reuse listDestinations above.
     final coverage = await Future.wait(chosen.map((area) async {
       final catalog = await loadPublishedPlacesForDestination(
         widget.apiClient,
@@ -175,6 +219,7 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
       for (var i = 0; i < bases.length; i++)
         _ThailandStay(
           area: bases[i].area,
+          areaDestination: areaCatalog.bySlug[bases[i].area],
           nights: saved != null && saved.isNotEmpty
               ? saved[i].nightCount
               : bases.length == 1
@@ -300,6 +345,27 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
     return index < items.length ? items[index].slug : '';
   }
 
+  PlaceListItem? _hotelPlace(_ThailandStay stay) {
+    final slug = _hotelFor(stay);
+    for (final hotel in stay.hotels) {
+      if (hotel.slug == slug) return hotel;
+    }
+    return null;
+  }
+
+  PlaceListItem? _activityPlace(
+    int day,
+    int index,
+    List<PlaceListItem> items,
+  ) {
+    final slug = _activityFor(day, index, items);
+    if (slug.isEmpty) return null;
+    for (final item in items) {
+      if (item.slug == slug) return item;
+    }
+    return null;
+  }
+
   Widget _activityPicker(int day, int index, List<PlaceListItem> items) {
     return DropdownButtonFormField<String>(
       value: _activityFor(day, index, items),
@@ -363,11 +429,22 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
                     '${MaterialLocalizations.of(context).formatMediumDate(end)}',
                   ),
               for (final stay in stays) ...[
-                const SizedBox(height: 24),
+                const SizedBox(height: HelmSpacing.xl),
                 Text(
                   '${baliAreaLabelForSlug(stay.area)} · ${stay.nights} ${stay.nights == 1 ? 'night' : 'nights'}',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
+                const SizedBox(height: HelmSpacing.sm),
+                _thailandCoverFrame(
+                  key: Key('thailand-area-cover-${stay.area}'),
+                  imageUrl: _resolvableCoverUrl(
+                    stay.areaDestination?.coverImageUrl,
+                  ),
+                  semanticLabel: stay.areaDestination?.availableCoverAlt ??
+                      baliAreaLabelForSlug(stay.area),
+                  placeholderIcon: Icons.landscape_outlined,
+                ),
+                const SizedBox(height: HelmSpacing.md),
                 DropdownButtonFormField<String>(
                   value: _hotelFor(stay),
                   isExpanded: true,
@@ -383,6 +460,16 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
                     }
                   },
                 ),
+                if (_hotelPlace(stay) case final hotel?) ...[
+                  const SizedBox(height: HelmSpacing.sm),
+                  _thailandCoverFrame(
+                    key: Key('thailand-hotel-cover-${hotel.slug}'),
+                    imageUrl: _resolvableCoverUrl(hotel.coverImageUrl),
+                    semanticLabel:
+                        hotel.availableCoverAlt ?? hotel.nameEn,
+                    placeholderIcon: Icons.hotel_outlined,
+                  ),
+                ],
                 for (var night = 0; night < stay.nights; night++, day++)
                   if (day > 1 && night == 0)
                     ListTile(
@@ -394,8 +481,27 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
                     )
                   else
                     Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: _activityPicker(day, night, stay.activities),
+                      padding: const EdgeInsets.only(top: HelmSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _activityPicker(day, night, stay.activities),
+                          if (_activityPlace(day, night, stay.activities)
+                              case final activity?) ...[
+                            const SizedBox(height: HelmSpacing.sm),
+                            _thailandCoverFrame(
+                              key: Key(
+                                'thailand-activity-cover-$day-${activity.slug}',
+                              ),
+                              imageUrl:
+                                  _resolvableCoverUrl(activity.coverImageUrl),
+                              semanticLabel: activity.availableCoverAlt ??
+                                  activity.nameEn,
+                              placeholderIcon: Icons.explore_outlined,
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
               ],
               const SizedBox(height: 20),
@@ -421,12 +527,14 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
 class _ThailandStay {
   const _ThailandStay({
     required this.area,
+    this.areaDestination,
     required this.nights,
     required this.hotels,
     required this.activities,
   });
 
   final String area;
+  final DestinationListItem? areaDestination;
   final int nights;
   final List<PlaceListItem> hotels;
   final List<PlaceListItem> activities;

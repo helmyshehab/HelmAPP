@@ -6,10 +6,8 @@ import '../theme/helm_typography.dart';
 
 final RegExp _arabicScript = RegExp(r'[\u0600-\u06FF]');
 
-/// Submit-to-filter Explore search as one integrated bar.
-///
-/// Does not request while typing. Keyboard submit and the trailing action
-/// both call [onSubmit]. Clear appears when the field or active query is set.
+/// Explore search field. Typing is debounced by the parent. Keyboard search
+/// flushes that wait. Clear and Filters sit in the field, with no submit arrow.
 class DiscoverSearch extends StatefulWidget {
   const DiscoverSearch({
     super.key,
@@ -17,16 +15,20 @@ class DiscoverSearch extends StatefulWidget {
     required this.activeQuery,
     required this.onSubmit,
     required this.onClear,
+    required this.onOpenFilters,
+    required this.activeFilterCount,
   });
 
   static const Key fieldKey = Key('discover-search-field');
-  static const Key submitKey = Key('discover-search-submit');
   static const Key clearKey = Key('discover-search-clear');
+  static const Key filterKey = Key('discover-search-filters');
 
   final TextEditingController controller;
   final String activeQuery;
   final VoidCallback onSubmit;
   final VoidCallback onClear;
+  final VoidCallback onOpenFilters;
+  final int activeFilterCount;
 
   @override
   State<DiscoverSearch> createState() => _DiscoverSearchState();
@@ -126,27 +128,35 @@ class _DiscoverSearchState extends State<DiscoverSearch> {
                     tooltip: 'Clear search',
                     onPressed: widget.onClear,
                     style: IconButton.styleFrom(
-                      minimumSize: const Size(44, 44),
+                      minimumSize: const Size(HelmSpacing.xxxl, HelmSpacing.xxxl),
                       tapTargetSize: MaterialTapTargetSize.padded,
                     ),
                     icon: Icon(Icons.close, color: muted, size: 20),
                   ),
                 IconButton(
-                  key: DiscoverSearch.submitKey,
-                  tooltip: 'Search',
-                  onPressed: widget.onSubmit,
+                  key: DiscoverSearch.filterKey,
+                  tooltip: widget.activeFilterCount == 0
+                      ? 'Filters'
+                      : 'Filters, ${widget.activeFilterCount} active',
+                  onPressed: widget.onOpenFilters,
                   style: IconButton.styleFrom(
-                    foregroundColor: scheme.onPrimary,
-                    backgroundColor: scheme.primary,
-                    minimumSize: const Size(44, 44),
+                    foregroundColor: widget.activeFilterCount == 0
+                        ? muted
+                        : scheme.primary,
+                    minimumSize: const Size(HelmSpacing.xxxl, HelmSpacing.xxxl),
                     tapTargetSize: MaterialTapTargetSize.padded,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(HelmRadius.sm),
-                    ),
                   ),
-                  icon: const Icon(Icons.arrow_forward, size: 20),
+                  icon: Badge(
+                    isLabelVisible: widget.activeFilterCount > 0,
+                    backgroundColor: scheme.primary,
+                    textColor: scheme.onPrimary,
+                    label: Text(
+                      '${widget.activeFilterCount}',
+                      key: const Key('discover-search-filter-count'),
+                    ),
+                    child: const Icon(Icons.tune, size: 22),
+                  ),
                 ),
-                const SizedBox(width: HelmSpacing.sm),
               ],
             ),
             border: OutlineInputBorder(
