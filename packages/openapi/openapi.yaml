@@ -2116,6 +2116,157 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/admin/catalog/intake/templates/csv:
+    get:
+      operationId: adminGetCatalogIntakeCsvTemplate
+      summary: Download UTF-8 CSV inventory intake example
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: CSV template with BOM
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/catalog/intake/templates/xlsx:
+    get:
+      operationId: adminGetCatalogIntakeXlsxTemplate
+      summary: Download .xlsx intake template (Inventory + Sources sheets)
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: XLSX workbook template
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/catalog/intake/dry-run:
+    post:
+      operationId: adminDryRunCatalogIntake
+      summary: Dry-run staff CSV/XLSX catalog intake
+      description: |
+        Operators and administrators may preview. Persists private import_runs + intake
+        batch/row history. Does not write catalog destinations/places/offers.
+        Rejects formulas, macros, oversized files, and unsupported types.
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: UTF-8 CSV or .xlsx Inventory workbook
+                sourcesFile:
+                  type: string
+                  format: binary
+                  description: Optional companion Sources CSV
+                sourceLabel:
+                  type: string
+                  maxLength: 200
+      responses:
+        "200":
+          description: Intake dry-run preview with per-row decisions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogIntakeDryRunResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/catalog/intake/batches/{batchId}:
+    get:
+      operationId: adminGetCatalogIntakeBatch
+      summary: Get spreadsheet intake batch and row history
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: batchId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Batch metadata and rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogIntakeBatchDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/admin/catalog/intake/batches/{batchId}/apply:
+    post:
+      operationId: adminApplyCatalogIntakeBatch
+      summary: Apply a reviewed spreadsheet intake batch
+      description: |
+        Administrators and super-administrators only. Creates draft catalog places via the
+        existing import writer. Matched rows are left unchanged by default. Explicit
+        propose_revision actions use the provenance revision workflow. reference_price is
+        intake evidence only and never writes pricing offers, rates, or estimates.
+        Concurrent/repeated apply is idempotent per successful row.
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: batchId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogIntakeApplyRequest"
+      responses:
+        "200":
+          description: Apply outcomes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogIntakeApplyResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /v1/admin/catalog/revisions:
     post:
       operationId: adminCreateCatalogRevision
@@ -4361,6 +4512,191 @@ components:
           type: object
           description: Canonical helm.catalog.import.v1 document
           additionalProperties: true
+    CatalogIntakeRowDecision:
+      type: string
+      enum: [ready_to_create, matched, skipped, conflicting, requires_review]
+    CatalogIntakeRowOutcome:
+      type: string
+      enum: [created, skipped, matched_unchanged, revision_created, failed, blocked]
+    CatalogIntakeRowResolution:
+      type: object
+      required: [rowNumber, action]
+      properties:
+        rowNumber:
+          type: integer
+          minimum: 1
+        action:
+          type: string
+          enum: [create, skip, leave_matched, propose_revision]
+        nameAr:
+          type: string
+          maxLength: 200
+        category:
+          type: string
+          maxLength: 40
+        destinationSlug:
+          type: string
+          maxLength: 120
+        matchPlaceId:
+          type: string
+          format: uuid
+        proposedFields:
+          type: object
+          additionalProperties: true
+    CatalogIntakeApplyRequest:
+      type: object
+      properties:
+        sourceLabel:
+          type: string
+          maxLength: 200
+        rowResolutions:
+          type: array
+          maxItems: 2000
+          items:
+            $ref: "#/components/schemas/CatalogIntakeRowResolution"
+    CatalogIntakeRowView:
+      type: object
+      required: [rowNumber, inventoryName, externalKey, decision]
+      properties:
+        id:
+          type: string
+          format: uuid
+        rowNumber:
+          type: integer
+        inventoryName:
+          type: string
+        externalKey:
+          type: string
+        externalKeyGenerated:
+          type: boolean
+        decision:
+          $ref: "#/components/schemas/CatalogIntakeRowDecision"
+        matchPlaceId:
+          type: string
+          format: uuid
+          nullable: true
+        matchDestinationId:
+          type: string
+          format: uuid
+          nullable: true
+        matchCandidates:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        reviewIssues:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        resolved:
+          type: object
+          additionalProperties: true
+        originalInput:
+          type: object
+          additionalProperties: true
+        staffAction:
+          type: string
+          nullable: true
+        outcome:
+          $ref: "#/components/schemas/CatalogIntakeRowOutcome"
+          nullable: true
+        outcomeEntityId:
+          type: string
+          format: uuid
+          nullable: true
+        outcomeRevisionId:
+          type: string
+          format: uuid
+          nullable: true
+        outcomeError:
+          type: string
+          nullable: true
+    CatalogIntakeDryRunResult:
+      type: object
+      required: [dryRun, importRunId, batchId, status, rows]
+      properties:
+        dryRun:
+          type: boolean
+        importRunId:
+          type: string
+          format: uuid
+        batchId:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/CatalogImportRunStatus"
+        kind:
+          type: string
+        format:
+          type: string
+          enum: [csv, xlsx]
+        rowsInPayload:
+          type: integer
+        sourceRowsInPayload:
+          type: integer
+        decisionCounts:
+          type: object
+          additionalProperties: true
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogIntakeRowView"
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              path:
+                type: string
+              message:
+                type: string
+    CatalogIntakeBatchDetail:
+      type: object
+      required: [batch, rows]
+      properties:
+        batch:
+          type: object
+          additionalProperties: true
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogIntakeRowView"
+    CatalogIntakeApplyResult:
+      type: object
+      required: [dryRun, batchId, importRunId, status, rows]
+      properties:
+        dryRun:
+          type: boolean
+        batchId:
+          type: string
+          format: uuid
+        importRunId:
+          type: string
+          format: uuid
+        parentImportRunId:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/CatalogImportRunStatus"
+        replay:
+          type: boolean
+        created:
+          type: integer
+        skipped:
+          type: integer
+        matchedUnchanged:
+          type: integer
+        revisionCreated:
+          type: integer
+        failed:
+          type: integer
+        blocked:
+          type: integer
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogIntakeRowView"
     CatalogImportRunStatus:
       type: string
       description: |

@@ -339,6 +339,43 @@ jobs:
             test/estimate-service-accommodation-cases.test.ts | tee "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
+      - name: Catalog spreadsheet intake parser (must not skip)
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          pnpm --filter @helm/helm-backend exec node --import tsx --test \
+            --test-reporter=tap --test-concurrency=1 --test-force-exit \
+            test/catalog-intake-parser.test.ts | tee "$out"
+          grep -E '^# fail 0$' "$out"
+          grep -E '^# skipped 0$' "$out"
+      - name: Catalog spreadsheet intake integration (must not skip)
+        timeout-minutes: 8
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          SUPABASE_JWT_SECRET: test-only-helm-jwt-secret-min-32-chars!!
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          pnpm --filter @helm/helm-backend exec node --import tsx --test \
+            --test-reporter=tap --test-concurrency=1 --test-force-exit \
+            --test-timeout=180000 \
+            test/catalog-intake-integration.test.ts | tee "$out"
+          grep -E '^# fail 0$' "$out"
+          grep -E '^# skipped 0$' "$out"
+      - name: Catalog spreadsheet intake HTTP XLSX template (must not skip)
+        timeout-minutes: 8
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          SUPABASE_JWT_SECRET: test-only-helm-jwt-secret-min-32-chars!!
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          pnpm --filter @helm/helm-backend exec node --import tsx --test \
+            --test-reporter=tap --test-concurrency=1 --test-force-exit \
+            --test-timeout=180000 \
+            test/catalog-intake-http.test.ts | tee "$out"
+          grep -E '^# fail 0$' "$out"
+          grep -E '^# skipped 0$' "$out"
 
   # Single shared Flutter web preview → staging API + Supabase anon.
   # Runs only after green CI on main. Hosting: GitHub Pages ($0).

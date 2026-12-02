@@ -756,12 +756,26 @@ export class CatalogImportWriter {
 
   /**
    * Import one place atomically (row + details + tags + rating + provenance).
+   * Pass `tx` to join an outer claim-owned apply transaction.
    */
   async importPlace(
     place: CatalogImportPlace,
     destinationId: string,
+    tx?: Tx,
   ): Promise<ImportEntityResult> {
-    return this.db.transaction(async (tx) => {
+    if (tx) {
+      return this.importPlaceInTx(tx, place, destinationId);
+    }
+    return this.db.transaction(async (inner) =>
+      this.importPlaceInTx(inner, place, destinationId),
+    );
+  }
+
+  private async importPlaceInTx(
+    tx: Tx,
+    place: CatalogImportPlace,
+    destinationId: string,
+  ): Promise<ImportEntityResult> {
       await activateContentWriteHelper(tx);
       const byKey = await exec<{ id: string }>(
         tx,
@@ -1004,6 +1018,5 @@ export class CatalogImportWriter {
       }
 
       return { id, action };
-    });
   }
 }

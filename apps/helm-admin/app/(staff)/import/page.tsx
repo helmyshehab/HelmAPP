@@ -5,6 +5,7 @@ import { parseApiError } from "../../../lib/destinations/errors";
 import { parseImportHistorySearchParams } from "../../../lib/import/query";
 import { ImportHistory } from "../../../components/import/ImportHistory";
 import { ImportWorkbench } from "../../../components/import/ImportWorkbench";
+import { SpreadsheetIntakeWorkbench } from "../../../components/import/SpreadsheetIntakeWorkbench";
 import styles from "../../../components/import/import.module.css";
 
 export const metadata = {
@@ -58,10 +59,11 @@ export default async function ImportPage({ searchParams }: PageProps) {
           <p className={styles.kicker}>Catalog</p>
           <h1 className={styles.title}>Import</h1>
           <p className={styles.subtitle}>
-            Dry-run curated <code>helm.catalog.import.v1</code> documents, then
-            apply explicitly when authorized. History reflects persisted import
-            runs — Asian country/currency seed gaps remain an apply-time
-            prerequisite (H-01), not a UI bypass.
+            Dry-run curated <code>helm.catalog.import.v1</code> documents or the
+            approved spreadsheet/CSV intake templates, then apply explicitly when
+            authorized. History reflects persisted import runs — Asian
+            country/currency seed gaps remain an apply-time prerequisite (H-01),
+            not a UI bypass.
           </p>
         </div>
       </header>
@@ -75,6 +77,7 @@ export default async function ImportPage({ searchParams }: PageProps) {
         isAdmin={canApply}
       />
 
+      <SpreadsheetIntakeWorkbench canApply={canApply} />
       <ImportWorkbench canApply={canApply} />
     </div>
   );

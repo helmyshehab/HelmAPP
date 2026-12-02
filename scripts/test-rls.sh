@@ -21,6 +21,7 @@ set local role helm_authenticated;
 \i $ROOT/supabase/tests/rls_step5.sql
 \i $ROOT/supabase/tests/rls_provenance.sql
 \i $ROOT/supabase/tests/rls_pricing_offers.sql
+\i $ROOT/supabase/tests/rls_catalog_intake.sql
 rollback;
 SQL
 

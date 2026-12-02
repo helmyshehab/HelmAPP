@@ -1,0 +1,4 @@
+inventory_name,country,city_or_destination,inventory_type,category,official_url,booking_url,airbnb_url,klook_url,getyourguide_url,google_maps_url,additional_source_urls,admin_notes,recommendation_priority,reference_price,currency,external_key
+Sample Patong Beach Hotel,TH,Phuket,accommodation,accommodation,https://example.com/hotel,,,,,,,"Synthetic template row — replace before apply",3,2500.00,THB,intake:phuket:sample-patong-hotel
+"Café with, comma and ""quotes""",Thailand,Phuket,cafe,cafe,,,,,,,,Synthetic quoted CSV fixture,,THB,intake:phuket:cafe-quotes
+شاطئ باتونغ التجريبي,TH,Phuket,attraction,attraction,,,,,,,,Arabic inventory name fixture,,,intake:phuket:arabic-beach
