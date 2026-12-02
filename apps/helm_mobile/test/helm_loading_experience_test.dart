@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:helm_mobile/theme/helm_colors.dart';
 import 'package:helm_mobile/theme/helm_motion.dart';
 import 'package:helm_mobile/theme/helm_theme.dart';
 import 'package:helm_mobile/widgets/helm_globe_loader_painter.dart';
@@ -9,9 +10,10 @@ Widget _wrap(
   Widget child, {
   bool reduceMotion = false,
   TextDirection textDirection = TextDirection.ltr,
+  ThemeData? theme,
 }) {
   return MaterialApp(
-    theme: HelmTheme.light(),
+    theme: theme ?? HelmTheme.light(),
     home: MediaQuery(
       data: MediaQueryData(disableAnimations: reduceMotion),
       child: Directionality(
@@ -208,7 +210,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   });
 
-  testWidgets('globe page uses flat midnight without oversized type',
+  testWidgets('globe page uses flat theme surface without oversized type',
       (tester) async {
     await tester.pumpWidget(
       _wrap(
@@ -220,6 +222,78 @@ void main() {
     );
     final title = tester.widget<Text>(find.byKey(HelmLoadingExperience.titleKey));
     expect(title.style?.fontSize, lessThan(20));
+    expect(title.style?.color, HelmTheme.lightScheme.onSurface);
+    final subtitle =
+        tester.widget<Text>(find.byKey(HelmLoadingExperience.subtitleKey));
+    expect(subtitle.style?.color, HelmTheme.lightScheme.onSurfaceVariant);
+    final stage = tester.widget<DecoratedBox>(
+      find
+          .descendant(
+            of: find.byKey(HelmLoadingExperience.rootKey),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    expect((stage.decoration as BoxDecoration).color, HelmTheme.lightScheme.surface);
+    expect((stage.decoration as BoxDecoration).boxShadow, isNull);
+    expect((stage.decoration as BoxDecoration).gradient, isNull);
     await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('globe page adapts dark theme stage chrome', (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        HelmLoadingExperience.globePage(
+          title: 'Loading trips',
+          subtitle: 'Gathering bookings',
+        ),
+        theme: HelmTheme.dark(),
+      ),
+    );
+    final title = tester.widget<Text>(find.byKey(HelmLoadingExperience.titleKey));
+    expect(title.style?.color, HelmTheme.darkScheme.onSurface);
+    final subtitle =
+        tester.widget<Text>(find.byKey(HelmLoadingExperience.subtitleKey));
+    expect(subtitle.style?.color, HelmTheme.darkScheme.onSurfaceVariant);
+    final stage = tester.widget<DecoratedBox>(
+      find
+          .descendant(
+            of: find.byKey(HelmLoadingExperience.rootKey),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    expect((stage.decoration as BoxDecoration).color, HelmTheme.darkScheme.surface);
+    expect((stage.decoration as BoxDecoration).boxShadow, isNull);
+    // Silhouette colors stay fixed across themes.
+    expect(HelmGlobeLoaderColors.ocean, HelmColors.lightPrimary);
+    expect(HelmGlobeLoaderColors.outline, HelmColors.sage);
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('flight path keeps fixed midnight stage in light theme',
+      (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        const HelmLoadingExperience(
+          variant: HelmLoadingVariant.flightPath,
+          phase: HelmLoadingPhase.pending,
+          title: 'Confirming payment',
+        ),
+      ),
+    );
+    final title = tester.widget<Text>(find.byKey(HelmLoadingExperience.titleKey));
+    expect(title.style?.color, HelmColors.ivory);
+    final stage = tester.widget<DecoratedBox>(
+      find
+          .descendant(
+            of: find.byKey(HelmLoadingExperience.rootKey),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    final decoration = stage.decoration as BoxDecoration;
+    expect(decoration.color, HelmColors.midnight);
+    expect(decoration.gradient, isNotNull);
   });
 }

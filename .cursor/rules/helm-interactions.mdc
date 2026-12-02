@@ -66,13 +66,13 @@ Use short cinematic motion, restrained easing, and responsive transitions. Honor
 
 ### Cinematic loading (approved three-variant language)
 
-Traveler Flutter owns the reference implementation (`HelmLoadingExperience` + `HelmMotion`). Website and admin should reuse the same motion language when they adopt cinematic waits — midnight stage, ivory type, champagne accents, subtle teal glow — not invent alternate loaders.
+Traveler Flutter owns the reference implementation (`HelmLoadingExperience` + `HelmMotion`). Website and admin should reuse the same motion language when they adopt cinematic waits — flight/stamp midnight cinema; theme-adaptive compact globe stage chrome — not invent alternate loaders.
 
 Exactly three variants:
 
-1. **Flight path** — native curved champagne dotted trail with an airplane traveling along it (CustomPainter / CSS canvas equivalent). Progressive trail draw; no fabricated progress percentages.
-2. **Spinning globe (loader)** — compact **76 dp** silhouette globe on a full-page midnight stage (`#0B151C`): forest ocean `#173D35`, solid mint continents `#D9F3EB` (not dots/champagne), thin sage outline `#789D8C`, continuous rotation ≈ **1.8 s/rev**, small centered ivory primary + muted secondary copy. No card, glow, markers, or oversized type. Interactive discovery globes stay on `HelmGlobeCanvas` / `flutter_globe` and are not this loader.
-3. **Passport stamp** — one-shot success impact with optional subtle native haptics. Copy is **payment received** only; never imply travel services are confirmed.
+1. **Flight path** — native curved champagne dotted trail with an airplane traveling along it (CustomPainter / CSS canvas equivalent). Progressive trail draw; no fabricated progress percentages. Fixed midnight stage in both themes.
+2. **Spinning globe (loader)** — compact **76 dp** silhouette globe (forest ocean `#173D35`, solid mint continents `#D9F3EB`, thin sage outline `#789D8C`, continuous rotation ≈ **1.8 s/rev**) on a **theme-adaptive** flat page: light ivory/`ColorScheme.surface` with forest/`onSurface` primary + muted secondary; dark midnight/`surface` with ivory/`onSurface` primary + muted mint/`onSurfaceVariant` secondary. No card, glow, markers, or oversized type. Interactive discovery globes stay on `HelmGlobeCanvas` / `flutter_globe` and are not this loader.
+3. **Passport stamp** — one-shot success impact with optional subtle native haptics. Copy is **payment received** only; never imply travel services are confirmed. Fixed midnight stage in both themes.
 
 Placement (Flutter today):
 

@@ -2,11 +2,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// Approved compact globe-loader colors (fixed across app themes).
+/// Approved compact globe-loader silhouette colors (fixed in both app themes).
+///
+/// Only the surrounding stage chrome adapts to light/dark; the 76 dp globe
+/// itself always uses forest ocean, solid mint continents, and sage outline.
 abstract final class HelmGlobeLoaderColors {
-  static const Color ocean = Color(0xFF173D35);
+  static const Color ocean = Color(0xFF173D35); // HelmColors.lightPrimary
   static const Color continents = Color(0xFFD9F3EB);
-  static const Color outline = Color(0xFF789D8C);
+  static const Color outline = Color(0xFF789D8C); // HelmColors.sage
 }
 
 /// 76 dp silhouette globe — solid mint continents on forest ocean.

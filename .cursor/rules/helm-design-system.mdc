@@ -82,16 +82,24 @@ Approved scale: 4, 8, 12, 16, 24, 32, 48 dp. Standard screen padding: 20 dp (`He
 
 ## Cinematic loading stage (approved)
 
-Long waits that use `HelmLoadingExperience` keep a fixed cinematic palette in both light and dark app themes:
+**Flight path** and **passport stamp** keep a fixed cinematic palette in both light and dark app themes:
 
 - Background: midnight (`#0B151C`)
 - Typography: ivory / dark text (`#F3EFE6`) with muted `#A6C0BC` supporting copy
-- Accents: champagne trail and stamp ink (`#BCA47E`) on flight / stamp variants
-- Glow: subtle teal / dark primary (`#68B5A5`) atmosphere on flight / stamp only — decorative, not text
+- Accents: champagne trail and stamp ink (`#BCA47E`)
+- Glow: subtle teal / dark primary (`#68B5A5`) atmosphere — decorative, not text
 
-**Globe loader** (replaces prominent full-page Material spinners): 76 dp silhouette — ocean `#173D35`, solid mint continents `#D9F3EB`, sage outline `#789D8C`, ~1.8 s/rev, small Outfit copy, flat midnight stage with no card/glow/markers. Not the interactive Explore/Surprise globe.
+Do not restyle flight or stamp per theme.
 
-Do not restyle this stage per theme. Website and admin should match these tokens when they adopt the three loading variants (flight path, spinning globe, passport stamp). See `helm-interactions.mdc` for placement and lifecycle rules.
+**Compact spinning globe loader** (replaces prominent full-page Material spinners) is theme-adaptive for stage chrome only:
+
+- Light: ivory page background (`ColorScheme.surface` / `#F7F4ED`), forest primary copy (`onSurface` / `#173D35`), muted secondary (`onSurfaceVariant`)
+- Dark: midnight page background (`ColorScheme.surface` / `#0B151C`), ivory primary copy (`onSurface` / `#F3EFE6`), muted mint secondary (`onSurfaceVariant` / `#A6C0BC`)
+- Silhouette globe stays fixed in both themes: 76 dp, forest ocean `#173D35`, solid mint continents `#D9F3EB`, sage outline `#789D8C`, ~1.8 s/rev
+- Flat stage with no surrounding card, glow, markers, or oversized type
+- Not the interactive Explore/Surprise globe
+
+Website and admin should match these tokens when they adopt the three loading variants. See `helm-interactions.mdc` for placement and lifecycle rules.
 
 ## Components and styling
 

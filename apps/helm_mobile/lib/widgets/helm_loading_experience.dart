@@ -81,7 +81,12 @@ class HelmLoadingExperience extends StatefulWidget {
 
   final String? semanticLabel;
 
-  /// Full-page midnight globe loader — replaces generic Material spinners.
+  /// Full-page theme-adaptive globe loader — replaces generic Material spinners.
+  ///
+  /// Stage chrome follows [ColorScheme.surface] / [ColorScheme.onSurface] /
+  /// [ColorScheme.onSurfaceVariant]. The 76 dp silhouette globe itself stays
+  /// forest / mint / sage in both themes. Flight path and passport stamp keep
+  /// the fixed midnight cinematic stage.
   const HelmLoadingExperience.globePage({
     super.key,
     this.title,
@@ -225,6 +230,7 @@ class _HelmLoadingExperienceState extends State<HelmLoadingExperience>
     // Controllers may need MediaQuery; ensure sync after first frame deps.
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final immersive = widget.density == HelmLoadingDensity.immersive;
+    final scheme = Theme.of(context).colorScheme;
     final label = widget.semanticLabel ??
         widget.title ??
         switch (widget.variant) {
@@ -243,6 +249,9 @@ class _HelmLoadingExperienceState extends State<HelmLoadingExperience>
         ? HelmTypeSize.bodySmall
         : (immersive ? HelmTypeSize.section : HelmTypeSize.card);
     final titleFamily = _isGlobe ? HelmFonts.outfit : HelmFonts.fraunces;
+    // Globe stage follows the app theme; flight/stamp stay cinematic midnight.
+    final titleColor = _isGlobe ? scheme.onSurface : HelmColors.ivory;
+    final subtitleColor = _isGlobe ? scheme.onSurfaceVariant : HelmColors.darkMuted;
 
     final copy = <Widget>[
       if (widget.title != null)
@@ -251,7 +260,7 @@ class _HelmLoadingExperienceState extends State<HelmLoadingExperience>
           key: HelmLoadingExperience.titleKey,
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: HelmColors.ivory,
+            color: titleColor,
             fontFamily: titleFamily,
             fontFamilyFallback: HelmFonts.arabicFallback,
             fontSize: titleSize,
@@ -266,7 +275,7 @@ class _HelmLoadingExperienceState extends State<HelmLoadingExperience>
           key: HelmLoadingExperience.subtitleKey,
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: HelmColors.darkMuted,
+            color: subtitleColor,
             fontFamily: HelmFonts.outfit,
             fontFamilyFallback: HelmFonts.arabicFallback,
             fontSize: HelmTypeSize.meta,
@@ -297,10 +306,10 @@ class _HelmLoadingExperienceState extends State<HelmLoadingExperience>
       child: content,
     );
 
-    // Globe loader: flat midnight only — no card, glow, or gradient wash.
-    // Flight/stamp keep a restrained teal atmosphere.
+    // Globe loader: flat theme surface only — no card, glow, or gradient wash.
+    // Flight/stamp keep a fixed midnight stage with restrained teal atmosphere.
     final decoration = _isGlobe
-        ? const BoxDecoration(color: HelmColors.midnight)
+        ? BoxDecoration(color: scheme.surface)
         : BoxDecoration(
             color: HelmColors.midnight,
             borderRadius: immersive
