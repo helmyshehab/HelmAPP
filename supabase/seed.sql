@@ -1,6 +1,9 @@
 -- Helm حلم — deterministic local seed (Gate 3 + Step 4 foundation)
 -- Idempotent (ON CONFLICT). Demo/local only. Never invent verified ratings/prices.
 
+-- Prompt 1 content-write gate (session): seed inserts/updates catalog content via SQL.
+select set_config('catalog.content_write_helper', '1', false);
+
 -- Currencies
 insert into pricing.currencies (code, name_en, name_ar, minor_units)
 values

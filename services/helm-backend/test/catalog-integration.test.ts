@@ -94,6 +94,7 @@ test('destinationSlug filters public places by destination and keeps published-o
     const sqlClient = postgres(databaseUrl!, { max: 1 });
     try {
       await sqlClient.begin(async (sql) => {
+        await sql`select set_config('catalog.content_write_helper', '1', true)`;
         const [dest] = await sql<{ id: string }[]>`
           insert into catalog.destinations (
             slug, name_en, name_ar, country_code, lifecycle_status, external_key
@@ -143,7 +144,7 @@ test('destinationSlug filters public places by destination and keeps published-o
           `fixture:place-other-${suffix}`,
         );
 
-        const advanceToPublished = async (id: string) => {
+        const advancePlaceToPublished = async (id: string) => {
           for (const to of [
             'pending_verification',
             'verified',
@@ -157,9 +158,25 @@ test('destinationSlug filters public places by destination and keeps published-o
             `;
           }
         };
+        const advanceDestinationToPublished = async (id: string) => {
+          for (const to of [
+            'pending_verification',
+            'verified',
+            'approved',
+            'published',
+          ] as const) {
+            await sql`
+              update catalog.destinations
+              set lifecycle_status = ${to}
+              where id = ${id}
+            `;
+          }
+        };
 
-        await advanceToPublished(publishedId);
-        await advanceToPublished(otherPublishedId);
+        await advanceDestinationToPublished(dest.id);
+        await advanceDestinationToPublished(otherDest.id);
+        await advancePlaceToPublished(publishedId);
+        await advancePlaceToPublished(otherPublishedId);
       });
     } finally {
       await sqlClient.end({ timeout: 5 });

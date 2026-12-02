@@ -39,6 +39,20 @@ if (!spec.includes("/v1/health") || !spec.includes("/v1/meta")) {
   console.error("OpenAPI SoT missing /v1/health or /v1/meta");
   process.exit(1);
 }
+const requiredOps = [
+  "adminCreateCatalogRevision",
+  "adminApproveCatalogRevision",
+  "adminRejectCatalogRevision",
+  "adminAttachCatalogFieldEvidence",
+  "adminProtectCatalogField",
+  "adminCreatePlaceExperience",
+];
+for (const op of requiredOps) {
+  if (!spec.includes(`operationId: ${op}`)) {
+    console.error(`OpenAPI SoT missing operationId ${op}`);
+    process.exit(1);
+  }
+}
 
 mkdirSync(outDir, { recursive: true });
 copyFileSync(template, join(outDir, "helm_api_client.dart"));

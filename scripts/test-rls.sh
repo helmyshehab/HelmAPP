@@ -19,6 +19,7 @@ grant helm_authenticated to current_user;
 set local role helm_authenticated;
 \i $ROOT/supabase/tests/rls_step4.sql
 \i $ROOT/supabase/tests/rls_step5.sql
+\i $ROOT/supabase/tests/rls_provenance.sql
 rollback;
 SQL
 

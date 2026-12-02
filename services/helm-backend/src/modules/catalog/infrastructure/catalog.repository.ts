@@ -5,14 +5,16 @@ import { AppException } from '../../../common/errors/app.exception';
 import type { LifecycleStatus } from '../domain/lifecycle';
 import type { PlaceCategory } from '../domain/categories';
 import { CATALOG_MEDIA_BUCKET, PLACE_COVER_BUCKET } from '../../../infrastructure/ports/storage.port';
+import {
+  activateContentWriteHelper,
+  bumpContentRevisionAndStaleOpenRevisions,
+  DESTINATION_PARENT_HIERARCHY_LOCK_KEY,
+  lockDestinationParentHierarchy as acquireDestinationParentHierarchyLock,
+  lockEntityForContentWrite,
+  type ContentWriteTx,
+} from './content-write.helper';
 
-/**
- * Must match `hashtext(...)` key in `catalog.enforce_destination_parent_acyclic`
- * (Step 6.3). Nest acquires this xact advisory lock *before* INSERT/UPDATE that
- * change `parent_id`, so the lock is held prior to destination row locks.
- */
-export const DESTINATION_PARENT_HIERARCHY_LOCK_KEY =
-  'catalog.destinations.parent_hierarchy';
+export { DESTINATION_PARENT_HIERARCHY_LOCK_KEY };
 
 type SqlExecutor = {
   execute: (query: ReturnType<typeof sql>) => Promise<unknown>;
@@ -90,7 +92,13 @@ export class CatalogRepository {
     const parentId = filters.parentId ?? null;
     const topLevelOnly = filters.topLevelOnly === true;
     const where = sql`
-      (${filters.publicOnly} = false or d.lifecycle_status = 'published')
+      (
+        ${filters.publicOnly} = false
+        or (
+          d.lifecycle_status = 'published'
+          and catalog.destination_ancestry_is_public(d.id)
+        )
+      )
       and (${filters.country ?? null}::text is null or d.country_code = ${filters.country ?? null})
       and (${filters.featured ?? null}::boolean is null or d.is_featured = ${filters.featured ?? null})
       and (${lifecycle}::text is null or d.lifecycle_status = ${lifecycle}::catalog.lifecycle_status)
@@ -141,7 +149,13 @@ export class CatalogRepository {
         d.published_at as "publishedAt", d.updated_at as "updatedAt"
       from catalog.destinations d
       where d.slug = ${slug}
-        and (${publicOnly} = false or d.lifecycle_status = 'published')
+        and (
+          ${publicOnly} = false
+          or (
+            d.lifecycle_status = 'published'
+            and catalog.destination_ancestry_is_public(d.id)
+          )
+        )
       limit 1
     `);
     const list = rows as unknown as Record<string, unknown>[];
@@ -187,7 +201,13 @@ export class CatalogRepository {
       left join geo.cities c on c.id = p.city_id
       left join geo.areas a on a.id = p.area_id
       where
-        (${filters.publicOnly} = false or p.lifecycle_status = 'published')
+        (
+          ${filters.publicOnly} = false
+          or (
+            p.lifecycle_status = 'published'
+            and catalog.destination_ancestry_is_public(p.destination_id)
+          )
+        )
         and (${filters.country ?? null}::text is null or d.country_code = ${filters.country ?? null})
         and (${filters.city ?? null}::text is null or c.slug = ${filters.city ?? null})
         and (${filters.area ?? null}::text is null or a.slug = ${filters.area ?? null})
@@ -225,7 +245,13 @@ export class CatalogRepository {
       left join geo.cities c on c.id = p.city_id
       left join geo.areas a on a.id = p.area_id
       where
-        (${filters.publicOnly} = false or p.lifecycle_status = 'published')
+        (
+          ${filters.publicOnly} = false
+          or (
+            p.lifecycle_status = 'published'
+            and catalog.destination_ancestry_is_public(p.destination_id)
+          )
+        )
         and (${filters.country ?? null}::text is null or d.country_code = ${filters.country ?? null})
         and (${filters.city ?? null}::text is null or c.slug = ${filters.city ?? null})
         and (${filters.area ?? null}::text is null or a.slug = ${filters.area ?? null})
@@ -292,7 +318,13 @@ export class CatalogRepository {
       from catalog.places p
       join catalog.destinations d on d.id = p.destination_id
       where p.slug = ${slug}
-        and (${publicOnly} = false or p.lifecycle_status = 'published')
+        and (
+          ${publicOnly} = false
+          or (
+            p.lifecycle_status = 'published'
+            and catalog.destination_ancestry_is_public(p.destination_id)
+          )
+        )
       limit 1
     `);
     const list = rows as unknown as Record<string, unknown>[];
@@ -465,25 +497,28 @@ export class CatalogRepository {
     actorId: string;
   }) {
     const db = this.requireDb();
-    const rows = await db.execute(sql`
-      insert into catalog.places (
-        destination_id, category, subcategory, slug, name_en, name_ar,
-        short_description_en, description_en, external_key, lifecycle_status
-      ) values (
-        ${input.destinationId}::uuid,
-        ${input.category}::catalog.place_category,
-        ${input.subcategory},
-        ${input.slug},
-        ${input.nameEn},
-        ${input.nameAr},
-        ${input.shortDescriptionEn ?? null},
-        ${input.descriptionEn ?? null},
-        ${input.externalKey ?? null},
-        'draft'
-      )
-      returning id, slug, lifecycle_status as "lifecycleStatus"
-    `);
-    return (rows as unknown as Record<string, unknown>[])[0];
+    return db.transaction(async (tx) => {
+      await activateContentWriteHelper(tx);
+      const rows = await tx.execute(sql`
+        insert into catalog.places (
+          destination_id, category, subcategory, slug, name_en, name_ar,
+          short_description_en, description_en, external_key, lifecycle_status
+        ) values (
+          ${input.destinationId}::uuid,
+          ${input.category}::catalog.place_category,
+          ${input.subcategory},
+          ${input.slug},
+          ${input.nameEn},
+          ${input.nameAr},
+          ${input.shortDescriptionEn ?? null},
+          ${input.descriptionEn ?? null},
+          ${input.externalKey ?? null},
+          'draft'
+        )
+        returning id, slug, lifecycle_status as "lifecycleStatus"
+      `);
+      return (rows as unknown as Record<string, unknown>[])[0];
+    });
   }
 
   async getPlaceLifecycle(id: string) {
@@ -552,33 +587,52 @@ export class CatalogRepository {
 
   async transitionPlace(input: {
     id: string;
+    from: LifecycleStatus;
     to: LifecycleStatus;
     actorId: string;
     rejectionReason?: string;
   }) {
     const db = this.requireDb();
-    const rows = await db.execute(sql`
-      update catalog.places set
-        lifecycle_status = ${input.to}::catalog.lifecycle_status,
-        verified_by = case when ${input.to} = 'verified' then ${input.actorId}::uuid else verified_by end,
-        verified_at = case when ${input.to} = 'verified' then now() else verified_at end,
-        approved_by = case when ${input.to} = 'approved' then ${input.actorId}::uuid else approved_by end,
-        approved_at = case when ${input.to} = 'approved' then now() else approved_at end,
-        rejected_by = case when ${input.to} = 'rejected' then ${input.actorId}::uuid else rejected_by end,
-        rejected_at = case when ${input.to} = 'rejected' then now() else rejected_at end,
-        rejection_reason = case
-          when ${input.to} = 'rejected' then ${input.rejectionReason ?? null}
-          else rejection_reason
-        end,
-        archived_at = case when ${input.to} = 'archived' then now() else archived_at end,
-        published_at = case
-          when ${input.to} = 'published' then coalesce(published_at, now())
-          else published_at
-        end
-      where id = ${input.id}::uuid
-      returning id, slug, lifecycle_status as "lifecycleStatus"
-    `);
-    return (rows as unknown as Record<string, unknown>[])[0] ?? null;
+    return db.transaction(async (tx) => {
+      const locked = await tx.execute(sql`
+        select lifecycle_status as "lifecycleStatus", content_revision as "contentRevision"
+        from catalog.places
+        where id = ${input.id}::uuid
+        for update
+      `);
+      const current = (locked as unknown as { lifecycleStatus: string; contentRevision: number }[])[0];
+      if (!current) return null;
+      if (current.lifecycleStatus !== input.from) return null;
+
+      const beforeRevision = Number(current.contentRevision);
+      const rows = await tx.execute(sql`
+        update catalog.places set
+          lifecycle_status = ${input.to}::catalog.lifecycle_status,
+          verified_by = case when ${input.to} = 'verified' then ${input.actorId}::uuid else verified_by end,
+          verified_at = case when ${input.to} = 'verified' then now() else verified_at end,
+          approved_by = case when ${input.to} = 'approved' then ${input.actorId}::uuid else approved_by end,
+          approved_at = case when ${input.to} = 'approved' then now() else approved_at end,
+          rejected_by = case when ${input.to} = 'rejected' then ${input.actorId}::uuid else rejected_by end,
+          rejected_at = case when ${input.to} = 'rejected' then now() else rejected_at end,
+          rejection_reason = case
+            when ${input.to} = 'rejected' then ${input.rejectionReason ?? null}
+            else rejection_reason
+          end,
+          archived_at = case when ${input.to} = 'archived' then now() else archived_at end,
+          published_at = case
+            when ${input.to} = 'published' then coalesce(published_at, now())
+            else published_at
+          end
+        where id = ${input.id}::uuid
+          and lifecycle_status = ${input.from}::catalog.lifecycle_status
+        returning id, slug, lifecycle_status as "lifecycleStatus", content_revision as "contentRevision"
+      `);
+      const updated = (rows as unknown as Record<string, unknown>[])[0];
+      if (updated && Number(updated.contentRevision) !== beforeRevision) {
+        throw AppException.conflict('Lifecycle transition must not bump content_revision');
+      }
+      return updated ?? null;
+    });
   }
 
   async findPlaceByExternalKey(externalKey: string) {
@@ -884,9 +938,7 @@ export class CatalogRepository {
    * destination row locks when `parent_id` may change.
    */
   async lockDestinationParentHierarchy(executor: SqlExecutor): Promise<void> {
-    await executor.execute(sql`
-      select pg_advisory_xact_lock(hashtext(${DESTINATION_PARENT_HIERARCHY_LOCK_KEY}))
-    `);
+    await acquireDestinationParentHierarchyLock(executor as ContentWriteTx);
   }
 
   /**
@@ -963,6 +1015,7 @@ export class CatalogRepository {
     const initialTags = tagSlugs ?? [];
     try {
       const id = await db.transaction(async (tx) => {
+        await activateContentWriteHelper(tx);
         // Parent set on create: lock before INSERT takes row/FK locks.
         if (input.parentId) {
           await this.lockDestinationParentHierarchy(tx);
@@ -1038,97 +1091,152 @@ export class CatalogRepository {
     },
   ) {
     const db = this.requireDb();
-    const current = await this.getDestinationById(id);
-    if (!current) return null;
-
-    const next = {
-      slug: patch.slug ?? String(current.slug),
-      nameEn: patch.nameEn ?? String(current.nameEn),
-      nameAr: patch.nameAr ?? String(current.nameAr),
-      shortDescriptionEn:
-        patch.shortDescriptionEn !== undefined
-          ? patch.shortDescriptionEn
-          : (current.shortDescriptionEn as string | null),
-      shortDescriptionAr:
-        patch.shortDescriptionAr !== undefined
-          ? patch.shortDescriptionAr
-          : (current.shortDescriptionAr as string | null),
-      summaryEn:
-        patch.summaryEn !== undefined ? patch.summaryEn : (current.summaryEn as string | null),
-      summaryAr:
-        patch.summaryAr !== undefined ? patch.summaryAr : (current.summaryAr as string | null),
-      descriptionEn:
-        patch.descriptionEn !== undefined
-          ? patch.descriptionEn
-          : (current.descriptionEn as string | null),
-      descriptionAr:
-        patch.descriptionAr !== undefined
-          ? patch.descriptionAr
-          : (current.descriptionAr as string | null),
-      countryCode: (patch.countryCode ?? String(current.countryCode)).toUpperCase(),
-      cityId: patch.cityId !== undefined ? patch.cityId : (current.cityId as string | null),
-      parentId: patch.parentId !== undefined ? patch.parentId : (current.parentId as string | null),
-      timezone: patch.timezone !== undefined ? patch.timezone : (current.timezone as string | null),
-      latitude:
-        patch.latitude !== undefined ? patch.latitude : (current.latitude as number | null),
-      longitude:
-        patch.longitude !== undefined ? patch.longitude : (current.longitude as number | null),
-      addressText:
-        patch.addressText !== undefined
-          ? patch.addressText
-          : (current.addressText as string | null),
-      websiteUrl:
-        patch.websiteUrl !== undefined ? patch.websiteUrl : (current.websiteUrl as string | null),
-      isFeatured:
-        patch.isFeatured !== undefined ? patch.isFeatured : Boolean(current.isFeatured),
-      externalKey:
-        patch.externalKey !== undefined
-          ? patch.externalKey
-          : (current.externalKey as string | null),
-    };
-
-    const parentChanging =
-      patch.parentId !== undefined &&
-      String(patch.parentId ?? '') !== String(current.parentId ?? '');
-
-    const writeUpdate = async (executor: SqlExecutor) => {
-      await executor.execute(sql`
-        update catalog.destinations set
-          slug = ${next.slug},
-          name_en = ${next.nameEn},
-          name_ar = ${next.nameAr},
-          short_description_en = ${next.shortDescriptionEn},
-          short_description_ar = ${next.shortDescriptionAr},
-          summary_en = ${next.summaryEn},
-          summary_ar = ${next.summaryAr},
-          description_en = ${next.descriptionEn},
-          description_ar = ${next.descriptionAr},
-          country_code = ${next.countryCode},
-          city_id = ${next.cityId}::uuid,
-          parent_id = ${next.parentId}::uuid,
-          timezone = ${next.timezone},
-          latitude = ${next.latitude},
-          longitude = ${next.longitude},
-          address_text = ${next.addressText},
-          website_url = ${next.websiteUrl},
-          is_featured = ${next.isFeatured},
-          external_key = ${next.externalKey}
-        where id = ${id}::uuid
-      `);
-    };
+    const supplied = Object.entries(patch).some(([, v]) => v !== undefined);
+    if (!supplied) {
+      return this.getDestinationById(id);
+    }
 
     try {
-      if (parentChanging) {
-        // Lock before UPDATE acquires the target row lock (same key as DB trigger).
-        await db.transaction(async (tx) => {
+      await db.transaction(async (tx) => {
+        await activateContentWriteHelper(tx);
+        // Lock first, then read canonical values under the lock so a waiting PATCH
+        // cannot restore stale pre-lock field values for untouched columns.
+        if (patch.parentId !== undefined) {
           await this.lockDestinationParentHierarchy(tx);
-          await writeUpdate(tx);
-        });
-      } else {
-        await writeUpdate(db);
-      }
+        }
+        await lockEntityForContentWrite(tx, 'destination', id);
+
+        const lockedRows = await tx.execute(sql`
+          select
+            slug, name_en as "nameEn", name_ar as "nameAr",
+            short_description_en as "shortDescriptionEn",
+            short_description_ar as "shortDescriptionAr",
+            summary_en as "summaryEn", summary_ar as "summaryAr",
+            description_en as "descriptionEn", description_ar as "descriptionAr",
+            country_code as "countryCode", city_id as "cityId", parent_id as "parentId",
+            timezone, latitude, longitude,
+            address_text as "addressText", website_url as "websiteUrl",
+            is_featured as "isFeatured", external_key as "externalKey"
+          from catalog.destinations
+          where id = ${id}::uuid
+        `);
+        const locked = (lockedRows as unknown as Record<string, unknown>[])[0];
+        if (!locked) {
+          throw AppException.notFound('Destination not found');
+        }
+
+        const nextSlug = patch.slug !== undefined ? patch.slug : String(locked.slug);
+        const nextNameEn = patch.nameEn !== undefined ? patch.nameEn : String(locked.nameEn);
+        const nextNameAr = patch.nameAr !== undefined ? patch.nameAr : String(locked.nameAr);
+        const nextShortEn =
+          patch.shortDescriptionEn !== undefined
+            ? patch.shortDescriptionEn
+            : (locked.shortDescriptionEn as string | null);
+        const nextShortAr =
+          patch.shortDescriptionAr !== undefined
+            ? patch.shortDescriptionAr
+            : (locked.shortDescriptionAr as string | null);
+        const nextSummaryEn =
+          patch.summaryEn !== undefined ? patch.summaryEn : (locked.summaryEn as string | null);
+        const nextSummaryAr =
+          patch.summaryAr !== undefined ? patch.summaryAr : (locked.summaryAr as string | null);
+        const nextDescEn =
+          patch.descriptionEn !== undefined
+            ? patch.descriptionEn
+            : (locked.descriptionEn as string | null);
+        const nextDescAr =
+          patch.descriptionAr !== undefined
+            ? patch.descriptionAr
+            : (locked.descriptionAr as string | null);
+        const nextCountry = (
+          patch.countryCode !== undefined ? patch.countryCode : String(locked.countryCode)
+        ).toUpperCase();
+        const nextCityId =
+          patch.cityId !== undefined ? patch.cityId : (locked.cityId as string | null);
+        const nextParentId =
+          patch.parentId !== undefined ? patch.parentId : (locked.parentId as string | null);
+        const nextTimezone =
+          patch.timezone !== undefined ? patch.timezone : (locked.timezone as string | null);
+        const nextLat =
+          patch.latitude !== undefined ? patch.latitude : (locked.latitude as number | null);
+        const nextLng =
+          patch.longitude !== undefined ? patch.longitude : (locked.longitude as number | null);
+        const nextAddress =
+          patch.addressText !== undefined
+            ? patch.addressText
+            : (locked.addressText as string | null);
+        const nextWebsite =
+          patch.websiteUrl !== undefined ? patch.websiteUrl : (locked.websiteUrl as string | null);
+        const nextFeatured =
+          patch.isFeatured !== undefined ? patch.isFeatured : Boolean(locked.isFeatured);
+        const nextExternalKey =
+          patch.externalKey !== undefined
+            ? patch.externalKey
+            : (locked.externalKey as string | null);
+
+        // Only write supplied fields; untouched columns keep the locked row values.
+        await tx.execute(sql`
+          update catalog.destinations set
+            slug = case when ${patch.slug !== undefined} then ${nextSlug} else slug end,
+            name_en = case when ${patch.nameEn !== undefined} then ${nextNameEn} else name_en end,
+            name_ar = case when ${patch.nameAr !== undefined} then ${nextNameAr} else name_ar end,
+            short_description_en = case
+              when ${patch.shortDescriptionEn !== undefined} then ${nextShortEn}
+              else short_description_en end,
+            short_description_ar = case
+              when ${patch.shortDescriptionAr !== undefined} then ${nextShortAr}
+              else short_description_ar end,
+            summary_en = case
+              when ${patch.summaryEn !== undefined} then ${nextSummaryEn}
+              else summary_en end,
+            summary_ar = case
+              when ${patch.summaryAr !== undefined} then ${nextSummaryAr}
+              else summary_ar end,
+            description_en = case
+              when ${patch.descriptionEn !== undefined} then ${nextDescEn}
+              else description_en end,
+            description_ar = case
+              when ${patch.descriptionAr !== undefined} then ${nextDescAr}
+              else description_ar end,
+            country_code = case
+              when ${patch.countryCode !== undefined} then ${nextCountry}
+              else country_code end,
+            city_id = case
+              when ${patch.cityId !== undefined} then ${nextCityId}::uuid
+              else city_id end,
+            parent_id = case
+              when ${patch.parentId !== undefined} then ${nextParentId}::uuid
+              else parent_id end,
+            timezone = case
+              when ${patch.timezone !== undefined} then ${nextTimezone}
+              else timezone end,
+            latitude = case
+              when ${patch.latitude !== undefined} then ${nextLat}
+              else latitude end,
+            longitude = case
+              when ${patch.longitude !== undefined} then ${nextLng}
+              else longitude end,
+            address_text = case
+              when ${patch.addressText !== undefined} then ${nextAddress}
+              else address_text end,
+            website_url = case
+              when ${patch.websiteUrl !== undefined} then ${nextWebsite}
+              else website_url end,
+            is_featured = case
+              when ${patch.isFeatured !== undefined} then ${nextFeatured}
+              else is_featured end,
+            external_key = case
+              when ${patch.externalKey !== undefined} then ${nextExternalKey}
+              else external_key end
+          where id = ${id}::uuid
+        `);
+        await bumpContentRevisionAndStaleOpenRevisions(tx, 'destination', id);
+      });
     } catch (err) {
-      throw this.mapDestinationWriteError(err, next.slug);
+      if (err instanceof AppException && err.code === 'NOT_FOUND') return null;
+      const slugHint =
+        patch.slug !== undefined ? patch.slug : (await this.getDestinationById(id))?.slug;
+      throw this.mapDestinationWriteError(err, String(slugHint ?? id));
     }
     return this.getDestinationById(id);
   }

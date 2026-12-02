@@ -1136,6 +1136,187 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/catalog/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List revisions for a catalog entity */
+        get: operations["adminListCatalogRevisions"];
+        put?: never;
+        /** Create a draft entity revision proposal */
+        post: operations["adminCreateCatalogRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/revisions/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a draft revision for review */
+        post: operations["adminSubmitCatalogRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/revisions/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a pending revision (administrator+)
+         * @description Locks the parent entity first. On success stores applied_result.
+         *     Retry returns the same applied_result even after later edits.
+         *     Stale base_content_revision persists status=stale then returns 409.
+         */
+        post: operations["adminApproveCatalogRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/revisions/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a pending revision (administrator+)
+         * @description Locks the parent entity first, then rejects only when status is still
+         *     pending_review. Cannot overwrite an already approved revision.
+         */
+        post: operations["adminRejectCatalogRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/revisions/{id}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attach field evidence to a revision */
+        post: operations["adminAttachCatalogFieldEvidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/protected-fields/protect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Protect a catalog field from overwrite */
+        post: operations["adminProtectCatalogField"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/protected-fields/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release a protected catalog field */
+        post: operations["adminReleaseCatalogField"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/places/{id}/experiences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List experiences hosted at a venue place */
+        get: operations["adminListPlaceExperiences"];
+        put?: never;
+        /** Create a draft experience at a venue place */
+        post: operations["adminCreatePlaceExperience"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/experiences/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Staff hydrate of an experience */
+        get: operations["adminGetCatalogExperience"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/experiences/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transition experience lifecycle */
+        post: operations["adminTransitionCatalogExperience"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1708,6 +1889,103 @@ export interface components {
                 isActive?: boolean;
             }[];
         };
+        CreateCatalogRevisionRequest: {
+            /** @enum {string} */
+            entity: "place" | "destination" | "experience";
+            /** Format: uuid */
+            entityId: string;
+            proposedFields: {
+                [key: string]: unknown;
+            };
+        };
+        CatalogRevision: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            placeId?: string | null;
+            /** Format: uuid */
+            destinationId?: string | null;
+            /** Format: uuid */
+            experienceId?: string | null;
+            revisionNo: number;
+            baseContentRevision: number;
+            /** @enum {string} */
+            status: "draft" | "pending_review" | "approved" | "rejected" | "superseded" | "stale";
+            proposedFields: {
+                [key: string]: unknown;
+            };
+            appliedContentRevision?: number | null;
+            appliedResult?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        CatalogRevisionListResponse: {
+            items: components["schemas"]["CatalogRevision"][];
+        };
+        CatalogRevisionApproveResult: {
+            revision?: components["schemas"]["CatalogRevision"];
+            appliedResult: {
+                [key: string]: unknown;
+            };
+            idempotent: boolean;
+        };
+        CreateCatalogFieldEvidenceRequest: {
+            fieldKey: string;
+            /** @enum {string} */
+            classification: "reported_fact" | "verified_fact" | "administrator_value" | "ai_editorial" | "modelled_estimate";
+            extractionMethod: string;
+            /** Format: uuid */
+            sourceId?: string;
+            approvedReference?: string;
+        };
+        CatalogFieldEvidence: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            revisionId: string;
+            fieldKey: string;
+            classification: string;
+            extractionMethod: string;
+            /** Format: uuid */
+            sourceId?: string | null;
+            approvedReference?: string | null;
+        };
+        ProtectCatalogFieldRequest: {
+            /** @enum {string} */
+            entity: "place" | "destination" | "experience";
+            /** Format: uuid */
+            entityId: string;
+            fieldKey: string;
+        };
+        ReleaseCatalogFieldRequest: components["schemas"]["ProtectCatalogFieldRequest"] & {
+            releaseReason: string;
+        };
+        CatalogProtectedField: {
+            /** Format: uuid */
+            id: string;
+            fieldKey: string;
+            protected: boolean;
+        };
+        CreateCatalogExperienceRequest: {
+            slug: string;
+            nameEn: string;
+            nameAr: string;
+            /** Format: uuid */
+            offeringPlaceId?: string | null;
+        };
+        CatalogExperience: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            venuePlaceId: string;
+            /** Format: uuid */
+            offeringPlaceId?: string | null;
+            slug: string;
+            nameEn: string;
+            nameAr: string;
+            lifecycleStatus: string;
+            contentRevision: number;
+        };
         CreatePlaceRequest: {
             /** Format: uuid */
             destinationId: string;
@@ -2213,6 +2491,7 @@ export interface components {
     parameters: {
         Slug: string;
         DestinationId: string;
+        CatalogRevisionId: string;
         TripDraftId: string;
         PackageId: string;
         CountryFilter: string;
@@ -4263,6 +4542,353 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    adminListCatalogRevisions: {
+        parameters: {
+            query: {
+                entity: "place" | "destination" | "experience";
+                entityId: string;
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revision list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogRevisionListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminCreateCatalogRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCatalogRevisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Draft revision created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogRevision"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminSubmitCatalogRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CatalogRevisionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revision pending review */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogRevision"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    adminApproveCatalogRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CatalogRevisionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @default true */
+                    failOnProtected?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Applied or idempotent approve result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogRevisionApproveResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    adminRejectCatalogRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CatalogRevisionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    rejectionReason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Revision rejected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogRevision"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    adminAttachCatalogFieldEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CatalogRevisionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCatalogFieldEvidenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Evidence created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogFieldEvidence"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminProtectCatalogField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProtectCatalogFieldRequest"];
+            };
+        };
+        responses: {
+            /** @description Field protected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogProtectedField"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminReleaseCatalogField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseCatalogFieldRequest"];
+            };
+        };
+        responses: {
+            /** @description Field released */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogProtectedField"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    adminListPlaceExperiences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Venue place id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Experience list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["CatalogExperience"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminCreatePlaceExperience: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Venue place id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCatalogExperienceRequest"];
+            };
+        };
+        responses: {
+            /** @description Draft experience created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogExperience"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminGetCatalogExperience: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Experience */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogExperience"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminTransitionCatalogExperience: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LifecycleTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated experience */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogExperience"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
 }

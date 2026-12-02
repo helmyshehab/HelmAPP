@@ -65,8 +65,11 @@ function classifyError(err: unknown): Exclude<Outcome, 'ok'> {
   return 'other';
 }
 
-function openClient() {
-  return postgres(databaseUrl!, { max: 1, prepare: false });
+async function openClient() {
+  const client = postgres(databaseUrl!, { max: 1, prepare: false });
+  // Session-scoped: destination-parent cycle tests use direct SQL writes.
+  await client`select set_config('catalog.content_write_helper', '1', false)`;
+  return client;
 }
 
 function openRepo(client: postgres.Sql) {
@@ -80,13 +83,16 @@ async function insertDraft(
   slug: string,
   countryCode = 'TR',
 ) {
-  await sql`
-    insert into catalog.destinations (
-      id, slug, name_en, name_ar, country_code, lifecycle_status
-    ) values (
-      ${id}::uuid, ${slug}, ${'Node ' + slug}, ${'عقدة'}, ${countryCode}, 'draft'
-    )
-  `;
+  await sql.begin(async (tx) => {
+    await tx`select set_config('catalog.content_write_helper', '1', true)`;
+    await tx`
+      insert into catalog.destinations (
+        id, slug, name_en, name_ar, country_code, lifecycle_status
+      ) values (
+        ${id}::uuid, ${slug}, ${'Node ' + slug}, ${'عقدة'}, ${countryCode}, 'draft'
+      )
+    `;
+  });
 }
 
 async function readEdges(sql: postgres.Sql, a: string, b: string) {
@@ -108,7 +114,7 @@ test('DB rejects self-parent, direct cycle, and indirect cycle; keeps valid tree
     t.skip('DATABASE_URL not set');
     return;
   }
-  const sql = openClient();
+  const sql = await openClient();
   const root = randomUUID();
   const mid = randomUUID();
   const leaf = randomUUID();
@@ -170,8 +176,8 @@ test('app-mediated mutual parent swaps: no deadlocks across repeated races', asy
   const tallies = { ok: 0, cycle: 0, deadlock: 0, lock_timeout: 0, other: 0 };
 
   for (let i = 0; i < iterations; i += 1) {
-    const sqlA = openClient();
-    const sqlB = openClient();
+    const sqlA = await openClient();
+    const sqlB = await openClient();
     const repoA = openRepo(sqlA);
     const repoB = openRepo(sqlB);
     const a = randomUUID();
@@ -262,8 +268,8 @@ test('direct SQL mutual swaps stay acyclic; deadlocks reported separately', asyn
   let cyclesFormed = 0;
 
   for (let i = 0; i < iterations; i += 1) {
-    const sqlA = openClient();
-    const sqlB = openClient();
+    const sqlA = await openClient();
+    const sqlB = await openClient();
     const a = randomUUID();
     const b = randomUUID();
     const suffix = `${i}-${a.slice(0, 6)}`;
@@ -348,7 +354,7 @@ test('createDestination with parentId takes hierarchy lock path and allows valid
     t.skip('DATABASE_URL not set');
     return;
   }
-  const sql = openClient();
+  const sql = await openClient();
   const repo = openRepo(sql);
   const parentId = randomUUID();
   const suffix = parentId.slice(0, 8);
@@ -385,7 +391,7 @@ test('trigger functions expose a safe search_path', async (t) => {
     t.skip('DATABASE_URL not set');
     return;
   }
-  const sql = openClient();
+  const sql = await openClient();
   try {
     const rows = await sql<{ proname: string; config: string[] | null }[]>`
       select p.proname, p.proconfig as config
@@ -413,7 +419,7 @@ test('audit listByEntity pagination is deterministic with entity index', async (
     t.skip('DATABASE_URL not set');
     return;
   }
-  const client = openClient();
+  const client = await openClient();
   const db = drizzle(client, { schema });
   const audit = new AuditService(db as never);
   const entityId = randomUUID();
@@ -454,7 +460,7 @@ test('geo country FK and city/country match reject invalid references', async (t
     t.skip('DATABASE_URL not set');
     return;
   }
-  const sql = openClient();
+  const sql = await openClient();
   const id = randomUUID();
   const slug = `geo-bad-${id.slice(0, 8)}`;
   try {

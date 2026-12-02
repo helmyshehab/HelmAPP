@@ -1289,6 +1289,111 @@ class HelmApiClient {
     return _getJson('/v1/admin/audit-events$query', accessToken: accessToken);
   }
 
+  Future<Map<String, dynamic>> adminCreateCatalogRevision({
+    required String accessToken,
+    required Map<String, dynamic> body,
+  }) =>
+      _sendJson('/v1/admin/catalog/revisions',
+          method: 'POST', accessToken: accessToken, body: body);
+
+  Future<Map<String, dynamic>> adminListCatalogRevisions({
+    required String accessToken,
+    required String entity,
+    required String entityId,
+    int? limit,
+    int? offset,
+  }) {
+    final params = <String, String>{
+      'entity': entity,
+      'entityId': entityId,
+    };
+    if (limit != null) params['limit'] = '$limit';
+    if (offset != null) params['offset'] = '$offset';
+    final query = '?${Uri(queryParameters: params).query}';
+    return _getJson('/v1/admin/catalog/revisions$query', accessToken: accessToken);
+  }
+
+  Future<Map<String, dynamic>> adminSubmitCatalogRevision({
+    required String accessToken,
+    required String id,
+  }) =>
+      _sendJson('/v1/admin/catalog/revisions/${Uri.encodeComponent(id)}/submit',
+          method: 'POST', accessToken: accessToken, body: const {});
+
+  Future<Map<String, dynamic>> adminApproveCatalogRevision({
+    required String accessToken,
+    required String id,
+    Map<String, dynamic>? body,
+  }) =>
+      _sendJson('/v1/admin/catalog/revisions/${Uri.encodeComponent(id)}/approve',
+          method: 'POST', accessToken: accessToken, body: body ?? const {});
+
+  Future<Map<String, dynamic>> adminRejectCatalogRevision({
+    required String accessToken,
+    required String id,
+    required Map<String, dynamic> body,
+  }) =>
+      _sendJson('/v1/admin/catalog/revisions/${Uri.encodeComponent(id)}/reject',
+          method: 'POST', accessToken: accessToken, body: body);
+
+  Future<Map<String, dynamic>> adminAttachCatalogFieldEvidence({
+    required String accessToken,
+    required String id,
+    required Map<String, dynamic> body,
+  }) =>
+      _sendJson('/v1/admin/catalog/revisions/${Uri.encodeComponent(id)}/evidence',
+          method: 'POST', accessToken: accessToken, body: body);
+
+  Future<Map<String, dynamic>> adminProtectCatalogField({
+    required String accessToken,
+    required Map<String, dynamic> body,
+  }) =>
+      _sendJson('/v1/admin/catalog/protected-fields/protect',
+          method: 'POST', accessToken: accessToken, body: body);
+
+  Future<Map<String, dynamic>> adminReleaseCatalogField({
+    required String accessToken,
+    required Map<String, dynamic> body,
+  }) =>
+      _sendJson('/v1/admin/catalog/protected-fields/release',
+          method: 'POST', accessToken: accessToken, body: body);
+
+  Future<Map<String, dynamic>> adminListPlaceExperiences({
+    required String accessToken,
+    required String id,
+  }) =>
+      _getJson('/v1/admin/catalog/places/${Uri.encodeComponent(id)}/experiences',
+          accessToken: accessToken);
+
+  Future<Map<String, dynamic>> adminCreatePlaceExperience({
+    required String accessToken,
+    required String id,
+    required Map<String, dynamic> body,
+  }) =>
+      _sendJson(
+          '/v1/admin/catalog/places/${Uri.encodeComponent(id)}/experiences',
+          method: 'POST',
+          accessToken: accessToken,
+          body: body);
+
+  Future<Map<String, dynamic>> adminGetCatalogExperience({
+    required String accessToken,
+    required String id,
+  }) =>
+      _getJson('/v1/admin/catalog/experiences/${Uri.encodeComponent(id)}',
+          accessToken: accessToken);
+
+  Future<Map<String, dynamic>> adminTransitionCatalogExperience({
+    required String accessToken,
+    required String id,
+    required Map<String, dynamic> body,
+  }) =>
+      _sendJson(
+          '/v1/admin/catalog/experiences/${Uri.encodeComponent(id)}/transition',
+          method: 'POST',
+          accessToken: accessToken,
+          body: body);
+
   Future<Map<String, dynamic>> _sendJson(
     String path, {
     required String method,

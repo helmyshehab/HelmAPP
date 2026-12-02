@@ -12,6 +12,9 @@ declare
   other_id uuid := gen_random_uuid();
   n int;
 begin
+  -- Privileged harness writes go through the Nest content-write gate.
+  perform set_config('catalog.content_write_helper', '1', true);
+
   -- Valid nested hierarchy: root → mid → leaf
   insert into catalog.destinations (id, slug, name_en, name_ar, country_code, lifecycle_status)
   values
