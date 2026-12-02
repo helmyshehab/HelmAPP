@@ -929,7 +929,7 @@ export class CatalogProvenanceRepository {
       // Cite the evidence on the proposed field so submit/approve can validate binding.
       const proposed = { ...(lockedRev[0].proposedFields ?? {}) };
       const raw = proposed[input.fieldKey];
-      const entry =
+      const entry: Record<string, unknown> =
         raw && typeof raw === 'object' && !Array.isArray(raw)
           ? { ...(raw as Record<string, unknown>) }
           : { value: raw };

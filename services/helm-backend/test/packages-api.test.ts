@@ -191,6 +191,7 @@ test('packages: unpublished hidden; publish validates; edits require unpublish',
     fixtureSql = postgres(disposableUrl, { max: 1 });
     const db = drizzle(fixtureSql, { schema });
     const ubudId = randomUUID();
+    const istanbulDestinationId = '11111111-1111-1111-1111-111111111111';
 
     // Seed has TR/GE/EG only — Ubud needs Indonesia + IDR before destination insert.
     await db.execute(sql`
@@ -204,61 +205,64 @@ test('packages: unpublished hidden; publish validates; edits require unpublish',
       on conflict (code) do nothing
     `);
 
-    // Lifecycle trigger forbids creating destinations/places as published.
-    await db.execute(sql`
-      insert into catalog.destinations (
-        id, slug, name_en, name_ar, country_code, lifecycle_status, tags
-      ) values (
-        ${ubudId}::uuid, 'ubud', 'Ubud', 'أوبود', 'ID', 'draft', array['culture']
-      )
-    `);
-    for (const step of [
-      sql`update catalog.destinations set lifecycle_status = 'pending_verification' where id = ${ubudId}::uuid`,
-      sql`update catalog.destinations set lifecycle_status = 'verified', verified_at = now() where id = ${ubudId}::uuid`,
-      sql`update catalog.destinations set lifecycle_status = 'approved', approved_at = now() where id = ${ubudId}::uuid`,
-      sql`update catalog.destinations set lifecycle_status = 'published', published_at = now() where id = ${ubudId}::uuid`,
-    ]) {
-      await db.execute(step);
-    }
-    for (const place of [
-      ['ubud-village-hotel', 'Ubud Village Hotel', 'accommodation'],
-      ['ubud-moksa', 'Moksa', 'restaurant'],
-      ['ubud-sacred-monkey-forest', 'Sacred Monkey Forest', 'attraction'],
-    ] as const) {
-      const placeId = randomUUID();
-      await db.execute(sql`
-        insert into catalog.places (
-          id, destination_id, slug, name_en, name_ar, category,
-          lifecycle_status, external_key
-        ) values (
-          ${placeId}::uuid, ${ubudId}::uuid, ${place[0]}, ${place[1]}, ${place[1]},
-          ${place[2]}::catalog.place_category, 'draft',
-          ${`test:ubud:${place[0]}`}
-        )
-      `);
-      await promotePlaceToPublished(db, placeId);
-    }
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('catalog.content_write_helper', '1', true)`);
 
-    // Seed already published Hagia Sophia; add hotel + stops for Istanbul Customize.
-    const istanbulDestinationId = '11111111-1111-1111-1111-111111111111';
-    for (const place of [
-      ['istanbul-ajia-hotel', 'Ajia Hotel', 'accommodation'],
-      ['istanbul-grand-bazaar', 'Grand Bazaar', 'attraction'],
-      ['istanbul-galata-tower', 'Galata Tower', 'attraction'],
-    ] as const) {
-      const placeId = randomUUID();
-      await db.execute(sql`
-        insert into catalog.places (
-          id, destination_id, slug, name_en, name_ar, category,
-          lifecycle_status, external_key
+      // Lifecycle trigger forbids creating destinations/places as published.
+      await tx.execute(sql`
+        insert into catalog.destinations (
+          id, slug, name_en, name_ar, country_code, lifecycle_status, tags
         ) values (
-          ${placeId}::uuid, ${istanbulDestinationId}::uuid, ${place[0]}, ${place[1]}, ${place[1]},
-          ${place[2]}::catalog.place_category, 'draft',
-          ${`test:istanbul:${place[0]}`}
+          ${ubudId}::uuid, 'ubud', 'Ubud', 'أوبود', 'ID', 'draft', array['culture']
         )
       `);
-      await promotePlaceToPublished(db, placeId);
-    }
+      for (const step of [
+        sql`update catalog.destinations set lifecycle_status = 'pending_verification' where id = ${ubudId}::uuid`,
+        sql`update catalog.destinations set lifecycle_status = 'verified', verified_at = now() where id = ${ubudId}::uuid`,
+        sql`update catalog.destinations set lifecycle_status = 'approved', approved_at = now() where id = ${ubudId}::uuid`,
+        sql`update catalog.destinations set lifecycle_status = 'published', published_at = now() where id = ${ubudId}::uuid`,
+      ]) {
+        await tx.execute(step);
+      }
+      for (const place of [
+        ['ubud-village-hotel', 'Ubud Village Hotel', 'accommodation'],
+        ['ubud-moksa', 'Moksa', 'restaurant'],
+        ['ubud-sacred-monkey-forest', 'Sacred Monkey Forest', 'attraction'],
+      ] as const) {
+        const placeId = randomUUID();
+        await tx.execute(sql`
+          insert into catalog.places (
+            id, destination_id, slug, name_en, name_ar, category,
+            lifecycle_status, external_key
+          ) values (
+            ${placeId}::uuid, ${ubudId}::uuid, ${place[0]}, ${place[1]}, ${place[1]},
+            ${place[2]}::catalog.place_category, 'draft',
+            ${`test:ubud:${place[0]}`}
+          )
+        `);
+        await promotePlaceToPublished(tx, placeId);
+      }
+
+      // Seed already published Hagia Sophia; add hotel + stops for Istanbul Customize.
+      for (const place of [
+        ['istanbul-ajia-hotel', 'Ajia Hotel', 'accommodation'],
+        ['istanbul-grand-bazaar', 'Grand Bazaar', 'attraction'],
+        ['istanbul-galata-tower', 'Galata Tower', 'attraction'],
+      ] as const) {
+        const placeId = randomUUID();
+        await tx.execute(sql`
+          insert into catalog.places (
+            id, destination_id, slug, name_en, name_ar, category,
+            lifecycle_status, external_key
+          ) values (
+            ${placeId}::uuid, ${istanbulDestinationId}::uuid, ${place[0]}, ${place[1]}, ${place[1]},
+            ${place[2]}::catalog.place_category, 'draft',
+            ${`test:istanbul:${place[0]}`}
+          )
+        `);
+        await promotePlaceToPublished(tx, placeId);
+      }
+    });
 
     const publicBefore = await httpJson(baseUrl, 'GET', '/v1/packages');
     assert.equal(publicBefore.status, 200, JSON.stringify(publicBefore.json));
