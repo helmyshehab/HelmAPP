@@ -591,4 +591,328 @@ void main() {
 
     auth.dispose();
   });
+
+  group('Your journeys swipe-to-delete', () {
+    const draftId = '11111111-1111-4111-8111-111111111111';
+
+    MockClient draftsClient({
+      Future<http.Response> Function(http.Request request)? onDelete,
+    }) {
+      return MockClient((request) async {
+        if (request.url.path.endsWith('/bootstrap')) {
+          return _json({
+            'userId': 'user-a',
+            'accountStatus': 'active',
+            'preferredLocale': 'en',
+            'preferredCurrency': 'USD',
+            'accountCreated': false,
+            'profileCreated': false,
+          });
+        }
+        if (request.url.path.endsWith('/demo-bookings') &&
+            request.method == 'GET') {
+          return _json({'items': <Map<String, dynamic>>[]});
+        }
+        if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
+          return _json({
+            'items': [
+              _draftJson(id: draftId, title: 'Swipe draft'),
+            ],
+          });
+        }
+        if (request.method == 'DELETE' &&
+            request.url.path.endsWith('/drafts/$draftId')) {
+          if (onDelete != null) return onDelete(request);
+          return http.Response('', 204);
+        }
+        return http.Response(
+          'unexpected ${request.method} ${request.url}',
+          500,
+        );
+      });
+    }
+
+    Future<void> revealDelete(
+      WidgetTester tester, {
+      Offset delta = const Offset(-96, 0),
+    }) async {
+      final row = find.byKey(Key('build-draft-$draftId'));
+      await tester.ensureVisible(row);
+      await tester.drag(row, delta);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapRevealedDelete(WidgetTester tester) async {
+      final delete = find.byKey(Key('build-draft-delete-$draftId'));
+      await tester.ensureVisible(delete);
+      await tester.tap(delete);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('hides permanent trash and reveals Delete on partial swipe',
+        (tester) async {
+      final auth = FakeTravelerAuth(
+        initial:
+            const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+      );
+      final client = HelmApiClient(
+        baseUrl: 'https://api.test',
+        httpClient: draftsClient(),
+      );
+
+      await _pumpBuild(tester, auth: auth, client: client);
+
+      expect(find.byIcon(Icons.delete_outline), findsNothing);
+      expect(find.byKey(const Key('build-delete-confirm')), findsNothing);
+
+      await revealDelete(tester);
+
+      expect(find.byKey(Key('build-draft-delete-$draftId')), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
+      // Revealed Delete is hittable.
+      await tapRevealedDelete(tester);
+      expect(find.byKey(const Key('build-delete-confirm')), findsOneWidget);
+      expect(find.byKey(Key('build-draft-$draftId')), findsOneWidget);
+
+      auth.dispose();
+    });
+
+    testWidgets('Delete action opens HELM confirmation copy', (tester) async {
+      final auth = FakeTravelerAuth(
+        initial:
+            const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+      );
+      final client = HelmApiClient(
+        baseUrl: 'https://api.test',
+        httpClient: draftsClient(),
+      );
+
+      await _pumpBuild(tester, auth: auth, client: client);
+      await revealDelete(tester);
+      await tapRevealedDelete(tester);
+
+      expect(find.byKey(const Key('build-delete-confirm')), findsOneWidget);
+      expect(find.text('Delete this draft?'), findsOneWidget);
+      expect(
+        find.text(
+          'Are you sure you want to delete this draft? '
+          'This action cannot be undone.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('build-delete-cancel')), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(
+        find.byKey(const Key('build-delete-confirm-button')),
+        findsOneWidget,
+      );
+      expect(find.text('Delete draft'), findsOneWidget);
+
+      auth.dispose();
+    });
+
+    testWidgets('Cancel restores the row without calling delete',
+        (tester) async {
+      var deleteCalls = 0;
+      final auth = FakeTravelerAuth(
+        initial:
+            const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+      );
+      final client = HelmApiClient(
+        baseUrl: 'https://api.test',
+        httpClient: draftsClient(
+          onDelete: (_) async {
+            deleteCalls += 1;
+            return http.Response('', 204);
+          },
+        ),
+      );
+
+      await _pumpBuild(tester, auth: auth, client: client);
+      await revealDelete(tester);
+      await tapRevealedDelete(tester);
+      await tester.tap(find.byKey(const Key('build-delete-cancel')));
+      await tester.pumpAndSettle();
+
+      expect(deleteCalls, 0);
+      expect(find.byKey(const Key('build-delete-confirm')), findsNothing);
+      expect(find.text('Swipe draft'), findsOneWidget);
+      expect(find.byKey(Key('build-draft-$draftId')), findsOneWidget);
+
+      auth.dispose();
+    });
+
+    testWidgets('Confirm deletes via API and removes the row', (tester) async {
+      var deleteCalls = 0;
+      final auth = FakeTravelerAuth(
+        initial:
+            const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+      );
+      final client = HelmApiClient(
+        baseUrl: 'https://api.test',
+        httpClient: draftsClient(
+          onDelete: (_) async {
+            deleteCalls += 1;
+            return http.Response('', 204);
+          },
+        ),
+      );
+
+      await _pumpBuild(tester, auth: auth, client: client);
+      await revealDelete(tester);
+      await tapRevealedDelete(tester);
+      await tester.tap(find.byKey(const Key('build-delete-confirm-button')));
+      await tester.pumpAndSettle();
+
+      expect(deleteCalls, 1);
+      expect(find.text('Swipe draft'), findsNothing);
+      expect(find.byKey(Key('build-delete-success-$draftId')), findsOneWidget);
+      expect(find.byKey(const Key('build-empty')), findsOneWidget);
+
+      auth.dispose();
+    });
+
+    testWidgets('Failed delete restores the row and shows the error',
+        (tester) async {
+      final auth = FakeTravelerAuth(
+        initial:
+            const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+      );
+      final client = HelmApiClient(
+        baseUrl: 'https://api.test',
+        httpClient: draftsClient(
+          onDelete: (_) async => http.Response('boom', 500),
+        ),
+      );
+
+      await _pumpBuild(tester, auth: auth, client: client);
+      await revealDelete(tester);
+      await tapRevealedDelete(tester);
+      await tester.tap(find.byKey(const Key('build-delete-confirm-button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Swipe draft'), findsOneWidget);
+      expect(find.byKey(Key('build-delete-error-$draftId')), findsOneWidget);
+      expect(
+        find.text('Could not delete this journey. Tap Delete to retry.'),
+        findsOneWidget,
+      );
+
+      auth.dispose();
+    });
+
+    testWidgets('full swipe opens confirmation without deleting yet',
+        (tester) async {
+      var deleteCalls = 0;
+      final auth = FakeTravelerAuth(
+        initial:
+            const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+      );
+      final client = HelmApiClient(
+        baseUrl: 'https://api.test',
+        httpClient: draftsClient(
+          onDelete: (_) async {
+            deleteCalls += 1;
+            return http.Response('', 204);
+          },
+        ),
+      );
+
+      await _pumpBuild(tester, auth: auth, client: client);
+      await tester.drag(
+        find.byKey(Key('build-draft-$draftId')),
+        const Offset(-280, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('build-delete-confirm')), findsOneWidget);
+      expect(deleteCalls, 0);
+      expect(find.text('Swipe draft'), findsOneWidget);
+
+      auth.dispose();
+    });
+
+    testWidgets('row tap still opens the draft when closed', (tester) async {
+      final mock = MockClient((request) async {
+        if (request.url.path.endsWith('/bootstrap')) {
+          return _json({
+            'userId': 'user-a',
+            'accountStatus': 'active',
+            'preferredLocale': 'en',
+            'preferredCurrency': 'USD',
+            'accountCreated': false,
+            'profileCreated': false,
+          });
+        }
+        if (request.url.path.endsWith('/demo-bookings') &&
+            request.method == 'GET') {
+          return _json({'items': <Map<String, dynamic>>[]});
+        }
+        if (request.method == 'GET' &&
+            request.url.path.endsWith('/drafts/$draftId')) {
+          return _json(_draftJson(id: draftId, title: 'Swipe draft'));
+        }
+        if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
+          return _json({
+            'items': [
+              _draftJson(id: draftId, title: 'Swipe draft'),
+            ],
+          });
+        }
+        return http.Response('unexpected', 500);
+      });
+      final auth = FakeTravelerAuth(
+        initial:
+            const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+      );
+      final client =
+          HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
+
+      await _pumpBuild(tester, auth: auth, client: client);
+      await tester.tap(find.byKey(Key('build-draft-$draftId')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.byType(DraftEditorScreen), findsOneWidget);
+
+      auth.dispose();
+    });
+
+    testWidgets('works in dark theme and RTL', (tester) async {
+      final auth = FakeTravelerAuth(
+        initial:
+            const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+      );
+      final client = HelmApiClient(
+        baseUrl: 'https://api.test',
+        httpClient: draftsClient(),
+      );
+
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: HelmTheme.dark(),
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: BuildTab(auth: auth, apiClient: client),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.byIcon(Icons.delete_outline), findsNothing);
+
+      await revealDelete(tester, delta: const Offset(96, 0));
+      await tapRevealedDelete(tester);
+
+      expect(find.text('Delete this draft?'), findsOneWidget);
+      expect(find.text('Delete draft'), findsOneWidget);
+
+      auth.dispose();
+    });
+  });
 }

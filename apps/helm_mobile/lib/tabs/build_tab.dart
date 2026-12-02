@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 import 'package:http/http.dart' as http;
 
@@ -648,21 +649,23 @@ class _BuildTabState extends State<BuildTab> {
             _createJourneyCta(context),
             _journeysSection(context),
             const SizedBox(height: HelmSpacing.sm),
-            for (var i = 0; i < _drafts.length; i++) ...[
-              if (i > 0)
+            for (final draft in _drafts) ...[
+              if (draft.id != _drafts.first.id)
                 Divider(
                   height: 1,
                   thickness: 1,
                   color: Theme.of(context).colorScheme.outlineVariant,
                 ),
               _DraftJourneyRow(
-                draft: _drafts[i],
+                key: ValueKey('build-draft-row-${draft.id}'),
+                draft: draft,
                 onTap: session == null
                     ? null
-                    : () => _openDraft(_drafts[i], session.userId),
-                onDelete: session == null
+                    : () => _openDraft(draft, session.userId),
+                onDeleteRequested: session == null
                     ? null
-                    : () => _confirmAndDeleteDraft(_drafts[i]),
+                    : () => _requestDeleteDraft(draft),
+                onRemoved: () => _removeDraftFromList(draft.id),
               ),
             ],
           ],
@@ -670,19 +673,22 @@ class _BuildTabState extends State<BuildTab> {
     }
   }
 
-  Future<void> _confirmAndDeleteDraft(TripDraft draft) async {
+  /// Shows the HELM delete confirmation, then calls the delete API.
+  ///
+  /// Returns `true` only after a successful delete so the row can animate out.
+  /// Cancel and API failure leave the list unchanged and return `false`.
+  Future<bool> _requestDeleteDraft(TripDraft draft) async {
     final session = widget.auth.session;
-    if (session == null) return;
-    final title = draftCardTitle(draft);
+    if (session == null) return false;
+    final scheme = Theme.of(context).colorScheme;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         key: const Key('build-delete-confirm'),
-        title: const Text('Delete this journey?'),
-        content: Text(
-          '“$title” will be removed from Your journeys. '
-          'If you already submitted a request, it stays in Trips and Admin. '
-          'Paid bookings cannot be removed from Build — open Trips instead.',
+        title: const Text('Delete this draft?'),
+        content: const Text(
+          'Are you sure you want to delete this draft? '
+          'This action cannot be undone.',
         ),
         actions: [
           TextButton(
@@ -692,31 +698,30 @@ class _BuildTabState extends State<BuildTab> {
           ),
           FilledButton(
             key: const Key('build-delete-confirm-button'),
+            style: FilledButton.styleFrom(
+              backgroundColor: scheme.error,
+              foregroundColor: scheme.onError,
+            ),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
+            child: const Text('Delete draft'),
           ),
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
-    await _deleteDraft(draft, session.accessToken);
+    if (confirmed != true || !mounted) return false;
+    return _deleteDraft(draft, session.accessToken);
   }
 
-  Future<void> _deleteDraft(TripDraft draft, String accessToken) async {
+  /// Deletes via API without mutating the list. On success the row animates
+  /// out, then [ _removeDraftFromList ] updates state.
+  Future<bool> _deleteDraft(TripDraft draft, String accessToken) async {
     final generation = widget.auth.authGeneration;
-    final previous = List<TripDraft>.from(_drafts);
-    setState(() {
-      _drafts = _drafts.where((d) => d.id != draft.id).toList(growable: false);
-      _state =
-          _drafts.isEmpty ? _BuildLoadState.empty : _BuildLoadState.success;
-      _error = null;
-    });
     try {
       await _client.deleteTripDraft(
         accessToken: accessToken,
         id: draft.id,
       );
-      if (!mounted || !_isAuthCurrent(generation)) return;
+      if (!mounted || !_isAuthCurrent(generation)) return false;
       widget.onDraftsChanged?.call();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -724,13 +729,9 @@ class _BuildTabState extends State<BuildTab> {
           content: const Text('Journey deleted'),
         ),
       );
+      return true;
     } catch (e) {
-      if (!mounted || !_isAuthCurrent(generation)) return;
-      setState(() {
-        _drafts = previous;
-        _state =
-            previous.isEmpty ? _BuildLoadState.empty : _BuildLoadState.success;
-      });
+      if (!mounted || !_isAuthCurrent(generation)) return false;
       final conflict =
           e.toString().contains('conflict') || e.toString().contains('409');
       ScaffoldMessenger.of(context).showSnackBar(
@@ -747,11 +748,26 @@ class _BuildTabState extends State<BuildTab> {
               : SnackBarAction(
                   key: Key('build-delete-retry-${draft.id}'),
                   label: 'Retry',
-                  onPressed: () => _deleteDraft(draft, accessToken),
+                  onPressed: () async {
+                    final ok = await _deleteDraft(draft, accessToken);
+                    if (ok) _removeDraftFromList(draft.id);
+                  },
                 ),
         ),
       );
+      return false;
     }
+  }
+
+  void _removeDraftFromList(String draftId) {
+    if (!mounted) return;
+    setState(() {
+      _drafts =
+          _drafts.where((d) => d.id != draftId).toList(growable: false);
+      _state =
+          _drafts.isEmpty ? _BuildLoadState.empty : _BuildLoadState.success;
+      _error = null;
+    });
   }
 
   Widget _landingScroll(
@@ -907,33 +923,187 @@ class _BuildTabState extends State<BuildTab> {
   }
 }
 
-class _DraftJourneyRow extends StatelessWidget {
+class _DraftJourneyRow extends StatefulWidget {
   const _DraftJourneyRow({
+    super.key,
     required this.draft,
     required this.onTap,
-    this.onDelete,
+    this.onDeleteRequested,
+    this.onRemoved,
   });
 
   final TripDraft draft;
   final VoidCallback? onTap;
-  final VoidCallback? onDelete;
+
+  /// Shows confirmation and runs the delete API. Returns `true` on success.
+  final Future<bool> Function()? onDeleteRequested;
+
+  /// Called after the exit animation so the parent can drop the draft.
+  final VoidCallback? onRemoved;
+
+  @override
+  State<_DraftJourneyRow> createState() => _DraftJourneyRowState();
+}
+
+class _DraftJourneyRowState extends State<_DraftJourneyRow>
+    with TickerProviderStateMixin {
+  static const double _actionWidth = 88;
+  static const double _openThreshold = 40;
+  static const double _fullSwipeFraction = 0.45;
+  static const Duration _settleDuration = Duration(milliseconds: 200);
+  static const Duration _exitDuration = Duration(milliseconds: 240);
+
+  late final AnimationController _slideController;
+  late final AnimationController _exitController;
+  double _dragOffset = 0;
+  bool _dragging = false;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _slideController = AnimationController.unbounded(vsync: this)
+      ..addListener(() {
+        if (!_dragging) {
+          setState(() => _dragOffset = _slideController.value);
+        }
+      });
+    _exitController = AnimationController(
+      vsync: this,
+      duration: _exitDuration,
+    );
+  }
+
+  @override
+  void dispose() {
+    _slideController.dispose();
+    _exitController.dispose();
+    super.dispose();
+  }
+
+  bool get _canDelete => widget.onDeleteRequested != null && !_busy;
+
+  double _endToStartSign(BuildContext context) {
+    // Positive dragOffset moves the row toward the start (reveals end action).
+    return Directionality.of(context) == TextDirection.rtl ? 1.0 : -1.0;
+  }
+
+  Future<void> _animateOffsetTo(double target) async {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (reduceMotion) {
+      _slideController.value = target;
+      setState(() => _dragOffset = target);
+      return;
+    }
+    await _slideController.animateTo(
+      target,
+      duration: _settleDuration,
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Future<void> _closeReveal() => _animateOffsetTo(0);
+
+  Future<void> _openReveal() =>
+      _animateOffsetTo(_endToStartSign(context) * _actionWidth);
+
+  void _onDragStart(DragStartDetails _) {
+    if (!_canDelete) return;
+    _dragging = true;
+    _slideController.stop();
+  }
+
+  void _onDragUpdate(DragUpdateDetails details, double rowWidth) {
+    if (!_canDelete || !_dragging) return;
+    final sign = _endToStartSign(context);
+    // Allow a full-row drag so a complete swipe can confirm delete.
+    final next = _dragOffset + details.delta.dx;
+    final maxOpen = sign * rowWidth;
+    if (sign < 0) {
+      _dragOffset = next.clamp(maxOpen, 0);
+    } else {
+      _dragOffset = next.clamp(0, maxOpen);
+    }
+    _slideController.value = _dragOffset;
+    setState(() {});
+  }
+
+  Future<void> _onDragEnd(DragEndDetails details, double rowWidth) async {
+    if (!_canDelete || !_dragging) return;
+    _dragging = false;
+    final sign = _endToStartSign(context);
+    final opened = _dragOffset * sign; // positive when revealed
+    final velocity = details.primaryVelocity ?? 0;
+    final flingOpen = velocity * sign > 600;
+    final flingClose = velocity * sign < -600;
+    final fullSwipe = opened >= rowWidth * _fullSwipeFraction ||
+        (flingOpen && opened > _actionWidth);
+
+    if (flingClose || (!flingOpen && !fullSwipe && opened < _openThreshold)) {
+      await _closeReveal();
+      return;
+    }
+
+    if (fullSwipe) {
+      await _openReveal();
+      await _runDeleteFlow();
+      return;
+    }
+
+    await _openReveal();
+  }
+
+  Future<void> _runDeleteFlow() async {
+    if (!_canDelete) return;
+    setState(() => _busy = true);
+    final ok = await widget.onDeleteRequested!.call();
+    if (!mounted) return;
+    if (!ok) {
+      await _closeReveal();
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
+    await _animateExit();
+    if (!mounted) return;
+    widget.onRemoved?.call();
+  }
+
+  Future<void> _animateExit() async {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (reduceMotion) {
+      _exitController.value = 1;
+      return;
+    }
+    await _exitController.forward();
+  }
+
+  void _onRowTap() {
+    if (_busy) return;
+    if (_dragOffset.abs() > 1) {
+      _closeReveal();
+      return;
+    }
+    widget.onTap?.call();
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final title = draftCardTitle(draft);
-    final updated = formatDraftUpdatedLabel(draft.updatedAt);
-    final travel = formatDraftTravelMeta(draft);
+    final title = draftCardTitle(widget.draft);
+    final updated = formatDraftUpdatedLabel(widget.draft.updatedAt);
+    final travel = formatDraftTravelMeta(widget.draft);
     final meta = [
       if (travel != null) travel,
       if (updated != null) updated,
     ].join(' · ');
+    final background = Theme.of(context).scaffoldBackgroundColor;
+    final deleteAction = CustomSemanticsAction(label: 'Delete draft');
 
-    final row = Material(
-      key: Key('build-draft-${draft.id}'),
-      color: Colors.transparent,
+    final content = Material(
+      key: Key('build-draft-${widget.draft.id}'),
+      color: background,
       child: InkWell(
-        onTap: onTap,
+        onTap: _onRowTap,
         borderRadius: BorderRadius.circular(HelmRadius.sm),
         child: Padding(
           padding: const EdgeInsets.symmetric(
@@ -978,16 +1148,6 @@ class _DraftJourneyRow extends StatelessWidget {
                   ],
                 ),
               ),
-              if (onDelete != null)
-                IconButton(
-                  key: Key('build-draft-delete-${draft.id}'),
-                  tooltip: 'Delete journey',
-                  icon: Icon(
-                    Icons.delete_outline,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  onPressed: onDelete,
-                ),
               Icon(
                 Icons.chevron_right,
                 size: 20,
@@ -999,22 +1159,88 @@ class _DraftJourneyRow extends StatelessWidget {
       ),
     );
 
-    // Visible Delete is required; swipe is an optional shortcut only.
-    if (onDelete == null) return row;
-    return Dismissible(
-      key: Key('build-draft-dismiss-${draft.id}'),
-      direction: DismissDirection.endToStart,
-      confirmDismiss: (_) async {
-        onDelete!();
-        return false;
-      },
-      background: Container(
-        alignment: AlignmentDirectional.centerEnd,
-        padding: const EdgeInsets.symmetric(horizontal: HelmSpacing.lg),
-        color: scheme.errorContainer,
-        child: Icon(Icons.delete_outline, color: scheme.onErrorContainer),
+    Widget row = content;
+    if (widget.onDeleteRequested != null) {
+      row = LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          return Semantics(
+            customSemanticsActions: {
+              deleteAction: () {
+                if (_canDelete) _runDeleteFlow();
+              },
+            },
+            child: Stack(
+              key: Key('build-draft-swipe-${widget.draft.id}'),
+              children: [
+                Positioned.fill(
+                  child: ColoredBox(
+                    color: scheme.error,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: SizedBox(
+                        width: _actionWidth,
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            key: Key(
+                              'build-draft-delete-${widget.draft.id}',
+                            ),
+                            onTap: _busy ? null : _runDeleteFlow,
+                            child: Center(
+                              child: Text(
+                                'Delete',
+                                style: TextStyle(
+                                  color: scheme.onError,
+                                  fontFamily: HelmFonts.outfit,
+                                  fontSize: HelmTypeSize.action,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                GestureDetector(
+                  // deferToChild so the revealed Delete action receives taps.
+                  onHorizontalDragStart: _onDragStart,
+                  onHorizontalDragUpdate: (details) =>
+                      _onDragUpdate(details, width),
+                  onHorizontalDragEnd: (details) =>
+                      _onDragEnd(details, width),
+                  child: Transform.translate(
+                    offset: Offset(_dragOffset, 0),
+                    child: content,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    }
+
+    return SizeTransition(
+      sizeFactor: Tween<double>(begin: 1, end: 0).animate(
+        CurvedAnimation(
+          parent: _exitController,
+          curve: Curves.easeInCubic,
+        ),
       ),
-      child: row,
+      // ignore: deprecated_member_use -- Flutter 3.27 CI still uses axisAlignment.
+      axisAlignment: -1,
+      child: FadeTransition(
+        opacity: Tween<double>(begin: 1, end: 0).animate(
+          CurvedAnimation(
+            parent: _exitController,
+            curve: Curves.easeIn,
+          ),
+        ),
+        child: ClipRect(child: row),
+      ),
     );
   }
 }
