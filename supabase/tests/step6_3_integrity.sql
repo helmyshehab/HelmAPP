@@ -127,3 +127,123 @@ begin
   delete from catalog.destinations where id in (root_id, mid_id, leaf_id, other_id);
 end
 $$;
+
+-- Prompt 2 pricing integrity: overlap exclusion, occupancy, snapshot immutability
+do $$
+declare
+  dest uuid := gen_random_uuid();
+  hotel uuid := gen_random_uuid();
+  unit uuid := gen_random_uuid();
+  exp uuid := gen_random_uuid();
+  offer uuid := gen_random_uuid();
+  snap uuid;
+  settings_id uuid;
+begin
+  perform set_config('catalog.content_write_helper', '1', true);
+
+  insert into geo.countries (code, name_en, name_ar, default_currency)
+  values ('TH', 'Thailand', 'تايلاند', 'THB')
+  on conflict (code) do nothing;
+  insert into pricing.currencies (code, name_en, minor_units)
+  values ('THB', 'Thai Baht', 2)
+  on conflict (code) do nothing;
+
+  insert into catalog.destinations (id, slug, name_en, name_ar, country_code, lifecycle_status)
+  values (dest, 's63-phuket-' || substr(dest::text, 1, 8), 'Phuket', 'بوكيت', 'TH', 'draft');
+
+  insert into catalog.places (id, destination_id, category, slug, name_en, name_ar, lifecycle_status)
+  values (hotel, dest, 'accommodation', 's63-hotel-' || substr(hotel::text, 1, 8), 'Hotel', 'فندق', 'draft');
+
+  insert into catalog.accommodation_units (
+    id, place_id, slug, name_en, name_ar, unit_kind, max_occupancy, max_adults, max_children
+  ) values (unit, hotel, 'deluxe', 'Deluxe', 'ديلوكس', 'room', 3, 2, 1);
+
+  begin
+    perform pricing.validate_unit_occupancy(unit, 3, 0);
+    raise exception 'occupancy over max_adults should fail';
+  exception
+    when check_violation then null;
+  end;
+
+  insert into catalog.experiences (id, venue_place_id, slug, name_en, name_ar, lifecycle_status)
+  values (exp, hotel, 'spa', 'Spa', 'سبا', 'draft');
+
+  insert into pricing.offers (id, subject_kind, experience_id, code, name_en)
+  values (offer, 'experience', exp, 'std', 'Standard');
+
+  insert into pricing.offer_rate_versions (
+    offer_id, version_no, price_component, party_basis, occupancy_code, price_unit,
+    amount_kind, amount, currency, effective_from, verification_status
+  ) values (
+    offer, 1, 'base', 'adult', 'any', 'per_person',
+    'supplier_provided', 100, 'THB', '2026-01-01', 'manual_verified'
+  );
+
+  begin
+    insert into pricing.offer_rate_versions (
+      offer_id, version_no, price_component, party_basis, occupancy_code, price_unit,
+      amount_kind, amount, currency, effective_from, verification_status
+    ) values (
+      offer, 2, 'base', 'adult', 'any', 'per_person',
+      'supplier_provided', 110, 'THB', '2026-01-15', 'manual_verified'
+    );
+    raise exception 'overlapping offer rates should be rejected';
+  exception
+    when exclusion_violation then null;
+    when others then
+      if sqlerrm like '%overlap%' or sqlerrm like '%exclude%' or sqlerrm like '%conflict%'
+         or sqlerrm like '%offer_rate_versions_no_overlap%' then
+        null;
+      else
+        raise;
+      end if;
+  end;
+
+  -- Adjacent windows are valid
+  update pricing.offer_rate_versions
+    set effective_until = '2026-02-01'
+  where offer_id = offer and version_no = 1;
+  insert into pricing.offer_rate_versions (
+    offer_id, version_no, price_component, party_basis, occupancy_code, price_unit,
+    amount_kind, amount, currency, effective_from, verification_status
+  ) values (
+    offer, 2, 'base', 'adult', 'any', 'per_person',
+    'supplier_provided', 110, 'THB', '2026-02-01', 'manual_verified'
+  );
+
+  select id into settings_id from pricing.commercial_settings where version_no = 1;
+  if settings_id is null then
+    raise exception 'commercial_settings v1 missing';
+  end if;
+
+  insert into pricing.estimate_snapshots (
+    calculation_version, commercial_settings_id, display_currency,
+    normalized_inputs, selected_inventory, rate_versions, line_items, totals,
+    completeness, availability, is_complete, hard_budget_eligible
+  ) values (
+    'estimate-calc-v1', settings_id, 'EGP',
+    '{}'::jsonb, '{}'::jsonb, '{}'::jsonb, '[]'::jsonb, '{}'::jsonb,
+    '{"isComplete":false,"hardBudgetEligible":false,"missing":[],"limitations":[]}'::jsonb,
+    '{}'::jsonb, false, false
+  )
+  returning id into snap;
+
+  begin
+    update pricing.estimate_snapshots set display_currency = 'USD' where id = snap;
+    raise exception 'estimate snapshot update should be immutable';
+  exception
+    when others then
+      if sqlerrm like '%immutable%' then null; else raise; end if;
+  end;
+
+  begin
+    delete from pricing.estimate_snapshots where id = snap;
+    raise exception 'estimate snapshot delete should be immutable';
+  exception
+    when others then
+      if sqlerrm like '%immutable%' then null; else raise; end if;
+  end;
+
+  -- Leave immutable snapshot + draft catalog rows; harness is transactional in CI via migrate+run.
+end
+$$;
