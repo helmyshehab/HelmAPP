@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 import 'package:helm_mobile/build/trip_gen/trip_demo_checkout_screen.dart';
-import 'package:helm_mobile/build/trip_gen/trip_demo_pricing.dart';
 import 'package:helm_mobile/theme/helm_motion.dart';
 import 'package:helm_mobile/theme/helm_theme.dart';
 import 'package:helm_mobile/widgets/helm_loading_experience.dart';

@@ -135,8 +135,8 @@ void main() {
               children: [
                 HelmDelayedPending(
                   pending: pending,
-                  child: const Text('cinema'),
                   placeholder: const Text('wait'),
+                  child: const Text('cinema'),
                 ),
                 TextButton(
                   onPressed: () => setState(() => pending = false),
@@ -174,8 +174,8 @@ void main() {
               children: [
                 HelmDelayedPending(
                   pending: pending,
-                  child: const Text('cinema'),
                   placeholder: const Text('wait'),
+                  child: const Text('cinema'),
                 ),
                 TextButton(
                   onPressed: () => setState(() => pending = false),
