@@ -1136,6 +1136,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/catalog/intake/templates/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download UTF-8 CSV inventory intake example */
+        get: operations["adminGetCatalogIntakeCsvTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/intake/templates/xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download .xlsx intake template (Inventory + Sources sheets) */
+        get: operations["adminGetCatalogIntakeXlsxTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/intake/dry-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dry-run staff CSV/XLSX catalog intake
+         * @description Operators and administrators may preview. Persists private import_runs + intake
+         *     batch/row history. Does not write catalog destinations/places/offers.
+         *     Rejects formulas, macros, oversized files, and unsupported types.
+         */
+        post: operations["adminDryRunCatalogIntake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/intake/batches/{batchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get spreadsheet intake batch and row history */
+        get: operations["adminGetCatalogIntakeBatch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/intake/batches/{batchId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a reviewed spreadsheet intake batch
+         * @description Administrators and super-administrators only. Creates draft catalog places via the
+         *     existing import writer. Matched rows are left unchanged by default. Explicit
+         *     propose_revision actions use the provenance revision workflow. reference_price is
+         *     intake evidence only and never writes pricing offers, rates, or estimates.
+         *     Concurrent/repeated apply is idempotent per successful row.
+         */
+        post: operations["adminApplyCatalogIntakeBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/catalog/revisions": {
         parameters: {
             query?: never;
@@ -2258,6 +2355,104 @@ export interface components {
             payload: {
                 [key: string]: unknown;
             };
+        };
+        /** @enum {string} */
+        CatalogIntakeRowDecision: "ready_to_create" | "matched" | "skipped" | "conflicting" | "requires_review";
+        /** @enum {string} */
+        CatalogIntakeRowOutcome: "created" | "skipped" | "matched_unchanged" | "revision_created" | "failed" | "blocked";
+        CatalogIntakeRowResolution: {
+            rowNumber: number;
+            /** @enum {string} */
+            action: "create" | "skip" | "leave_matched" | "propose_revision";
+            nameAr?: string;
+            category?: string;
+            destinationSlug?: string;
+            /** Format: uuid */
+            matchPlaceId?: string;
+            proposedFields?: {
+                [key: string]: unknown;
+            };
+        };
+        CatalogIntakeApplyRequest: {
+            sourceLabel?: string;
+            rowResolutions?: components["schemas"]["CatalogIntakeRowResolution"][];
+        };
+        CatalogIntakeRowView: {
+            /** Format: uuid */
+            id?: string;
+            rowNumber: number;
+            inventoryName: string;
+            externalKey: string;
+            externalKeyGenerated?: boolean;
+            decision: components["schemas"]["CatalogIntakeRowDecision"];
+            /** Format: uuid */
+            matchPlaceId?: string | null;
+            /** Format: uuid */
+            matchDestinationId?: string | null;
+            matchCandidates?: {
+                [key: string]: unknown;
+            }[];
+            reviewIssues?: {
+                [key: string]: unknown;
+            }[];
+            resolved?: {
+                [key: string]: unknown;
+            };
+            originalInput?: {
+                [key: string]: unknown;
+            };
+            staffAction?: string | null;
+            outcome?: components["schemas"]["CatalogIntakeRowOutcome"];
+            /** Format: uuid */
+            outcomeEntityId?: string | null;
+            /** Format: uuid */
+            outcomeRevisionId?: string | null;
+            outcomeError?: string | null;
+        };
+        CatalogIntakeDryRunResult: {
+            dryRun: boolean;
+            /** Format: uuid */
+            importRunId: string;
+            /** Format: uuid */
+            batchId: string;
+            status: components["schemas"]["CatalogImportRunStatus"];
+            kind?: string;
+            /** @enum {string} */
+            format?: "csv" | "xlsx";
+            rowsInPayload?: number;
+            sourceRowsInPayload?: number;
+            decisionCounts?: {
+                [key: string]: unknown;
+            };
+            rows: components["schemas"]["CatalogIntakeRowView"][];
+            errors?: {
+                path?: string;
+                message?: string;
+            }[];
+        };
+        CatalogIntakeBatchDetail: {
+            batch: {
+                [key: string]: unknown;
+            };
+            rows: components["schemas"]["CatalogIntakeRowView"][];
+        };
+        CatalogIntakeApplyResult: {
+            dryRun: boolean;
+            /** Format: uuid */
+            batchId: string;
+            /** Format: uuid */
+            importRunId: string;
+            /** Format: uuid */
+            parentImportRunId?: string;
+            status: components["schemas"]["CatalogImportRunStatus"];
+            replay?: boolean;
+            created?: number;
+            skipped?: number;
+            matchedUnchanged?: number;
+            revisionCreated?: number;
+            failed?: number;
+            blocked?: number;
+            rows: components["schemas"]["CatalogIntakeRowView"][];
         };
         /**
          * @description Persisted import-run lifecycle (catalog.import_runs.status).
@@ -4542,6 +4737,145 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    adminGetCatalogIntakeCsvTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV template with BOM */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminGetCatalogIntakeXlsxTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description XLSX workbook template */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminDryRunCatalogIntake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description UTF-8 CSV or .xlsx Inventory workbook
+                     */
+                    file: string;
+                    /**
+                     * Format: binary
+                     * @description Optional companion Sources CSV
+                     */
+                    sourcesFile?: string;
+                    sourceLabel?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Intake dry-run preview with per-row decisions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogIntakeDryRunResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminGetCatalogIntakeBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Batch metadata and rows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogIntakeBatchDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminApplyCatalogIntakeBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CatalogIntakeApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Apply outcomes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogIntakeApplyResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     adminListCatalogRevisions: {

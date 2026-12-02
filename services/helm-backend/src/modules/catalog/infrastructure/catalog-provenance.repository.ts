@@ -43,8 +43,13 @@ function rowsOf<T extends Record<string, unknown>>(result: unknown): T[] {
   return result as T[];
 }
 
+/** Drizzle database or an open transaction — both expose execute(). */
+type SqlExecutor = {
+  execute: (query: ReturnType<typeof sql>) => Promise<unknown>;
+};
+
 async function exec<T extends Record<string, unknown>>(
-  tx: ContentWriteTx,
+  tx: SqlExecutor,
   query: ReturnType<typeof sql>,
 ): Promise<T[]> {
   return rowsOf<T>(await tx.execute(query));
@@ -107,11 +112,80 @@ export class CatalogProvenanceRepository {
     entityId: string;
     proposedFields: Record<string, unknown>;
     actorId: string;
+    /** Durable replay key (e.g. intake row propose_revision). */
+    idempotencyKey?: string | null;
+    /** Join an outer claim-owned apply transaction when provided. */
+    tx?: ContentWriteTx;
   }) {
-    const db = this.requireDb();
-    return db.transaction(async (tx) => {
+    // Idempotency lookup uses the same executor as writes (tx when present).
+    const lookup: SqlExecutor = input.tx ?? this.requireDb();
+    if (input.idempotencyKey) {
+      const existing = await exec<{
+        id: string;
+        revisionNo: number;
+        baseContentRevision: number;
+        status: string;
+        proposedFields: Record<string, unknown>;
+      }>(
+        lookup,
+        sql`
+          select
+            id,
+            revision_no as "revisionNo",
+            base_content_revision as "baseContentRevision",
+            status::text as status,
+            proposed_fields as "proposedFields"
+          from catalog.entity_revisions
+          where idempotency_key = ${input.idempotencyKey}
+          limit 1
+        `,
+      );
+      if (existing[0]?.id) {
+        return {
+          id: String(existing[0].id),
+          revisionNo: Number(existing[0].revisionNo),
+          baseContentRevision: Number(existing[0].baseContentRevision),
+          status: String(existing[0].status),
+          proposedFields: existing[0].proposedFields ?? input.proposedFields,
+        };
+      }
+    }
+
+    const run = async (tx: ContentWriteTx) => {
       await activateContentWriteHelper(tx);
       const { contentRevision } = await lockEntityForContentWrite(tx, input.entity, input.entityId);
+
+      if (input.idempotencyKey) {
+        const raced = await exec<{
+          id: string;
+          revisionNo: number;
+          baseContentRevision: number;
+          status: string;
+          proposedFields: Record<string, unknown>;
+        }>(
+          tx,
+          sql`
+            select
+              id,
+              revision_no as "revisionNo",
+              base_content_revision as "baseContentRevision",
+              status::text as status,
+              proposed_fields as "proposedFields"
+            from catalog.entity_revisions
+            where idempotency_key = ${input.idempotencyKey}
+            limit 1
+          `,
+        );
+        if (raced[0]?.id) {
+          return {
+            id: String(raced[0].id),
+            revisionNo: Number(raced[0].revisionNo),
+            baseContentRevision: Number(raced[0].baseContentRevision),
+            status: String(raced[0].status),
+            proposedFields: raced[0].proposedFields ?? input.proposedFields,
+          };
+        }
+      }
 
       const maxNo = await exec<{ n: number }>(
         tx,
@@ -139,14 +213,15 @@ export class CatalogProvenanceRepository {
               sql`
                 insert into catalog.entity_revisions (
                   place_id, revision_no, base_content_revision, status,
-                  proposed_fields, created_by
+                  proposed_fields, created_by, idempotency_key
                 ) values (
                   ${input.entityId}::uuid,
                   ${revisionNo},
                   ${contentRevision},
                   'draft',
                   ${JSON.stringify(input.proposedFields)}::jsonb,
-                  ${input.actorId}::uuid
+                  ${input.actorId}::uuid,
+                  ${input.idempotencyKey ?? null}
                 )
                 returning id
               `,
@@ -157,14 +232,15 @@ export class CatalogProvenanceRepository {
                 sql`
                   insert into catalog.entity_revisions (
                     destination_id, revision_no, base_content_revision, status,
-                    proposed_fields, created_by
+                    proposed_fields, created_by, idempotency_key
                   ) values (
                     ${input.entityId}::uuid,
                     ${revisionNo},
                     ${contentRevision},
                     'draft',
                     ${JSON.stringify(input.proposedFields)}::jsonb,
-                    ${input.actorId}::uuid
+                    ${input.actorId}::uuid,
+                    ${input.idempotencyKey ?? null}
                   )
                   returning id
                 `,
@@ -174,14 +250,15 @@ export class CatalogProvenanceRepository {
                 sql`
                   insert into catalog.entity_revisions (
                     experience_id, revision_no, base_content_revision, status,
-                    proposed_fields, created_by
+                    proposed_fields, created_by, idempotency_key
                   ) values (
                     ${input.entityId}::uuid,
                     ${revisionNo},
                     ${contentRevision},
                     'draft',
                     ${JSON.stringify(input.proposedFields)}::jsonb,
-                    ${input.actorId}::uuid
+                    ${input.actorId}::uuid,
+                    ${input.idempotencyKey ?? null}
                   )
                   returning id
                 `,
@@ -195,7 +272,12 @@ export class CatalogProvenanceRepository {
         status: 'draft',
         proposedFields: input.proposedFields,
       };
-    });
+    };
+
+    if (input.tx) {
+      return run(input.tx);
+    }
+    return this.requireDb().transaction(async (tx) => run(tx));
   }
 
   async listRevisions(input: {

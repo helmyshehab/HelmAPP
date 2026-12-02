@@ -63,6 +63,11 @@ export type CatalogImportRunStatus = components["schemas"]["CatalogImportRunStat
 export type CatalogImportRunListItem = components["schemas"]["CatalogImportRunListItem"];
 export type CatalogImportRunListResponse = components["schemas"]["CatalogImportRunListResponse"];
 export type CatalogImportRunDetail = components["schemas"]["CatalogImportRunDetail"];
+export type CatalogIntakeDryRunResult = components["schemas"]["CatalogIntakeDryRunResult"];
+export type CatalogIntakeBatchDetail = components["schemas"]["CatalogIntakeBatchDetail"];
+export type CatalogIntakeApplyRequest = components["schemas"]["CatalogIntakeApplyRequest"];
+export type CatalogIntakeApplyResult = components["schemas"]["CatalogIntakeApplyResult"];
+export type CatalogIntakeRowResolution = components["schemas"]["CatalogIntakeRowResolution"];
 export type CreatePlaceRequest = components["schemas"]["CreatePlaceRequest"];
 export type LifecycleTransitionRequest = components["schemas"]["LifecycleTransitionRequest"];
 export type CatalogImportRequest = components["schemas"]["CatalogImportRequest"];
@@ -967,6 +972,57 @@ export function createHelmClient(options: HelmClientOptions) {
     async adminGetCatalogImportRun(id: string): Promise<CatalogImportRunDetail> {
       return getJson<CatalogImportRunDetail>(
         `/v1/admin/catalog/import-runs/${encodeURIComponent(id)}`,
+      );
+    },
+    async adminGetCatalogIntakeCsvTemplate(): Promise<ArrayBuffer> {
+      if (!options.accessToken) {
+        throw new Error("adminGetCatalogIntakeCsvTemplate requires an access token");
+      }
+      const res = await fetchImpl(`${base}/v1/admin/catalog/intake/templates/csv`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${options.accessToken}` },
+      });
+      if (!res.ok) throw new Error(`/v1/admin/catalog/intake/templates/csv failed: ${res.status}`);
+      return res.arrayBuffer();
+    },
+    async adminGetCatalogIntakeXlsxTemplate(): Promise<ArrayBuffer> {
+      if (!options.accessToken) {
+        throw new Error("adminGetCatalogIntakeXlsxTemplate requires an access token");
+      }
+      const res = await fetchImpl(`${base}/v1/admin/catalog/intake/templates/xlsx`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${options.accessToken}` },
+      });
+      if (!res.ok) throw new Error(`/v1/admin/catalog/intake/templates/xlsx failed: ${res.status}`);
+      return res.arrayBuffer();
+    },
+    async adminDryRunCatalogIntake(formData: FormData): Promise<CatalogIntakeDryRunResult> {
+      const res = await fetchImpl(`${base}/v1/admin/catalog/intake/dry-run`, {
+        method: "POST",
+        headers: {
+          ...(options.accessToken
+            ? { Authorization: `Bearer ${options.accessToken}` }
+            : {}),
+        },
+        body: formData,
+      });
+      if (!res.ok) {
+        throw new Error(`/v1/admin/catalog/intake/dry-run failed: ${res.status}`);
+      }
+      return (await res.json()) as CatalogIntakeDryRunResult;
+    },
+    async adminGetCatalogIntakeBatch(batchId: string): Promise<CatalogIntakeBatchDetail> {
+      return getJson<CatalogIntakeBatchDetail>(
+        `/v1/admin/catalog/intake/batches/${encodeURIComponent(batchId)}`,
+      );
+    },
+    async adminApplyCatalogIntakeBatch(
+      batchId: string,
+      body: CatalogIntakeApplyRequest = {},
+    ): Promise<CatalogIntakeApplyResult> {
+      return sendJson<CatalogIntakeApplyResult>(
+        `/v1/admin/catalog/intake/batches/${encodeURIComponent(batchId)}/apply`,
+        { method: "POST", body: JSON.stringify(body) },
       );
     },
   };

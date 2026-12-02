@@ -46,6 +46,9 @@ const requiredOps = [
   "adminAttachCatalogFieldEvidence",
   "adminProtectCatalogField",
   "adminCreatePlaceExperience",
+  "adminDryRunCatalogIntake",
+  "adminApplyCatalogIntakeBatch",
+  "adminGetCatalogIntakeCsvTemplate",
 ];
 for (const op of requiredOps) {
   if (!spec.includes(`operationId: ${op}`)) {

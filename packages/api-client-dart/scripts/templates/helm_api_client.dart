@@ -1394,6 +1394,89 @@ class HelmApiClient {
           accessToken: accessToken,
           body: body);
 
+  Future<List<int>> adminGetCatalogIntakeCsvTemplate({
+    required String accessToken,
+  }) async {
+    final res = await _http.get(
+      _u('/v1/admin/catalog/intake/templates/csv'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception('/v1/admin/catalog/intake/templates/csv failed: ${res.statusCode}');
+    }
+    return res.bodyBytes;
+  }
+
+  Future<List<int>> adminGetCatalogIntakeXlsxTemplate({
+    required String accessToken,
+  }) async {
+    final res = await _http.get(
+      _u('/v1/admin/catalog/intake/templates/xlsx'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception('/v1/admin/catalog/intake/templates/xlsx failed: ${res.statusCode}');
+    }
+    return res.bodyBytes;
+  }
+
+  Future<Map<String, dynamic>> adminDryRunCatalogIntake({
+    required String accessToken,
+    required List<int> fileBytes,
+    required String filename,
+    List<int>? sourcesFileBytes,
+    String? sourcesFilename,
+    String? sourceLabel,
+  }) async {
+    final request = http.MultipartRequest(
+      'POST',
+      _u('/v1/admin/catalog/intake/dry-run'),
+    );
+    request.headers['Authorization'] = 'Bearer $accessToken';
+    request.files.add(http.MultipartFile.fromBytes(
+      'file',
+      fileBytes,
+      filename: filename,
+    ));
+    if (sourcesFileBytes != null) {
+      request.files.add(http.MultipartFile.fromBytes(
+        'sourcesFile',
+        sourcesFileBytes,
+        filename: sourcesFilename ?? 'sources.csv',
+      ));
+    }
+    if (sourceLabel != null && sourceLabel.isNotEmpty) {
+      request.fields['sourceLabel'] = sourceLabel;
+    }
+    final streamed = await _http.send(request);
+    final res = await http.Response.fromStream(streamed);
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception('/v1/admin/catalog/intake/dry-run failed: ${res.statusCode}');
+    }
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> adminGetCatalogIntakeBatch({
+    required String accessToken,
+    required String batchId,
+  }) =>
+      _getJson(
+        '/v1/admin/catalog/intake/batches/${Uri.encodeComponent(batchId)}',
+        accessToken: accessToken,
+      );
+
+  Future<Map<String, dynamic>> adminApplyCatalogIntakeBatch({
+    required String accessToken,
+    required String batchId,
+    Map<String, dynamic> body = const {},
+  }) =>
+      _sendJson(
+        '/v1/admin/catalog/intake/batches/${Uri.encodeComponent(batchId)}/apply',
+        method: 'POST',
+        accessToken: accessToken,
+        body: body,
+      );
+
   Future<Map<String, dynamic>> _sendJson(
     String path, {
     required String method,

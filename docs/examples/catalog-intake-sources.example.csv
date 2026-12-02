@@ -1,0 +1,2 @@
+external_key,source_url,source_type,permission_reference,notes
+intake:phuket:sample-patong-hotel,https://example.com/hotel,official_website,staff-authorized-template,Identity reference only — do not fetch in Prompt 3
