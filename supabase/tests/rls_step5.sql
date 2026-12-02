@@ -50,8 +50,11 @@ begin
     );
     raise exception 'customer created catalog place';
   exception
+    when insufficient_privilege then null;
     when others then
-      if sqlerrm like '%row-level security%' or sqlerrm like '%policy%' then null; else raise; end if;
+      if sqlerrm like '%permission denied%'
+         or sqlerrm like '%row-level security%'
+         or sqlerrm like '%policy%' then null; else raise; end if;
   end;
 
   begin
@@ -60,6 +63,10 @@ begin
     if n <> 0 then
       raise exception 'customer updated place (% rows)', n;
     end if;
+  exception
+    when insufficient_privilege then null;
+    when others then
+      if sqlerrm like '%permission denied%' then null; else raise; end if;
   end;
 
   begin
@@ -68,6 +75,10 @@ begin
     if n <> 0 then
       raise exception 'customer published draft place';
     end if;
+  exception
+    when insufficient_privilege then null;
+    when others then
+      if sqlerrm like '%permission denied%' then null; else raise; end if;
   end;
 
   -- ========== Operator ==========
@@ -83,51 +94,54 @@ begin
     raise exception 'operator should read sources for curation';
   end if;
 
-  -- Cannot approve/publish via direct update on published path
+  -- Staff catalog content/lifecycle DML is revoked; Nest elevated role owns writes.
   begin
     update catalog.places
       set lifecycle_status = 'pending_verification'
       where id = draft_place and lifecycle_status = 'draft';
-    -- allowed
+    raise exception 'operator lifecycle update via direct SQL was allowed';
+  exception
+    when insufficient_privilege then null;
+    when others then
+      if sqlerrm like '%permission denied%' then null; else raise; end if;
   end;
 
   begin
     update catalog.places set lifecycle_status = 'verified' where id = draft_place;
-    get diagnostics n = row_count;
-    if n <> 0 then
-      raise exception 'operator verified place bypassing admin (% rows)', n;
-    end if;
+    raise exception 'operator verified place via direct SQL was allowed';
   exception
+    when insufficient_privilege then null;
     when others then
-      -- either 0 rows from RLS or lifecycle transition blocked after RLS
-      null;
+      if sqlerrm like '%permission denied%'
+         or sqlerrm like '%row-level security%'
+         or sqlerrm like '%policy%' then null; else raise; end if;
   end;
-
-  -- Reset draft place for later tests if operator moved it
-  -- (admin path below can manage)
 
   -- ========== Administrator ==========
   perform set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', true);
 
-  update catalog.places
-    set lifecycle_status = 'draft'
-    where id = draft_place and lifecycle_status = 'pending_verification';
-
-  -- Invalid transition published ← draft must fail
   begin
-    update catalog.places set lifecycle_status = 'published' where id = draft_place;
-    raise exception 'invalid lifecycle draft→published was allowed';
+    update catalog.places
+      set lifecycle_status = 'draft'
+      where id = draft_place;
+    raise exception 'administrator place update via direct SQL was allowed';
   exception
-    when check_violation then null;
+    when insufficient_privilege then null;
     when others then
-      if sqlerrm like '%invalid lifecycle%' then null; else raise; end if;
+      if sqlerrm like '%permission denied%' then null; else raise; end if;
   end;
 
-  -- Administrator can tag published places
-  insert into catalog.place_tags (place_id, tag_id)
-  values (published_place, 'b3333333-3333-3333-3333-333333333333')
-  on conflict do nothing;
+  begin
+    insert into catalog.place_tags (place_id, tag_id)
+    values (published_place, 'b3333333-3333-3333-3333-333333333333');
+    raise exception 'administrator tagged place via direct SQL despite Nest routing';
+  exception
+    when insufficient_privilege then null;
+    when others then
+      if sqlerrm like '%permission denied%' then null; else raise; end if;
+  end;
 
+  -- entity_sources remains JWT-writable under RLS (not in protectable revoke set)
   insert into catalog.entity_sources (
     entity_type, entity_id, source_id, verification_status, notes
   ) values (
@@ -144,26 +158,31 @@ begin
     values (published_place, 'b2222222-2222-2222-2222-222222222222');
     raise exception 'operator tagged published place';
   exception
+    when insufficient_privilege then null;
     when others then
-      if sqlerrm like '%row-level security%' or sqlerrm like '%policy%' then null; else raise; end if;
+      if sqlerrm like '%permission denied%'
+         or sqlerrm like '%row-level security%'
+         or sqlerrm like '%policy%' then null; else raise; end if;
   end;
 
   begin
     update catalog.place_tags
       set place_id = place_id
       where place_id = published_place;
-    get diagnostics n = row_count;
-    if n <> 0 then
-      raise exception 'operator updated tags on published place (% rows)', n;
-    end if;
+    raise exception 'operator updated tags on published place';
+  exception
+    when insufficient_privilege then null;
+    when others then
+      if sqlerrm like '%permission denied%' then null; else raise; end if;
   end;
 
   begin
     delete from catalog.place_tags where place_id = published_place;
-    get diagnostics n = row_count;
-    if n <> 0 then
-      raise exception 'operator deleted tags on published place (% rows)', n;
-    end if;
+    raise exception 'operator deleted tags on published place';
+  exception
+    when insufficient_privilege then null;
+    when others then
+      if sqlerrm like '%permission denied%' then null; else raise; end if;
   end;
 
   begin
@@ -171,17 +190,21 @@ begin
     values ('11111111-1111-1111-1111-111111111111', 'b2222222-2222-2222-2222-222222222222');
     raise exception 'operator tagged published destination';
   exception
+    when insufficient_privilege then null;
     when others then
-      if sqlerrm like '%row-level security%' or sqlerrm like '%policy%' then null; else raise; end if;
+      if sqlerrm like '%permission denied%'
+         or sqlerrm like '%row-level security%'
+         or sqlerrm like '%policy%' then null; else raise; end if;
   end;
 
   begin
     delete from catalog.destination_tags
       where destination_id = '11111111-1111-1111-1111-111111111111';
-    get diagnostics n = row_count;
-    if n <> 0 then
-      raise exception 'operator deleted tags on published destination (% rows)', n;
-    end if;
+    raise exception 'operator deleted tags on published destination';
+  exception
+    when insufficient_privilege then null;
+    when others then
+      if sqlerrm like '%permission denied%' then null; else raise; end if;
   end;
 
   begin
@@ -229,10 +252,16 @@ begin
       if sqlerrm like '%row-level security%' or sqlerrm like '%policy%' then null; else raise; end if;
   end;
 
-  -- Operator may tag + attach provenance on a draft place
-  insert into catalog.place_tags (place_id, tag_id)
-  values (draft_place, 'b3333333-3333-3333-3333-333333333333')
-  on conflict do nothing;
+  -- Draft place tags also go through Nest (privilege revoked); provenance RLS still allows draft attach.
+  begin
+    insert into catalog.place_tags (place_id, tag_id)
+    values (draft_place, 'b3333333-3333-3333-3333-333333333333');
+    raise exception 'operator tagged draft place via direct SQL despite Nest routing';
+  exception
+    when insufficient_privilege then null;
+    when others then
+      if sqlerrm like '%permission denied%' then null; else raise; end if;
+  end;
 
   insert into catalog.entity_sources (
     entity_type, entity_id, source_id, verification_status, notes
@@ -242,10 +271,15 @@ begin
   )
   on conflict (entity_type, entity_id, source_id) do nothing;
 
-  -- Operator may curate draft destination tags (draft-future-destination)
-  insert into catalog.destination_tags (destination_id, tag_id)
-  values ('99999999-9999-9999-9999-999999999999', 'b3333333-3333-3333-3333-333333333333')
-  on conflict do nothing;
+  begin
+    insert into catalog.destination_tags (destination_id, tag_id)
+    values ('99999999-9999-9999-9999-999999999999', 'b3333333-3333-3333-3333-333333333333');
+    raise exception 'operator tagged draft destination via direct SQL despite Nest routing';
+  exception
+    when insufficient_privilege then null;
+    when others then
+      if sqlerrm like '%permission denied%' then null; else raise; end if;
+  end;
 
   raise notice 'RLS_STEP5_OK';
 end $$;

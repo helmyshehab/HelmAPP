@@ -2116,6 +2116,386 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/admin/catalog/revisions:
+    post:
+      operationId: adminCreateCatalogRevision
+      summary: Create a draft entity revision proposal
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCatalogRevisionRequest"
+      responses:
+        "201":
+          description: Draft revision created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogRevision"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    get:
+      operationId: adminListCatalogRevisions
+      summary: List revisions for a catalog entity
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: entity
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [place, destination, experience]
+        - name: entityId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Revision list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogRevisionListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/catalog/revisions/{id}/submit:
+    post:
+      operationId: adminSubmitCatalogRevision
+      summary: Submit a draft revision for review
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CatalogRevisionId"
+      responses:
+        "200":
+          description: Revision pending review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogRevision"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/admin/catalog/revisions/{id}/approve:
+    post:
+      operationId: adminApproveCatalogRevision
+      summary: Approve a pending revision (administrator+)
+      description: |
+        Locks the parent entity first. On success stores applied_result.
+        Retry returns the same applied_result even after later edits.
+        Stale base_content_revision persists status=stale then returns 409.
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CatalogRevisionId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                failOnProtected:
+                  type: boolean
+                  default: true
+      responses:
+        "200":
+          description: Applied or idempotent approve result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogRevisionApproveResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/admin/catalog/revisions/{id}/reject:
+    post:
+      operationId: adminRejectCatalogRevision
+      summary: Reject a pending revision (administrator+)
+      description: |
+        Locks the parent entity first, then rejects only when status is still
+        pending_review. Cannot overwrite an already approved revision.
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CatalogRevisionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rejectionReason]
+              properties:
+                rejectionReason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+      responses:
+        "200":
+          description: Revision rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogRevision"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/admin/catalog/revisions/{id}/evidence:
+    post:
+      operationId: adminAttachCatalogFieldEvidence
+      summary: Attach field evidence to a revision
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CatalogRevisionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCatalogFieldEvidenceRequest"
+      responses:
+        "201":
+          description: Evidence created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogFieldEvidence"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/admin/catalog/protected-fields/protect:
+    post:
+      operationId: adminProtectCatalogField
+      summary: Protect a catalog field from overwrite
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProtectCatalogFieldRequest"
+      responses:
+        "200":
+          description: Field protected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogProtectedField"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/admin/catalog/protected-fields/release:
+    post:
+      operationId: adminReleaseCatalogField
+      summary: Release a protected catalog field
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReleaseCatalogFieldRequest"
+      responses:
+        "200":
+          description: Field released
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogProtectedField"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/admin/catalog/places/{id}/experiences:
+    get:
+      operationId: adminListPlaceExperiences
+      summary: List experiences hosted at a venue place
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Venue place id
+      responses:
+        "200":
+          description: Experience list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CatalogExperience"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: adminCreatePlaceExperience
+      summary: Create a draft experience at a venue place
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Venue place id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCatalogExperienceRequest"
+      responses:
+        "201":
+          description: Draft experience created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogExperience"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/admin/catalog/experiences/{id}:
+    get:
+      operationId: adminGetCatalogExperience
+      summary: Staff hydrate of an experience
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Experience
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogExperience"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/admin/catalog/experiences/{id}/transition:
+    post:
+      operationId: adminTransitionCatalogExperience
+      summary: Transition experience lifecycle
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LifecycleTransitionRequest"
+      responses:
+        "200":
+          description: Updated experience
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogExperience"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 components:
   securitySchemes:
     bearerAuth:
@@ -2131,6 +2511,13 @@ components:
       schema:
         type: string
     DestinationId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CatalogRevisionId:
       name: id
       in: path
       required: true
@@ -3219,6 +3606,182 @@ components:
                 nullable: true
               isActive:
                 type: boolean
+    CreateCatalogRevisionRequest:
+      type: object
+      required: [entity, entityId, proposedFields]
+      properties:
+        entity:
+          type: string
+          enum: [place, destination, experience]
+        entityId:
+          type: string
+          format: uuid
+        proposedFields:
+          type: object
+          additionalProperties: true
+    CatalogRevision:
+      type: object
+      required: [id, revisionNo, baseContentRevision, status, proposedFields]
+      properties:
+        id:
+          type: string
+          format: uuid
+        placeId:
+          type: string
+          format: uuid
+          nullable: true
+        destinationId:
+          type: string
+          format: uuid
+          nullable: true
+        experienceId:
+          type: string
+          format: uuid
+          nullable: true
+        revisionNo:
+          type: integer
+        baseContentRevision:
+          type: integer
+        status:
+          type: string
+          enum: [draft, pending_review, approved, rejected, superseded, stale]
+        proposedFields:
+          type: object
+          additionalProperties: true
+        appliedContentRevision:
+          type: integer
+          nullable: true
+        appliedResult:
+          type: object
+          nullable: true
+          additionalProperties: true
+    CatalogRevisionListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogRevision"
+    CatalogRevisionApproveResult:
+      type: object
+      required: [appliedResult, idempotent]
+      properties:
+        revision:
+          $ref: "#/components/schemas/CatalogRevision"
+        appliedResult:
+          type: object
+          additionalProperties: true
+        idempotent:
+          type: boolean
+    CreateCatalogFieldEvidenceRequest:
+      type: object
+      required: [fieldKey, classification, extractionMethod]
+      properties:
+        fieldKey:
+          type: string
+        classification:
+          type: string
+          enum: [reported_fact, verified_fact, administrator_value, ai_editorial, modelled_estimate]
+        extractionMethod:
+          type: string
+        sourceId:
+          type: string
+          format: uuid
+        approvedReference:
+          type: string
+    CatalogFieldEvidence:
+      type: object
+      required: [id, revisionId, fieldKey, classification, extractionMethod]
+      properties:
+        id:
+          type: string
+          format: uuid
+        revisionId:
+          type: string
+          format: uuid
+        fieldKey:
+          type: string
+        classification:
+          type: string
+        extractionMethod:
+          type: string
+        sourceId:
+          type: string
+          format: uuid
+          nullable: true
+        approvedReference:
+          type: string
+          nullable: true
+    ProtectCatalogFieldRequest:
+      type: object
+      required: [entity, entityId, fieldKey]
+      properties:
+        entity:
+          type: string
+          enum: [place, destination, experience]
+        entityId:
+          type: string
+          format: uuid
+        fieldKey:
+          type: string
+    ReleaseCatalogFieldRequest:
+      allOf:
+        - $ref: "#/components/schemas/ProtectCatalogFieldRequest"
+        - type: object
+          required: [releaseReason]
+          properties:
+            releaseReason:
+              type: string
+    CatalogProtectedField:
+      type: object
+      required: [id, fieldKey, protected]
+      properties:
+        id:
+          type: string
+          format: uuid
+        fieldKey:
+          type: string
+        protected:
+          type: boolean
+    CreateCatalogExperienceRequest:
+      type: object
+      required: [slug, nameEn, nameAr]
+      properties:
+        slug:
+          type: string
+        nameEn:
+          type: string
+        nameAr:
+          type: string
+        offeringPlaceId:
+          type: string
+          format: uuid
+          nullable: true
+    CatalogExperience:
+      type: object
+      required: [id, venuePlaceId, slug, nameEn, nameAr, lifecycleStatus, contentRevision]
+      properties:
+        id:
+          type: string
+          format: uuid
+        venuePlaceId:
+          type: string
+          format: uuid
+        offeringPlaceId:
+          type: string
+          format: uuid
+          nullable: true
+        slug:
+          type: string
+        nameEn:
+          type: string
+        nameAr:
+          type: string
+        lifecycleStatus:
+          type: string
+        contentRevision:
+          type: integer
     CreatePlaceRequest:
       type: object
       required: [destinationId, category, slug, nameEn, nameAr]

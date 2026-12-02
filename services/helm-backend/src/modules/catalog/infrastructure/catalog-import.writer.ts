@@ -5,6 +5,11 @@ import type {
   CatalogImportDestination,
   CatalogImportPlace,
 } from '../domain/import-format';
+import {
+  activateContentWriteHelper,
+  bumpContentRevisionAndStaleOpenRevisions,
+  lockEntityForContentWrite,
+} from './content-write.helper';
 
 type Tx = Parameters<Parameters<DrizzleClient['transaction']>[0]>[0];
 
@@ -27,6 +32,32 @@ function textArray(values: string[] | undefined | null): SQL {
     list.map((v) => sql`${v}`),
     sql`,`,
   )}]::text[]`;
+}
+
+async function listActiveProtectedFieldKeys(
+  tx: Tx,
+  entity: 'place' | 'destination',
+  entityId: string,
+): Promise<Set<string>> {
+  const rows =
+    entity === 'place'
+      ? await exec<{ fieldKey: string }>(
+          tx,
+          sql`
+            select field_key as "fieldKey" from catalog.protected_fields
+            where place_id = ${entityId}::uuid and protected
+            order by field_key asc
+          `,
+        )
+      : await exec<{ fieldKey: string }>(
+          tx,
+          sql`
+            select field_key as "fieldKey" from catalog.protected_fields
+            where destination_id = ${entityId}::uuid and protected
+            order by field_key asc
+          `,
+        );
+  return new Set(rows.map((r) => r.fieldKey));
 }
 
 async function exec<T extends Record<string, unknown>>(
@@ -133,113 +164,197 @@ async function linkDestinationTags(tx: Tx, destinationId: string, tags: string[]
   }
 }
 
-async function upsertPlaceDetails(tx: Tx, placeId: string, place: CatalogImportPlace) {
+function isProtected(protectedKeys: Set<string>, fieldKey: string): boolean {
+  return protectedKeys.has(fieldKey);
+}
+
+/** Upsert category details while skipping individually protected columns. */
+async function upsertPlaceDetails(
+  tx: Tx,
+  placeId: string,
+  place: CatalogImportPlace,
+  protectedKeys: Set<string> = new Set(),
+): Promise<boolean> {
+  let wrote = false;
+  const p = (key: string) => isProtected(protectedKeys, key);
+
   if (place.accommodation) {
     const a = place.accommodation;
-    await tx.execute(sql`
-      insert into catalog.place_accommodation_details (
-        place_id, accommodation_type, star_rating, amenities
-      ) values (
-        ${placeId}::uuid,
-        ${a.accommodationType ?? 'hotel'},
-        ${a.starRating ?? null},
-        ${JSON.stringify(a.amenities ?? [])}::jsonb
-      )
-      on conflict (place_id) do update set
-        accommodation_type = excluded.accommodation_type,
-        star_rating = coalesce(excluded.star_rating, catalog.place_accommodation_details.star_rating),
-        amenities = excluded.amenities,
-        updated_at = now()
-    `);
+    const typeKey = 'place_accommodation_details.accommodation_type';
+    const starKey = 'place_accommodation_details.star_rating';
+    const amenitiesKey = 'place_accommodation_details.amenities';
+    const anyOpen = !p(typeKey) || !p(starKey) || !p(amenitiesKey);
+    if (anyOpen) {
+      await tx.execute(sql`
+        insert into catalog.place_accommodation_details (
+          place_id, accommodation_type, star_rating, amenities
+        ) values (
+          ${placeId}::uuid,
+          ${p(typeKey) ? 'hotel' : (a.accommodationType ?? 'hotel')},
+          ${p(starKey) ? null : (a.starRating ?? null)},
+          ${p(amenitiesKey) ? '[]' : JSON.stringify(a.amenities ?? [])}::jsonb
+        )
+        on conflict (place_id) do update set
+          accommodation_type = case
+            when ${p(typeKey)} then catalog.place_accommodation_details.accommodation_type
+            else excluded.accommodation_type end,
+          star_rating = case
+            when ${p(starKey)} then catalog.place_accommodation_details.star_rating
+            else coalesce(excluded.star_rating, catalog.place_accommodation_details.star_rating) end,
+          amenities = case
+            when ${p(amenitiesKey)} then catalog.place_accommodation_details.amenities
+            else excluded.amenities end,
+          updated_at = now()
+      `);
+      wrote = true;
+    }
   }
   if (place.dining) {
     const d = place.dining;
-    await tx.execute(sql`
-      insert into catalog.place_dining_details (
-        place_id, cuisine_types, meal_types, dietary_options
-      ) values (
-        ${placeId}::uuid,
-        ${textArray(d.cuisineTypes)},
-        ${textArray(d.mealTypes)},
-        ${textArray(d.dietaryOptions)}
-      )
-      on conflict (place_id) do update set
-        cuisine_types = excluded.cuisine_types,
-        meal_types = excluded.meal_types,
-        dietary_options = excluded.dietary_options,
-        updated_at = now()
-    `);
+    const cuisineKey = 'place_dining_details.cuisine_types';
+    const mealKey = 'place_dining_details.meal_types';
+    const dietaryKey = 'place_dining_details.dietary_options';
+    if (!p(cuisineKey) || !p(mealKey) || !p(dietaryKey)) {
+      await tx.execute(sql`
+        insert into catalog.place_dining_details (
+          place_id, cuisine_types, meal_types, dietary_options
+        ) values (
+          ${placeId}::uuid,
+          ${p(cuisineKey) ? sql`'{}'::text[]` : textArray(d.cuisineTypes)},
+          ${p(mealKey) ? sql`'{}'::text[]` : textArray(d.mealTypes)},
+          ${p(dietaryKey) ? sql`'{}'::text[]` : textArray(d.dietaryOptions)}
+        )
+        on conflict (place_id) do update set
+          cuisine_types = case
+            when ${p(cuisineKey)} then catalog.place_dining_details.cuisine_types
+            else excluded.cuisine_types end,
+          meal_types = case
+            when ${p(mealKey)} then catalog.place_dining_details.meal_types
+            else excluded.meal_types end,
+          dietary_options = case
+            when ${p(dietaryKey)} then catalog.place_dining_details.dietary_options
+            else excluded.dietary_options end,
+          updated_at = now()
+      `);
+      wrote = true;
+    }
   }
   if (place.attraction) {
     const a = place.attraction;
-    await tx.execute(sql`
-      insert into catalog.place_attraction_details (
-        place_id, attraction_type, typical_duration_minutes, booking_required, suitable_for
-      ) values (
-        ${placeId}::uuid,
-        ${a.attractionType ?? 'landmark'},
-        ${a.typicalDurationMinutes ?? null},
-        ${a.bookingRequired ?? null},
-        ${textArray(a.suitableFor)}
-      )
-      on conflict (place_id) do update set
-        attraction_type = excluded.attraction_type,
-        typical_duration_minutes = coalesce(excluded.typical_duration_minutes, catalog.place_attraction_details.typical_duration_minutes),
-        booking_required = coalesce(excluded.booking_required, catalog.place_attraction_details.booking_required),
-        suitable_for = excluded.suitable_for,
-        updated_at = now()
-    `);
+    const typeKey = 'place_attraction_details.attraction_type';
+    const durKey = 'place_attraction_details.typical_duration_minutes';
+    const bookKey = 'place_attraction_details.booking_required';
+    const suitKey = 'place_attraction_details.suitable_for';
+    if (!p(typeKey) || !p(durKey) || !p(bookKey) || !p(suitKey)) {
+      await tx.execute(sql`
+        insert into catalog.place_attraction_details (
+          place_id, attraction_type, typical_duration_minutes, booking_required, suitable_for
+        ) values (
+          ${placeId}::uuid,
+          ${p(typeKey) ? 'landmark' : (a.attractionType ?? 'landmark')},
+          ${p(durKey) ? null : (a.typicalDurationMinutes ?? null)},
+          ${p(bookKey) ? null : (a.bookingRequired ?? null)},
+          ${p(suitKey) ? sql`'{}'::text[]` : textArray(a.suitableFor)}
+        )
+        on conflict (place_id) do update set
+          attraction_type = case
+            when ${p(typeKey)} then catalog.place_attraction_details.attraction_type
+            else excluded.attraction_type end,
+          typical_duration_minutes = case
+            when ${p(durKey)} then catalog.place_attraction_details.typical_duration_minutes
+            else coalesce(excluded.typical_duration_minutes, catalog.place_attraction_details.typical_duration_minutes) end,
+          booking_required = case
+            when ${p(bookKey)} then catalog.place_attraction_details.booking_required
+            else coalesce(excluded.booking_required, catalog.place_attraction_details.booking_required) end,
+          suitable_for = case
+            when ${p(suitKey)} then catalog.place_attraction_details.suitable_for
+            else excluded.suitable_for end,
+          updated_at = now()
+      `);
+      wrote = true;
+    }
   }
   if (place.activity) {
     const a = place.activity;
-    await tx.execute(sql`
-      insert into catalog.place_activity_details (
-        place_id, activity_type, typical_duration_minutes, booking_required
-      ) values (
-        ${placeId}::uuid,
-        ${a.activityType ?? 'tour'},
-        ${a.typicalDurationMinutes ?? null},
-        ${a.bookingRequired ?? null}
-      )
-      on conflict (place_id) do update set
-        activity_type = excluded.activity_type,
-        typical_duration_minutes = coalesce(excluded.typical_duration_minutes, catalog.place_activity_details.typical_duration_minutes),
-        booking_required = coalesce(excluded.booking_required, catalog.place_activity_details.booking_required),
-        updated_at = now()
-    `);
+    const typeKey = 'place_activity_details.activity_type';
+    const durKey = 'place_activity_details.typical_duration_minutes';
+    const bookKey = 'place_activity_details.booking_required';
+    if (!p(typeKey) || !p(durKey) || !p(bookKey)) {
+      await tx.execute(sql`
+        insert into catalog.place_activity_details (
+          place_id, activity_type, typical_duration_minutes, booking_required
+        ) values (
+          ${placeId}::uuid,
+          ${p(typeKey) ? 'tour' : (a.activityType ?? 'tour')},
+          ${p(durKey) ? null : (a.typicalDurationMinutes ?? null)},
+          ${p(bookKey) ? null : (a.bookingRequired ?? null)}
+        )
+        on conflict (place_id) do update set
+          activity_type = case
+            when ${p(typeKey)} then catalog.place_activity_details.activity_type
+            else excluded.activity_type end,
+          typical_duration_minutes = case
+            when ${p(durKey)} then catalog.place_activity_details.typical_duration_minutes
+            else coalesce(excluded.typical_duration_minutes, catalog.place_activity_details.typical_duration_minutes) end,
+          booking_required = case
+            when ${p(bookKey)} then catalog.place_activity_details.booking_required
+            else coalesce(excluded.booking_required, catalog.place_activity_details.booking_required) end,
+          updated_at = now()
+      `);
+      wrote = true;
+    }
   }
   if (place.nightlife) {
     const n = place.nightlife;
-    await tx.execute(sql`
-      insert into catalog.place_nightlife_details (
-        place_id, venue_type, music_genres
-      ) values (
-        ${placeId}::uuid,
-        ${n.venueType ?? 'nightclub'},
-        ${textArray(n.musicGenres)}
-      )
-      on conflict (place_id) do update set
-        venue_type = excluded.venue_type,
-        music_genres = excluded.music_genres,
-        updated_at = now()
-    `);
+    const typeKey = 'place_nightlife_details.venue_type';
+    const musicKey = 'place_nightlife_details.music_genres';
+    if (!p(typeKey) || !p(musicKey)) {
+      await tx.execute(sql`
+        insert into catalog.place_nightlife_details (
+          place_id, venue_type, music_genres
+        ) values (
+          ${placeId}::uuid,
+          ${p(typeKey) ? 'nightclub' : (n.venueType ?? 'nightclub')},
+          ${p(musicKey) ? sql`'{}'::text[]` : textArray(n.musicGenres)}
+        )
+        on conflict (place_id) do update set
+          venue_type = case
+            when ${p(typeKey)} then catalog.place_nightlife_details.venue_type
+            else excluded.venue_type end,
+          music_genres = case
+            when ${p(musicKey)} then catalog.place_nightlife_details.music_genres
+            else excluded.music_genres end,
+          updated_at = now()
+      `);
+      wrote = true;
+    }
   }
   if (place.transport) {
     const t = place.transport;
-    await tx.execute(sql`
-      insert into catalog.place_transport_details (
-        place_id, transport_type, service_notes
-      ) values (
-        ${placeId}::uuid,
-        ${t.transportType ?? 'local'},
-        ${t.serviceNotes ?? null}
-      )
-      on conflict (place_id) do update set
-        transport_type = excluded.transport_type,
-        service_notes = coalesce(excluded.service_notes, catalog.place_transport_details.service_notes),
-        updated_at = now()
-    `);
+    const typeKey = 'place_transport_details.transport_type';
+    const notesKey = 'place_transport_details.service_notes';
+    if (!p(typeKey) || !p(notesKey)) {
+      await tx.execute(sql`
+        insert into catalog.place_transport_details (
+          place_id, transport_type, service_notes
+        ) values (
+          ${placeId}::uuid,
+          ${p(typeKey) ? 'local' : (t.transportType ?? 'local')},
+          ${p(notesKey) ? null : (t.serviceNotes ?? null)}
+        )
+        on conflict (place_id) do update set
+          transport_type = case
+            when ${p(typeKey)} then catalog.place_transport_details.transport_type
+            else excluded.transport_type end,
+          service_notes = case
+            when ${p(notesKey)} then catalog.place_transport_details.service_notes
+            else coalesce(excluded.service_notes, catalog.place_transport_details.service_notes) end,
+          updated_at = now()
+      `);
+      wrote = true;
+    }
   }
+  return wrote;
 }
 
 async function upsertPlaceRating(tx: Tx, placeId: string, place: CatalogImportPlace) {
@@ -339,6 +454,7 @@ export class CatalogImportWriter {
    */
   async importDestination(dest: CatalogImportDestination): Promise<ImportEntityResult> {
     return this.db.transaction(async (tx) => {
+      await activateContentWriteHelper(tx);
       const countries = await exec<{ code: string }>(
         tx,
         sql`select code from geo.countries where code = ${dest.countryCode.toUpperCase()} limit 1`,
@@ -400,31 +516,70 @@ export class CatalogImportWriter {
           return { id: String(byKey[0].id), action: 'skipped' };
         }
         id = String(byKey[0].id);
+        await lockEntityForContentWrite(tx, 'destination', id);
+        const protectedKeys = await listActiveProtectedFieldKeys(tx, 'destination', id);
+        const before = await exec<{
+          nameEn: string;
+          nameAr: string;
+          countryCode: string;
+          cityId: string | null;
+          summaryEn: string | null;
+          summaryAr: string | null;
+          shortDescriptionEn: string | null;
+          shortDescriptionAr: string | null;
+          latitude: number | null;
+          longitude: number | null;
+          timezone: string | null;
+        }>(
+          tx,
+          sql`
+            select
+              name_en as "nameEn", name_ar as "nameAr", country_code as "countryCode",
+              city_id as "cityId", summary_en as "summaryEn", summary_ar as "summaryAr",
+              short_description_en as "shortDescriptionEn",
+              short_description_ar as "shortDescriptionAr",
+              latitude, longitude, timezone
+            from catalog.destinations where id = ${id}::uuid
+          `,
+        );
+        const prev = before[0];
         await tx.execute(sql`
           update catalog.destinations set
-            name_en = ${dest.nameEn},
-            name_ar = ${dest.nameAr},
-            country_code = ${dest.countryCode.toUpperCase()},
-            city_id = case when ${cityId !== null} then ${cityId}::uuid else city_id end,
+            name_en = case when ${protectedKeys.has('destination.name_en')} then name_en else ${dest.nameEn} end,
+            name_ar = case when ${protectedKeys.has('destination.name_ar')} then name_ar else ${dest.nameAr} end,
+            country_code = case
+              when ${protectedKeys.has('destination.country_code')} then country_code
+              else ${dest.countryCode.toUpperCase()} end,
+            city_id = case
+              when ${protectedKeys.has('destination.city_id')} then city_id
+              when ${cityId !== null} then ${cityId}::uuid
+              else city_id end,
             summary_en = case
+              when ${protectedKeys.has('destination.summary_en')} then summary_en
               when ${dest.summaryEn !== undefined} then ${dest.summaryEn ?? null}
               else summary_en end,
             summary_ar = case
+              when ${protectedKeys.has('destination.summary_ar')} then summary_ar
               when ${dest.summaryAr !== undefined} then ${dest.summaryAr ?? null}
               else summary_ar end,
             short_description_en = case
+              when ${protectedKeys.has('destination.short_description_en')} then short_description_en
               when ${dest.shortDescriptionEn !== undefined} then ${dest.shortDescriptionEn ?? null}
               else short_description_en end,
             short_description_ar = case
+              when ${protectedKeys.has('destination.short_description_ar')} then short_description_ar
               when ${dest.shortDescriptionAr !== undefined} then ${dest.shortDescriptionAr ?? null}
               else short_description_ar end,
             latitude = case
+              when ${protectedKeys.has('destination.latitude')} then latitude
               when ${dest.latitude !== undefined} then ${dest.latitude ?? null}
               else latitude end,
             longitude = case
+              when ${protectedKeys.has('destination.longitude')} then longitude
               when ${dest.longitude !== undefined} then ${dest.longitude ?? null}
               else longitude end,
             timezone = case
+              when ${protectedKeys.has('destination.timezone')} then timezone
               when ${dest.timezone !== undefined} then ${dest.timezone ?? null}
               else timezone end,
             tags = case
@@ -432,7 +587,40 @@ export class CatalogImportWriter {
               else tags end
           where id = ${id}::uuid
         `);
-        action = 'updated';
+        const after = await exec<{
+          nameEn: string;
+          nameAr: string;
+          countryCode: string;
+          cityId: string | null;
+          summaryEn: string | null;
+          summaryAr: string | null;
+          shortDescriptionEn: string | null;
+          shortDescriptionAr: string | null;
+          latitude: number | null;
+          longitude: number | null;
+          timezone: string | null;
+        }>(
+          tx,
+          sql`
+            select
+              name_en as "nameEn", name_ar as "nameAr", country_code as "countryCode",
+              city_id as "cityId", summary_en as "summaryEn", summary_ar as "summaryAr",
+              short_description_en as "shortDescriptionEn",
+              short_description_ar as "shortDescriptionAr",
+              latitude, longitude, timezone
+            from catalog.destinations where id = ${id}::uuid
+          `,
+        );
+        const changed =
+          !prev ||
+          JSON.stringify(prev) !== JSON.stringify(after[0]) ||
+          dest.tags !== undefined;
+        if (changed) {
+          await bumpContentRevisionAndStaleOpenRevisions(tx, 'destination', id);
+          action = 'updated';
+        } else {
+          action = 'skipped';
+        }
       } else if (bySlug[0] && !bySlug[0].external_key) {
         // Adopt legacy seed row lacking external_key when update requested
         if (!dest.updateIfExists) {
@@ -441,23 +629,44 @@ export class CatalogImportWriter {
           );
         }
         id = String(bySlug[0].id);
+        await lockEntityForContentWrite(tx, 'destination', id);
+        const protectedKeys = await listActiveProtectedFieldKeys(tx, 'destination', id);
         await tx.execute(sql`
           update catalog.destinations set
             external_key = ${dest.externalKey},
-            name_en = ${dest.nameEn},
-            name_ar = ${dest.nameAr},
-            country_code = ${dest.countryCode.toUpperCase()},
-            city_id = ${cityId},
-            summary_en = ${dest.summaryEn ?? null},
-            summary_ar = ${dest.summaryAr ?? null},
-            short_description_en = ${dest.shortDescriptionEn ?? null},
-            short_description_ar = ${dest.shortDescriptionAr ?? null},
-            latitude = ${dest.latitude ?? null},
-            longitude = ${dest.longitude ?? null},
-            timezone = ${dest.timezone ?? null},
+            name_en = case when ${protectedKeys.has('destination.name_en')} then name_en else ${dest.nameEn} end,
+            name_ar = case when ${protectedKeys.has('destination.name_ar')} then name_ar else ${dest.nameAr} end,
+            country_code = case
+              when ${protectedKeys.has('destination.country_code')} then country_code
+              else ${dest.countryCode.toUpperCase()} end,
+            city_id = case
+              when ${protectedKeys.has('destination.city_id')} then city_id
+              else ${cityId}::uuid end,
+            summary_en = case
+              when ${protectedKeys.has('destination.summary_en')} then summary_en
+              else ${dest.summaryEn ?? null} end,
+            summary_ar = case
+              when ${protectedKeys.has('destination.summary_ar')} then summary_ar
+              else ${dest.summaryAr ?? null} end,
+            short_description_en = case
+              when ${protectedKeys.has('destination.short_description_en')} then short_description_en
+              else ${dest.shortDescriptionEn ?? null} end,
+            short_description_ar = case
+              when ${protectedKeys.has('destination.short_description_ar')} then short_description_ar
+              else ${dest.shortDescriptionAr ?? null} end,
+            latitude = case
+              when ${protectedKeys.has('destination.latitude')} then latitude
+              else ${dest.latitude ?? null} end,
+            longitude = case
+              when ${protectedKeys.has('destination.longitude')} then longitude
+              else ${dest.longitude ?? null} end,
+            timezone = case
+              when ${protectedKeys.has('destination.timezone')} then timezone
+              else ${dest.timezone ?? null} end,
             tags = ${textArray(dest.tags)}
           where id = ${id}::uuid
         `);
+        await bumpContentRevisionAndStaleOpenRevisions(tx, 'destination', id);
         action = 'updated';
       } else if (bySlug[0]) {
         throw AppException.validation(
@@ -553,6 +762,7 @@ export class CatalogImportWriter {
     destinationId: string,
   ): Promise<ImportEntityResult> {
     return this.db.transaction(async (tx) => {
+      await activateContentWriteHelper(tx);
       const byKey = await exec<{ id: string }>(
         tx,
         sql`
@@ -591,54 +801,129 @@ export class CatalogImportWriter {
       let id: string;
       let action: ImportAction;
 
+      let placeRowChanged = false;
+      let protectedKeys = new Set<string>();
+
       if (byKey[0]) {
         if (!place.updateIfExists) {
           return { id: String(byKey[0].id), action: 'skipped' };
         }
         id = String(byKey[0].id);
-        // Required fields always replace. Optional scalars: omitted → keep existing
-        // (never silently clear curated values). Detail/tag/rating blocks below are
-        // additive or replace-only-when-present.
+        await lockEntityForContentWrite(tx, 'place', id);
+        protectedKeys = await listActiveProtectedFieldKeys(tx, 'place', id);
+        const before = await exec<{
+          nameEn: string;
+          nameAr: string;
+          subcategory: string;
+          shortDescriptionEn: string | null;
+          shortDescriptionAr: string | null;
+          descriptionEn: string | null;
+          descriptionAr: string | null;
+          latitude: number | null;
+          longitude: number | null;
+          addressText: string | null;
+          websiteUrl: string | null;
+          contactPhone: string | null;
+          contactEmail: string | null;
+          priceLevel: number | null;
+        }>(
+          tx,
+          sql`
+            select
+              name_en as "nameEn", name_ar as "nameAr", subcategory,
+              short_description_en as "shortDescriptionEn",
+              short_description_ar as "shortDescriptionAr",
+              description_en as "descriptionEn", description_ar as "descriptionAr",
+              latitude, longitude,
+              address_text as "addressText", website_url as "websiteUrl",
+              contact_phone as "contactPhone", contact_email as "contactEmail",
+              price_level as "priceLevel"
+            from catalog.places where id = ${id}::uuid
+          `,
+        );
+        // Required fields always replace unless protected. Optional scalars: omitted → keep.
         await tx.execute(sql`
           update catalog.places set
-            name_en = ${place.nameEn},
-            name_ar = ${place.nameAr},
-            subcategory = ${place.subcategory},
+            name_en = case when ${protectedKeys.has('place.name_en')} then name_en else ${place.nameEn} end,
+            name_ar = case when ${protectedKeys.has('place.name_ar')} then name_ar else ${place.nameAr} end,
+            subcategory = case when ${protectedKeys.has('place.subcategory')} then subcategory else ${place.subcategory} end,
             short_description_en = case
+              when ${protectedKeys.has('place.short_description_en')} then short_description_en
               when ${place.shortDescriptionEn !== undefined} then ${place.shortDescriptionEn ?? null}
               else short_description_en end,
             short_description_ar = case
+              when ${protectedKeys.has('place.short_description_ar')} then short_description_ar
               when ${place.shortDescriptionAr !== undefined} then ${place.shortDescriptionAr ?? null}
               else short_description_ar end,
             description_en = case
+              when ${protectedKeys.has('place.description_en')} then description_en
               when ${place.descriptionEn !== undefined} then ${place.descriptionEn ?? null}
               else description_en end,
             description_ar = case
+              when ${protectedKeys.has('place.description_ar')} then description_ar
               when ${place.descriptionAr !== undefined} then ${place.descriptionAr ?? null}
               else description_ar end,
             latitude = case
+              when ${protectedKeys.has('place.latitude')} then latitude
               when ${place.latitude !== undefined} then ${place.latitude ?? null}
               else latitude end,
             longitude = case
+              when ${protectedKeys.has('place.longitude')} then longitude
               when ${place.longitude !== undefined} then ${place.longitude ?? null}
               else longitude end,
             address_text = case
+              when ${protectedKeys.has('place.address_text')} then address_text
               when ${place.addressText !== undefined} then ${place.addressText ?? null}
               else address_text end,
             website_url = case
+              when ${protectedKeys.has('place.website_url')} then website_url
               when ${place.websiteUrl !== undefined} then ${place.websiteUrl ?? null}
               else website_url end,
             contact_phone = case
+              when ${protectedKeys.has('place.contact_phone')} then contact_phone
               when ${place.contactPhone !== undefined} then ${place.contactPhone ?? null}
               else contact_phone end,
             contact_email = case
+              when ${protectedKeys.has('place.contact_email')} then contact_email
               when ${place.contactEmail !== undefined} then ${place.contactEmail ?? null}
               else contact_email end,
             price_level = case
+              when ${protectedKeys.has('place.price_level')} then price_level
               when ${place.priceLevel !== undefined} then ${place.priceLevel ?? null}
               else price_level end
           where id = ${id}::uuid
         `);
+        const after = await exec<{
+          nameEn: string;
+          nameAr: string;
+          subcategory: string;
+          shortDescriptionEn: string | null;
+          shortDescriptionAr: string | null;
+          descriptionEn: string | null;
+          descriptionAr: string | null;
+          latitude: number | null;
+          longitude: number | null;
+          addressText: string | null;
+          websiteUrl: string | null;
+          contactPhone: string | null;
+          contactEmail: string | null;
+          priceLevel: number | null;
+        }>(
+          tx,
+          sql`
+            select
+              name_en as "nameEn", name_ar as "nameAr", subcategory,
+              short_description_en as "shortDescriptionEn",
+              short_description_ar as "shortDescriptionAr",
+              description_en as "descriptionEn", description_ar as "descriptionAr",
+              latitude, longitude,
+              address_text as "addressText", website_url as "websiteUrl",
+              contact_phone as "contactPhone", contact_email as "contactEmail",
+              price_level as "priceLevel"
+            from catalog.places where id = ${id}::uuid
+          `,
+        );
+        placeRowChanged = JSON.stringify(before[0]) !== JSON.stringify(after[0]);
         action = 'updated';
       } else {
         const inserted = await exec<{ id: string }>(
@@ -680,13 +965,22 @@ export class CatalogImportWriter {
         }
         id = String(inserted[0].id);
         action = 'created';
+        placeRowChanged = true;
       }
 
-      await upsertPlaceDetails(tx, id, place);
+      const detailsWrote =
+        action === 'updated' || action === 'created'
+          ? await upsertPlaceDetails(tx, id, place, protectedKeys)
+          : false;
+      let tagsOrSourcesWrote = false;
       if (place.tags?.length) {
         await linkPlaceTags(tx, id, place.tags);
+        tagsOrSourcesWrote = true;
       }
-      await upsertPlaceRating(tx, id, place);
+      if (place.rating) {
+        await upsertPlaceRating(tx, id, place);
+        tagsOrSourcesWrote = true;
+      }
 
       for (const source of place.sources ?? []) {
         const sourceId = await ensureSource(tx, source);
@@ -697,6 +991,16 @@ export class CatalogImportWriter {
           collectedAt: source.collectedAt,
           notes: source.notes,
         });
+        tagsOrSourcesWrote = true;
+      }
+
+      if (action === 'updated') {
+        const contentChanged = placeRowChanged || detailsWrote || tagsOrSourcesWrote;
+        if (contentChanged) {
+          await bumpContentRevisionAndStaleOpenRevisions(tx, 'place', id);
+        } else {
+          action = 'skipped';
+        }
       }
 
       return { id, action };

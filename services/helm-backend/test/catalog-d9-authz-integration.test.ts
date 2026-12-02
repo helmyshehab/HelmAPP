@@ -69,21 +69,48 @@ test('operator HTTP 403 on published destination mutations via Nest guards', asy
   let primaryError: unknown;
 
   try {
-    await adminSql.unsafe(`create database "${disposableDb}"`);
+    const templateRows = await adminSql.unsafe(`
+      select datname from pg_database
+      where datname like 'helm_pr1_fresh_%'
+      order by datname desc
+      limit 1
+    `);
+    const template = (templateRows as { datname: string }[])[0]?.datname;
+    if (template) {
+      await adminSql.unsafe(`
+        select pg_terminate_backend(pid)
+        from pg_stat_activity
+        where datname = '${template}' and pid <> pg_backend_pid()
+      `);
+      await adminSql.unsafe(`create database "${disposableDb}" template "${template}"`);
+    } else {
+      await adminSql.unsafe(`create database "${disposableDb}"`);
+    }
     const u = new URL(databaseUrl);
     u.pathname = `/${disposableDb}`;
     disposableUrl = u.toString();
 
-    const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-    execFileSync(path.join(repoRoot, 'scripts/apply-migrations.sh'), {
-      env: {
+    if (!template) {
+      const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+      const migrateScript = path.join(repoRoot, 'scripts/apply-migrations.sh');
+      const migrateEnv = {
         ...process.env,
         DATABASE_URL: disposableUrl,
         SEED: 'true',
         MIGRATION_MODE: 'plain-postgres',
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+      };
+      if (process.platform === 'win32') {
+        execFileSync('C:\\Program Files\\Git\\bin\\bash.exe', [migrateScript], {
+          env: migrateEnv,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+      } else {
+        execFileSync(migrateScript, {
+          env: migrateEnv,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+      }
+    }
 
     // Existing test configuration — must be set before AppModule loads forRoot().
     process.env.NODE_ENV = 'test';

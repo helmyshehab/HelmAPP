@@ -74,31 +74,6 @@ test('public place details map every category; hide drafts, internals, and list 
     await cleanupFixtures(db);
 
     try {
-      const insertDraft = async (
-        id: string,
-        category: string,
-        slug: string,
-        name: string,
-      ) => {
-        await db.execute(sql`
-          insert into catalog.places (
-            id, destination_id, city_id, category, subcategory, slug, name_en, name_ar,
-            lifecycle_status, external_key
-          ) values (
-            ${id}::uuid,
-            '11111111-1111-1111-1111-111111111111',
-            'c1111111-1111-1111-1111-111111111111',
-            ${category}::catalog.place_category,
-            'general',
-            ${slug},
-            ${name},
-            ${name},
-            'draft',
-            ${`seed:public-details:${slug}`}
-          )
-        `);
-      };
-
       const publish = async (id: string) => {
         await db.execute(
           sql`update catalog.places set lifecycle_status = 'pending_verification' where id = ${id}::uuid`,
@@ -128,97 +103,126 @@ test('public place details map every category; hide drafts, internals, and list 
       const bareSlug = slug('bare');
       const draftSlug = slug('draft');
 
-      await insertDraft(FIXTURE.accommodation, 'accommodation', hotelSlug, 'Public Test Hotel');
-      await insertDraft(FIXTURE.restaurant, 'restaurant', restaurantSlug, 'Public Test Restaurant');
-      await insertDraft(FIXTURE.cafe, 'cafe', cafeSlug, 'Public Test Cafe');
-      await insertDraft(FIXTURE.bar, 'bar', barSlug, 'Public Test Bar');
-      await insertDraft(FIXTURE.beachClub, 'beach_club', beachClubSlug, 'Public Test Beach Club');
-      await insertDraft(FIXTURE.attraction, 'attraction', attractionSlug, 'Public Test Attraction');
-      await insertDraft(FIXTURE.activity, 'activity', activitySlug, 'Public Test Activity');
-      await insertDraft(FIXTURE.nightlife, 'nightlife', nightlifeSlug, 'Public Test Nightlife');
-      await insertDraft(FIXTURE.transport, 'transport', transportSlug, 'Public Test Transport');
-      await insertDraft(FIXTURE.bare, 'attraction', bareSlug, 'Public Bare Attraction');
-      await insertDraft(FIXTURE.draft, 'cafe', draftSlug, 'Draft Cafe Hidden');
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`select set_config('catalog.content_write_helper', '1', true)`);
 
-      await db.execute(sql`
-        insert into catalog.place_accommodation_details (
-          place_id, accommodation_type, star_rating, star_rating_verified, amenities, room_features
-        ) values (
-          ${FIXTURE.accommodation}::uuid,
-          'hotel',
-          4,
-          true,
-          '["wifi","pool"]'::jsonb,
-          '["balcony"]'::jsonb
-        )
-      `);
+        const insertDraft = async (
+          id: string,
+          category: string,
+          slug: string,
+          name: string,
+        ) => {
+          await tx.execute(sql`
+            insert into catalog.places (
+              id, destination_id, city_id, category, subcategory, slug, name_en, name_ar,
+              lifecycle_status, external_key
+            ) values (
+              ${id}::uuid,
+              '11111111-1111-1111-1111-111111111111',
+              'c1111111-1111-1111-1111-111111111111',
+              ${category}::catalog.place_category,
+              'general',
+              ${slug},
+              ${name},
+              ${name},
+              'draft',
+              ${`seed:public-details:${slug}`}
+            )
+          `);
+        };
 
-      const insertDining = async (placeId: string, cuisine: string) => {
-        await db.execute(sql`
-          insert into catalog.place_dining_details (
-            place_id, cuisine_types, meal_types, dietary_options, opening_hours
+        await insertDraft(FIXTURE.accommodation, 'accommodation', hotelSlug, 'Public Test Hotel');
+        await insertDraft(FIXTURE.restaurant, 'restaurant', restaurantSlug, 'Public Test Restaurant');
+        await insertDraft(FIXTURE.cafe, 'cafe', cafeSlug, 'Public Test Cafe');
+        await insertDraft(FIXTURE.bar, 'bar', barSlug, 'Public Test Bar');
+        await insertDraft(FIXTURE.beachClub, 'beach_club', beachClubSlug, 'Public Test Beach Club');
+        await insertDraft(FIXTURE.attraction, 'attraction', attractionSlug, 'Public Test Attraction');
+        await insertDraft(FIXTURE.activity, 'activity', activitySlug, 'Public Test Activity');
+        await insertDraft(FIXTURE.nightlife, 'nightlife', nightlifeSlug, 'Public Test Nightlife');
+        await insertDraft(FIXTURE.transport, 'transport', transportSlug, 'Public Test Transport');
+        await insertDraft(FIXTURE.bare, 'attraction', bareSlug, 'Public Bare Attraction');
+        await insertDraft(FIXTURE.draft, 'cafe', draftSlug, 'Draft Cafe Hidden');
+
+        await tx.execute(sql`
+          insert into catalog.place_accommodation_details (
+            place_id, accommodation_type, star_rating, star_rating_verified, amenities, room_features
           ) values (
-            ${placeId}::uuid,
-            array[${cuisine}]::text[],
-            array['dinner']::text[],
-            array['halal']::text[],
-            '{"mon":"10-22"}'::jsonb
+            ${FIXTURE.accommodation}::uuid,
+            'hotel',
+            4,
+            true,
+            '["wifi","pool"]'::jsonb,
+            '["balcony"]'::jsonb
           )
         `);
-      };
-      await insertDining(FIXTURE.restaurant, 'turkish');
-      await insertDining(FIXTURE.cafe, 'coffee');
-      await insertDining(FIXTURE.bar, 'cocktails');
-      await insertDining(FIXTURE.beachClub, 'mediterranean');
 
-      await db.execute(sql`
-        insert into catalog.place_attraction_details (
-          place_id, attraction_type, typical_duration_minutes, booking_required, suitable_for, seasonal_notes
-        ) values (
-          ${FIXTURE.attraction}::uuid,
-          'museum',
-          90,
-          false,
-          array['families']::text[],
-          'Best in spring'
-        )
-      `);
+        const insertDining = async (placeId: string, cuisine: string) => {
+          await tx.execute(sql`
+            insert into catalog.place_dining_details (
+              place_id, cuisine_types, meal_types, dietary_options, opening_hours
+            ) values (
+              ${placeId}::uuid,
+              array[${cuisine}]::text[],
+              array['dinner']::text[],
+              array['halal']::text[],
+              '{"mon":"10-22"}'::jsonb
+            )
+          `);
+        };
+        await insertDining(FIXTURE.restaurant, 'turkish');
+        await insertDining(FIXTURE.cafe, 'coffee');
+        await insertDining(FIXTURE.bar, 'cocktails');
+        await insertDining(FIXTURE.beachClub, 'mediterranean');
 
-      await db.execute(sql`
-        insert into catalog.place_activity_details (
-          place_id, activity_type, typical_duration_minutes, booking_required, suitable_for, seasonal_availability
-        ) values (
-          ${FIXTURE.activity}::uuid,
-          'water_sports',
-          120,
-          true,
-          array['adults']::text[],
-          'May–October'
-        )
-      `);
+        await tx.execute(sql`
+          insert into catalog.place_attraction_details (
+            place_id, attraction_type, typical_duration_minutes, booking_required, suitable_for, seasonal_notes
+          ) values (
+            ${FIXTURE.attraction}::uuid,
+            'museum',
+            90,
+            false,
+            array['families']::text[],
+            'Best in spring'
+          )
+        `);
 
-      await db.execute(sql`
-        insert into catalog.place_nightlife_details (
-          place_id, venue_type, music_genres, age_restriction, age_restriction_verified, event_notes
-        ) values (
-          ${FIXTURE.nightlife}::uuid,
-          'nightclub',
-          array['house','techno']::text[],
-          21,
-          true,
-          'Guest list preferred'
-        )
-      `);
+        await tx.execute(sql`
+          insert into catalog.place_activity_details (
+            place_id, activity_type, typical_duration_minutes, booking_required, suitable_for, seasonal_availability
+          ) values (
+            ${FIXTURE.activity}::uuid,
+            'water_sports',
+            120,
+            true,
+            array['adults']::text[],
+            'May–October'
+          )
+        `);
 
-      await db.execute(sql`
-        insert into catalog.place_transport_details (
-          place_id, transport_type, service_notes
-        ) values (
-          ${FIXTURE.transport}::uuid,
-          'airport_transfer',
-          'Meet at arrivals'
-        )
-      `);
+        await tx.execute(sql`
+          insert into catalog.place_nightlife_details (
+            place_id, venue_type, music_genres, age_restriction, age_restriction_verified, event_notes
+          ) values (
+            ${FIXTURE.nightlife}::uuid,
+            'nightclub',
+            array['house','techno']::text[],
+            21,
+            true,
+            'Guest list preferred'
+          )
+        `);
+
+        await tx.execute(sql`
+          insert into catalog.place_transport_details (
+            place_id, transport_type, service_notes
+          ) values (
+            ${FIXTURE.transport}::uuid,
+            'airport_transfer',
+            'Meet at arrivals'
+          )
+        `);
+      });
 
       for (const id of [
         FIXTURE.accommodation,

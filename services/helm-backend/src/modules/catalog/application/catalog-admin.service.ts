@@ -139,11 +139,18 @@ export class CatalogAdminService {
 
     const updated = await this.repo.transitionPlace({
       id: placeId,
+      from,
       to,
       actorId: actor.userId,
       rejectionReason,
     });
-    if (!updated) throw AppException.notFound('Place not found');
+    if (!updated) {
+      const stillThere = await this.repo.getPlaceLifecycle(placeId);
+      if (!stillThere) throw AppException.notFound('Place not found');
+      throw AppException.conflict(
+        `Place lifecycle changed concurrently (expected ${from}, found ${String(stillThere.lifecycleStatus)})`,
+      );
+    }
 
     await this.audit.record({
       actorUserId: actor.userId,
