@@ -580,9 +580,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(Key('trips-demo-booking-$_bookingId')));
+    final bookingCard = find.byKey(Key('trips-demo-booking-$_bookingId'));
+    await tester.ensureVisible(bookingCard);
+    await tester.tap(bookingCard);
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const Key('trips-booking-status')), findsOneWidget);
     final detailScroll = find.byType(Scrollable).last;
     await tester.scrollUntilVisible(
       find.byKey(Key('trips-service-status-$_stayId')),

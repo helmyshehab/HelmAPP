@@ -288,7 +288,8 @@ void main() {
 
     expect(find.byKey(const Key('trips-request-$_requestId')), findsOneWidget);
     expect(find.text('Legacy Ubud booking'), findsOneWidget);
-    expect(find.textContaining('3000 EGP'), findsOneWidget);
+    // Paid totals live on Trip Brief, not dashboard cards.
+    expect(find.textContaining('3000 EGP'), findsNothing);
     expect(find.textContaining('Submitted'), findsWidgets);
 
     await tester.tap(find.byKey(const Key('trips-request-$_requestId')));

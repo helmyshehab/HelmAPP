@@ -4,14 +4,16 @@ import 'package:helm_api_client/helm_api_client.dart';
 import 'package:http/http.dart' as http;
 
 import '../auth/traveler_session.dart';
-import '../build/trip_gen/trip_demo_pricing.dart';
 import '../build/trip_gen/trip_preview_draft.dart';
 import '../config/api_config.dart';
+import '../discover/destination_list_item.dart';
 import '../support/support_conversation_page.dart';
 import '../theme/helm_tokens.dart';
+import '../theme/helm_typography.dart';
 import 'booking_timeline.dart';
 import 'trip_brief.dart';
 import 'trip_mode_companion_card.dart';
+import 'trips_dashboard.dart';
 
 /// Opens Trip Mode for a paid booking that already passed Trip Brief eligibility.
 typedef OpenTripModeCallback = void Function(
@@ -36,6 +38,8 @@ class _TripsTabState extends State<TripsTab> {
   late final HelmApiClient _api;
   List<DemoTripBooking> _bookings = const [];
   List<TripRequest> _requests = const [];
+  Map<String, DestinationListItem> _coversBySlug = const {};
+  TripsDashboardFilter _filter = TripsDashboardFilter.all;
   bool _loading = false;
   bool _failed = false;
   late int _generation;
@@ -50,43 +54,86 @@ class _TripsTabState extends State<TripsTab> {
           httpClient: _ownedClient = http.Client(),
         );
     widget.auth.sessionListenable.addListener(_onSessionChanged);
-    _load();
+    _load(clear: true);
   }
 
   void _onSessionChanged() {
     if (_generation == widget.auth.authGeneration) return;
     _generation = widget.auth.authGeneration;
-    _load();
+    _load(clear: true);
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool clear = false}) async {
     final session = widget.auth.session;
     final generation = _generation;
     setState(() {
-      _bookings = const [];
-      _requests = const [];
-      _loading = session != null;
+      if (clear) {
+        _bookings = const [];
+        _requests = const [];
+        _coversBySlug = const {};
+      }
+      _loading = session != null && clear;
       _failed = false;
     });
     if (session == null) return;
+    List<DemoTripBooking>? bookings;
+    List<TripRequest>? requests;
+    Object? bookingsError;
+    Object? requestsError;
     try {
-      final bookings =
+      bookings =
           await _api.listDemoTripBookings(accessToken: session.accessToken);
-      final requests =
+    } catch (error) {
+      bookingsError = error;
+    }
+    try {
+      requests =
           await _api.listTripRequests(accessToken: session.accessToken);
-      if (!mounted || generation != _generation) return;
-      setState(() {
-        _bookings = bookings;
-        _requests = requests;
-        _loading = false;
-      });
-    } catch (_) {
-      if (!mounted || generation != _generation) return;
+    } catch (error) {
+      requestsError = error;
+    }
+    if (!mounted || generation != _generation) return;
+    if (bookings == null && requests == null) {
       setState(() {
         _failed = true;
         _loading = false;
       });
+      return;
     }
+    final resolvedBookings = bookings ?? _bookings;
+    final resolvedRequests = requests ?? _requests;
+    final covers = bookings == null
+        ? _coversBySlug
+        : await _loadCovers(resolvedBookings);
+    if (!mounted || generation != _generation) return;
+    setState(() {
+      _bookings = resolvedBookings;
+      _requests = resolvedRequests;
+      _coversBySlug = covers;
+      _loading = false;
+      _failed = bookingsError != null && requestsError != null;
+    });
+  }
+
+  Future<Map<String, DestinationListItem>> _loadCovers(
+    List<DemoTripBooking> bookings,
+  ) async {
+    final slugs = <String>{
+      for (final booking in bookings)
+        if (tripsDashboardCatalogSlug(booking) != null)
+          tripsDashboardCatalogSlug(booking)!,
+    };
+    if (slugs.isEmpty) return const {};
+    final covers = <String, DestinationListItem>{};
+    await Future.wait(slugs.map((slug) async {
+      try {
+        final json = await _api.getDestination(slug);
+        covers[slug] = DestinationListItem.fromJson(json);
+      } catch (_) {
+        // Cover is optional — omit the image frame when catalog lookup fails.
+      }
+    }));
+    return covers;
   }
 
   @override
@@ -100,50 +147,138 @@ class _TripsTabState extends State<TripsTab> {
   Widget build(BuildContext context) {
     if (widget.auth.session == null) {
       return const Center(
-          child: Text('Sign in from Profile to see your trips.'));
+        child: Text('Sign in from Profile to see your trips.'),
+      );
     }
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_failed) {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_failed && _bookings.isEmpty && _requests.isEmpty) {
       return Center(
-          child: OutlinedButton(
-              onPressed: _load, child: const Text('Retry loading trips')));
-    }
-    if (_bookings.isEmpty && _requests.isEmpty) {
-      return const Center(child: Text('No trips or requests yet'));
+        child: OutlinedButton(
+          key: const Key('trips-retry'),
+          onPressed: () => _load(clear: true),
+          child: const Text('Retry loading trips'),
+        ),
+      );
     }
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-              onPressed: _load,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Refresh trips')),
+    final ready =
+        _bookings.where(tripBookingIsReady).toList(growable: false);
+    final preparing = _bookings
+        .where((booking) => !tripBookingIsReady(booking))
+        .toList(growable: false);
+    final showReady = _filter == TripsDashboardFilter.all ||
+        _filter == TripsDashboardFilter.ready;
+    final showPreparing = _filter == TripsDashboardFilter.all ||
+        _filter == TripsDashboardFilter.preparing;
+    final visibleReady = showReady ? ready : const <DemoTripBooking>[];
+    final visiblePreparing =
+        showPreparing ? preparing : const <DemoTripBooking>[];
+    // Unpaid requests stay in their own section for every filter.
+    final empty = visibleReady.isEmpty &&
+        visiblePreparing.isEmpty &&
+        _requests.isEmpty;
+
+    return RefreshIndicator(
+      key: const Key('trips-pull-to-refresh'),
+      onRefresh: () => _load(clear: false),
+      child: SingleChildScrollView(
+        key: const Key('trips-dashboard-list'),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          HelmSpacing.screen,
+          HelmSpacing.lg,
+          HelmSpacing.screen,
+          HelmSpacing.xl,
         ),
-        for (final request in _requests) _requestCard(request),
-        for (final booking in _bookings) _bookingCard(booking),
-      ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TripsDashboardHeader(onRefresh: () => _load(clear: false)),
+            const SizedBox(height: HelmSpacing.lg),
+            TripsDashboardFilterBar(
+              value: _filter,
+              onChanged: (next) => setState(() => _filter = next),
+            ),
+            const SizedBox(height: HelmSpacing.xl),
+            if (empty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: HelmSpacing.xxl),
+                child: Center(
+                  child: Text(
+                    'No trips or requests yet',
+                    key: Key('trips-empty'),
+                  ),
+                ),
+              )
+            else ...[
+              if (visibleReady.isNotEmpty) ...[
+                const TripsDashboardSectionTitle(
+                  key: Key('trips-ready-heading'),
+                  title: 'Ready for you',
+                ),
+                const SizedBox(height: HelmSpacing.md),
+                for (final booking in visibleReady) ...[
+                  _readyCard(booking),
+                  const SizedBox(height: HelmSpacing.lg),
+                ],
+              ],
+              if (visiblePreparing.isNotEmpty) ...[
+                const TripsDashboardSectionTitle(
+                  key: Key('trips-preparing-heading'),
+                  title: "We're preparing your journeys.",
+                ),
+                const SizedBox(height: HelmSpacing.md),
+                for (final booking in visiblePreparing) ...[
+                  TripsPreparingTripCard(
+                    booking: booking,
+                    onOpenDetails: () => _openBookingDetail(context, booking),
+                  ),
+                  const SizedBox(height: HelmSpacing.md),
+                ],
+              ],
+              if (_requests.isNotEmpty) ...[
+                const SizedBox(height: HelmSpacing.sm),
+                const TripsDashboardSectionTitle(
+                  key: Key('trips-requests-heading'),
+                  title: 'Trip requests',
+                ),
+                const SizedBox(height: HelmSpacing.md),
+                for (final request in _requests) ...[
+                  TripsRequestCard(
+                    request: request,
+                    onOpen: () {
+                      final snapshot =
+                          tryParseTripPreviewDraft(request.constraints);
+                      if (snapshot == null) return;
+                      _openSubmittedItinerary(context, request, snapshot);
+                    },
+                  ),
+                  const SizedBox(height: HelmSpacing.md),
+                ],
+              ],
+            ],
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _requestCard(TripRequest request) {
-    final snapshot = tryParseTripPreviewDraft(request.constraints);
-    return Card(
-      key: Key('trips-request-${request.id}'),
-      child: ListTile(
-        leading: const Icon(Icons.assignment_outlined),
-        title: Text(request.title ?? 'Trip request'),
-        subtitle: Text(
-          '${_requestStatusLabel(request.status)} · ${request.destinationSlug}\n'
-          'Submitted itinerary is fixed; edit continues in Build.',
-        ),
-        trailing: snapshot != null ? const Icon(Icons.chevron_right) : null,
-        onTap: snapshot == null
-            ? null
-            : () => _openSubmittedItinerary(context, request, snapshot),
-      ),
+  Widget _readyCard(DemoTripBooking booking) {
+    final snapshot = tryParseTripPreviewDraft(booking.constraints);
+    final brief = buildTripBrief(booking, snapshot: snapshot);
+    final canOpenTripMode = brief.primaryAction != null &&
+        snapshot != null &&
+        widget.onOpenTrip != null;
+    final slug = tripsDashboardCatalogSlug(booking);
+    return TripsReadyTripCard(
+      booking: booking,
+      cover: slug == null ? null : _coversBySlug[slug],
+      onOpenDetails: () => _openBookingDetail(context, booking),
+      onOpenTripMode: canOpenTripMode
+          ? () => widget.onOpenTrip!(booking, snapshot)
+          : null,
     );
   }
 
@@ -161,7 +296,12 @@ class _TripsTabState extends State<TripsTab> {
             padding: const EdgeInsets.all(16),
             children: [
               Text(
-                _requestStatusLabel(request.status),
+                switch (request.status) {
+                  'submitted' => 'Submitted',
+                  'under_review' => 'Under review',
+                  'declined' => 'Declined',
+                  _ => request.status,
+                },
                 key: const Key('trips-request-status'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
@@ -184,27 +324,6 @@ class _TripsTabState extends State<TripsTab> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _bookingCard(DemoTripBooking booking) {
-    final tripReady = booking.status == 'confirmed';
-    final confirmedCount =
-        booking.services.where((service) => service.status == 'confirmed').length;
-    return Card(
-      key: Key('trips-demo-booking-${booking.id}'),
-      child: ListTile(
-        key: tripReady ? const Key('trips-confirmed-demo') : null,
-        leading: const Icon(Icons.map_outlined),
-        title: Text(booking.title ?? 'Ubud demo trip'),
-        subtitle: Text(
-          '${bookingPhaseLabel(booking)} · '
-          '$confirmedCount of ${booking.services.length} services confirmed\n'
-          '${formatDemoEgp(booking.quote.totalEgp)}',
-        ),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => _openBookingDetail(context, booking),
       ),
     );
   }
@@ -445,11 +564,25 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
             key: const Key('trips-booking-status'),
             style: textTheme.titleLarge,
           ),
+          const SizedBox(height: HelmSpacing.md),
+          Text(
+            'Paid total',
+            style: TextStyle(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontFamily: HelmFonts.outfit,
+              fontSize: HelmTypeSize.meta,
+              fontWeight: FontWeight.w600,
+              height: 1.35,
+            ),
+          ),
           const SizedBox(height: HelmSpacing.xs),
           Text(
-            formatDemoEgp(_booking.quote.totalEgp),
-            style: textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+            tripsBriefPaidTotalLabel(_booking),
+            key: const Key('trips-brief-total'),
+            style: textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.onSurface,
+              fontFamily: HelmFonts.fraunces,
+              fontWeight: FontWeight.w600,
             ),
           ),
           if (brief.pendingExplanation != null) ...[
@@ -692,15 +825,3 @@ class _ServiceBriefTile extends StatelessWidget {
   }
 }
 
-String _requestStatusLabel(String status) {
-  switch (status) {
-    case 'submitted':
-      return 'Submitted';
-    case 'under_review':
-      return 'Under review';
-    case 'declined':
-      return 'Declined';
-    default:
-      return status;
-  }
-}
