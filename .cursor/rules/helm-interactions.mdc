@@ -64,6 +64,34 @@ New navigation exposes implemented functionality only. Add a destination when it
 
 Use short cinematic motion, restrained easing, and responsive transitions. Honor reduced motion on the web (`prefers-reduced-motion`) and in Flutter. Skip parallax, long animations, distracting hover effects, and transitions that delay navigation.
 
+### Cinematic loading (approved three-variant language)
+
+Traveler Flutter owns the reference implementation (`HelmLoadingExperience` + `HelmMotion`). Website and admin should reuse the same motion language when they adopt cinematic waits — midnight stage, ivory type, champagne accents, subtle teal glow — not invent alternate loaders.
+
+Exactly three variants:
+
+1. **Flight path** — native curved champagne dotted trail with an airplane traveling along it (CustomPainter / CSS canvas equivalent). Progressive trail draw; no fabricated progress percentages.
+2. **Spinning globe (loader)** — compact **76 dp** silhouette globe on a full-page midnight stage (`#0B151C`): forest ocean `#173D35`, solid mint continents `#D9F3EB` (not dots/champagne), thin sage outline `#789D8C`, continuous rotation ≈ **1.8 s/rev**, small centered ivory primary + muted secondary copy. No card, glow, markers, or oversized type. Interactive discovery globes stay on `HelmGlobeCanvas` / `flutter_globe` and are not this loader.
+3. **Passport stamp** — one-shot success impact with optional subtle native haptics. Copy is **payment received** only; never imply travel services are confirmed.
+
+Placement (Flutter today):
+
+- Payment: immersive flight → passport stamp → existing payment success screen
+- Quote: compact flight in the sticky footer
+- Itinerary generation / customization: immersive flight
+- Surprise me / Money Takes You: spinning globe → existing recommendation reveal
+- Explore initial globe load: spinning globe inside the existing globe slot
+- Short requests, search, and pagination stay lightweight (button disable / small CPI)
+- Trip Mode preparation / unlock keeps its existing editorial motion
+
+Lifecycle rules:
+
+- Drive show/hide from **actual request completion** — no artificial delays or fake progress bars
+- Immersive cinema appears only if a request remains pending after **400 ms**
+- Preserve duplicate-submit guards; payment timeouts are not definitive failures — reconcile booking state before allowing another payment attempt
+- Reduced motion: static or settled frames; dispose animation controllers cleanly
+- Support RTL, responsive viewports, and accessible live-region status text
+
 ## Accessibility
 
 Visible keyboard focus. Semantic controls. Readable contrast on the real surface. Touch targets at least 48 dp on traveler Flutter chrome (legacy web guidance remains 44px until migrated). Accessible names. Logical keyboard and reading order. RTL where Arabic is shown. Loading, error, empty, and unavailable states stay usable. Keep the last scrollable list item clear of the floating navigation by reserving bottom layout space.

@@ -5,6 +5,7 @@ import '../theme/helm_tokens.dart';
 import '../theme/helm_typography.dart';
 import '../theme/helm_wrapping_text.dart';
 import '../widgets/helm_globe_canvas.dart';
+import '../widgets/helm_loading_experience.dart';
 import 'destination_list_item.dart';
 import 'destination_overview_screen.dart';
 import 'globe_destinations.dart';
@@ -224,11 +225,12 @@ class DiscoverGlobeState extends State<DiscoverGlobe> {
         return const Padding(
           padding: EdgeInsets.only(bottom: HelmSpacing.lg),
           child: SizedBox(
+            key: DiscoverGlobe.statusKey,
             height: 280,
-            child: Center(
-              child: CircularProgressIndicator(
-                key: DiscoverGlobe.statusKey,
-              ),
+            child: HelmLoadingExperience.globePage(
+              key: Key('discover-globe-loading'),
+              title: 'Charting destinations',
+              semanticLabel: 'Loading interactive globe',
             ),
           ),
         );

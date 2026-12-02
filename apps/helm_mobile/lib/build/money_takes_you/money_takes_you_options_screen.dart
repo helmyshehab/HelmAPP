@@ -12,6 +12,7 @@ import '../../theme/helm_typography.dart';
 import '../../theme/helm_wordmark.dart';
 import '../../widgets/helm_editorial_row.dart';
 import '../../widgets/helm_globe_canvas.dart';
+import '../../widgets/helm_loading_experience.dart';
 import '../trip_gen/published_catalog.dart';
 import '../trip_gen/trip_answers.dart';
 import '../trip_gen/trip_demo_pricing.dart';
@@ -466,9 +467,18 @@ class _MoneyTakesYouOptionsScreenState
       ),
       body: SafeArea(
         child: _loading
-            ? const Center(
+            ? HelmDelayedPending(
                 key: MoneyTakesYouOptionsScreen.loadingKey,
-                child: CircularProgressIndicator(),
+                pending: true,
+                placeholder: const HelmLoadingExperience.globePage(
+                  title: 'Finding where your budget can take you',
+                  subtitle: 'Charting destinations that fit your trip.',
+                ),
+                child: const HelmLoadingExperience.globePage(
+                  key: Key('money-takes-you-loading-globe'),
+                  title: 'Finding where your budget can take you',
+                  subtitle: 'Charting destinations that fit your trip.',
+                ),
               )
             : _buildBody(context, budget),
       ),

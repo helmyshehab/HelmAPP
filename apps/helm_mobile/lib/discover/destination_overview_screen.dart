@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
+import '../widgets/helm_loading_experience.dart';
 import 'destination_detail.dart';
 import 'destination_places_browse_screen.dart';
 import 'destination_story_adapters.dart';
@@ -154,10 +155,9 @@ class _DestinationOverviewScreenState extends State<DestinationOverviewScreen> {
   Widget _buildBody(BuildContext context) {
     switch (_state) {
       case _OverviewLoadState.loading:
-        return const Center(
-          child: CircularProgressIndicator(
-            key: Key('destination-overview-loading'),
-          ),
+        return HelmLoadingExperience.globePage(
+          key: const Key('destination-overview-loading'),
+          title: 'Loading destination',
         );
       case _OverviewLoadState.notFound:
         return const Center(

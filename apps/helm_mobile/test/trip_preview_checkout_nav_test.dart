@@ -550,8 +550,10 @@ void main() {
       isNull,
     );
     bookingCompleter.complete();
-    await tester.pumpAndSettle();
-
+    await tester.pump();
+    // Passport stamp then existing success screen (finite; avoid pumpAndSettle
+    // while any cinematic loop tickers may still be flushing).
+    await tester.pump(const Duration(milliseconds: 800));
     expect(find.text('Your journey awaits.'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const Key('trip-checkout-view-in-trips')),

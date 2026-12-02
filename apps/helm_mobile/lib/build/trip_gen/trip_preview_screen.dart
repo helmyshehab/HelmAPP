@@ -13,6 +13,7 @@ import '../../theme/helm_colors.dart';
 import '../../theme/helm_tokens.dart';
 import '../../theme/helm_typography.dart';
 import '../../widgets/helm_editorial_row.dart';
+import '../../widgets/helm_loading_experience.dart';
 import '../draft_title_patch.dart';
 import 'bali_demo_catalog.dart';
 import 'istanbul_demo_catalog.dart';
@@ -424,6 +425,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         destinationName: plan.destinationName,
         days: days,
         createBooking: () => _createDemoBooking(quote),
+        reconcileBooking: () => _reconcileDemoBooking(quote),
         confirmDemoService: widget.allowDemoStaffConfirmation
             ? (bookingId, service) => _confirmDemoService(bookingId, service)
             : null,
@@ -553,6 +555,28 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       _quote = null;
       _quoteError = 'This quote is no longer current. Request a new quote.';
     });
+    return null;
+  }
+
+  /// Resolve a booking created for [quote] when payment outcome is ambiguous.
+  Future<DemoTripBooking?> _reconcileDemoBooking(TripDraftQuote quote) async {
+    final session = widget.auth.session;
+    if (session == null || _cleared || !_isAuthCurrent(_boundGeneration)) {
+      return null;
+    }
+    try {
+      final bookings = await widget.apiClient.listDemoTripBookings(
+        accessToken: session.accessToken,
+      );
+      for (final booking in bookings) {
+        if (booking.quote.id == quote.id || booking.draftId == quote.draftId) {
+          widget.onDraftsChanged?.call();
+          return booking;
+        }
+      }
+    } catch (_) {
+      // Caller treats null as unresolved — never invents failure.
+    }
     return null;
   }
 
@@ -1803,18 +1827,35 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
           : _publishedSlugs == null
               ? 'Loading published places…'
               : 'No published lodging is available for this demo trip.';
+      final loadingCatalog = !_catalogFailed && _publishedSlugs == null;
       return Scaffold(
         appBar: AppBar(title: const Text('Trip preview')),
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(message),
-              if (_catalogFailed || _publishedSlugs != null)
-                TextButton(onPressed: _loadCatalog, child: const Text('Retry')),
-            ],
-          ),
-        ),
+        body: loadingCatalog
+            ? HelmDelayedPending(
+                pending: true,
+                placeholder: Center(child: Text(message)),
+                child: const ColoredBox(
+                  color: HelmColors.midnight,
+                  child: HelmLoadingExperience(
+                    key: Key('trip-preview-catalog-flight'),
+                    variant: HelmLoadingVariant.flightPath,
+                    phase: HelmLoadingPhase.pending,
+                    title: 'Gathering places',
+                    subtitle: 'Preparing your itinerary preview.',
+                  ),
+                ),
+              )
+            : Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(message),
+                    if (_catalogFailed || _publishedSlugs != null)
+                      TextButton(
+                          onPressed: _loadCatalog, child: const Text('Retry')),
+                  ],
+                ),
+              ),
       );
     }
 

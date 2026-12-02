@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_globe/flutter_globe.dart';
 
 import '../theme/helm_colors.dart';
+import '../theme/helm_motion.dart';
 import '../theme/helm_tokens.dart';
 
 /// Plottable pin for [HelmGlobeCanvas] — no destination-specific hardcoding.
@@ -53,6 +54,8 @@ class HelmGlobeCanvas extends StatefulWidget {
     this.idleResumeDelay = const Duration(seconds: 8),
     this.semanticLabel = 'Interactive globe',
     this.onReady,
+    this.loadingSpin = false,
+    this.interactive = true,
   });
 
   final List<HelmGlobeMarkerData> markers;
@@ -71,6 +74,12 @@ class HelmGlobeCanvas extends StatefulWidget {
   final Duration idleResumeDelay;
   final String semanticLabel;
   final VoidCallback? onReady;
+
+  /// Smooth accel/decel auto-rotate while a long request is pending.
+  final bool loadingSpin;
+
+  /// When false, disables pan/zoom gestures (loading stage).
+  final bool interactive;
 
   static const double markerSize = 6;
   static const double markerSizeSelected = 9;
@@ -102,17 +111,34 @@ class HelmGlobeCanvasState extends State<HelmGlobeCanvas>
     with TickerProviderStateMixin {
   final GlobeController _controller = GlobeController(
     autoRotate: true,
-    autoRotateSpeed: 0.35,
+    autoRotateSpeed: HelmMotion.globeIdleSpeed,
   );
 
   bool _autoRotatePaused = false;
   bool _didApplyInitialFocus = false;
   Timer? _idleResumeTimer;
+  AnimationController? _loadingSpin;
+
+  double get _currentSpinSpeed =>
+      _loadingSpin == null || !widget.loadingSpin
+          ? HelmMotion.globeIdleSpeed
+          : uiLerpSpeed(_loadingSpin!.value);
+
+  @visibleForTesting
+  static double uiLerpSpeed(double t) {
+    // Ease 0→1→0 mapped onto floor→peak→floor within one ramp cycle.
+    final wave = t <= 0.5 ? (t * 2) : (2 - t * 2);
+    final eased = HelmMotion.globeSpinEase.transform(wave.clamp(0.0, 1.0));
+    return HelmMotion.globeLoadingFloorSpeed +
+        (HelmMotion.globeLoadingPeakSpeed - HelmMotion.globeLoadingFloorSpeed) *
+            eased;
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _syncAutoRotate();
+    _syncLoadingSpin();
   }
 
   @override
@@ -129,16 +155,41 @@ class HelmGlobeCanvasState extends State<HelmGlobeCanvas>
         focusIds(ids, animate: true);
       }
     }
-    if (oldWidget.autoRotateWhenIdle != widget.autoRotateWhenIdle) {
+    if (oldWidget.autoRotateWhenIdle != widget.autoRotateWhenIdle ||
+        oldWidget.loadingSpin != widget.loadingSpin) {
       _syncAutoRotate();
+      _syncLoadingSpin();
     }
   }
 
   @override
   void dispose() {
     _cancelIdleResume();
+    _loadingSpin?.removeListener(_onLoadingSpinTick);
+    _loadingSpin?.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _syncLoadingSpin() {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (!widget.loadingSpin || reduceMotion) {
+      _loadingSpin?.stop();
+      _controller.autoRotateSpeed = HelmMotion.globeIdleSpeed;
+      return;
+    }
+    _loadingSpin ??= AnimationController(
+      vsync: this,
+      duration: HelmMotion.globeSpinRamp,
+    )..addListener(_onLoadingSpinTick);
+    if (!_loadingSpin!.isAnimating) {
+      _loadingSpin!.repeat();
+    }
+  }
+
+  void _onLoadingSpinTick() {
+    if (!mounted) return;
+    _controller.autoRotateSpeed = _currentSpinSpeed;
   }
 
   void _cancelIdleResume() {
@@ -148,8 +199,13 @@ class HelmGlobeCanvasState extends State<HelmGlobeCanvas>
 
   void _syncAutoRotate() {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    _controller.autoRotate =
-        widget.autoRotateWhenIdle && !reduceMotion && !_autoRotatePaused;
+    final shouldRotate = (widget.loadingSpin || widget.autoRotateWhenIdle) &&
+        !reduceMotion &&
+        !_autoRotatePaused;
+    _controller.autoRotate = shouldRotate;
+    if (!widget.loadingSpin) {
+      _controller.autoRotateSpeed = HelmMotion.globeIdleSpeed;
+    }
   }
 
   void _scheduleIdleResume() {
@@ -459,11 +515,12 @@ class HelmGlobeCanvasState extends State<HelmGlobeCanvas>
         layers: _labelLayers,
         theme: HelmGlobeCanvas.helmTheme,
         projection: GlobeProjection.perspective,
-        autoRotate:
-            widget.autoRotateWhenIdle && !reduceMotion && !_autoRotatePaused,
-        autoRotateSpeed: 0.35,
+        autoRotate: (widget.loadingSpin || widget.autoRotateWhenIdle) &&
+            !reduceMotion &&
+            !_autoRotatePaused,
+        autoRotateSpeed: _currentSpinSpeed,
         enableZoom: false,
-        interactive: true,
+        interactive: widget.interactive && !widget.loadingSpin,
         introAnimation: reduceMotion
             ? GlobeIntroAnimations.none
             : GlobeIntroAnimations.gentle,

@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../build/trip_gen/trip_preview_draft.dart';
 import '../config/api_config.dart';
 import '../widgets/helm_editorial_row.dart';
+import '../widgets/helm_loading_experience.dart';
 
 /// Packages tab — published Build-compatible trip ideas from the API.
 class PackagesTab extends StatefulWidget {
@@ -91,8 +92,9 @@ class _PackagesTabState extends State<PackagesTab> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(key: Key('packages-loading')),
+      return HelmLoadingExperience.globePage(
+        key: const Key('packages-loading'),
+        title: 'Loading packages',
       );
     }
     if (_error != null) {

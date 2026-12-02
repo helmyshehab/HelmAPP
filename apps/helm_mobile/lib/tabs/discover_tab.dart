@@ -23,6 +23,7 @@ import '../discover/place_list_item.dart';
 import '../geo/country_names.dart';
 import '../theme/helm_tokens.dart';
 import '../widgets/helm_editorial_row.dart';
+import '../widgets/helm_loading_experience.dart';
 import '../theme/helm_typography.dart';
 import '../theme/helm_wrapping_text.dart';
 
@@ -528,12 +529,11 @@ class _DiscoverTabState extends State<DiscoverTab> {
   }
 
   Widget _resultsLoading() {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 48),
-      child: Center(
-        child: CircularProgressIndicator(
-          key: Key('discover-loading'),
-        ),
+    return const SizedBox(
+      height: 280,
+      child: HelmLoadingExperience.globePage(
+        key: Key('discover-loading'),
+        title: 'Searching destinations',
       ),
     );
   }

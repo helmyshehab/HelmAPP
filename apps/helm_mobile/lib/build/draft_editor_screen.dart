@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
 import '../auth/traveler_session.dart';
+import '../widgets/helm_loading_experience.dart';
 import 'draft_title_patch.dart';
 
 /// Edit and save a private trip draft title (destination/constraints omitted).
@@ -178,8 +179,9 @@ class _DraftEditorScreenState extends State<DraftEditorScreen> {
         title: const Text('Draft'),
       ),
       body: switch (_state) {
-        _EditorLoadState.loading => const Center(
-            child: CircularProgressIndicator(key: Key('draft-loading')),
+        _EditorLoadState.loading => const HelmLoadingExperience.globePage(
+            key: Key('draft-loading'),
+            title: 'Loading draft',
           ),
         _EditorLoadState.cleared => const Center(
             child: Padding(

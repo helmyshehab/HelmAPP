@@ -20,6 +20,7 @@ import '../config/api_config.dart';
 import '../discover/destination_group.dart';
 import '../theme/helm_tokens.dart';
 import '../theme/helm_typography.dart';
+import '../widgets/helm_loading_experience.dart';
 
 /// Build tab — private trip drafts for the signed-in traveler.
 class BuildTab extends StatefulWidget {
@@ -588,8 +589,9 @@ class _BuildTabState extends State<BuildTab> {
       case _BuildLoadState.signedOut:
         return _signedOutPrompt(context);
       case _BuildLoadState.loading:
-        return const Center(
-          child: CircularProgressIndicator(key: Key('build-loading')),
+        return HelmLoadingExperience.globePage(
+          key: const Key('build-loading'),
+          title: 'Loading your journeys',
         );
       case _BuildLoadState.empty:
         return _landingScroll(

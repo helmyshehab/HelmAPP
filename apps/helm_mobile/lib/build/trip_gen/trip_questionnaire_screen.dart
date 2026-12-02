@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
 import '../../auth/traveler_session.dart';
+import '../../theme/helm_colors.dart';
 import '../../theme/helm_theme.dart';
 import '../../theme/helm_tokens.dart';
 import '../../theme/helm_typography.dart';
 import '../../theme/helm_wordmark.dart';
+import '../../widgets/helm_loading_experience.dart';
 import '../../discover/destination_group.dart';
+import '../draft_title_patch.dart';
 import 'overnight_stops.dart';
 import 'published_catalog.dart';
 import 'route_intent_screen.dart';
@@ -101,6 +104,9 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
 
   /// Exact preview [Route] from [_preview]; cleared when that route completes.
   Route<void>? _activePreviewRoute;
+
+  /// Blocks duplicate preview / options handoffs while catalog work is in flight.
+  bool _previewing = false;
 
   @override
   void initState() {
@@ -454,6 +460,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
   }
 
   Future<void> _preview() async {
+    if (!canStartMutation(_previewing)) return;
     final answers = normalizeTripAnswers(_collectAnswers());
     _persistAnswers(answers);
     final validation = validateTripAnswers(answers);
@@ -482,147 +489,152 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       return;
     }
 
-    if (widget.budgetFirst) {
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
-          settings: const RouteSettings(name: 'money-takes-you-options'),
-          builder: (_) => MoneyTakesYouOptionsScreen(
-            auth: widget.auth,
+    setState(() => _previewing = true);
+    try {
+      if (widget.budgetFirst) {
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            settings: const RouteSettings(name: 'money-takes-you-options'),
+            builder: (_) => MoneyTakesYouOptionsScreen(
+              auth: widget.auth,
+              apiClient: widget.apiClient,
+              answers: syncGroupBudgetFromEntry(answers),
+              draftId: _draftId,
+              onDraftIdChanged: (id) {
+                _draftId = id;
+                widget.onDraftIdChanged?.call(id);
+              },
+              onAnswersChanged: _updateFromPreview,
+              onExitToExplore: widget.onExitToExplore,
+              onOpenTrips: widget.onOpenTrips,
+              onViewBookingInTrips: widget.onViewBookingInTrips,
+              onDraftsChanged: widget.onDraftsChanged,
+              allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
+              onEditBudget: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).maybePop();
+              },
+              onEditTripDetails: () {
+                Navigator.of(context).pop();
+                setState(() {
+                  _step = 1;
+                  _stepError = null;
+                });
+              },
+            ),
+          ),
+        );
+        return;
+      }
+
+      // Rules-based route calculation stays separate from UI so a future AI
+      // planner can replace buildSuggestedRoute without changing this handoff.
+      if (answers.destination == TripDestinationChoice.thailand) {
+        await Navigator.of(context).push<void>(MaterialPageRoute(
+          settings: const RouteSettings(name: tripPreviewRouteName),
+          builder: (_) => ThailandTripPreview(
+            answers: answers,
             apiClient: widget.apiClient,
-            answers: syncGroupBudgetFromEntry(answers),
+            auth: widget.auth,
             draftId: _draftId,
             onDraftIdChanged: (id) {
               _draftId = id;
               widget.onDraftIdChanged?.call(id);
             },
-            onAnswersChanged: _updateFromPreview,
             onExitToExplore: widget.onExitToExplore,
             onOpenTrips: widget.onOpenTrips,
             onViewBookingInTrips: widget.onViewBookingInTrips,
             onDraftsChanged: widget.onDraftsChanged,
-            allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
-            onEditBudget: () {
-              Navigator.of(context).pop();
-              Navigator.of(context).maybePop();
-            },
-            onEditTripDetails: () {
-              Navigator.of(context).pop();
-              setState(() {
-                _step = 1;
-                _stepError = null;
-              });
-            },
           ),
-        ),
-      );
-      return;
-    }
-
-    // Rules-based route calculation stays separate from UI so a future AI
-    // planner can replace buildSuggestedRoute without changing this handoff.
-    if (answers.destination == TripDestinationChoice.thailand) {
-      await Navigator.of(context).push<void>(MaterialPageRoute(
-        settings: const RouteSettings(name: tripPreviewRouteName),
-        builder: (_) => ThailandTripPreview(
+        ));
+        return;
+      }
+      var plan = planDemoTrip(answers);
+      SuggestedRouteProposal? routeProposal;
+      if (answers.destination == TripDestinationChoice.ubud &&
+          (answers.nights ?? 0) >= 1) {
+        var publishedSlugs = const <String>{};
+        try {
+          final coverage = await loadPublishedCatalogCoverage(
+            widget.apiClient,
+            primaryDestinationSlug: 'ubud',
+            companionDestinationSlugs: baliCompanionDestinationSlugs,
+          );
+          publishedSlugs = coverage.slugs;
+        } catch (_) {
+          // Offline / thin staging: still open preview with demo lodging rules.
+        }
+        if (!mounted) return;
+        routeProposal = buildSuggestedRoute(
           answers: answers,
-          apiClient: widget.apiClient,
+          publishedSlugs: publishedSlugs,
+          primaryLodgingSlug: plan.staySuggestion.slug,
+        );
+      }
+
+      if (!mounted) return;
+      if (routeProposal != null && routeProposal.isBlocked) {
+        final reason = routeProposal.blockedReason!.trim();
+        setState(() {
+          _step = 0;
+          _stepError = reason;
+        });
+        return;
+      }
+      final overnightStops =
+          routeProposal?.overnightStops ?? const <OvernightStop>[];
+      final keepOvernightStops = overnightStops.length > 1 ||
+          (overnightStops.length == 1 &&
+              (overnightStops.first.areaLabel ?? '').trim().toLowerCase() !=
+                  'ubud');
+      if (routeProposal != null) {
+        plan = applySuggestedDayVisitsToPlan(
+          plan,
+          routeProposal.dayVisits,
+          overnightStops: overnightStops,
+        );
+        // Keep single-Ubud day titles unchanged so Trip Mode / short trips stay
+        // on the existing "Day N of M" copy; label multi-base and non-Ubud stays.
+        if (keepOvernightStops) {
+          plan = applyOvernightLabelsToPlan(plan, overnightStops);
+        }
+      }
+      final primaryHotelSlug = overnightStops.isNotEmpty
+          ? overnightStops.first.lodgingSlug
+          : plan.staySuggestion.slug;
+      final route = MaterialPageRoute<void>(
+        settings: const RouteSettings(name: tripPreviewRouteName),
+        builder: (_) => TripPreviewScreen(
+          plan: plan,
           auth: widget.auth,
+          apiClient: widget.apiClient,
           draftId: _draftId,
-          onDraftIdChanged: (id) {
-            _draftId = id;
-            widget.onDraftIdChanged?.call(id);
-          },
+          initialHotelSlug: primaryHotelSlug,
+          initialOvernightStops: keepOvernightStops ? overnightStops : const [],
+          routeAdjustmentNote: routeProposal?.adjustmentNote,
+          sparseCoverageNote: routeProposal?.sparseCoverageNote,
+          onAnswersChanged: _updateFromPreview,
+          allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
           onExitToExplore: widget.onExitToExplore,
           onOpenTrips: widget.onOpenTrips,
           onViewBookingInTrips: widget.onViewBookingInTrips,
           onDraftsChanged: widget.onDraftsChanged,
+          onDraftIdChanged: (id) {
+            _draftId = id;
+            widget.onDraftIdChanged?.call(id);
+          },
         ),
-      ));
-      return;
-    }
-    var plan = planDemoTrip(answers);
-    SuggestedRouteProposal? routeProposal;
-    if (answers.destination == TripDestinationChoice.ubud &&
-        (answers.nights ?? 0) >= 1) {
-      var publishedSlugs = const <String>{};
+      );
+      _activePreviewRoute = route;
       try {
-        final coverage = await loadPublishedCatalogCoverage(
-          widget.apiClient,
-          primaryDestinationSlug: 'ubud',
-          companionDestinationSlugs: baliCompanionDestinationSlugs,
-        );
-        publishedSlugs = coverage.slugs;
-      } catch (_) {
-        // Offline / thin staging: still open preview with demo lodging rules.
+        await Navigator.of(context).push<void>(route);
+      } finally {
+        if (identical(_activePreviewRoute, route)) {
+          _activePreviewRoute = null;
+        }
       }
-      if (!mounted) return;
-      routeProposal = buildSuggestedRoute(
-        answers: answers,
-        publishedSlugs: publishedSlugs,
-        primaryLodgingSlug: plan.staySuggestion.slug,
-      );
-    }
-
-    if (!mounted) return;
-    if (routeProposal != null && routeProposal.isBlocked) {
-      final reason = routeProposal.blockedReason!.trim();
-      setState(() {
-        _step = 0;
-        _stepError = reason;
-      });
-      return;
-    }
-    final overnightStops =
-        routeProposal?.overnightStops ?? const <OvernightStop>[];
-    final keepOvernightStops = overnightStops.length > 1 ||
-        (overnightStops.length == 1 &&
-            (overnightStops.first.areaLabel ?? '').trim().toLowerCase() !=
-                'ubud');
-    if (routeProposal != null) {
-      plan = applySuggestedDayVisitsToPlan(
-        plan,
-        routeProposal.dayVisits,
-        overnightStops: overnightStops,
-      );
-      // Keep single-Ubud day titles unchanged so Trip Mode / short trips stay
-      // on the existing "Day N of M" copy; label multi-base and non-Ubud stays.
-      if (keepOvernightStops) {
-        plan = applyOvernightLabelsToPlan(plan, overnightStops);
-      }
-    }
-    final primaryHotelSlug = overnightStops.isNotEmpty
-        ? overnightStops.first.lodgingSlug
-        : plan.staySuggestion.slug;
-    final route = MaterialPageRoute<void>(
-      settings: const RouteSettings(name: tripPreviewRouteName),
-      builder: (_) => TripPreviewScreen(
-        plan: plan,
-        auth: widget.auth,
-        apiClient: widget.apiClient,
-        draftId: _draftId,
-        initialHotelSlug: primaryHotelSlug,
-        initialOvernightStops: keepOvernightStops ? overnightStops : const [],
-        routeAdjustmentNote: routeProposal?.adjustmentNote,
-        sparseCoverageNote: routeProposal?.sparseCoverageNote,
-        onAnswersChanged: _updateFromPreview,
-        allowDemoStaffConfirmation: widget.allowDemoStaffConfirmation,
-        onExitToExplore: widget.onExitToExplore,
-        onOpenTrips: widget.onOpenTrips,
-        onViewBookingInTrips: widget.onViewBookingInTrips,
-        onDraftsChanged: widget.onDraftsChanged,
-        onDraftIdChanged: (id) {
-          _draftId = id;
-          widget.onDraftIdChanged?.call(id);
-        },
-      ),
-    );
-    _activePreviewRoute = route;
-    try {
-      await Navigator.of(context).push<void>(route);
     } finally {
-      if (identical(_activePreviewRoute, route)) {
-        _activePreviewRoute = null;
-      }
+      if (mounted) setState(() => _previewing = false);
     }
   }
 
@@ -666,11 +678,15 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
               ? 'trip-questionnaire-discover'
               : 'trip-questionnaire-next'),
     );
-    final VoidCallback primaryAction = showUpdatePreview
-        ? (editingFromPreview ? _updatePreviewFromEdit : _goNext)
-        : _goNext;
+    final VoidCallback? primaryAction = _previewing
+        ? null
+        : (showUpdatePreview
+            ? (editingFromPreview ? _updatePreviewFromEdit : _goNext)
+            : _goNext);
 
-    return Scaffold(
+    return Stack(
+      children: [
+        Scaffold(
       resizeToAvoidBottomInset: true,
       appBar: AppBar(
         centerTitle: true,
@@ -843,6 +859,23 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
           ),
         ),
       ),
+        ),
+        Positioned.fill(
+          child: HelmDelayedPending(
+            pending: _previewing,
+            child: const ColoredBox(
+              color: HelmColors.midnight,
+              child: HelmLoadingExperience(
+                key: Key('trip-questionnaire-itinerary-flight'),
+                variant: HelmLoadingVariant.flightPath,
+                phase: HelmLoadingPhase.pending,
+                title: 'Composing your itinerary',
+                subtitle: 'Gathering places and shaping your route.',
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

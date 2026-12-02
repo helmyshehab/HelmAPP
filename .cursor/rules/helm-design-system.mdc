@@ -80,6 +80,19 @@ Approved scale: 4, 8, 12, 16, 24, 32, 48 dp. Standard screen padding: 20 dp (`He
 - Semantic surface (`ColorScheme.surface`), no elevation or surface tint; subtle `outlineVariant` bottom divider.
 - Trailing single-tap sun/moon toggle remains 48 dp. Hide the Flutter debug banner in app and demo presentation.
 
+## Cinematic loading stage (approved)
+
+Long waits that use `HelmLoadingExperience` keep a fixed cinematic palette in both light and dark app themes:
+
+- Background: midnight (`#0B151C`)
+- Typography: ivory / dark text (`#F3EFE6`) with muted `#A6C0BC` supporting copy
+- Accents: champagne trail and stamp ink (`#BCA47E`) on flight / stamp variants
+- Glow: subtle teal / dark primary (`#68B5A5`) atmosphere on flight / stamp only — decorative, not text
+
+**Globe loader** (replaces prominent full-page Material spinners): 76 dp silhouette — ocean `#173D35`, solid mint continents `#D9F3EB`, sage outline `#789D8C`, ~1.8 s/rev, small Outfit copy, flat midnight stage with no card/glow/markers. Not the interactive Explore/Surprise globe.
+
+Do not restyle this stage per theme. Website and admin should match these tokens when they adopt the three loading variants (flight path, spinning globe, passport stamp). See `helm-interactions.mdc` for placement and lifecycle rules.
+
 ## Components and styling
 
 Use soft, refined radii on buttons, cards, inputs, bottom sheets, and the floating navigation chrome. Every interactive control has a clear primary, secondary, disabled, loading, hover, and focus treatment. Traveler surfaces stay spacious. Admin stays denser and still accessible.

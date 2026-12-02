@@ -4,7 +4,18 @@ import 'package:helm_api_client/helm_api_client.dart';
 import 'package:helm_mobile/build/trip_gen/trip_demo_checkout_screen.dart';
 import 'package:helm_mobile/build/trip_gen/trip_planner.dart';
 import 'package:helm_mobile/theme/helm_colors.dart';
+import 'package:helm_mobile/theme/helm_motion.dart';
 import 'package:helm_mobile/theme/helm_theme.dart';
+
+Future<void> _pumpThroughPaymentSuccess(WidgetTester tester) async {
+  // Allow createBooking microtask → stamp mount → stamp settle → success.
+  await tester.pump();
+  await tester.pump();
+  if (find.byKey(const Key('trip-checkout-payment-stamp')).evaluate().isNotEmpty) {
+    await tester.pump(HelmMotion.stampImpact);
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
 
 const _quote = {
   'id': '55555555-5555-4555-8555-555555555555',
@@ -99,7 +110,7 @@ void main() {
     );
 
     await tester.tap(find.text('Simulate payment'));
-    await tester.pumpAndSettle();
+    await _pumpThroughPaymentSuccess(tester);
 
     expect(find.byKey(const Key('trip-checkout-quote-error')), findsOneWidget);
     expect(find.text('Your journey awaits.'), findsNothing);
@@ -121,7 +132,7 @@ void main() {
     );
 
     await tester.tap(find.text('Simulate payment'));
-    await tester.pumpAndSettle();
+    await _pumpThroughPaymentSuccess(tester);
     expect(find.text('Your journey awaits.'), findsOneWidget);
     expect(find.text('Open Trip Mode'), findsNothing);
     expect(find.text('Back to Trips'), findsNothing);
@@ -155,7 +166,7 @@ void main() {
         ),
       ));
       await tester.tap(find.text('Simulate payment'));
-      await tester.pumpAndSettle();
+      await _pumpThroughPaymentSuccess(tester);
       expect(find.text('Your journey awaits.'), findsOneWidget);
       expect(find.text('Ubud'), findsOneWidget);
       expect(find.text('2 nights · 1 traveler'), findsOneWidget);

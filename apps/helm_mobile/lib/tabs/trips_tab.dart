@@ -10,6 +10,7 @@ import '../discover/destination_list_item.dart';
 import '../support/support_conversation_page.dart';
 import '../theme/helm_tokens.dart';
 import '../theme/helm_typography.dart';
+import '../widgets/helm_loading_experience.dart';
 import 'booking_timeline.dart';
 import 'trip_brief.dart';
 import 'trip_mode_companion_card.dart';
@@ -151,7 +152,10 @@ class _TripsTabState extends State<TripsTab> {
       );
     }
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return HelmLoadingExperience.globePage(
+        key: const Key('trips-loading'),
+        title: 'Loading your trips',
+      );
     }
     if (_failed && _bookings.isEmpty && _requests.isEmpty) {
       return Center(

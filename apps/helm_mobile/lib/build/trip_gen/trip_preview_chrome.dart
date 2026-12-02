@@ -4,6 +4,7 @@ import '../../theme/helm_colors.dart';
 import '../../theme/helm_tokens.dart';
 import '../../theme/helm_typography.dart';
 import '../../theme/helm_wordmark.dart';
+import '../../widgets/helm_loading_experience.dart';
 import 'trip_preview_editorial.dart';
 
 /// Shared bilingual header for the feasible trip preview.
@@ -633,6 +634,17 @@ class TripPreviewStickyFooter extends StatelessWidget {
                     quoteError!,
                     key: const Key('trip-review-quote-error'),
                     style: TextStyle(color: scheme.error),
+                  ),
+                  const SizedBox(height: HelmSpacing.sm),
+                ],
+                if (continuing) ...[
+                  const HelmLoadingExperience(
+                    key: Key('trip-preview-quote-flight'),
+                    variant: HelmLoadingVariant.flightPath,
+                    phase: HelmLoadingPhase.pending,
+                    density: HelmLoadingDensity.compact,
+                    title: 'Securing your quote',
+                    subtitle: 'Checking rates and availability.',
                   ),
                   const SizedBox(height: HelmSpacing.sm),
                 ],

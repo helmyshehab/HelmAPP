@@ -11,6 +11,7 @@ import '../../discover/destination_list_item.dart';
 import '../../discover/place_list_item.dart';
 import '../../theme/helm_tokens.dart';
 import '../../widgets/helm_editorial_row.dart';
+import '../../widgets/helm_loading_experience.dart';
 import '../draft_title_patch.dart';
 import 'overnight_stops.dart';
 import 'published_catalog.dart';
@@ -925,7 +926,10 @@ class _ThailandTripPreviewState extends State<ThailandTripPreview> {
           _loadedStays = null;
           return _screen(
             context,
-            const Center(child: CircularProgressIndicator()),
+            HelmLoadingExperience.globePage(
+              title: 'Composing your itinerary',
+              subtitle: 'Gathering places and shaping your route.',
+            ),
           );
         }
         final stays = snapshot.data;
