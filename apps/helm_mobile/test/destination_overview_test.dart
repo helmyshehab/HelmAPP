@@ -122,8 +122,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Build my trip'), findsOneWidget);
-      await tester.tap(find.text('Build my trip'));
+      final buildCta = find.text('Build my journey');
+      expect(buildCta, findsOneWidget);
+      await tester.ensureVisible(buildCta);
+      await tester.pumpAndSettle();
+      await tester.tap(buildCta);
       await tester.pumpAndSettle();
       expect(tapped, isTrue);
     }
@@ -159,7 +162,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('discover-item-ubud')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Build my trip'));
+    final buildCta = find.text('Build my journey');
+    await tester.ensureVisible(buildCta);
+    await tester.pumpAndSettle();
+    await tester.tap(buildCta);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('profile-pending-handoff')), findsOneWidget);
 
@@ -243,7 +249,7 @@ void main() {
     expect(find.text('Ubud'), findsWidgets);
     expect(find.text('Cultural heart of Bali'), findsOneWidget);
     expect(find.text('Temples, rice terraces, and crafts.'), findsOneWidget);
-    expect(find.text('culture'), findsOneWidget);
+    expect(find.text('culture'), findsNothing);
   });
 
   testWidgets('overview shows not found when getDestination returns 404',
@@ -427,7 +433,7 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('destination-overview-name'))).textDirection,
       isNull,
     );
-    expect(tester.widget<Text>(find.text('XX')).textDirection, isNull);
+    expect(find.text('XX'), findsNothing);
     expect(
       Directionality.of(tester.element(find.byType(DestinationOverviewScreen))),
       TextDirection.ltr,

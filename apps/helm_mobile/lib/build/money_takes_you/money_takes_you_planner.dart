@@ -62,13 +62,19 @@ MoneyTakesYouGenerationResult generateMoneyTakesYouOptions(
     final split = _buildUbudUluwatuSplit(synced, publishedSlugs: publishedSlugs);
     if (split != null) candidates.add(split);
 
-    final ranked = _rankAndFilter(candidates, synced);
+    final partitioned = _partitionMatchesAndAlternatives(
+      candidates,
+      synced,
+      maxOptions: maxOptions,
+    );
     return MoneyTakesYouGenerationResult(
-      options: ranked.take(maxOptions).toList(growable: false),
+      options: partitioned.matches,
+      alternatives: partitioned.alternatives,
     );
   } catch (error) {
     return MoneyTakesYouGenerationResult(
       options: const [],
+      alternatives: const [],
       errorMessage: 'Could not generate trip options. $error',
     );
   }
@@ -395,34 +401,56 @@ int _score(
   return score;
 }
 
-List<MoneyTakesYouOption> _rankAndFilter(
+int _compareOptionRank(MoneyTakesYouOption a, MoneyTakesYouOption b) {
+  final byScore = b.rankScore.compareTo(a.rankScore);
+  if (byScore != 0) return byScore;
+  return a.id.name.compareTo(b.id.name);
+}
+
+/// Splits candidates into budget matches vs clearly separated alternatives.
+///
+/// Over-budget options are never returned in [matches]. When nothing fits the
+/// budget, over-budget (target budgets) and unverified candidates may appear in
+/// [alternatives] for an honest empty-state recovery path.
+({
+  List<MoneyTakesYouOption> matches,
+  List<MoneyTakesYouOption> alternatives,
+}) _partitionMatchesAndAlternatives(
   List<MoneyTakesYouOption> candidates,
-  TripAnswers answers,
-) {
-  final sorted = [...candidates]
-    ..sort((a, b) {
-      final byScore = b.rankScore.compareTo(a.rankScore);
-      if (byScore != 0) return byScore;
-      return a.id.name.compareTo(b.id.name);
-    });
+  TripAnswers answers, {
+  required int maxOptions,
+}) {
+  final sorted = [...candidates]..sort(_compareOptionRank);
 
-  // Prefer showing verified within-budget first; keep over-budget / unverified
-  // only when fewer than three verified matches exist.
   final within = sorted
-      .where((o) => o.pricingStatus == MoneyTakesYouPricingStatus.verifiedWithinBudget)
-      .toList();
+      .where(
+        (o) =>
+            o.pricingStatus == MoneyTakesYouPricingStatus.verifiedWithinBudget,
+      )
+      .take(maxOptions)
+      .toList(growable: false);
+
   if (within.isNotEmpty) {
-    final rest = sorted
-        .where((o) => o.pricingStatus != MoneyTakesYouPricingStatus.verifiedWithinBudget)
-        .toList();
-    return [...within, ...rest];
+    return (matches: within, alternatives: const []);
   }
 
-  // Firm cap: drop verified-over-budget options (they cannot be offered as fits).
-  if (answers.budgetKind == TripBudgetKind.firmCap) {
-    return sorted
-        .where((o) => o.pricingStatus != MoneyTakesYouPricingStatus.verifiedOverBudget)
-        .toList();
+  final alternatives = <MoneyTakesYouOption>[];
+  for (final option in sorted) {
+    if (alternatives.length >= maxOptions) break;
+    switch (option.pricingStatus) {
+      case MoneyTakesYouPricingStatus.verifiedOverBudget:
+        // Firm caps cannot offer over-budget trips even as alternatives.
+        if (answers.budgetKind == TripBudgetKind.firmCap) continue;
+        alternatives.add(option);
+      case MoneyTakesYouPricingStatus.unverifiedMissingPrice:
+        alternatives.add(option);
+      case MoneyTakesYouPricingStatus.verifiedWithinBudget:
+        break;
+    }
   }
-  return sorted;
+
+  return (
+    matches: const [],
+    alternatives: List.unmodifiable(alternatives),
+  );
 }

@@ -74,10 +74,10 @@ void main() {
   });
 
   group('generateMoneyTakesYouOptions', () {
-    test('returns two meaningfully different verified options for a suitable budget',
+    test('returns verified within-budget matches only for a suitable budget',
         () {
       final result = generateMoneyTakesYouOptions(
-        _demoAnswers(),
+        _demoAnswers(entered: 250000),
         publishedSlugs: {
           'ubud-village-hotel',
           'uluwatu-alila-villas',
@@ -86,6 +86,7 @@ void main() {
       );
       expect(result.errorMessage, isNull);
       expect(result.options.length, greaterThanOrEqualTo(2));
+      expect(result.alternatives, isEmpty);
       final ids = result.options.map((o) => o.id).toSet();
       expect(ids.contains(MoneyTakesYouCandidateId.ubudSingleStay), isTrue);
       expect(ids.contains(MoneyTakesYouCandidateId.ubudUluwatuSplit), isTrue);
@@ -93,14 +94,47 @@ void main() {
         result.options.every(
           (o) =>
               o.pricingStatus ==
-                  MoneyTakesYouPricingStatus.verifiedWithinBudget ||
-              o.pricingStatus == MoneyTakesYouPricingStatus.verifiedOverBudget,
+              MoneyTakesYouPricingStatus.verifiedWithinBudget,
         ),
         isTrue,
       );
       expect(
         result.options.first.routeLabel != result.options[1].routeLabel,
         isTrue,
+      );
+    });
+
+    test('drops over-budget candidates from matches when a fit exists', () {
+      final result = generateMoneyTakesYouOptions(_demoAnswers(entered: 100000));
+      expect(result.options, isNotEmpty);
+      expect(
+        result.options.every(
+          (o) =>
+              o.pricingStatus ==
+              MoneyTakesYouPricingStatus.verifiedWithinBudget,
+        ),
+        isTrue,
+      );
+      expect(result.alternatives, isEmpty);
+    });
+
+    test('never presents over-budget options as budget matches', () {
+      final result = generateMoneyTakesYouOptions(
+        _demoAnswers(entered: 9990, nights: 1, adults: 1),
+      );
+      expect(result.options, isEmpty);
+      expect(result.hasBudgetMatches, isFalse);
+      expect(result.alternatives, isNotEmpty);
+      expect(
+        result.alternatives.every(
+          (o) =>
+              o.pricingStatus == MoneyTakesYouPricingStatus.verifiedOverBudget,
+        ),
+        isTrue,
+      );
+      expect(
+        result.alternatives.first.displayTotalEgp,
+        greaterThan(9990),
       );
     });
 
@@ -113,15 +147,16 @@ void main() {
       );
     });
 
-    test('firm requirements exclude over-budget options', () {
+    test('firm requirements exclude over-budget options and alternatives', () {
       final result = generateMoneyTakesYouOptions(
         _demoAnswers(
           entered: 20000,
           kind: TripBudgetKind.firmCap,
         ),
       );
+      expect(result.options, isEmpty);
       expect(
-        result.options.every(
+        result.alternatives.every(
           (o) =>
               o.pricingStatus != MoneyTakesYouPricingStatus.verifiedOverBudget,
         ),
@@ -140,7 +175,8 @@ void main() {
       }
     });
 
-    test('marks missing meal prices as unverified when meals are covered', () {
+    test('marks missing meal prices as unverified alternatives when none match',
+        () {
       final result = generateMoneyTakesYouOptions(
         _demoAnswers(
           categories: {
@@ -151,9 +187,10 @@ void main() {
           },
         ),
       );
-      expect(result.options, isNotEmpty);
+      expect(result.options, isEmpty);
+      expect(result.alternatives, isNotEmpty);
       expect(
-        result.options.every(
+        result.alternatives.every(
           (o) =>
               o.pricingStatus ==
                   MoneyTakesYouPricingStatus.unverifiedMissingPrice &&
@@ -170,12 +207,13 @@ void main() {
       );
       final result = generateMoneyTakesYouOptions(answers);
       expect(result.options, isEmpty);
+      expect(result.alternatives, isEmpty);
       expect(answers.budgetEnteredEgp, 5000);
       expect(answers.nights, 6);
     });
 
     test('day-4 move appears on split option itinerary', () {
-      final result = generateMoneyTakesYouOptions(_demoAnswers());
+      final result = generateMoneyTakesYouOptions(_demoAnswers(entered: 250000));
       final split = result.options
           .where((o) => o.id == MoneyTakesYouCandidateId.ubudUluwatuSplit)
           .single;

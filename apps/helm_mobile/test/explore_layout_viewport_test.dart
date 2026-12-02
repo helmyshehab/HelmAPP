@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 import 'package:helm_mobile/tabs/discover_tab.dart';
 import 'package:helm_mobile/theme/helm_theme.dart';
-import 'package:helm_mobile/widgets/helm_editorial_row.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -13,6 +12,9 @@ import 'support/test_network_images.dart';
 
 /// Phone viewport used for Explore layout checks.
 const Size explorePhone = Size(390, 844);
+
+/// Storytelling area cards in [DestinationStoryTemplate] (_AreasRow / _AreaCard).
+const Size exploreStoryAreaCard = Size(148, 168);
 
 http.Response _jsonOk(Object body) => http.Response(
       jsonEncode(body),
@@ -40,6 +42,14 @@ Future<void> _pumpExplore(
         ],
         'total': 1,
         'limit': 100,
+        'offset': 0,
+      });
+    }
+    if (request.url.path == '/v1/catalog/places') {
+      return _jsonOk({
+        'items': <Object>[],
+        'total': 0,
+        'limit': 20,
         'offset': 0,
       });
     }
@@ -92,7 +102,12 @@ Future<void> _openBaliGroup(WidgetTester tester) async {
   expect(find.byKey(const Key('explore-group-bali')), findsOneWidget);
   await tester.tap(find.byKey(const Key('explore-group-bali')));
   await tester.pumpAndSettle();
-  expect(find.byKey(const Key('explore-group-cities-heading')), findsOneWidget);
+  expect(find.byKey(const Key('explore-group-screen-bali')), findsOneWidget);
+  expect(
+    find.byKey(const Key('destination-story-sides-heading-bali')),
+    findsOneWidget,
+  );
+  expect(find.text('Different sides of Bali, Indonesia'), findsOneWidget);
 }
 
 void main() {
@@ -151,7 +166,7 @@ void main() {
     final row = tester.widget<Material>(
       find.byKey(const Key('discover-item-ubud')),
     );
-    expect(row.color, HelmTheme.darkScheme.surfaceContainer);
+    expect(row.color, HelmTheme.darkScheme.surface);
 
     expect(find.byKey(const Key('discover-search-field')), findsNothing);
     expect(find.byKey(const Key('discover-globe-picker')), findsNothing);
@@ -171,29 +186,42 @@ void main() {
       expect(find.byKey(const Key('explore-group-bali')), findsOneWidget);
       expect(find.byType(Image), findsOneWidget);
       await _openBaliGroup(tester);
-      expect(find.byType(Image), findsOneWidget);
       expect(
-        tester.widget<Image>(find.byType(Image)).semanticLabel,
+        find.byKey(const Key('destination-story-area-cover-ubud')),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<Image>(
+              find.byKey(const Key('destination-story-area-cover-ubud')),
+            )
+            .semanticLabel,
         'Rice terraces near Ubud',
       );
 
       final row = tester.getRect(find.byKey(const Key('discover-item-ubud')));
       expect(row.left, greaterThanOrEqualTo(0));
       expect(row.right, lessThanOrEqualTo(explorePhone.width + 0.5));
-      expect(row.width, lessThanOrEqualTo(explorePhone.width));
-      // Image floor is ~172; meta/title/body/action may grow slightly without clipping.
-      expect(row.height, greaterThanOrEqualTo(156));
-      expect(row.height, lessThanOrEqualTo(200));
+      expect(row.width, closeTo(exploreStoryAreaCard.width, 0.5));
+      expect(row.height, closeTo(exploreStoryAreaCard.height, 0.5));
 
-      final imageSize = tester.getSize(find.byType(Image));
-      expect(imageSize.width, HelmEditorialRow.thumbnailSize.width);
-      expect(imageSize.height, HelmEditorialRow.thumbnailSize.height);
+      final imageSize = tester.getSize(
+        find.byKey(const Key('destination-story-area-cover-ubud')),
+      );
+      expect(imageSize.width, closeTo(exploreStoryAreaCard.width, 0.5));
+      expect(imageSize.height, greaterThan(80));
+      expect(imageSize.height, lessThan(exploreStoryAreaCard.height));
 
-      // Destination without cover stays text-only.
+      // Area without cover stays selectable and omits the cover image key.
       final canggu =
           tester.getRect(find.byKey(const Key('discover-item-canggu')));
-      expect(canggu.width, lessThanOrEqualTo(explorePhone.width));
-      expect(find.text('Explore'), findsWidgets);
+      expect(canggu.width, closeTo(exploreStoryAreaCard.width, 0.5));
+      expect(canggu.height, closeTo(exploreStoryAreaCard.height, 0.5));
+      expect(
+        find.byKey(const Key('destination-story-area-cover-canggu')),
+        findsNothing,
+      );
+      expect(find.text('Canggu'), findsOneWidget);
     });
   });
 
@@ -209,18 +237,25 @@ void main() {
 
       expect(tester.takeException(), isNull);
       await _openBaliGroup(tester);
-      expect(find.byType(Image), findsOneWidget);
+      expect(
+        find.byKey(const Key('destination-story-area-cover-ubud')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('destination-story-area-cover-canggu')),
+        findsNothing,
+      );
       expect(
         tester
             .widget<Material>(find.byKey(const Key('discover-item-ubud')))
             .color,
-        HelmTheme.darkScheme.surfaceContainer,
+        HelmTheme.darkScheme.surface,
       );
       expect(
         tester
             .widget<Material>(find.byKey(const Key('discover-item-canggu')))
             .color,
-        HelmTheme.darkScheme.surfaceContainer,
+        HelmTheme.darkScheme.surface,
       );
     });
   });
@@ -260,17 +295,15 @@ void main() {
         final row = tester.getRect(find.byKey(const Key('discover-item-ubud')));
         expect(row.left, greaterThanOrEqualTo(0));
         expect(row.right, lessThanOrEqualTo(viewport.width + 0.5));
+        expect(row.width, closeTo(exploreStoryAreaCard.width, 0.5));
+        expect(row.height, closeTo(exploreStoryAreaCard.height, 0.5));
 
-        final imageSize = tester.getSize(find.byType(Image));
-        final expectedThumb = width <= 320
-            ? HelmEditorialRow.narrowThumbnailSize
-            : HelmEditorialRow.thumbnailSize;
-        // At 320 viewport, list padding leaves ~280 content → narrow thumb.
-        expect(imageSize.width, expectedThumb.width);
-        expect(imageSize.height, expectedThumb.height);
-
-        expect(row.height, greaterThanOrEqualTo(140));
-        expect(row.height, lessThanOrEqualTo(200));
+        final imageSize = tester.getSize(
+          find.byKey(const Key('destination-story-area-cover-ubud')),
+        );
+        expect(imageSize.width, closeTo(exploreStoryAreaCard.width, 0.5));
+        expect(imageSize.height, greaterThan(80));
+        expect(imageSize.height, lessThan(exploreStoryAreaCard.height));
       });
     });
   }

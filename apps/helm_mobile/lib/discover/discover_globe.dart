@@ -1,13 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:flutter_globe/flutter_globe.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
-import '../theme/helm_colors.dart';
 import '../theme/helm_tokens.dart';
 import '../theme/helm_typography.dart';
 import '../theme/helm_wrapping_text.dart';
+import '../widgets/helm_globe_canvas.dart';
 import 'destination_list_item.dart';
 import 'destination_overview_screen.dart';
 import 'globe_destinations.dart';
@@ -49,51 +46,19 @@ class DiscoverGlobe extends StatefulWidget {
 
 enum _GlobeLoadState { loading, ready, empty, unavailable }
 
-class DiscoverGlobeState extends State<DiscoverGlobe>
-    with TickerProviderStateMixin {
-  final GlobeController _controller = GlobeController(
-    autoRotate: true,
-    autoRotateSpeed: 0.35,
-  );
+class DiscoverGlobeState extends State<DiscoverGlobe> {
+  final GlobalKey<HelmGlobeCanvasState> _canvasKey =
+      GlobalKey<HelmGlobeCanvasState>();
 
   _GlobeLoadState _state = _GlobeLoadState.loading;
   List<DestinationListItem> _destinations = const [];
   DestinationListItem? _selected;
-  bool _autoRotatePaused = false;
-  bool _didApplyInitialFocus = false;
   int _generation = 0;
-  Timer? _idleResumeTimer;
-
-  static const double _markerSize = 6;
-  static const double _markerSizeSelected = 9;
-
-  /// Cinematic globe look — independent of the traveler light/dark chrome.
-  static final GlobeTheme _helmTheme = GlobeSkins.classic.copyWith(
-    accentColor: HelmColors.globeAccent,
-    surface: const GlobeSurfaceStyle(
-      surfaceColor: HelmColors.globeOcean,
-      landColor: HelmColors.globeLand,
-      pointSize: 1.55,
-      pointOpacity: 0.92,
-    ),
-    atmosphere: const GlobeAtmosphereStyle(
-      visible: true,
-      color: HelmColors.globeAccent,
-      altitude: 0.18,
-      glowIntensity: 0.55,
-    ),
-  );
 
   @override
   void initState() {
     super.initState();
     _load();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _syncAutoRotate();
   }
 
   @override
@@ -106,46 +71,11 @@ class DiscoverGlobeState extends State<DiscoverGlobe>
     }
   }
 
-  @override
-  void dispose() {
-    _cancelIdleResume();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _cancelIdleResume() {
-    _idleResumeTimer?.cancel();
-    _idleResumeTimer = null;
-  }
-
-  void _syncAutoRotate() {
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    _controller.autoRotate = !reduceMotion && !_autoRotatePaused;
-  }
-
-  void _scheduleIdleResume() {
-    _cancelIdleResume();
-    if (!mounted) return;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    if (reduceMotion) return;
-
-    _idleResumeTimer = Timer(DiscoverGlobe.idleResumeDelay, () {
-      if (!mounted) return;
-      setState(() {
-        _autoRotatePaused = false;
-        _syncAutoRotate();
-      });
-    });
-  }
-
   Future<void> _load() async {
     final generation = ++_generation;
-    _cancelIdleResume();
     setState(() {
       _state = _GlobeLoadState.loading;
       _selected = null;
-      _autoRotatePaused = false;
-      _didApplyInitialFocus = false;
     });
 
     try {
@@ -168,72 +98,21 @@ class DiscoverGlobeState extends State<DiscoverGlobe>
     }
   }
 
-  List<GlobeMarker> get _markers {
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final selectedId = _selected?.id;
-    return [
-      for (final item in _destinations)
-        GlobeMarker(
-          coordinate: GlobeCoordinate(
-            latitude: item.latitude!,
-            longitude: item.longitude!,
-          ),
-          color: item.id == selectedId
-              ? HelmColors.globeMarkerSelected
-              : HelmColors.globeAccent,
-          size: item.id == selectedId ? _markerSizeSelected : _markerSize,
-          pulse: !reduceMotion,
-          pulseColor: (item.id == selectedId
-                  ? HelmColors.globeMarkerSelected
-                  : HelmColors.globeAccent)
-              .withValues(alpha: 0.45),
-          label: item.nameEn,
-          data: item,
-        ),
-    ];
-  }
-
-  void _applyInitialFocusIfNeeded() {
-    if (_didApplyInitialFocus || _destinations.isEmpty) return;
-    _didApplyInitialFocus = true;
-    final first = _destinations.first;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _controller.lookAt(
-        GlobeCoordinate(
-          latitude: first.latitude!,
-          longitude: first.longitude!,
-        ),
-      );
-    });
-  }
+  List<HelmGlobeMarkerData> get _markers => [
+        for (final item in _destinations)
+          if (item.hasPlottableCoordinates)
+            HelmGlobeMarkerData(
+              id: item.id,
+              latitude: item.latitude!,
+              longitude: item.longitude!,
+              label: item.nameEn,
+              data: item,
+            ),
+      ];
 
   void _focusDestination(DestinationListItem item) {
-    setState(() {
-      _selected = item;
-      _autoRotatePaused = true;
-    });
-    _controller.stopAutoRotation();
-    _syncAutoRotate();
-    _scheduleIdleResume();
-    if (!mounted) return;
-
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final coordinate = GlobeCoordinate(
-      latitude: item.latitude!,
-      longitude: item.longitude!,
-    );
-    if (reduceMotion) {
-      _controller.lookAt(coordinate);
-    } else {
-      _controller.flyTo(
-        coordinate: coordinate,
-        vsync: this,
-        duration: const Duration(milliseconds: 1000),
-        curve: Curves.easeOutCubic,
-        zoom: 1.2,
-      );
-    }
+    setState(() => _selected = item);
+    _canvasKey.currentState?.focusId(item.id, animate: true);
   }
 
   /// Test hook: marker taps are package-internal and hard to drive in widgets.
@@ -243,12 +122,8 @@ class DiscoverGlobeState extends State<DiscoverGlobe>
   }
 
   void _dismissPreview() {
-    _cancelIdleResume();
-    setState(() {
-      _selected = null;
-      _autoRotatePaused = false;
-      _syncAutoRotate();
-    });
+    setState(() => _selected = null);
+    _canvasKey.currentState?.clearFocus();
   }
 
   void _explore(DestinationListItem item) {
@@ -371,48 +246,27 @@ class DiscoverGlobeState extends State<DiscoverGlobe>
           ),
         );
       case _GlobeLoadState.ready:
-        final reduceMotion = MediaQuery.disableAnimationsOf(context);
         final selected = _selected;
         return Padding(
           padding: const EdgeInsets.only(bottom: HelmSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Semantics(
-                label: 'Interactive destination globe. '
-                    'Published destinations are also listed below.',
-                child: Container(
-                  key: DiscoverGlobe.canvasKey,
-                  height: 320,
-                  decoration: BoxDecoration(
-                    color: HelmColors.globeOcean,
-                    borderRadius: BorderRadius.circular(HelmRadius.lg),
-                    border: Border.all(color: HelmColors.globeFrameBorder),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Globe(
-                    controller: _controller,
-                    markers: _markers,
-                    theme: _helmTheme,
-                    projection: GlobeProjection.perspective,
-                    autoRotate: !reduceMotion && !_autoRotatePaused,
-                    autoRotateSpeed: 0.35,
-                    enableZoom: false,
-                    interactive: true,
-                    introAnimation: reduceMotion
-                        ? GlobeIntroAnimations.none
-                        : GlobeIntroAnimations.gentle,
-                    semanticLabel:
-                        'Interactive globe with published destinations',
-                    onReady: _applyInitialFocusIfNeeded,
-                    onMarkerTap: (marker) {
-                      final data = marker.data;
-                      if (data is DestinationListItem) {
-                        _focusDestination(data);
-                      }
-                    },
-                  ),
-                ),
+              HelmGlobeCanvas(
+                key: _canvasKey,
+                canvasKey: DiscoverGlobe.canvasKey,
+                markers: _markers,
+                focusedId: selected?.id,
+                height: 320,
+                idleResumeDelay: DiscoverGlobe.idleResumeDelay,
+                semanticLabel:
+                    'Interactive destination globe. Published destinations are also listed below.',
+                onMarkerTap: (marker) {
+                  final data = marker.data;
+                  if (data is DestinationListItem) {
+                    _focusDestination(data);
+                  }
+                },
               ),
               if (selected != null) ...[
                 const SizedBox(height: HelmSpacing.md),

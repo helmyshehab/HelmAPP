@@ -151,6 +151,24 @@ void main() {
       (tester) async {
     final mock = MockClient((request) async {
       if (_isGeoCountries(request)) return _emptyCountries();
+      if (_isPlaceList(request) || _isPackageList(request) || _isTagList(request)) {
+        return _emptyPlaces();
+      }
+      if (request.url.path == '/v1/destinations/ubud') {
+        return _jsonOk({
+          'id': '11111111-1111-1111-1111-111111111111',
+          'slug': 'ubud',
+          'nameEn': 'Ubud',
+          'nameAr': 'أبود',
+          'summaryEn': 'Cultural heart of Bali',
+          'summaryAr': null,
+          'descriptionEn': 'Temples, rice terraces, and crafts.',
+          'descriptionAr': null,
+          'countryCode': 'ID',
+          'tags': <String>[],
+          'status': 'published',
+        });
+      }
       expect(request.url.path, '/v1/destinations');
       return _jsonOk({
         'items': [
@@ -188,10 +206,21 @@ void main() {
     expect(find.byKey(const Key('explore-group-bali')), findsOneWidget);
     await tester.tap(find.byKey(const Key('explore-group-bali')));
     await tester.pumpAndSettle();
-    expect(find.text('Cities & areas'), findsOneWidget);
+    expect(
+      find.byKey(const Key('destination-story-sides-heading-bali')),
+      findsOneWidget,
+    );
+    expect(find.text('Different sides of Bali, Indonesia'), findsOneWidget);
+    expect(find.byKey(const Key('discover-item-ubud')), findsOneWidget);
+    expect(find.byKey(const Key('discover-item-canggu')), findsOneWidget);
     expect(find.text('Ubud'), findsOneWidget);
-    expect(find.text('Cultural heart of Bali'), findsOneWidget);
     expect(find.text('Canggu'), findsOneWidget);
+
+    // Compact area cards omit list summaries; leaf overview still shows them.
+    await tester.tap(find.byKey(const Key('discover-item-ubud')));
+    await tester.pumpAndSettle();
+    expect(find.text('Cultural heart of Bali'), findsOneWidget);
+    expect(find.text('Temples, rice terraces, and crafts.'), findsOneWidget);
   });
 
   testWidgets('Discover keeps English summaries and directs Arabic fallbacks',
@@ -1386,7 +1415,8 @@ void main() {
       ['bangkok', 'phuket', 'krabi', 'koh-phi-phi', 'pattaya']
     ),
   ]) {
-    testWidgets('Build my trip from each $group area preselects that area',
+    testWidgets(
+        'Build my journey from each $group area preselects that area',
         (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
@@ -1396,6 +1426,14 @@ void main() {
       final mock = MockClient((request) async {
         if (_isGeoCountries(request)) return _emptyCountries();
         if (isGlobeCatalogRequest(request)) return emptyGlobeCatalog();
+        if (request.url.path == '/v1/catalog/places') {
+          return _jsonOk({
+            'items': <Object>[],
+            'total': 0,
+            'limit': 20,
+            'offset': 0,
+          });
+        }
         if (request.url.path == '/v1/destinations') {
           return _jsonOk({
             'items': [
@@ -1453,15 +1491,47 @@ void main() {
       await tester.pumpAndSettle();
 
       for (final slug in areas) {
-        await tester.tap(find.byKey(Key('explore-group-$group')));
+        final groupCard = find.byKey(Key('explore-group-$group'));
+        expect(groupCard, findsOneWidget);
+        await tester.ensureVisible(groupCard);
         await tester.pumpAndSettle();
+        await tester.tap(groupCard);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(Key('explore-group-screen-$group')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(Key('destination-story-sides-heading-$group')),
+          findsOneWidget,
+        );
+
+        // Area cards live in a horizontal strip; scroll within that strip.
+        final sidesRow = find.byKey(Key('destination-story-sides-row-$group'));
+        expect(sidesRow, findsOneWidget);
         final item = find.byKey(Key('discover-item-$slug'));
-        await tester.ensureVisible(item);
+        await tester.scrollUntilVisible(
+          item,
+          120,
+          scrollable: find
+              .descendant(
+                of: sidesRow,
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
         await tester.pumpAndSettle();
+        expect(item, findsOneWidget);
         await tester.tap(item);
         await tester.pumpAndSettle();
-        expect(find.text('Build my trip'), findsOneWidget);
-        await tester.tap(find.text('Build my trip'));
+
+        final buildCta = find.byKey(Key('destination-story-build-$slug'));
+        expect(buildCta, findsOneWidget);
+        expect(find.text('Build my journey'), findsOneWidget);
+        expect(find.text('Build my trip'), findsNothing);
+        await tester.ensureVisible(buildCta);
+        await tester.pumpAndSettle();
+        await tester.tap(buildCta);
         await tester.pumpAndSettle();
         expect(capturedOrigins.last, slug);
       }

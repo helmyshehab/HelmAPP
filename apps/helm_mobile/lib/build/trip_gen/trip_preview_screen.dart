@@ -1544,9 +1544,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
       ),
       stays: stays,
       details: TripPreviewDetailsView(
-        surpriseText: _plan.surpriseResolvedToUbud
-            ? 'Surprise me resolved to Ubud for this demo preview.'
-            : null,
+        surpriseText: null,
         preferences: [
           for (final entry
               in _plan.requestedPreferences.toList().asMap().entries)

@@ -10,7 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 import 'package:helm_mobile/auth/fake_traveler_auth.dart';
 import 'package:helm_mobile/auth/traveler_session.dart';
+import 'package:helm_mobile/build/trip_gen/departure_city_picker.dart';
 import 'package:helm_mobile/build/trip_gen/trip_answers.dart';
+import 'package:helm_mobile/geo/geo_city_fixtures.dart';
 import 'package:helm_mobile/tabs/build_tab.dart';
 import 'package:helm_mobile/theme/helm_wordmark.dart';
 import 'package:http/http.dart' as http;
@@ -534,5 +536,128 @@ void main() {
     expect(lifestyleLabel(TripLifestyle.food), 'Food');
     expect(interestLabel(TripInterest.nature), 'Nature & unwind');
     expect(paceLabel(TripPace.balanced), 'Balanced');
+  });
+
+  testWidgets(
+      'Surprise me opens Money Takes You budget-first options flow',
+      (tester) async {
+    final mock = MockClient((request) async {
+      final geo = maybeGeoFixtureResponse(request);
+      if (geo != null) return geo;
+      if (request.url.path == '/v1/catalog/places') {
+        return publishedUbudFixture();
+      }
+      if (request.url.path == '/v1/destinations') {
+        return _json({
+          'items': [
+            {
+              'id': 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+              'slug': 'ubud',
+              'nameEn': 'Ubud',
+              'nameAr': null,
+              'summaryEn': 'Cultural heart of Bali',
+              'summaryAr': null,
+              'countryCode': 'ID',
+              'isFeatured': true,
+              'status': 'published',
+            },
+          ],
+          'total': 1,
+          'limit': 20,
+          'offset': 0,
+        });
+      }
+      if (request.url.path.contains('/geo/countries')) {
+        return _json({
+          'items': <Object>[],
+          'total': 0,
+          'limit': 100,
+          'offset': 0,
+        });
+      }
+      if (request.url.path.endsWith('/bootstrap')) {
+        return _json({
+          'userId': 'user-a',
+          'accountStatus': 'active',
+          'preferredLocale': 'en',
+          'preferredCurrency': 'USD',
+          'accountCreated': false,
+          'profileCreated': false,
+        });
+      }
+      if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
+        return _json({'items': <Map<String, dynamic>>[]});
+      }
+      return http.Response('unexpected ${request.method} ${request.url}', 500);
+    });
+
+    final auth = FakeTravelerAuth(
+      initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+    );
+    final client = HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BuildTab(auth: auth, apiClient: client),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('build-my-trip')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Not sure where to go? Tell us your budget.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('trip-destination-surprise')));
+    await tester.pumpAndSettle();
+    expect(find.text('Discover my possibilities'), findsOneWidget);
+    expect(find.byKey(const Key('trip-questionnaire-discover')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('trip-questionnaire-discover')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('money-takes-you-budget')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('money-takes-you-budget')),
+      '120000',
+    );
+    await tester.tap(find.byKey(const Key('money-takes-you-budget-continue')));
+    await tester.pumpAndSettle();
+
+    // Budget-first questionnaire skips destination.
+    expect(find.byKey(const Key('trip-questionnaire-destination-step')), findsNothing);
+    expect(find.text('WHEN'), findsOneWidget);
+
+    await setTripQuestionnaireNights(tester, 3);
+    await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
+    await tester.pumpAndSettle();
+    await setTripQuestionnaireParty(tester, adults: 2);
+    await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
+    await tester.pumpAndSettle();
+    // Budget step — amount already locked from entry; continue.
+    if (find.byKey(DepartureCityPicker.fieldKey).evaluate().isNotEmpty) {
+      await selectTripDepartureCity(
+        tester,
+        query: 'Cairo',
+        cityId: seedCairoCityId,
+      );
+    }
+    await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('trip-questionnaire-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('See trip options'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('trip-preview-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('money-takes-you-options')), findsOneWidget);
+    expect(find.byKey(const Key('money-takes-you-option-ubudSingleStay')),
+        findsOneWidget);
+
+    auth.dispose();
   });
 }

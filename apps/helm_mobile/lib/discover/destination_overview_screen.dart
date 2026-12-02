@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
-import '../geo/country_label.dart';
-import '../theme/helm_directional_text.dart';
-import '../theme/helm_wrapping_text.dart';
-import '../widgets/helm_editorial_row.dart';
 import 'destination_detail.dart';
+import 'destination_places_browse_screen.dart';
+import 'destination_story_adapters.dart';
+import 'destination_story_model.dart';
+import 'destination_story_template.dart';
+import 'explore_search.dart';
 import 'place_list_item.dart';
 
 /// Default page size for destination Places (`listCatalogPlaces` limit).
 const int kDestinationPlacesPageSize = 20;
 
-/// Destination overview loaded via [HelmApiClient.getDestination], with a
-/// Places section loaded via [HelmApiClient.listCatalogPlaces].
+/// Destination overview loaded via [HelmApiClient.getDestination], with places
+/// for storytelling interests via [HelmApiClient.listCatalogPlaces].
 class DestinationOverviewScreen extends StatefulWidget {
   const DestinationOverviewScreen({
     super.key,
@@ -20,12 +21,23 @@ class DestinationOverviewScreen extends StatefulWidget {
     required this.apiClient,
     this.onBuildTrip,
     this.placesPageSize = kDestinationPlacesPageSize,
+    this.fallbackHeroImageUrl,
+    this.fallbackHeroImageAlt,
+    this.siblingAreas = const [],
   });
 
   final String slug;
   final HelmApiClient apiClient;
   final VoidCallback? onBuildTrip;
   final int placesPageSize;
+
+  /// Optional cover from the Explore list card while detail loads / if detail
+  /// omits cover.
+  final String? fallbackHeroImageUrl;
+  final String? fallbackHeroImageAlt;
+
+  /// Optional sibling cities/areas supplied by the group adapter path.
+  final List<DestinationStoryArea> siblingAreas;
 
   @override
   State<DestinationOverviewScreen> createState() =>
@@ -34,18 +46,11 @@ class DestinationOverviewScreen extends StatefulWidget {
 
 enum _OverviewLoadState { loading, notFound, failure, success }
 
-enum _PlacesLoadState { idle, loading, empty, failure, success }
-
 class _DestinationOverviewScreenState extends State<DestinationOverviewScreen> {
   _OverviewLoadState _state = _OverviewLoadState.loading;
   DestinationDetail? _detail;
   Object? _error;
-
-  _PlacesLoadState _placesState = _PlacesLoadState.idle;
   final List<PlaceListItem> _places = [];
-  int _placesTotal = 0;
-  Object? _placesError;
-  bool _placesRequestInFlight = false;
 
   @override
   void initState() {
@@ -58,11 +63,7 @@ class _DestinationOverviewScreenState extends State<DestinationOverviewScreen> {
       _state = _OverviewLoadState.loading;
       _error = null;
       _detail = null;
-      _placesState = _PlacesLoadState.idle;
       _places.clear();
-      _placesTotal = 0;
-      _placesError = null;
-      _placesRequestInFlight = false;
     });
 
     try {
@@ -72,10 +73,8 @@ class _DestinationOverviewScreenState extends State<DestinationOverviewScreen> {
       setState(() {
         _detail = detail;
         _state = _OverviewLoadState.success;
-        // Overview stays visible; Places section shows its own loading state.
-        _placesState = _PlacesLoadState.loading;
       });
-      await _loadPlacesPage(reset: true);
+      await _loadPlaces();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -87,70 +86,53 @@ class _DestinationOverviewScreenState extends State<DestinationOverviewScreen> {
     }
   }
 
-  bool get _hasMorePlaces => _places.length < _placesTotal;
-
-  Future<void> _loadPlacesPage({required bool reset}) async {
-    if (_placesRequestInFlight) return;
-
-    final offset = reset ? 0 : _places.length;
-    setState(() {
-      _placesRequestInFlight = true;
-      _placesError = null;
-      if (reset) {
-        _places.clear();
-        _placesTotal = 0;
-        _placesState = _PlacesLoadState.loading;
-      } else {
-        // Keep existing rows while a later page loads or retries.
-        _placesState = _PlacesLoadState.loading;
-      }
-    });
-
+  Future<void> _loadPlaces() async {
     try {
       final response = await widget.apiClient.listCatalogPlaces(
         destinationSlug: widget.slug,
         limit: widget.placesPageSize,
-        offset: offset,
+        offset: 0,
       );
       final page = PlaceListPage.fromJson(response);
       if (!mounted) return;
-
       setState(() {
-        if (reset) {
-          _places
-            ..clear()
-            ..addAll(page.items);
-        } else {
-          _places.addAll(page.items);
-        }
-        _placesTotal = page.total;
-        _placesState = _places.isEmpty
-            ? _PlacesLoadState.empty
-            : _PlacesLoadState.success;
-        _placesRequestInFlight = false;
-        _placesError = null;
+        _places
+          ..clear()
+          ..addAll(page.items);
       });
-    } catch (e) {
+    } catch (_) {
+      // Places enrich storytelling; overview stays usable without them.
       if (!mounted) return;
-      setState(() {
-        _placesError = e;
-        _placesRequestInFlight = false;
-        // First page failure: empty list + failure UI.
-        // Later page failure: keep rows; Retry reloads the same offset.
-        _placesState = _places.isEmpty
-            ? _PlacesLoadState.failure
-            : _PlacesLoadState.success;
-      });
     }
   }
 
-  Future<void> _retryPlaces() => _loadPlacesPage(reset: _places.isEmpty);
+  DestinationStoryModel get _story {
+    final detail = _detail!;
+    return destinationStoryFromOverview(
+      detail: detail,
+      places: _places,
+      siblingAreas: widget.siblingAreas,
+      showBuildCta: widget.onBuildTrip != null,
+      fallbackHeroImageUrl: widget.fallbackHeroImageUrl,
+      fallbackHeroImageAlt: widget.fallbackHeroImageAlt,
+    );
+  }
 
-  Future<void> _loadMorePlaces() {
-    if (!_hasMorePlaces || _placesRequestInFlight) {
-      return Future<void>.value();
-    }
-    return _loadPlacesPage(reset: false);
+  void _openPlacesBrowse({ExploreLookingFor? lookingFor}) {
+    final detail = _detail;
+    if (detail == null) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DestinationPlacesBrowseScreen(
+          destinationLabel: detail.nameEn,
+          apiClient: widget.apiClient,
+          destinationSlugs: [detail.slug],
+          initialLookingFor: lookingFor,
+          initialPlaces: List<PlaceListItem>.from(_places),
+          placesPageSize: widget.placesPageSize,
+        ),
+      ),
+    );
   }
 
   @override
@@ -218,278 +200,17 @@ class _DestinationOverviewScreenState extends State<DestinationOverviewScreen> {
           ),
         );
       case _OverviewLoadState.success:
-        final detail = _detail!;
-        final copy = detail.overviewCopy;
-        final summary = copy.summary;
-        final description = copy.description;
-        final hasOverview = summary != null || description != null;
-
-        return ListView(
-          key: Key('destination-overview-${detail.slug}'),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          children: [
-            HelmWrappingText(
-              detail.nameEn,
-              textKey: const Key('destination-overview-name'),
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    height: 1.25,
-                  ),
-            ),
-            if (detail.nameAr != null && detail.nameAr!.trim().isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: HelmDirectionalText(
-                  detail.nameAr!,
-                  key: const Key('destination-overview-name-ar'),
-                  textWidthBasis: TextWidthBasis.longestLine,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        height: 1.5,
-                      ),
-                ),
-              ),
-            ],
-            if (helmCountryLabel(detail.countryCode) != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                helmCountryLabel(detail.countryCode)!,
-                key: const Key('destination-overview-country'),
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ],
-            if (summary != null) ...[
-              const SizedBox(height: 16),
-              HelmDirectionalText(
-                summary,
-                key: const Key('destination-overview-summary'),
-                style: Theme.of(context).textTheme.bodyLarge,
-              ),
-            ],
-            if (description != null) ...[
-              const SizedBox(height: 12),
-              HelmDirectionalText(
-                description,
-                key: const Key('destination-overview-description'),
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ],
-            if (!hasOverview) ...[
-              const SizedBox(height: 16),
-              Text(
-                'A longer description is not available for this destination yet.',
-                key: const Key('destination-overview-empty-copy'),
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ],
-            if (detail.tags.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Wrap(
-                key: const Key('destination-overview-tags'),
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final tag in detail.tags)
-                    Chip(label: Text(tag.replaceAll('_', ' '))),
-                ],
-              ),
-            ],
-            if (widget.onBuildTrip case final onBuildTrip?) ...[
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: onBuildTrip,
-                child: const Text('Build my trip'),
-              ),
-            ],
-            const SizedBox(height: 24),
-            ..._buildPlacesSection(context),
-          ],
+        final story = _story;
+        return DestinationStoryTemplate(
+          model: story,
+          listKey: Key('destination-overview-${story.storyKey}'),
+          onInterestTap: (interest) =>
+              _openPlacesBrowse(lookingFor: interest.lookingFor),
+          onExplorePlaces: story.showExplorePlaces
+              ? () => _openPlacesBrowse()
+              : null,
+          onBuildTrip: widget.onBuildTrip,
         );
     }
-  }
-
-  List<Widget> _buildPlacesSection(BuildContext context) {
-    final theme = Theme.of(context);
-    final children = <Widget>[
-      Text(
-        'Places',
-        key: const Key('destination-places-heading'),
-        style: theme.textTheme.titleLarge,
-      ),
-      const SizedBox(height: 12),
-    ];
-
-    final showInitialLoading =
-        _placesState == _PlacesLoadState.loading && _places.isEmpty;
-    final showEmpty = _placesState == _PlacesLoadState.empty;
-    final showFirstPageFailure =
-        _placesState == _PlacesLoadState.failure && _places.isEmpty;
-
-    if (showInitialLoading) {
-      children.add(
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 16),
-          child: Center(
-            child: CircularProgressIndicator(
-              key: Key('destination-places-loading'),
-            ),
-          ),
-        ),
-      );
-      return children;
-    }
-
-    if (showEmpty) {
-      children.add(
-        Text(
-          'No published places are listed for this destination yet.',
-          key: const Key('destination-places-empty'),
-          style: theme.textTheme.bodyMedium,
-        ),
-      );
-      return children;
-    }
-
-    if (showFirstPageFailure) {
-      children.addAll(_placesFailureBlock(context, isLaterPage: false));
-      return children;
-    }
-
-    for (final place in _places) {
-      children.add(_PlaceRow(place: place));
-      children.add(const SizedBox(height: 12));
-    }
-
-    final laterPageFailed = _placesError != null && _places.isNotEmpty;
-    if (laterPageFailed) {
-      children.addAll(_placesFailureBlock(context, isLaterPage: true));
-    } else if (_placesRequestInFlight) {
-      children.add(
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
-          child: Center(
-            child: CircularProgressIndicator(
-              key: Key('destination-places-loading-more'),
-            ),
-          ),
-        ),
-      );
-    } else if (_hasMorePlaces) {
-      children.add(
-        Align(
-          alignment: Alignment.center,
-          child: OutlinedButton(
-            key: const Key('destination-places-load-more'),
-            onPressed: _loadMorePlaces,
-            child: const Text('Load more'),
-          ),
-        ),
-      );
-    }
-
-    return children;
-  }
-
-  List<Widget> _placesFailureBlock(
-    BuildContext context, {
-    required bool isLaterPage,
-  }) {
-    return [
-      Text(
-        isLaterPage
-            ? 'Could not load more places'
-            : 'Could not load places',
-        key: Key(
-          isLaterPage
-              ? 'destination-places-load-more-failure'
-              : 'destination-places-failure',
-        ),
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
-      const SizedBox(height: 8),
-      Text(
-        _placesError?.toString() ?? 'Unknown error',
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-      const SizedBox(height: 12),
-      Center(
-        child: FilledButton(
-          key: Key(
-            isLaterPage
-                ? 'destination-places-load-more-retry'
-                : 'destination-places-retry',
-          ),
-          onPressed: _placesRequestInFlight ? null : _retryPlaces,
-          child: const Text('Retry'),
-        ),
-      ),
-    ];
-  }
-}
-
-class _PlaceRow extends StatelessWidget {
-  const _PlaceRow({required this.place});
-
-  final PlaceListItem place;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final languageCode = Localizations.localeOf(context).languageCode;
-    final short = place.availableShortDescription;
-    final showImage = helmResolvableMediaUrl(place.coverImageUrl);
-    final alt = place.coverAltForLanguage(languageCode);
-
-    return Row(
-      key: Key('destination-place-${place.slug}'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                place.nameEn,
-                key: Key('destination-place-name-${place.slug}'),
-                style: theme.textTheme.titleMedium,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                place.categoryLabel,
-                key: Key('destination-place-category-${place.slug}'),
-                style: theme.textTheme.bodySmall,
-              ),
-              if (short != null) ...[
-                const SizedBox(height: 4),
-                HelmDirectionalText(
-                  short,
-                  key: Key('destination-place-short-${place.slug}'),
-                  style: theme.textTheme.bodyMedium,
-                ),
-              ],
-            ],
-          ),
-        ),
-        if (showImage) ...[
-          const SizedBox(width: 12),
-          SizedBox(
-            width: HelmEditorialRow.narrowThumbnailSize.width,
-            height: HelmEditorialRow.narrowThumbnailSize.height,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.network(
-                place.coverImageUrl!.trim(),
-                key: Key('destination-place-cover-${place.slug}'),
-                fit: BoxFit.cover,
-                semanticLabel: (alt != null && alt.isNotEmpty) ? alt : place.nameEn,
-                errorBuilder: (context, error, stackTrace) =>
-                    const SizedBox.shrink(),
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
   }
 }

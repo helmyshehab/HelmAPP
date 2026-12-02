@@ -360,9 +360,8 @@ class _TripQuestionnaireDestinationStepState
         const SizedBox(height: HelmSpacing.md),
         Text(
           'Bali planning continues with an area picker before dates. Demo '
-          'checkout stays on single-stay Ubud quotes; Surprise me also '
-          'resolves to Bali/Ubud for this preview.',
-          key: const Key('trip-surprise-note'),
+          'checkout stays on single-stay Ubud quotes.',
+          key: const Key('trip-destination-note'),
           style: TextStyle(
             color: scheme.onSurfaceVariant,
             fontFamily: HelmFonts.outfit,
@@ -581,7 +580,7 @@ class _SurpriseCard extends StatelessWidget {
                     ),
                     const SizedBox(height: HelmSpacing.xs),
                     Text(
-                      'Sometimes the best journeys are unexpected.',
+                      'Not sure where to go? Tell us your budget.',
                       style: TextStyle(
                         color: scheme.onSurfaceVariant,
                         fontFamily: HelmFonts.outfit,
