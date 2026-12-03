@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { AppException } from '../../../common/errors/app.exception';
 import {
   calculateDeterministicEstimate,
@@ -14,7 +14,7 @@ import { PricingRepository } from '../infrastructure/pricing.repository';
 
 @Injectable()
 export class EstimateService {
-  constructor(private readonly pricing: PricingRepository) {}
+  constructor(@Inject(PricingRepository) private readonly pricing: PricingRepository) {}
 
   async createEstimateSnapshot(
     input: EstimateInput,
@@ -154,31 +154,34 @@ export class EstimateService {
         );
       }
 
+      // Experience rates use local service/visit date when provided; asOf stays
+      // for FX, commercial settings, and monthly profile revision selection.
+      const rateOnDate = sel.serviceDate ?? asOfDate;
       const adultRate = await this.pricing.selectOfferRate({
         offerId: offer.id,
-        onDate: asOfDate,
+        onDate: rateOnDate,
         partyBasis: 'adult',
       });
       const childRate = await this.pricing.selectOfferRate({
         offerId: offer.id,
-        onDate: asOfDate,
+        onDate: rateOnDate,
         partyBasis: 'child',
       });
       const groupRate = await this.pricing.selectOfferRate({
         offerId: offer.id,
-        onDate: asOfDate,
+        onDate: rateOnDate,
         partyBasis: 'group',
       });
       // Mandatory transport/fees always resolved from the offer (caller cannot omit).
       const transportRate = await this.pricing.selectOfferRate({
         offerId: offer.id,
-        onDate: asOfDate,
+        onDate: rateOnDate,
         priceComponent: 'transport',
         partyBasis: 'group',
       });
       const mandatoryFees = await this.pricing.listOfferRatesByComponent({
         offerId: offer.id,
-        onDate: asOfDate,
+        onDate: rateOnDate,
         priceComponent: 'mandatory_fee',
       });
 

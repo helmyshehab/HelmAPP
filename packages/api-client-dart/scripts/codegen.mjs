@@ -57,6 +57,7 @@ const requiredOps = [
   "adminStartEnrichmentJob",
   "adminGetEnrichmentJob",
   "adminRetryEnrichmentJob",
+  "generatePlannerItinerary",
 ];
 for (const op of requiredOps) {
   if (!spec.includes(`operationId: ${op}`)) {

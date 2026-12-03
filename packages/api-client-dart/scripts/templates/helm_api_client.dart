@@ -74,6 +74,75 @@ class MeResponse {
       );
 }
 
+class PlannerGenerateResponse {
+  PlannerGenerateResponse({
+    required this.outcome,
+    required this.destinationScope,
+    required this.datesEvaluated,
+    required this.hardBudgetFit,
+    required this.supplierConfirmationRequired,
+    required this.limitations,
+    required this.blockingConstraints,
+    required this.versions,
+    required this.aiProviderCalls,
+    this.selectedCheckIn,
+    this.selectedCheckOut,
+    this.nights,
+    this.schedule,
+    this.selected,
+    this.estimate,
+  });
+
+  final String outcome;
+  final String destinationScope;
+  final List<String> datesEvaluated;
+  final bool? hardBudgetFit;
+  final bool supplierConfirmationRequired;
+  final List<Map<String, dynamic>> limitations;
+  final List<Map<String, dynamic>> blockingConstraints;
+  final Map<String, dynamic> versions;
+  final int aiProviderCalls;
+  final String? selectedCheckIn;
+  final String? selectedCheckOut;
+  final int? nights;
+  final List<Map<String, dynamic>>? schedule;
+  final Map<String, dynamic>? selected;
+  final Map<String, dynamic>? estimate;
+
+  factory PlannerGenerateResponse.fromJson(Map<String, dynamic> json) =>
+      PlannerGenerateResponse(
+        outcome: json['outcome'] as String,
+        destinationScope: json['destinationScope'] as String,
+        datesEvaluated: (json['datesEvaluated'] as List<dynamic>)
+            .map((e) => e as String)
+            .toList(),
+        hardBudgetFit: json['hardBudgetFit'] as bool?,
+        supplierConfirmationRequired:
+            json['supplierConfirmationRequired'] as bool? ?? false,
+        limitations: (json['limitations'] as List<dynamic>? ?? const [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList(),
+        blockingConstraints:
+            (json['blockingConstraints'] as List<dynamic>? ?? const [])
+                .map((e) => Map<String, dynamic>.from(e as Map))
+                .toList(),
+        versions: Map<String, dynamic>.from(json['versions'] as Map),
+        aiProviderCalls: json['aiProviderCalls'] as int? ?? 0,
+        selectedCheckIn: json['selectedCheckIn'] as String?,
+        selectedCheckOut: json['selectedCheckOut'] as String?,
+        nights: json['nights'] as int?,
+        schedule: (json['schedule'] as List<dynamic>?)
+            ?.map((e) => Map<String, dynamic>.from(e as Map))
+            .toList(),
+        selected: json['selected'] == null
+            ? null
+            : Map<String, dynamic>.from(json['selected'] as Map),
+        estimate: json['estimate'] == null
+            ? null
+            : Map<String, dynamic>.from(json['estimate'] as Map),
+      );
+}
+
 class BootstrapCustomerProfileResponse {
   BootstrapCustomerProfileResponse({
     required this.userId,
@@ -690,6 +759,27 @@ class HelmApiClient {
       throw Exception('bootstrapCustomerProfile failed: ${res.statusCode}');
     }
     return BootstrapCustomerProfileResponse.fromJson(
+      jsonDecode(res.body) as Map<String, dynamic>,
+    );
+  }
+
+  /// Prompt 5 deterministic Phuket planner (AI disabled). Requires server flag.
+  Future<PlannerGenerateResponse> generatePlannerItinerary({
+    required String accessToken,
+    required Map<String, dynamic> body,
+  }) async {
+    final res = await _http.post(
+      _u('/v1/planner/generate'),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(body),
+    );
+    if (res.statusCode != 200) {
+      throw Exception('generatePlannerItinerary failed: ${res.statusCode}');
+    }
+    return PlannerGenerateResponse.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
   }

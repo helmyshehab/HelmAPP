@@ -39,13 +39,23 @@ export type EstimateStay = {
 export type ExperienceSelection = {
   experienceId: string;
   offerId: string;
+  /**
+   * Local service/visit date (YYYY-MM-DD) used to select experience base rates,
+   * mandatory fees, and transport. When omitted, falls back to estimate asOfDate
+   * so existing Prompt 2 callers keep prior behavior.
+   */
+  serviceDate?: string;
 };
 
 export type EstimateInput = {
   party: EstimateParty;
   stay: EstimateStay;
   experiences?: ExperienceSelection[];
-  /** ISO date used for rate/FX effective selection; defaults to today UTC. */
+  /**
+   * ISO date used for FX, commercial settings, monthly profile revision
+   * selection, and rate expiry/stale checks; defaults to today UTC.
+   * Experience rate windows use each selection's serviceDate when provided.
+   */
   asOfDate?: string;
   displayCurrency?: string;
   marketCode?: string;

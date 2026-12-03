@@ -534,6 +534,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/planner/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate a validated Phuket itinerary (deterministic, AI disabled)
+         * @description Prompt 5 baseline/fallback planner. Authenticated, read-only, and gated by
+         *     server flag `PLANNER_DETERMINISTIC_ENABLED` (default off → 404).
+         *     Returns a validated plan with a complete estimate, a validated plan with a
+         *     clearly incomplete estimate, or no-match with blocking constraints.
+         *     Does not save drafts, submit trip requests, call AI providers, or take payment.
+         */
+        post: operations["generatePlannerItinerary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/packages": {
         parameters: {
             query?: never;
@@ -2884,6 +2908,122 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        PlannerGenerateRequest: {
+            /** @enum {string} */
+            destination: "phuket" | "help_me_choose";
+            /** @enum {string} */
+            dateMode: "exact" | "flexible_month" | "flexible_range";
+            /** Format: date */
+            checkIn?: string;
+            /** Format: date */
+            checkOut?: string;
+            nights?: number;
+            preferredMonth?: number;
+            preferredYear?: number;
+            /** Format: date */
+            flexibleFrom?: string;
+            /** Format: date */
+            flexibleTo?: string;
+            adults: number;
+            childrenAges?: number[];
+            requireWholeUnit?: boolean;
+            occupancyCode?: string;
+            budgetAmountMinor?: number;
+            budgetCurrency?: string;
+            /** @enum {string} */
+            budgetKind?: "target" | "hard_cap";
+            budgetInclusions?: ("stays" | "activities" | "flights" | "transfers" | "meals" | "other")[];
+            interests?: ("culture" | "adventure" | "food" | "nature" | "nightlife")[];
+            /** @enum {string} */
+            pace?: "relaxed" | "balanced" | "packed";
+            restrictions?: components["schemas"]["PlannerRestrictions"];
+            marketCode?: string;
+            displayCurrency?: string;
+            /** Format: date */
+            asOfDate?: string;
+        };
+        PlannerRestrictions: {
+            dietary?: string[];
+            accessibility?: string[];
+            minAgeYears?: number;
+            safety?: string[];
+            excludedPlaceIds?: string[];
+            excludedExperienceIds?: string[];
+            excludedTags?: string[];
+        };
+        PlannerLimitation: {
+            code: string;
+            message: string;
+            field?: string;
+        };
+        PlannerScheduleStop: {
+            dayNumber: number;
+            /** @enum {string} */
+            role: "accommodation" | "experience" | "meal" | "rest" | "transfer";
+            startLocal: string;
+            endLocal: string;
+            /** Format: uuid */
+            placeId?: string;
+            /** Format: uuid */
+            experienceId?: string;
+            /** Format: uuid */
+            offerId?: string;
+            /** Format: uuid */
+            accommodationUnitId?: string;
+            areaSlug?: string;
+            durationMinutes: number;
+            label: string;
+        };
+        PlannerSelectedInventory: {
+            /** Format: uuid */
+            destinationId: string;
+            /** Format: uuid */
+            placeId: string;
+            /** Format: uuid */
+            accommodationUnitId: string;
+            /** Format: uuid */
+            stayOfferId?: string;
+            experiences: {
+                /** Format: uuid */
+                experienceId: string;
+                /** Format: uuid */
+                offerId: string;
+                /** Format: date */
+                serviceDate: string;
+                /** Format: uuid */
+                placeId: string;
+            }[];
+        };
+        PlannerGenerateResponse: {
+            /** @enum {string} */
+            outcome: "validated_complete" | "validated_incomplete_estimate" | "no_match";
+            /** @enum {string} */
+            destinationScope: "phuket";
+            datesEvaluated: string[];
+            /** Format: date */
+            selectedCheckIn?: string;
+            /** Format: date */
+            selectedCheckOut?: string;
+            nights?: number;
+            schedule?: components["schemas"]["PlannerScheduleStop"][];
+            selected?: components["schemas"]["PlannerSelectedInventory"];
+            /** @description EstimateService result payload when a schedule was priced */
+            estimate?: {
+                [key: string]: unknown;
+            } | null;
+            hardBudgetFit: boolean | null;
+            supplierConfirmationRequired: boolean;
+            limitations: components["schemas"]["PlannerLimitation"][];
+            blockingConstraints: components["schemas"]["PlannerLimitation"][];
+            versions: {
+                templateVersion: string;
+                transferMatrixVersion: string;
+                scoringVersion: string;
+                calculationVersion?: string;
+            };
+            /** @description Must be 0 for Prompt 5 deterministic path */
+            aiProviderCalls: number;
+        };
         /** @description RFC 7807 problem+json */
         Problem: {
             /** Format: uri */
@@ -3908,6 +4048,50 @@ export interface operations {
             404: components["responses"]["NotFound"];
             /** @description Saved selections differ from the expected snapshot */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    generatePlannerItinerary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlannerGenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description Planner outcome (complete, incomplete estimate, or no-match) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerGenerateResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Planner flag disabled or route unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Database is not configured or unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

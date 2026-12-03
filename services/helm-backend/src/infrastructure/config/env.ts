@@ -26,6 +26,21 @@ const envSchema = z.object({
   NOTIFY_PROVIDER: z.enum(['console', 'mock']).default('console'),
 
   /**
+   * Prompt 5 deterministic Phuket planner HTTP path.
+   * Default off so existing travelers/clients are unaffected until rollout.
+   * Parse explicitly — z.coerce.boolean() treats the string "false" as true.
+   */
+  PLANNER_DETERMINISTIC_ENABLED: z
+    .union([
+      z.boolean(),
+      z
+        .enum(['true', 'false', '1', '0'])
+        .transform((v) => v === 'true' || v === '1'),
+    ])
+    .default(false),
+  PLANNER_PHUKET_TRANSFER_MINUTES_JSON: z.string().max(32_768).optional(),
+
+  /**
    * Object storage for catalog covers.
    * `mock` — in-memory (tests / unpaid local MVP).
    * `supabase` — thin Storage REST via service role (never anon).

@@ -928,6 +928,48 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /v1/planner/generate:
+    post:
+      operationId: generatePlannerItinerary
+      summary: Generate a validated Phuket itinerary (deterministic, AI disabled)
+      description: |
+        Prompt 5 baseline/fallback planner. Authenticated, read-only, and gated by
+        server flag `PLANNER_DETERMINISTIC_ENABLED` (default off → 404).
+        Returns a validated plan with a complete estimate, a validated plan with a
+        clearly incomplete estimate, or no-match with blocking constraints.
+        Does not save drafts, submit trip requests, call AI providers, or take payment.
+      tags: [planner]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlannerGenerateRequest"
+      responses:
+        "200":
+          description: Planner outcome (complete, incomplete estimate, or no-match)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerGenerateResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Planner flag disabled or route unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Database is not configured or unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /v1/packages:
     get:
       operationId: listPackages
@@ -5526,6 +5568,236 @@ components:
           type: object
           additionalProperties: true
           nullable: true
+    PlannerGenerateRequest:
+      type: object
+      additionalProperties: false
+      required: [destination, dateMode, adults]
+      properties:
+        destination:
+          type: string
+          enum: [phuket, help_me_choose]
+        dateMode:
+          type: string
+          enum: [exact, flexible_month, flexible_range]
+        checkIn:
+          type: string
+          format: date
+        checkOut:
+          type: string
+          format: date
+        nights:
+          type: integer
+          minimum: 1
+          maximum: 14
+        preferredMonth:
+          type: integer
+          minimum: 1
+          maximum: 12
+        preferredYear:
+          type: integer
+          minimum: 2024
+          maximum: 2100
+        flexibleFrom:
+          type: string
+          format: date
+        flexibleTo:
+          type: string
+          format: date
+        adults:
+          type: integer
+          minimum: 1
+          maximum: 20
+        childrenAges:
+          type: array
+          maxItems: 19
+          items:
+            type: integer
+            minimum: 0
+            maximum: 17
+        requireWholeUnit:
+          type: boolean
+        occupancyCode:
+          type: string
+          maxLength: 16
+        budgetAmountMinor:
+          type: integer
+          minimum: 0
+        budgetCurrency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        budgetKind:
+          type: string
+          enum: [target, hard_cap]
+        budgetInclusions:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [stays, activities, flights, transfers, meals, other]
+        interests:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+            enum: [culture, adventure, food, nature, nightlife]
+        pace:
+          type: string
+          enum: [relaxed, balanced, packed]
+        restrictions:
+          $ref: "#/components/schemas/PlannerRestrictions"
+        marketCode:
+          type: string
+          maxLength: 32
+        displayCurrency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        asOfDate:
+          type: string
+          format: date
+    PlannerRestrictions:
+      type: object
+      additionalProperties: false
+      properties:
+        dietary:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 64 }
+        accessibility:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 64 }
+        minAgeYears:
+          type: integer
+          minimum: 0
+          maximum: 21
+        safety:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 64 }
+        excludedPlaceIds:
+          type: array
+          maxItems: 50
+          items: { type: string, format: uuid }
+        excludedExperienceIds:
+          type: array
+          maxItems: 50
+          items: { type: string, format: uuid }
+        excludedTags:
+          type: array
+          maxItems: 50
+          items: { type: string, maxLength: 64 }
+    PlannerLimitation:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        field: { type: string }
+    PlannerScheduleStop:
+      type: object
+      additionalProperties: false
+      required: [dayNumber, role, startLocal, endLocal, durationMinutes, label]
+      properties:
+        dayNumber: { type: integer, minimum: 1 }
+        role:
+          type: string
+          enum: [accommodation, experience, meal, rest, transfer]
+        startLocal: { type: string, pattern: "^[0-2][0-9]:[0-5][0-9]$" }
+        endLocal: { type: string, pattern: "^[0-2][0-9]:[0-5][0-9]$" }
+        placeId: { type: string, format: uuid }
+        experienceId: { type: string, format: uuid }
+        offerId: { type: string, format: uuid }
+        accommodationUnitId: { type: string, format: uuid }
+        areaSlug: { type: string }
+        durationMinutes: { type: integer, minimum: 0 }
+        label: { type: string }
+    PlannerSelectedInventory:
+      type: object
+      additionalProperties: false
+      required: [destinationId, placeId, accommodationUnitId, experiences]
+      properties:
+        destinationId: { type: string, format: uuid }
+        placeId: { type: string, format: uuid }
+        accommodationUnitId: { type: string, format: uuid }
+        stayOfferId: { type: string, format: uuid }
+        experiences:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [experienceId, offerId, serviceDate, placeId]
+            properties:
+              experienceId: { type: string, format: uuid }
+              offerId: { type: string, format: uuid }
+              serviceDate: { type: string, format: date }
+              placeId: { type: string, format: uuid }
+    PlannerGenerateResponse:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          outcome,
+          destinationScope,
+          datesEvaluated,
+          hardBudgetFit,
+          supplierConfirmationRequired,
+          limitations,
+          blockingConstraints,
+          versions,
+          aiProviderCalls,
+        ]
+      properties:
+        outcome:
+          type: string
+          enum: [validated_complete, validated_incomplete_estimate, no_match]
+        destinationScope:
+          type: string
+          enum: [phuket]
+        datesEvaluated:
+          type: array
+          items: { type: string, format: date }
+        selectedCheckIn: { type: string, format: date }
+        selectedCheckOut: { type: string, format: date }
+        nights: { type: integer, minimum: 1 }
+        schedule:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannerScheduleStop"
+        selected:
+          $ref: "#/components/schemas/PlannerSelectedInventory"
+        estimate:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: EstimateService result payload when a schedule was priced
+        hardBudgetFit:
+          type: boolean
+          nullable: true
+        supplierConfirmationRequired: { type: boolean }
+        limitations:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannerLimitation"
+        blockingConstraints:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannerLimitation"
+        versions:
+          type: object
+          additionalProperties: false
+          required: [templateVersion, transferMatrixVersion, scoringVersion]
+          properties:
+            templateVersion: { type: string }
+            transferMatrixVersion: { type: string }
+            scoringVersion: { type: string }
+            calculationVersion: { type: string }
+        aiProviderCalls:
+          type: integer
+          minimum: 0
+          description: Must be 0 for Prompt 5 deterministic path
     Problem:
       type: object
       description: RFC 7807 problem+json
@@ -5551,6 +5823,8 @@ tags:
     description: Authenticated identity foundation and customer account/profile bootstrap
   - name: trips
     description: Authenticated private trip drafts and read-only itineraries (owner-scoped)
+  - name: planner
+    description: Deterministic Phuket itinerary generation (AI disabled; default-off server flag)
   - name: support
     description: Booking-linked traveler and staff support inbox (plain-text messages)
   - name: packages
