@@ -16,6 +16,7 @@ import { FulfillmentModule } from './modules/fulfillment/fulfillment.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { PackagesModule } from './modules/packages/packages.module';
 import { PaymentsModule } from './modules/payments/payments.module';
+import { PlannerModule } from './modules/planner/planner.module';
 import { PricingModule } from './modules/pricing/pricing.module';
 import { QuotationsModule } from './modules/quotations/quotations.module';
 import { TripBuilderModule } from './modules/trip_builder/trip_builder.module';
@@ -27,6 +28,7 @@ import { TripBuilderModule } from './modules/trip_builder/trip_builder.module';
     IdentityModule,
     CatalogModule,
     PricingModule,
+    PlannerModule,
     PackagesModule,
     QuotationsModule,
     BookingsModule,
