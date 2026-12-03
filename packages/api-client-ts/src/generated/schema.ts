@@ -1233,6 +1233,156 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/catalog/enrichment/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List source permissions usable for enrichment review */
+        get: operations["adminListEnrichmentPermissions"];
+        put?: never;
+        /**
+         * Record an approved source permission for enrichment
+         * @description Stores independent retrieve/retain/model/display flags. A URL or workbook
+         *     permission_reference alone cannot authorize model processing.
+         */
+        post: operations["adminCreateEnrichmentPermission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/enrichment/permissions/{id}/excerpts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List excerpts for a source permission */
+        get: operations["adminListEnrichmentExcerpts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/enrichment/permissions/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a source permission (administrator+) */
+        post: operations["adminRevokeEnrichmentPermission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/enrichment/excerpts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Store a bounded staff-supplied source excerpt
+         * @description Raw excerpt text is staff-only, retention-bound, and never logged in full.
+         *     Outbound fetch/scrape is disabled in this API.
+         */
+        post: operations["adminCreateEnrichmentExcerpt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/enrichment/excerpts/purge-expired": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Purge retention-elapsed enrichment excerpts */
+        post: operations["adminPurgeExpiredEnrichmentExcerpts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/enrichment/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start enrichment from a successfully applied intake row
+         * @description Resolves the canonical entity from the intake row outcome on the server.
+         *     Preview matches, conflicts, failed/skipped rows, and client-supplied entity
+         *     IDs cannot start enrichment. Uses the mock AI adapter (zero provider spend).
+         */
+        post: operations["adminStartEnrichmentJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/enrichment/jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get enrichment job status and staff review payload */
+        get: operations["adminGetEnrichmentJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/enrichment/jobs/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry a failed enrichment job under claim fencing */
+        post: operations["adminRetryEnrichmentJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/catalog/revisions": {
         parameters: {
             query?: never;
@@ -1985,6 +2135,118 @@ export interface components {
                 category?: string | null;
                 isActive?: boolean;
             }[];
+        };
+        CreateEnrichmentPermissionRequest: {
+            /** Format: uuid */
+            sourceId?: string;
+            /** @enum {string} */
+            sourceType?: "official_website" | "hotel_website" | "booking_platform" | "maps_listing" | "manual_research" | "direct_confirmation" | "partner_feed" | "other";
+            sourceName?: string;
+            sourceUrl?: string | null;
+            approvalReference: string;
+            /** Format: date-time */
+            validUntil?: string | null;
+            /** Format: date-time */
+            retentionUntil: string;
+            attribution?: string | null;
+            /** @default false */
+            allowRetrieve: boolean;
+            /** @default false */
+            allowRetain: boolean;
+            /** @default false */
+            allowModelProcessing: boolean;
+            /** @default false */
+            allowTravelerDisplay: boolean;
+            notes?: string | null;
+        };
+        EnrichmentPermission: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            sourceId: string | null;
+            permissionVersion: number;
+            approvalReference?: string;
+            allowModelProcessing?: boolean;
+            allowTravelerDisplay?: boolean;
+            /** Format: date-time */
+            revokedAt?: string | null;
+        };
+        CreateEnrichmentExcerptRequest: {
+            /** Format: uuid */
+            sourceId: string;
+            /** Format: uuid */
+            permissionId: string;
+            localEvidenceId: string;
+            excerptText: string;
+            fieldHints?: string[];
+            /**
+             * Format: uuid
+             * @description Canonical place id this excerpt may support
+             */
+            entityId?: string;
+        };
+        EnrichmentExcerpt: {
+            /** Format: uuid */
+            id: string;
+            excerptSha256: string;
+            localEvidenceId: string;
+            /** Format: uuid */
+            permissionId: string;
+            /** Format: uuid */
+            sourceId?: string;
+            /** Format: date-time */
+            purgedAt?: string | null;
+            /** Format: uuid */
+            entityId?: string | null;
+        };
+        StartEnrichmentJobRequest: {
+            /** Format: uuid */
+            intakeRowId: string;
+            excerptIds: string[];
+        };
+        EnrichmentJobReview: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            intakeRowId: string;
+            /** @enum {string} */
+            entityType: "place";
+            /** Format: uuid */
+            entityId: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "succeeded" | "failed" | "needs_review" | "cancelled";
+            attemptCount?: number;
+            maxAttempts?: number;
+            fingerprint?: string;
+            contractVersion?: string;
+            baseContentRevision?: number;
+            currentContentRevision?: number;
+            errorCode?: string | null;
+            errorMessage?: string | null;
+            /** Format: uuid */
+            outcomeRevisionId?: string | null;
+            /** Format: uuid */
+            priorRevisionId?: string | null;
+            priorRevision?: {
+                [key: string]: unknown;
+            } | null;
+            outcomeRevision?: {
+                [key: string]: unknown;
+            } | null;
+            protectedFields?: string[];
+            resultSummary?: {
+                [key: string]: unknown;
+            };
+            currentValues?: {
+                [key: string]: unknown;
+            };
+            nextActions?: {
+                [key: string]: unknown;
+            };
+            reviewState?: string;
+            message?: string;
+            problems?: string[];
+            job?: unknown;
         };
         CreateCatalogRevisionRequest: {
             /** @enum {string} */
@@ -4872,6 +5134,243 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    adminListEnrichmentPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Permission list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["EnrichmentPermission"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminCreateEnrichmentPermission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEnrichmentPermissionRequest"];
+            };
+        };
+        responses: {
+            /** @description Permission created */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentPermission"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminListEnrichmentExcerpts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Excerpt list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["EnrichmentExcerpt"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminRevokeEnrichmentPermission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Permission revoked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    adminCreateEnrichmentExcerpt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEnrichmentExcerptRequest"];
+            };
+        };
+        responses: {
+            /** @description Excerpt created */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentExcerpt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminPurgeExpiredEnrichmentExcerpts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Purge result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        purged: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminStartEnrichmentJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartEnrichmentJobRequest"];
+            };
+        };
+        responses: {
+            /** @description Job review payload (or actionable needs_review state) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentJobReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    adminGetEnrichmentJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Job review payload */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentJobReview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminRetryEnrichmentJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Job review payload after retry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentJobReview"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

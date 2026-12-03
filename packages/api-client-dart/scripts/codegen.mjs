@@ -49,6 +49,14 @@ const requiredOps = [
   "adminDryRunCatalogIntake",
   "adminApplyCatalogIntakeBatch",
   "adminGetCatalogIntakeCsvTemplate",
+  "adminListEnrichmentPermissions",
+  "adminCreateEnrichmentPermission",
+  "adminListEnrichmentExcerpts",
+  "adminCreateEnrichmentExcerpt",
+  "adminPurgeExpiredEnrichmentExcerpts",
+  "adminStartEnrichmentJob",
+  "adminGetEnrichmentJob",
+  "adminRetryEnrichmentJob",
 ];
 for (const op of requiredOps) {
   if (!spec.includes(`operationId: ${op}`)) {

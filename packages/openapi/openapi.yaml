@@ -2267,6 +2267,264 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /v1/admin/catalog/enrichment/permissions:
+    get:
+      operationId: adminListEnrichmentPermissions
+      summary: List source permissions usable for enrichment review
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Permission list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/EnrichmentPermission"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      operationId: adminCreateEnrichmentPermission
+      summary: Record an approved source permission for enrichment
+      description: |
+        Stores independent retrieve/retain/model/display flags. A URL or workbook
+        permission_reference alone cannot authorize model processing.
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEnrichmentPermissionRequest"
+      responses:
+        "200":
+          description: Permission created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrichmentPermission"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/catalog/enrichment/permissions/{id}/excerpts:
+    get:
+      operationId: adminListEnrichmentExcerpts
+      summary: List excerpts for a source permission
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Excerpt list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/EnrichmentExcerpt"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/catalog/enrichment/permissions/{id}/revoke:
+    post:
+      operationId: adminRevokeEnrichmentPermission
+      summary: Revoke a source permission (administrator+)
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Permission revoked
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/admin/catalog/enrichment/excerpts:
+    post:
+      operationId: adminCreateEnrichmentExcerpt
+      summary: Store a bounded staff-supplied source excerpt
+      description: |
+        Raw excerpt text is staff-only, retention-bound, and never logged in full.
+        Outbound fetch/scrape is disabled in this API.
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEnrichmentExcerptRequest"
+      responses:
+        "200":
+          description: Excerpt created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrichmentExcerpt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/admin/catalog/enrichment/excerpts/purge-expired:
+    post:
+      operationId: adminPurgeExpiredEnrichmentExcerpts
+      summary: Purge retention-elapsed enrichment excerpts
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Purge result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [purged]
+                properties:
+                  purged:
+                    type: integer
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/catalog/enrichment/jobs:
+    post:
+      operationId: adminStartEnrichmentJob
+      summary: Start enrichment from a successfully applied intake row
+      description: |
+        Resolves the canonical entity from the intake row outcome on the server.
+        Preview matches, conflicts, failed/skipped rows, and client-supplied entity
+        IDs cannot start enrichment. Uses the mock AI adapter (zero provider spend).
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartEnrichmentJobRequest"
+      responses:
+        "200":
+          description: Job review payload (or actionable needs_review state)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrichmentJobReview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/admin/catalog/enrichment/jobs/{id}:
+    get:
+      operationId: adminGetEnrichmentJob
+      summary: Get enrichment job status and staff review payload
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Job review payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrichmentJobReview"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/admin/catalog/enrichment/jobs/{id}/retry:
+    post:
+      operationId: adminRetryEnrichmentJob
+      summary: Retry a failed enrichment job under claim fencing
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Job review payload after retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrichmentJobReview"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /v1/admin/catalog/revisions:
     post:
       operationId: adminCreateCatalogRevision
@@ -3757,6 +4015,229 @@ components:
                 nullable: true
               isActive:
                 type: boolean
+    CreateEnrichmentPermissionRequest:
+      type: object
+      required: [approvalReference, retentionUntil]
+      properties:
+        sourceId:
+          type: string
+          format: uuid
+        sourceType:
+          type: string
+          enum:
+            [
+              official_website,
+              hotel_website,
+              booking_platform,
+              maps_listing,
+              manual_research,
+              direct_confirmation,
+              partner_feed,
+              other,
+            ]
+        sourceName:
+          type: string
+          maxLength: 200
+        sourceUrl:
+          type: string
+          nullable: true
+          maxLength: 2000
+        approvalReference:
+          type: string
+          minLength: 4
+          maxLength: 200
+        validUntil:
+          type: string
+          format: date-time
+          nullable: true
+        retentionUntil:
+          type: string
+          format: date-time
+        attribution:
+          type: string
+          nullable: true
+          maxLength: 500
+        allowRetrieve:
+          type: boolean
+          default: false
+        allowRetain:
+          type: boolean
+          default: false
+        allowModelProcessing:
+          type: boolean
+          default: false
+        allowTravelerDisplay:
+          type: boolean
+          default: false
+        notes:
+          type: string
+          nullable: true
+          maxLength: 2000
+    EnrichmentPermission:
+      type: object
+      required: [id, sourceId, permissionVersion]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sourceId:
+          type: string
+          format: uuid
+          nullable: true
+        permissionVersion:
+          type: integer
+        approvalReference:
+          type: string
+        allowModelProcessing:
+          type: boolean
+        allowTravelerDisplay:
+          type: boolean
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+    CreateEnrichmentExcerptRequest:
+      type: object
+      required: [sourceId, permissionId, localEvidenceId, excerptText]
+      properties:
+        sourceId:
+          type: string
+          format: uuid
+        permissionId:
+          type: string
+          format: uuid
+        localEvidenceId:
+          type: string
+          minLength: 2
+          maxLength: 32
+        excerptText:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        fieldHints:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+        entityId:
+          type: string
+          format: uuid
+          description: Canonical place id this excerpt may support
+    EnrichmentExcerpt:
+      type: object
+      required: [id, excerptSha256, localEvidenceId, permissionId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        excerptSha256:
+          type: string
+        localEvidenceId:
+          type: string
+        permissionId:
+          type: string
+          format: uuid
+        sourceId:
+          type: string
+          format: uuid
+        purgedAt:
+          type: string
+          format: date-time
+          nullable: true
+        entityId:
+          type: string
+          format: uuid
+          nullable: true
+    StartEnrichmentJobRequest:
+      type: object
+      required: [intakeRowId, excerptIds]
+      properties:
+        intakeRowId:
+          type: string
+          format: uuid
+        excerptIds:
+          type: array
+          minItems: 1
+          maxItems: 12
+          items:
+            type: string
+            format: uuid
+    EnrichmentJobReview:
+      type: object
+      required: [id, intakeRowId, entityType, entityId, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        intakeRowId:
+          type: string
+          format: uuid
+        entityType:
+          type: string
+          enum: [place]
+        entityId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [queued, running, succeeded, failed, needs_review, cancelled]
+        attemptCount:
+          type: integer
+        maxAttempts:
+          type: integer
+        fingerprint:
+          type: string
+        contractVersion:
+          type: string
+        baseContentRevision:
+          type: integer
+        currentContentRevision:
+          type: integer
+        errorCode:
+          type: string
+          nullable: true
+        errorMessage:
+          type: string
+          nullable: true
+        outcomeRevisionId:
+          type: string
+          format: uuid
+          nullable: true
+        priorRevisionId:
+          type: string
+          format: uuid
+          nullable: true
+        priorRevision:
+          type: object
+          nullable: true
+          additionalProperties: true
+        outcomeRevision:
+          type: object
+          nullable: true
+          additionalProperties: true
+        protectedFields:
+          type: array
+          items:
+            type: string
+        resultSummary:
+          type: object
+          additionalProperties: true
+        currentValues:
+          type: object
+          additionalProperties: true
+        nextActions:
+          type: object
+          additionalProperties: true
+        reviewState:
+          type: string
+        message:
+          type: string
+        problems:
+          type: array
+          items:
+            type: string
+        job:
+          nullable: true
     CreateCatalogRevisionRequest:
       type: object
       required: [entity, entityId, proposedFields]

@@ -206,6 +206,13 @@ export class CatalogProvenanceRepository {
       );
       const revisionNo = Number(maxNo[0]?.n ?? 0) + 1;
 
+      // Bind SQL NULL explicitly — some drivers coerce JS null to '' which
+      // violates entity_revisions_idempotency_key_len (empty string is not NULL).
+      const idempotencySql =
+        input.idempotencyKey && input.idempotencyKey.trim().length >= 8
+          ? sql`${input.idempotencyKey.trim()}`
+          : sql`null`;
+
       const inserted =
         input.entity === 'place'
           ? await exec<{ id: string }>(
@@ -221,7 +228,7 @@ export class CatalogProvenanceRepository {
                   'draft',
                   ${JSON.stringify(input.proposedFields)}::jsonb,
                   ${input.actorId}::uuid,
-                  ${input.idempotencyKey ?? null}
+                  ${idempotencySql}
                 )
                 returning id
               `,
@@ -240,7 +247,7 @@ export class CatalogProvenanceRepository {
                     'draft',
                     ${JSON.stringify(input.proposedFields)}::jsonb,
                     ${input.actorId}::uuid,
-                    ${input.idempotencyKey ?? null}
+                    ${idempotencySql}
                   )
                   returning id
                 `,
@@ -258,7 +265,7 @@ export class CatalogProvenanceRepository {
                     'draft',
                     ${JSON.stringify(input.proposedFields)}::jsonb,
                     ${input.actorId}::uuid,
-                    ${input.idempotencyKey ?? null}
+                    ${idempotencySql}
                   )
                   returning id
                 `,
@@ -547,6 +554,13 @@ export class CatalogProvenanceRepository {
       }
 
       await this.assertEvidenceCitations(tx, revisionId, entity, entityId, proposedFields);
+      await this.assertEnrichmentSourceRightsForApproval(
+        tx,
+        revisionId,
+        entity,
+        entityId,
+        proposedFields,
+      );
 
       const skippedProtectedFieldKeys: string[] = [];
       for (const key of proposedKeys) {
@@ -660,6 +674,118 @@ export class CatalogProvenanceRepository {
       appliedResult: outcome.appliedResult,
       idempotent: false,
     };
+  }
+
+  /**
+   * For enrichment-originated revisions, recheck cited source permissions under
+   * row locks (serialized against revocation). Public-bound fields require
+   * allow_traveler_display. Excerpt entity binding must match the revision.
+   */
+  private async assertEnrichmentSourceRightsForApproval(
+    tx: ContentWriteTx,
+    revisionId: string,
+    entity: CatalogContentEntity,
+    entityId: string,
+    proposedFields: Record<string, unknown>,
+  ): Promise<void> {
+    const jobs = await exec<{
+      id: string;
+      entityId: string;
+      permissionId: string;
+      permissionVersion: number;
+      excerptEntityId: string | null;
+      allowTravelerDisplay: boolean;
+      allowRetain: boolean;
+      revokedAt: unknown;
+      validFrom: unknown;
+      validUntil: unknown;
+      retentionUntil: unknown;
+      currentPermissionVersion: number;
+    }>(
+      tx,
+      sql`
+        select
+          j.id,
+          j.entity_id as "entityId",
+          je.permission_id as "permissionId",
+          je.permission_version as "permissionVersion",
+          e.entity_id as "excerptEntityId",
+          p.allow_traveler_display as "allowTravelerDisplay",
+          p.allow_retain as "allowRetain",
+          p.revoked_at as "revokedAt",
+          p.valid_from as "validFrom",
+          p.valid_until as "validUntil",
+          p.retention_until as "retentionUntil",
+          p.permission_version as "currentPermissionVersion"
+        from catalog.enrichment_jobs j
+        join catalog.enrichment_job_excerpts je on je.job_id = j.id
+        join catalog.enrichment_excerpts e on e.id = je.excerpt_id
+        join catalog.source_permission_records p on p.id = je.permission_id
+        where j.outcome_revision_id = ${revisionId}::uuid
+        order by p.id asc
+        for update of p
+      `,
+    );
+    if (jobs.length === 0) {
+      // Not an enrichment revision (manual provenance) — no enrichment rights gate.
+      return;
+    }
+
+    const publicKeys = new Set([
+      'place.name_en',
+      'place.subcategory',
+      'place.short_description_en',
+      'place.short_description_ar',
+      'place.description_en',
+      'place.description_ar',
+      'place.address_text',
+      'place.website_url',
+      'place.contact_phone',
+      'place.contact_email',
+      'place.price_level',
+      'place.latitude',
+      'place.longitude',
+    ]);
+    const proposesPublic = Object.keys(proposedFields).some((k) => publicKeys.has(k));
+
+    for (const row of jobs) {
+      if (entity !== 'place' || String(row.entityId) !== entityId) {
+        throw AppException.conflict(
+          'Enrichment job entity does not match revision entity',
+        );
+      }
+      if (!row.excerptEntityId || String(row.excerptEntityId) !== entityId) {
+        throw AppException.conflict(
+          'Cited excerpt must be bound to the revision catalog entity',
+        );
+      }
+      if (row.revokedAt) {
+        throw AppException.conflict('Source permission was revoked; approval blocked');
+      }
+      if (!row.allowRetain) {
+        throw AppException.conflict('Source retention right withdrawn; approval blocked');
+      }
+      const now = Date.now();
+      if (row.validFrom && new Date(String(row.validFrom)).getTime() > now) {
+        throw AppException.conflict('Source permission not yet valid; approval blocked');
+      }
+      if (row.validUntil && new Date(String(row.validUntil)).getTime() <= now) {
+        throw AppException.conflict('Source permission expired; approval blocked');
+      }
+      if (row.retentionUntil && new Date(String(row.retentionUntil)).getTime() <= now) {
+        throw AppException.conflict('Source retention elapsed; approval blocked');
+      }
+      if (Number(row.currentPermissionVersion) !== Number(row.permissionVersion)) {
+        throw AppException.conflict(
+          'Source permission version changed since enrichment; approval blocked',
+        );
+      }
+      if (proposesPublic && !row.allowTravelerDisplay) {
+        throw AppException.conflict(
+          'Source lacks traveler display rights for public catalog fields; approval blocked',
+        );
+      }
+    }
   }
 
   /** Validate proposed_fields evidenceIds against field_evidence rows (same revision/entity/field). */

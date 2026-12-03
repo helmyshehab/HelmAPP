@@ -604,6 +604,10 @@ export class CatalogRepository {
       if (!current) return null;
       if (current.lifecycleStatus !== input.from) return null;
 
+      if (input.to === 'published') {
+        await this.assertEnrichmentRightsForPublication(tx, input.id);
+      }
+
       const beforeRevision = Number(current.contentRevision);
       const rows = await tx.execute(sql`
         update catalog.places set
@@ -633,6 +637,232 @@ export class CatalogRepository {
       }
       return updated ?? null;
     });
+  }
+
+  /**
+   * Block first public visibility only when enrichment-applied values still
+   * remain on the place and the permissions cited by those fields are no
+   * longer traveler-safe. Review-context-only excerpts are ignored.
+   * Place row is already locked; cited permissions lock in stable ID order.
+   */
+  private async assertEnrichmentRightsForPublication(
+    tx: Parameters<Parameters<DrizzleClient['transaction']>[0]>[0],
+    placeId: string,
+  ): Promise<void> {
+    const placeRows = (await tx.execute(sql`
+      select
+        name_en as "nameEn",
+        short_description_en as "shortDescriptionEn",
+        short_description_ar as "shortDescriptionAr",
+        description_en as "descriptionEn",
+        description_ar as "descriptionAr",
+        address_text as "addressText",
+        website_url as "websiteUrl",
+        contact_phone as "contactPhone",
+        contact_email as "contactEmail",
+        subcategory,
+        price_level as "priceLevel",
+        latitude,
+        longitude
+      from catalog.places
+      where id = ${placeId}::uuid
+    `)) as unknown as Array<Record<string, unknown>>;
+    const place = placeRows[0];
+    if (!place) return;
+
+    const appliedJobs = (await tx.execute(sql`
+      select
+        j.id as "jobId",
+        r.id as "revisionId",
+        r.applied_result as "appliedResult"
+      from catalog.enrichment_jobs j
+      join catalog.entity_revisions r
+        on r.id = j.outcome_revision_id
+       and r.status = 'approved'
+      where j.entity_type = 'place'
+        and j.entity_id = ${placeId}::uuid
+    `)) as unknown as Array<{
+      jobId: string;
+      revisionId: string;
+      appliedResult: Record<string, unknown> | null;
+    }>;
+
+    if (appliedJobs.length === 0) return;
+
+    const fieldMap: Record<string, string> = {
+      'place.name_en': 'nameEn',
+      'place.subcategory': 'subcategory',
+      'place.short_description_en': 'shortDescriptionEn',
+      'place.short_description_ar': 'shortDescriptionAr',
+      'place.description_en': 'descriptionEn',
+      'place.description_ar': 'descriptionAr',
+      'place.address_text': 'addressText',
+      'place.website_url': 'websiteUrl',
+      'place.contact_phone': 'contactPhone',
+      'place.contact_email': 'contactEmail',
+      'place.price_level': 'priceLevel',
+      'place.latitude': 'latitude',
+      'place.longitude': 'longitude',
+    };
+
+    const unwrapApplied = (raw: unknown): unknown => {
+      if (raw && typeof raw === 'object' && !Array.isArray(raw) && 'value' in (raw as object)) {
+        return (raw as { value: unknown }).value;
+      }
+      return raw;
+    };
+    const sameValue = (current: unknown, applied: unknown): boolean => {
+      if (current === null || current === undefined) return false;
+      if (applied === null || applied === undefined) return false;
+      if (typeof current === 'number' || typeof applied === 'number') {
+        return Number(current) === Number(applied);
+      }
+      return String(current).trim() === String(applied).trim();
+    };
+
+    // Remaining enrichment-backed fields → require durable citation links.
+    const remainingFields: Array<{ revisionId: string; fieldKey: string }> = [];
+    for (const job of appliedJobs) {
+      const applied = job.appliedResult;
+      const fields =
+        applied && typeof applied === 'object' && applied.fields && typeof applied.fields === 'object'
+          ? (applied.fields as Record<string, unknown>)
+          : {};
+      for (const [key, raw] of Object.entries(fields)) {
+        const placeKey = fieldMap[key];
+        if (!placeKey) continue;
+        const appliedValue = unwrapApplied(raw);
+        if (sameValue(place[placeKey], appliedValue)) {
+          remainingFields.push({ revisionId: String(job.revisionId), fieldKey: key });
+        }
+      }
+    }
+
+    if (remainingFields.length === 0) return;
+
+    const citedPermissionIds = new Set<string>();
+    for (const remaining of remainingFields) {
+      const citationRows = (await tx.execute(sql`
+        select
+          c.permission_id as "permissionId",
+          c.permission_version as "citedPermissionVersion"
+        from catalog.field_evidence fe
+        join catalog.enrichment_field_citations c
+          on c.field_evidence_id = fe.id
+        where fe.revision_id = ${remaining.revisionId}::uuid
+          and fe.field_key = ${remaining.fieldKey}
+      `)) as unknown as Array<{
+        permissionId: string;
+        citedPermissionVersion: number;
+      }>;
+
+      if (citationRows.length === 0) {
+        throw AppException.conflict(
+          `Cannot publish: enrichment-derived field ${remaining.fieldKey} remains on the place without durable source citation links`,
+        );
+      }
+      for (const c of citationRows) {
+        citedPermissionIds.add(String(c.permissionId));
+      }
+    }
+
+    const permissionIdList = [...citedPermissionIds].sort();
+    if (permissionIdList.length === 0) return;
+
+    // Lock only field-cited permissions, in stable ID order (entity already locked).
+    const locked = (await tx.execute(sql`
+      select p.id as "permissionId"
+      from catalog.source_permission_records p
+      where p.id in (${sql.join(
+        permissionIdList.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )})
+      order by p.id asc
+      for update of p
+    `)) as unknown as Array<{ permissionId: string }>;
+
+    if (locked.length !== permissionIdList.length) {
+      throw AppException.conflict(
+        'Cannot publish: enrichment field citation permission rows could not be locked',
+      );
+    }
+
+    // Validate each remaining field against the exact cited permission versions.
+    const now = Date.now();
+    for (const remaining of remainingFields) {
+      const fieldCitations = (await tx.execute(sql`
+        select
+          c.permission_id as "permissionId",
+          c.permission_version as "citedPermissionVersion",
+          p.revoked_at as "revokedAt",
+          p.allow_traveler_display as "allowTravelerDisplay",
+          p.allow_retain as "allowRetain",
+          p.valid_from as "validFrom",
+          p.valid_until as "validUntil",
+          p.retention_until as "retentionUntil",
+          p.permission_version as "currentPermissionVersion"
+        from catalog.field_evidence fe
+        join catalog.enrichment_field_citations c on c.field_evidence_id = fe.id
+        join catalog.source_permission_records p on p.id = c.permission_id
+        where fe.revision_id = ${remaining.revisionId}::uuid
+          and fe.field_key = ${remaining.fieldKey}
+        order by p.id asc
+      `)) as unknown as Array<{
+        permissionId: string;
+        citedPermissionVersion: number;
+        revokedAt: unknown;
+        allowTravelerDisplay: boolean;
+        allowRetain: boolean;
+        validFrom: unknown;
+        validUntil: unknown;
+        retentionUntil: unknown;
+        currentPermissionVersion: number;
+      }>;
+
+      if (fieldCitations.length === 0) {
+        throw AppException.conflict(
+          `Cannot publish: enrichment-derived field ${remaining.fieldKey} remains on the place without durable source citation links`,
+        );
+      }
+
+      for (const row of fieldCitations) {
+        if (row.revokedAt) {
+          throw AppException.conflict(
+            'Cannot publish: enrichment source permission was revoked while enrichment-derived values remain on the place',
+          );
+        }
+        if (!row.allowRetain) {
+          throw AppException.conflict(
+            'Cannot publish: enrichment source retention withdrawn while enrichment-derived values remain on the place',
+          );
+        }
+        if (!row.allowTravelerDisplay) {
+          throw AppException.conflict(
+            'Cannot publish: enrichment source lacks traveler display rights for values still on the place',
+          );
+        }
+        if (row.validFrom && new Date(String(row.validFrom)).getTime() > now) {
+          throw AppException.conflict(
+            'Cannot publish: enrichment source permission is not yet valid while enrichment-derived values remain on the place',
+          );
+        }
+        if (row.validUntil && new Date(String(row.validUntil)).getTime() <= now) {
+          throw AppException.conflict(
+            'Cannot publish: enrichment source permission expired while enrichment-derived values remain on the place',
+          );
+        }
+        if (row.retentionUntil && new Date(String(row.retentionUntil)).getTime() <= now) {
+          throw AppException.conflict(
+            'Cannot publish: enrichment source retention elapsed while enrichment-derived values remain on the place',
+          );
+        }
+        if (Number(row.currentPermissionVersion) !== Number(row.citedPermissionVersion)) {
+          throw AppException.conflict(
+            'Cannot publish: enrichment source permission version changed while enrichment-derived values remain on the place',
+          );
+        }
+      }
+    }
   }
 
   async findPlaceByExternalKey(externalKey: string) {
