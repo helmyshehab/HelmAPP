@@ -1025,5 +1025,72 @@ export function createHelmClient(options: HelmClientOptions) {
         { method: "POST", body: JSON.stringify(body) },
       );
     },
+    async adminListEnrichmentPermissions(): Promise<{
+      items: components["schemas"]["EnrichmentPermission"][];
+    }> {
+      return getJson<{ items: components["schemas"]["EnrichmentPermission"][] }>(
+        `/v1/admin/catalog/enrichment/permissions`,
+      );
+    },
+    async adminCreateEnrichmentPermission(
+      body: components["schemas"]["CreateEnrichmentPermissionRequest"],
+    ): Promise<components["schemas"]["EnrichmentPermission"]> {
+      return sendJson<components["schemas"]["EnrichmentPermission"]>(
+        `/v1/admin/catalog/enrichment/permissions`,
+        { method: "POST", body: JSON.stringify(body) },
+      );
+    },
+    async adminListEnrichmentExcerpts(
+      id: string,
+    ): Promise<{ items: components["schemas"]["EnrichmentExcerpt"][] }> {
+      return getJson<{ items: components["schemas"]["EnrichmentExcerpt"][] }>(
+        `/v1/admin/catalog/enrichment/permissions/${encodeURIComponent(id)}/excerpts`,
+      );
+    },
+    async adminRevokeEnrichmentPermission(
+      id: string,
+    ): Promise<{ id: string }> {
+      return sendJson<{ id: string }>(
+        `/v1/admin/catalog/enrichment/permissions/${encodeURIComponent(id)}/revoke`,
+        { method: "POST", body: "{}" },
+      );
+    },
+    async adminCreateEnrichmentExcerpt(
+      body: components["schemas"]["CreateEnrichmentExcerptRequest"],
+    ): Promise<components["schemas"]["EnrichmentExcerpt"]> {
+      return sendJson<components["schemas"]["EnrichmentExcerpt"]>(
+        `/v1/admin/catalog/enrichment/excerpts`,
+        { method: "POST", body: JSON.stringify(body) },
+      );
+    },
+    async adminPurgeExpiredEnrichmentExcerpts(): Promise<{ purged: number }> {
+      return sendJson<{ purged: number }>(
+        `/v1/admin/catalog/enrichment/excerpts/purge-expired`,
+        { method: "POST", body: "{}" },
+      );
+    },
+    async adminStartEnrichmentJob(
+      body: components["schemas"]["StartEnrichmentJobRequest"],
+    ): Promise<components["schemas"]["EnrichmentJobReview"]> {
+      return sendJson<components["schemas"]["EnrichmentJobReview"]>(
+        `/v1/admin/catalog/enrichment/jobs`,
+        { method: "POST", body: JSON.stringify(body) },
+      );
+    },
+    async adminGetEnrichmentJob(
+      id: string,
+    ): Promise<components["schemas"]["EnrichmentJobReview"]> {
+      return getJson<components["schemas"]["EnrichmentJobReview"]>(
+        `/v1/admin/catalog/enrichment/jobs/${encodeURIComponent(id)}`,
+      );
+    },
+    async adminRetryEnrichmentJob(
+      id: string,
+    ): Promise<components["schemas"]["EnrichmentJobReview"]> {
+      return sendJson<components["schemas"]["EnrichmentJobReview"]>(
+        `/v1/admin/catalog/enrichment/jobs/${encodeURIComponent(id)}/retry`,
+        { method: "POST", body: "{}" },
+      );
+    },
   };
 }

@@ -5,6 +5,7 @@ import {
   applyIntakeBatchAction,
   dryRunIntakeAction,
 } from "../../app/actions/intake";
+import { EnrichmentReviewPanel } from "./EnrichmentReviewPanel";
 import styles from "./import.module.css";
 
 type SpreadsheetIntakeWorkbenchProps = {
@@ -12,6 +13,7 @@ type SpreadsheetIntakeWorkbenchProps = {
 };
 
 type IntakeRow = {
+  id?: string;
   rowNumber: number;
   inventoryName: string;
   externalKey: string;
@@ -19,6 +21,8 @@ type IntakeRow = {
   reviewIssues?: Array<{ code?: string; message?: string }>;
   resolved?: Record<string, unknown>;
   outcome?: string | null;
+  outcomeEntityId?: string | null;
+  outcomeRevisionId?: string | null;
 };
 
 export function SpreadsheetIntakeWorkbench({
@@ -219,6 +223,8 @@ export function SpreadsheetIntakeWorkbench({
           />
         </label>
       ) : null}
+
+      <EnrichmentReviewPanel rows={rows} canApprove={canApply} />
     </section>
   );
 }

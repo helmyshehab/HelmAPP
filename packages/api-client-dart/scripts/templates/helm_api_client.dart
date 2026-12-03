@@ -1477,6 +1477,97 @@ class HelmApiClient {
         body: body,
       );
 
+  Future<Map<String, dynamic>> adminListEnrichmentPermissions({
+    required String accessToken,
+  }) =>
+      _getJson(
+        '/v1/admin/catalog/enrichment/permissions',
+        accessToken: accessToken,
+      );
+
+  Future<Map<String, dynamic>> adminCreateEnrichmentPermission({
+    required String accessToken,
+    required Map<String, dynamic> body,
+  }) =>
+      _sendJson(
+        '/v1/admin/catalog/enrichment/permissions',
+        method: 'POST',
+        accessToken: accessToken,
+        body: body,
+      );
+
+  Future<Map<String, dynamic>> adminListEnrichmentExcerpts({
+    required String accessToken,
+    required String id,
+  }) =>
+      _getJson(
+        '/v1/admin/catalog/enrichment/permissions/${Uri.encodeComponent(id)}/excerpts',
+        accessToken: accessToken,
+      );
+
+  Future<Map<String, dynamic>> adminRevokeEnrichmentPermission({
+    required String accessToken,
+    required String id,
+  }) =>
+      _sendJson(
+        '/v1/admin/catalog/enrichment/permissions/${Uri.encodeComponent(id)}/revoke',
+        method: 'POST',
+        accessToken: accessToken,
+        body: const {},
+      );
+
+  Future<Map<String, dynamic>> adminCreateEnrichmentExcerpt({
+    required String accessToken,
+    required Map<String, dynamic> body,
+  }) =>
+      _sendJson(
+        '/v1/admin/catalog/enrichment/excerpts',
+        method: 'POST',
+        accessToken: accessToken,
+        body: body,
+      );
+
+  Future<Map<String, dynamic>> adminPurgeExpiredEnrichmentExcerpts({
+    required String accessToken,
+  }) =>
+      _sendJson(
+        '/v1/admin/catalog/enrichment/excerpts/purge-expired',
+        method: 'POST',
+        accessToken: accessToken,
+        body: const {},
+      );
+
+  Future<Map<String, dynamic>> adminStartEnrichmentJob({
+    required String accessToken,
+    required Map<String, dynamic> body,
+  }) =>
+      _sendJson(
+        '/v1/admin/catalog/enrichment/jobs',
+        method: 'POST',
+        accessToken: accessToken,
+        body: body,
+      );
+
+  Future<Map<String, dynamic>> adminGetEnrichmentJob({
+    required String accessToken,
+    required String id,
+  }) =>
+      _getJson(
+        '/v1/admin/catalog/enrichment/jobs/${Uri.encodeComponent(id)}',
+        accessToken: accessToken,
+      );
+
+  Future<Map<String, dynamic>> adminRetryEnrichmentJob({
+    required String accessToken,
+    required String id,
+  }) =>
+      _sendJson(
+        '/v1/admin/catalog/enrichment/jobs/${Uri.encodeComponent(id)}/retry',
+        method: 'POST',
+        accessToken: accessToken,
+        body: const {},
+      );
+
   Future<Map<String, dynamic>> _sendJson(
     String path, {
     required String method,
