@@ -1834,7 +1834,7 @@ export class CatalogRepository {
     return (rows as unknown as Record<string, unknown>[])[0] ?? null;
   }
 
-  /** Active destination_media + place_media references for a media asset. */
+  /** Active destination/place/package/country media references for a media asset. */
   async countActiveMediaReferences(mediaId: string): Promise<number> {
     const db = this.requireDb();
     const rows = await db.execute(sql`
@@ -1846,6 +1846,9 @@ export class CatalogRepository {
           where media_id = ${mediaId}::uuid and is_active = true)
         +
         (select count(*)::int from packages.package_media
+          where media_id = ${mediaId}::uuid and is_active = true)
+        +
+        (select count(*)::int from catalog.country_media
           where media_id = ${mediaId}::uuid and is_active = true)
       ) as c
     `);
@@ -2284,6 +2287,307 @@ export class CatalogRepository {
           and pm.is_active = true
           and pm.is_cover = true
         returning pm.media_id as "mediaId"
+      `);
+      const deactivated = (rows as unknown as { mediaId: string }[])[0];
+      if (!deactivated) return null;
+
+      const assetRows = await tx.execute(sql`
+        select
+          id as "mediaId",
+          storage_bucket as "storageBucket",
+          storage_path as "storagePath"
+        from catalog.media_assets
+        where id = ${deactivated.mediaId}::uuid
+        limit 1
+      `);
+      const asset = (assetRows as unknown as {
+        mediaId: string;
+        storageBucket: string;
+        storagePath: string;
+      }[])[0];
+      return asset ?? null;
+    });
+  }
+
+  async getCountryByCode(code: string): Promise<Record<string, unknown> | null> {
+    const db = this.requireDb();
+    const normalized = code.trim().toUpperCase();
+    const rows = await db.execute(sql`
+      select
+        code, name_en as "nameEn", name_ar as "nameAr",
+        default_currency as "defaultCurrency", phone_code as "phoneCode",
+        is_active as "isActive"
+      from geo.countries
+      where code = ${normalized}
+      limit 1
+    `);
+    return (rows as unknown as Record<string, unknown>[])[0] ?? null;
+  }
+
+  /**
+   * Active country media rows for one or many country codes.
+   * Includes both public traveler rows and staff rows (caller filters).
+   */
+  async listCountryMedia(filters: {
+    countryCodes: string[];
+    publicOnly?: boolean;
+  }): Promise<
+    Array<{
+      countryCode: string;
+      role: string;
+      platform: string;
+      mediaId: string;
+      storageBucket: string;
+      storagePath: string;
+      altTextEn: string | null;
+      altTextAr: string | null;
+      attribution: string | null;
+      sourceUrl: string | null;
+      isPublic: boolean;
+      isActive: boolean;
+    }>
+  > {
+    const codes = [
+      ...new Set(
+        filters.countryCodes
+          .map((code) => code.trim().toUpperCase())
+          .filter((code) => /^[A-Z]{2}$/.test(code)),
+      ),
+    ];
+    if (codes.length === 0) return [];
+
+    const db = this.requireDb();
+    const publicOnly = filters.publicOnly === true;
+    const rows = await db.execute(sql`
+      select
+        cm.country_code as "countryCode",
+        cm.role as "role",
+        cm.platform as "platform",
+        m.id as "mediaId",
+        m.storage_bucket as "storageBucket",
+        m.storage_path as "storagePath",
+        m.alt_text_en as "altTextEn",
+        m.alt_text_ar as "altTextAr",
+        m.attribution as "attribution",
+        m.source_url as "sourceUrl",
+        m.is_public as "isPublic",
+        m.is_active as "isActive"
+      from catalog.country_media cm
+      join catalog.media_assets m on m.id = cm.media_id
+      where cm.country_code in (${sql.join(codes.map((c) => sql`${c}`), sql`, `)})
+        and cm.is_active = true
+        and m.is_active = true
+        and (
+          ${publicOnly} = false
+          or (m.is_public = true)
+        )
+      order by cm.country_code asc, cm.role asc, cm.platform asc
+    `);
+    return rows as unknown as Array<{
+      countryCode: string;
+      role: string;
+      platform: string;
+      mediaId: string;
+      storageBucket: string;
+      storagePath: string;
+      altTextEn: string | null;
+      altTextAr: string | null;
+      attribution: string | null;
+      sourceUrl: string | null;
+      isPublic: boolean;
+      isActive: boolean;
+    }>;
+  }
+
+  async replaceCountryMedia(input: {
+    countryCode: string;
+    role: string;
+    platform: string;
+    mediaId: string;
+    storageBucket: string;
+    storagePath: string;
+    mimeType: string;
+    byteSize: number;
+    altTextEn: string;
+    altTextAr: string | null;
+    attribution: string | null;
+    sourceUrl: string | null;
+  }): Promise<{
+    mediaId: string;
+    replaced: Array<{
+      mediaId: string;
+      storageBucket: string;
+      storagePath: string;
+    }>;
+  }> {
+    const db = this.requireDb();
+    const countryCode = input.countryCode.trim().toUpperCase();
+    try {
+      return await db.transaction(async (tx) => {
+        const locked = await tx.execute(sql`
+          select code
+          from geo.countries
+          where code = ${countryCode}
+          for update
+        `);
+        if ((locked as unknown as unknown[]).length === 0) {
+          throw AppException.notFound('Country not found');
+        }
+
+        await tx.execute(sql`
+          insert into catalog.media_assets (
+            id, storage_bucket, storage_path, mime_type, byte_size,
+            alt_text_en, alt_text_ar, attribution, source_url,
+            is_public, is_active
+          ) values (
+            ${input.mediaId}::uuid,
+            ${input.storageBucket},
+            ${input.storagePath},
+            ${input.mimeType},
+            ${input.byteSize},
+            ${input.altTextEn},
+            ${input.altTextAr},
+            ${input.attribution},
+            ${input.sourceUrl},
+            true,
+            true
+          )
+        `);
+
+        const deactivated = await tx.execute(sql`
+          update catalog.country_media cm
+          set is_active = false
+          where cm.country_code = ${countryCode}
+            and cm.role = ${input.role}
+            and cm.platform = ${input.platform}
+            and cm.is_active = true
+          returning cm.media_id as "mediaId"
+        `);
+
+        const replacedIds = (deactivated as unknown as { mediaId: string }[]).map((r) =>
+          String(r.mediaId),
+        );
+
+        await tx.execute(sql`
+          insert into catalog.country_media (
+            country_code, media_id, role, platform, is_active
+          ) values (
+            ${countryCode},
+            ${input.mediaId}::uuid,
+            ${input.role},
+            ${input.platform},
+            true
+          )
+        `);
+
+        const replaced: Array<{
+          mediaId: string;
+          storageBucket: string;
+          storagePath: string;
+        }> = [];
+        for (const mediaId of replacedIds) {
+          if (mediaId === input.mediaId) continue;
+          const assetRows = await tx.execute(sql`
+            select
+              id as "mediaId",
+              storage_bucket as "storageBucket",
+              storage_path as "storagePath"
+            from catalog.media_assets
+            where id = ${mediaId}::uuid
+            limit 1
+          `);
+          const asset = (assetRows as unknown as {
+            mediaId: string;
+            storageBucket: string;
+            storagePath: string;
+          }[])[0];
+          if (asset) replaced.push(asset);
+        }
+
+        return { mediaId: input.mediaId, replaced };
+      });
+    } catch (err) {
+      if (err instanceof AppException) throw err;
+      const code = collectErrorCode(err);
+      const blob = collectErrorText(err);
+      if (code === '23505' || /uq_country_media_active_slot|unique/i.test(blob)) {
+        throw AppException.conflict(
+          'Another country media update is in progress; retry the upload',
+        );
+      }
+      throw err instanceof Error ? err : new Error(blob);
+    }
+  }
+
+  async updateCountryMediaMetadata(
+    countryCode: string,
+    role: string,
+    platform: string,
+    input: {
+      altTextEn: string;
+      altTextAr: string | null;
+      attribution: string | null;
+      sourceUrl: string | null;
+    },
+  ): Promise<{ mediaId: string } | null> {
+    const db = this.requireDb();
+    const normalized = countryCode.trim().toUpperCase();
+    return db.transaction(async (tx) => {
+      const rows = await tx.execute(sql`
+        select cm.media_id as "mediaId"
+        from catalog.country_media cm
+        join catalog.media_assets m on m.id = cm.media_id
+        where cm.country_code = ${normalized}
+          and cm.role = ${role}
+          and cm.platform = ${platform}
+          and cm.is_active = true
+          and m.is_active = true
+        for update of cm
+        limit 1
+      `);
+      const current = (rows as unknown as { mediaId: string }[])[0];
+      if (!current) return null;
+
+      await tx.execute(sql`
+        update catalog.media_assets
+        set
+          alt_text_en = ${input.altTextEn},
+          alt_text_ar = ${input.altTextAr},
+          attribution = ${input.attribution},
+          source_url = ${input.sourceUrl},
+          updated_at = now()
+        where id = ${current.mediaId}::uuid
+      `);
+      return { mediaId: String(current.mediaId) };
+    });
+  }
+
+  async deactivateCountryMedia(
+    countryCode: string,
+    role: string,
+    platform: string,
+  ): Promise<{
+    mediaId: string;
+    storageBucket: string;
+    storagePath: string;
+  } | null> {
+    const db = this.requireDb();
+    const normalized = countryCode.trim().toUpperCase();
+    return db.transaction(async (tx) => {
+      await tx.execute(sql`
+        select code from geo.countries
+        where code = ${normalized}
+        for update
+      `);
+
+      const rows = await tx.execute(sql`
+        update catalog.country_media cm
+        set is_active = false
+        where cm.country_code = ${normalized}
+          and cm.role = ${role}
+          and cm.platform = ${platform}
+          and cm.is_active = true
+        returning cm.media_id as "mediaId"
       `);
       const deactivated = (rows as unknown as { mediaId: string }[])[0];
       if (!deactivated) return null;

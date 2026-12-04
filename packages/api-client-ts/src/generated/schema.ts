@@ -821,8 +821,32 @@ export interface paths {
         /**
          * List countries (public read-only)
          * @description Canonical `geo.countries` lookup for pickers. Read-only; no write methods on `/v1/geo/*`.
+         *     Optional `includeMedia=true` attaches resolved country media (portrait/hero/cover)
+         *     with signed URLs. Refresh by re-fetching before `expiresAt`.
          */
         get: operations["listGeoCountries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/geo/countries/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one country with resolved media (public read-only)
+         * @description Returns a single `geo.countries` row with resolved country media for the
+         *     requested platform (platform-specific, else shared). Signed media URLs
+         *     expire; refresh by re-fetching before `expiresAt`.
+         */
+        get: operations["getGeoCountry"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1011,6 +1035,64 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/countries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Staff list of geo countries */
+        get: operations["adminListCatalogCountries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/countries/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Staff country detail with media slots */
+        get: operations["adminGetCatalogCountry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/countries/{code}/media/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload or replace country media for a role/platform slot
+         * @description Administrator / super-administrator only. Multipart upload (`file` + `altTextEn`,
+         *     optional `altTextAr`, `attribution`, `sourceUrl`). JPEG/PNG/WebP, max 5 MiB.
+         *     Platform defaults to `shared`. Concurrent uploads for the same slot return 409.
+         */
+        post: operations["adminUploadCountryMedia"];
+        /** Remove active country media for a role/platform slot */
+        delete: operations["adminDeleteCountryMedia"];
+        options?: never;
+        head?: never;
+        /** Update country media alt text and attribution */
+        patch: operations["adminUpdateCountryMediaMetadata"];
         trace?: never;
     };
     "/v1/admin/catalog/places": {
@@ -2538,6 +2620,68 @@ export interface components {
             limit: number;
             offset: number;
         };
+        /** @enum {string} */
+        CountryMediaRole: "portrait" | "hero" | "cover";
+        /**
+         * @default shared
+         * @enum {string}
+         */
+        CountryMediaPlatform: "shared" | "web" | "mobile";
+        /**
+         * @description Traveler-facing country media. URL is server-resolved for a public asset
+         *     eligible for traveler display. The URL expires at `expiresAt`; refresh by
+         *     fetching the country/geo endpoint again. Never includes service credentials.
+         */
+        CatalogCountryMediaPublic: {
+            /** Format: uri */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+            altTextEn?: string;
+            altTextAr?: string;
+        };
+        CountryMediaPublicMap: {
+            portrait?: components["schemas"]["CatalogCountryMediaPublic"];
+            hero?: components["schemas"]["CatalogCountryMediaPublic"];
+            cover?: components["schemas"]["CatalogCountryMediaPublic"];
+        };
+        UpdateCountryMediaMetadataRequest: {
+            altTextEn: string;
+            altTextAr?: string | null;
+            attribution?: string | null;
+            /** Format: uri */
+            sourceUrl?: string | null;
+        };
+        CountryMediaStaffSlot: {
+            role: components["schemas"]["CountryMediaRole"];
+            platform: components["schemas"]["CountryMediaPlatform"];
+            /** Format: uuid */
+            mediaId: string;
+            storageBucket: string;
+            storagePath: string;
+            altTextEn?: string | null;
+            altTextAr?: string | null;
+            attribution?: string | null;
+            sourceUrl?: string | null;
+            /** Format: uri */
+            previewUrl?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        CountryAdmin: {
+            code: string;
+            nameEn: string;
+            nameAr?: string | null;
+            defaultCurrency?: string | null;
+            phoneCode?: string | null;
+            isActive: boolean;
+            media: components["schemas"]["CountryMediaStaffSlot"][];
+            slots?: {
+                role: components["schemas"]["CountryMediaRole"];
+                platform: components["schemas"]["CountryMediaPlatform"];
+                present: boolean;
+            }[];
+        };
         GeoCountry: {
             code: string;
             nameEn: string;
@@ -2545,6 +2689,7 @@ export interface components {
             defaultCurrency?: string | null;
             phoneCode?: string | null;
             isActive: boolean;
+            media?: components["schemas"]["CountryMediaPublicMap"];
         };
         GeoCountryListResponse: {
             items: components["schemas"]["GeoCountry"][];
@@ -4555,6 +4700,14 @@ export interface operations {
                 q?: components["parameters"]["SearchQuery"];
                 limit?: components["parameters"]["Limit"];
                 offset?: components["parameters"]["Offset"];
+                /** @description When true, include resolved country media map on each item */
+                includeMedia?: "true" | "false";
+                /**
+                 * @description Platform preference for media resolution (`web` or `mobile`).
+                 *     Falls back to shared media when a platform-specific asset is absent.
+                 *     Ignored unless `includeMedia=true`. Defaults to `web`.
+                 */
+                platform?: "web" | "mobile";
             };
             header?: never;
             path?: never;
@@ -4572,6 +4725,34 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+        };
+    };
+    getGeoCountry: {
+        parameters: {
+            query?: {
+                /** @description Platform preference for media resolution. Defaults to `web`. */
+                platform?: "web" | "mobile";
+            };
+            header?: never;
+            path: {
+                /** @description ISO-3166-1 alpha-2 country code */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Country detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeoCountry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
         };
     };
     listGeoCities: {
@@ -4897,6 +5078,161 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    adminListCatalogCountries: {
+        parameters: {
+            query?: {
+                active?: "true" | "false";
+                q?: components["parameters"]["SearchQuery"];
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Country list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeoCountryListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminGetCatalogCountry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Country with staff media slots */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountryAdmin"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminUploadCountryMedia: {
+        parameters: {
+            query?: {
+                platform?: components["schemas"]["CountryMediaPlatform"];
+            };
+            header?: never;
+            path: {
+                code: string;
+                role: components["schemas"]["CountryMediaRole"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    altTextEn: string;
+                    altTextAr?: string;
+                    attribution?: string;
+                    /** Format: uri */
+                    sourceUrl?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Country with updated media */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountryAdmin"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    adminDeleteCountryMedia: {
+        parameters: {
+            query?: {
+                platform?: components["schemas"]["CountryMediaPlatform"];
+            };
+            header?: never;
+            path: {
+                code: string;
+                role: components["schemas"]["CountryMediaRole"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Country after media removal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountryAdmin"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminUpdateCountryMediaMetadata: {
+        parameters: {
+            query?: {
+                platform?: components["schemas"]["CountryMediaPlatform"];
+            };
+            header?: never;
+            path: {
+                code: string;
+                role: components["schemas"]["CountryMediaRole"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCountryMediaMetadataRequest"];
+            };
+        };
+        responses: {
+            /** @description Country with updated media metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountryAdmin"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     adminListCatalogPlaces: {

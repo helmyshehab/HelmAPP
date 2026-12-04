@@ -43,6 +43,15 @@ const listCountriesQuery = z.object({
   q: z.string().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
   offset: z.coerce.number().int().min(0).optional(),
+  includeMedia: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
+  platform: z.enum(['web', 'mobile']).optional(),
+});
+
+const getCountryQuery = z.object({
+  platform: z.enum(['web', 'mobile']).optional(),
 });
 
 const listCitiesQuery = z.object({
@@ -98,6 +107,15 @@ export class CatalogPublicController {
     query: z.infer<typeof listCountriesQuery>,
   ) {
     return this.queries.listCountries(query);
+  }
+
+  @Get('geo/countries/:code')
+  getCountry(
+    @Param('code') code: string,
+    @Query(new ZodValidationPipe(getCountryQuery))
+    query: z.infer<typeof getCountryQuery>,
+  ) {
+    return this.queries.getCountry(code, query);
   }
 
   @Get('geo/cities')

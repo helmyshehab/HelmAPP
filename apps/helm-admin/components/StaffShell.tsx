@@ -7,6 +7,7 @@ import styles from "./StaffShell.module.css";
 
 const NAV = [
   { href: "/destinations", label: "Destinations" },
+  { href: "/countries", label: "Countries" },
   { href: "/places", label: "Places" },
   { href: "/packages", label: "Packages" },
   { href: "/import", label: "Import" },

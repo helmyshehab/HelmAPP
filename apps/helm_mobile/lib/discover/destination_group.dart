@@ -79,10 +79,14 @@ class DestinationGroupView {
   const DestinationGroupView({
     required this.definition,
     required this.members,
+    this.countryCoverImageUrl,
   });
 
   final DestinationGroupDefinition definition;
   final List<DestinationListItem> members;
+
+  /// Optional first-class country cover URL (mobile platform resolution).
+  final String? countryCoverImageUrl;
 
   String get id => definition.id;
   String get labelEn => definition.labelEn;
@@ -92,8 +96,10 @@ class DestinationGroupView {
 
   bool get hasMembers => members.isNotEmpty;
 
-  /// Cover from the first member that has one.
+  /// Prefer country cover when present; else first member cover.
   String? get coverImageUrl {
+    final countryCover = countryCoverImageUrl?.trim();
+    if (countryCover != null && countryCover.isNotEmpty) return countryCover;
     for (final member in members) {
       final url = member.coverImageUrl?.trim();
       if (url != null && url.isNotEmpty) return url;
@@ -127,9 +133,13 @@ bool isBaliRouteIntentEntrySlug(String slug) {
 }
 
 /// Build group cards from published destinations. Empty groups are omitted.
+///
+/// [countryCoverByCode] maps ISO country codes (uppercase) to resolved country
+/// cover URLs. When present, those prefer over member destination covers.
 List<DestinationGroupView> buildDestinationGroupViews(
-  Iterable<DestinationListItem> published,
-) {
+  Iterable<DestinationListItem> published, {
+  Map<String, String>? countryCoverByCode,
+}) {
   final bySlug = <String, DestinationListItem>{
     for (final item in published) item.slug.trim().toLowerCase(): item,
   };
@@ -141,7 +151,18 @@ List<DestinationGroupView> buildDestinationGroupViews(
       if (item != null) members.add(item);
     }
     if (members.isEmpty) continue;
-    views.add(DestinationGroupView(definition: definition, members: members));
+    final code = definition.countryCode?.trim().toUpperCase();
+    final countryCover =
+        code == null || countryCoverByCode == null
+            ? null
+            : countryCoverByCode[code];
+    views.add(
+      DestinationGroupView(
+        definition: definition,
+        members: members,
+        countryCoverImageUrl: countryCover,
+      ),
+    );
   }
   return views;
 }

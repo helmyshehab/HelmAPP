@@ -72,4 +72,35 @@ void main() {
     final views = buildDestinationGroupViews([_item('tbilisi')]);
     expect(views, isEmpty);
   });
+
+  test('coverImageUrl prefers country cover over member destination cover', () {
+    final views = buildDestinationGroupViews(
+      [
+        DestinationListItem(
+          id: 'id-istanbul',
+          slug: 'istanbul',
+          nameEn: 'Istanbul',
+          countryCode: 'TR',
+          coverImageUrl: 'https://cdn.example.com/istanbul.jpg',
+        ),
+      ],
+      countryCoverByCode: const {
+        'TR': 'https://cdn.example.com/turkiye-cover.jpg',
+      },
+    );
+    expect(views.single.coverImageUrl, 'https://cdn.example.com/turkiye-cover.jpg');
+  });
+
+  test('coverImageUrl falls back to first member cover when country cover missing', () {
+    final views = buildDestinationGroupViews([
+      DestinationListItem(
+        id: 'id-istanbul',
+        slug: 'istanbul',
+        nameEn: 'Istanbul',
+        countryCode: 'TR',
+        coverImageUrl: 'https://cdn.example.com/istanbul.jpg',
+      ),
+    ]);
+    expect(views.single.coverImageUrl, 'https://cdn.example.com/istanbul.jpg');
+  });
 }

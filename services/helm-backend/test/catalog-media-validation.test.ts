@@ -6,13 +6,17 @@ import {
   CATALOG_MEDIA_BUCKET,
 } from '../src/infrastructure/ports/storage.port';
 import {
+  assertCatalogMediaBucket,
+  assertSafeCountryCodeSegment,
   assertSafeObjectPath,
+  buildCountryMediaObjectPath,
   buildDestinationCoverObjectPath,
   buildPlaceCoverObjectPath,
   buildPackageCoverObjectPath,
   detectCatalogCoverMime,
   validateCatalogCoverImage,
 } from '../src/infrastructure/storage/catalog-media';
+import { COUNTRY_MEDIA_BUCKET } from '../src/infrastructure/ports/storage.port';
 
 /** Minimal JPEG SOI + filler (magic-byte detectable). */
 function jpegBytes(size = 32): Uint8Array {
@@ -166,4 +170,34 @@ test('assertSafeObjectPath rejects traversal', () => {
     return err instanceof AppException;
   });
   assert.equal(CATALOG_MEDIA_BUCKET, 'catalog-media');
+});
+
+test('buildCountryMediaObjectPath uses ISO country codes and role/platform', () => {
+  const objectId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+  assert.equal(
+    buildCountryMediaObjectPath({
+      countryCode: 'id',
+      role: 'portrait',
+      platform: 'shared',
+      objectId,
+      extension: 'jpg',
+    }),
+    `countries/ID/portrait/shared/${objectId}.jpg`,
+  );
+  assert.equal(assertSafeCountryCodeSegment('tr'), 'TR');
+  assert.throws(
+    () => assertSafeCountryCodeSegment('IND'),
+    (err: unknown) => err instanceof AppException,
+  );
+  assert.throws(
+    () =>
+      buildCountryMediaObjectPath({
+        countryCode: '../x',
+        role: 'cover',
+        platform: 'web',
+        extension: 'png',
+      }),
+    (err: unknown) => err instanceof AppException,
+  );
+  assert.equal(assertCatalogMediaBucket(COUNTRY_MEDIA_BUCKET), COUNTRY_MEDIA_BUCKET);
 });

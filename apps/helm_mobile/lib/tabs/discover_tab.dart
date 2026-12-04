@@ -20,6 +20,7 @@ import '../discover/explore_filter_sheet.dart';
 import '../discover/explore_search.dart';
 import '../discover/explore_search_loader.dart';
 import '../discover/place_list_item.dart';
+import '../geo/country_media.dart';
 import '../geo/country_names.dart';
 import '../theme/helm_tokens.dart';
 import '../widgets/helm_editorial_row.dart';
@@ -106,6 +107,9 @@ class _DiscoverTabState extends State<DiscoverTab> {
   /// Cached English country names from one `listGeoCountries` pass.
   Map<String, String> _countryNames = const {};
 
+  /// Cached country cover URLs (mobile platform) for Explore group cards.
+  Map<String, String> _countryCovers = const {};
+
   @override
   void initState() {
     super.initState();
@@ -124,6 +128,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
     _searchController.addListener(_onSearchEdited);
     _load();
     _loadCountryNames();
+    _loadCountryCovers();
   }
 
   @override
@@ -141,6 +146,12 @@ class _DiscoverTabState extends State<DiscoverTab> {
     final names = await loadCountryNameCache(_client);
     if (!mounted || names.isEmpty) return;
     setState(() => _countryNames = names);
+  }
+
+  Future<void> _loadCountryCovers() async {
+    final covers = await loadCountryCoverCache(_client);
+    if (!mounted || covers.isEmpty) return;
+    setState(() => _countryCovers = covers);
   }
 
   bool get _canLoadMore =>
@@ -449,7 +460,10 @@ class _DiscoverTabState extends State<DiscoverTab> {
   }
 
   List<Widget> _browseDestinationChildren() {
-    final groups = buildDestinationGroupViews(_items);
+    final groups = buildDestinationGroupViews(
+      _items,
+      countryCoverByCode: _countryCovers,
+    );
     final leftovers = ungroupedDestinations(_items);
     final children = <Widget>[];
     if (groups.isNotEmpty) {
