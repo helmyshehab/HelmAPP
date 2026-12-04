@@ -6,16 +6,25 @@ import type { AuthPrincipal } from '../../../infrastructure/ports/auth.port';
 import {
   CATALOG_MEDIA_BUCKET,
   PLACE_COVER_BUCKET,
+  COUNTRY_MEDIA_BUCKET,
   CATALOG_COVER_URL_TTL_SECONDS,
   STORAGE_PORT,
   type StoragePort,
 } from '../../../infrastructure/ports/storage.port';
 import { DRIZZLE, type DrizzleClient } from '../../../infrastructure/adapters/drizzle/drizzle.client';
 import {
+  assertCountryMediaPlatform,
+  assertCountryMediaRole,
+  assertSafeCountryCodeSegment,
+  buildCountryMediaObjectPath,
   buildDestinationCoverObjectPath,
   buildPlaceCoverObjectPath,
+  COUNTRY_MEDIA_PLATFORMS,
   validateCatalogCoverImage,
+  type CountryMediaPlatform,
+  type CountryMediaRole,
 } from '../../../infrastructure/storage/catalog-media';
+import type { CountryMediaStaffSlot } from './country-media.mapper';
 import { AuditService } from '../../audit/audit.service';
 import {
   ADMIN_ONLY_TARGETS,
@@ -43,6 +52,7 @@ export type DestinationCoverUploadFile = {
 };
 
 export type PlaceCoverUploadFile = DestinationCoverUploadFile;
+export type CountryMediaUploadFile = DestinationCoverUploadFile;
 
 @Injectable()
 export class CatalogAdminService {
@@ -544,6 +554,308 @@ export class CatalogAdminService {
     });
 
     return this.hydratePlace(placeId);
+  }
+
+  async listStaffCountries(query: {
+    active?: boolean;
+    q?: string;
+    limit?: number;
+    offset?: number;
+  }) {
+    return this.repo.listCountries({
+      active: query.active,
+      q: query.q,
+      limit: query.limit ?? 50,
+      offset: query.offset ?? 0,
+    });
+  }
+
+  async getStaffCountry(code: string) {
+    return this.hydrateCountry(code);
+  }
+
+  async uploadCountryMedia(
+    actor: AuthPrincipal,
+    countryCodeInput: string,
+    roleInput: string,
+    platformInput: string | undefined,
+    file: CountryMediaUploadFile | undefined,
+    altTextEn: string | undefined,
+    altTextAr?: string | null,
+    attribution?: string | null,
+    sourceUrl?: string | null,
+  ) {
+    this.assertAdmin(actor);
+    const countryCode = assertSafeCountryCodeSegment(countryCodeInput);
+    const role = assertCountryMediaRole(roleInput);
+    const platform = assertCountryMediaPlatform(platformInput ?? 'shared');
+    const country = await this.repo.getCountryByCode(countryCode);
+    if (!country) throw AppException.notFound('Country not found');
+
+    const meta = this.normalizeCountryMediaMetadata({
+      altTextEn,
+      altTextAr,
+      attribution,
+      sourceUrl,
+      requireAltEn: true,
+    });
+
+    if (!file?.buffer || file.buffer.byteLength === 0) {
+      throw AppException.validation('Cover image file is required');
+    }
+    const body =
+      file.buffer instanceof Uint8Array
+        ? file.buffer
+        : Uint8Array.from(file.buffer);
+    const validated = validateCatalogCoverImage(body, file.mimetype);
+
+    const mediaId = randomUUID();
+    const storagePath = buildCountryMediaObjectPath({
+      countryCode,
+      role,
+      platform,
+      objectId: mediaId,
+      extension: validated.extension,
+    });
+    const storage = this.requireStorage();
+
+    await storage.uploadPrivateObject({
+      bucket: COUNTRY_MEDIA_BUCKET,
+      path: storagePath,
+      body: validated.body,
+      contentType: validated.mimeType,
+      upsert: false,
+    });
+
+    let replaced: Array<{
+      mediaId: string;
+      storageBucket: string;
+      storagePath: string;
+    }> = [];
+    try {
+      const result = await this.repo.replaceCountryMedia({
+        countryCode,
+        role,
+        platform,
+        mediaId,
+        storageBucket: COUNTRY_MEDIA_BUCKET,
+        storagePath,
+        mimeType: validated.mimeType,
+        byteSize: validated.byteSize,
+        altTextEn: meta.altTextEn,
+        altTextAr: meta.altTextAr,
+        attribution: meta.attribution,
+        sourceUrl: meta.sourceUrl,
+      });
+      replaced = result.replaced;
+    } catch (err) {
+      await this.safeRemoveStorageObject(
+        COUNTRY_MEDIA_BUCKET,
+        storagePath,
+        'compensating_cleanup_after_db_failure',
+      );
+      throw err;
+    }
+
+    for (const old of replaced) {
+      await this.retireUnreferencedMediaAsset(old);
+    }
+
+    await this.audit.record({
+      actorUserId: actor.userId,
+      action: 'catalog.country.media.upload',
+      entityType: 'country',
+      entityId: countryCode,
+      after: {
+        mediaId,
+        role,
+        platform,
+        storagePath,
+        replacedMediaIds: replaced.map((r) => r.mediaId),
+      },
+    });
+
+    return this.hydrateCountry(countryCode);
+  }
+
+  async updateCountryMediaMetadata(
+    actor: AuthPrincipal,
+    countryCodeInput: string,
+    roleInput: string,
+    platformInput: string | undefined,
+    input: {
+      altTextEn: string;
+      altTextAr?: string | null;
+      attribution?: string | null;
+      sourceUrl?: string | null;
+    },
+  ) {
+    this.assertAdmin(actor);
+    const countryCode = assertSafeCountryCodeSegment(countryCodeInput);
+    const role = assertCountryMediaRole(roleInput);
+    const platform = assertCountryMediaPlatform(platformInput ?? 'shared');
+    const country = await this.repo.getCountryByCode(countryCode);
+    if (!country) throw AppException.notFound('Country not found');
+
+    const meta = this.normalizeCountryMediaMetadata({
+      altTextEn: input.altTextEn,
+      altTextAr: input.altTextAr,
+      attribution: input.attribution,
+      sourceUrl: input.sourceUrl,
+      requireAltEn: true,
+    });
+
+    const updated = await this.repo.updateCountryMediaMetadata(
+      countryCode,
+      role,
+      platform,
+      meta,
+    );
+    if (!updated) {
+      throw AppException.notFound('Country media not found');
+    }
+
+    await this.audit.record({
+      actorUserId: actor.userId,
+      action: 'catalog.country.media.metadata_update',
+      entityType: 'country',
+      entityId: countryCode,
+      after: { mediaId: updated.mediaId, role, platform },
+    });
+
+    return this.hydrateCountry(countryCode);
+  }
+
+  async deleteCountryMedia(
+    actor: AuthPrincipal,
+    countryCodeInput: string,
+    roleInput: string,
+    platformInput: string | undefined,
+  ) {
+    this.assertAdmin(actor);
+    const countryCode = assertSafeCountryCodeSegment(countryCodeInput);
+    const role = assertCountryMediaRole(roleInput);
+    const platform = assertCountryMediaPlatform(platformInput ?? 'shared');
+    const country = await this.repo.getCountryByCode(countryCode);
+    if (!country) throw AppException.notFound('Country not found');
+
+    const deactivated = await this.repo.deactivateCountryMedia(
+      countryCode,
+      role,
+      platform,
+    );
+    if (!deactivated) {
+      throw AppException.notFound('Country media not found');
+    }
+
+    await this.retireUnreferencedMediaAsset(deactivated);
+
+    await this.audit.record({
+      actorUserId: actor.userId,
+      action: 'catalog.country.media.delete',
+      entityType: 'country',
+      entityId: countryCode,
+      after: { mediaId: deactivated.mediaId, role, platform },
+    });
+
+    return this.hydrateCountry(countryCode);
+  }
+
+  private normalizeCountryMediaMetadata(input: {
+    altTextEn: string | undefined | null;
+    altTextAr?: string | null;
+    attribution?: string | null;
+    sourceUrl?: string | null;
+    requireAltEn: boolean;
+  }): {
+    altTextEn: string;
+    altTextAr: string | null;
+    attribution: string | null;
+    sourceUrl: string | null;
+  } {
+    const altEn = input.altTextEn?.trim() ?? '';
+    if (input.requireAltEn && !altEn) {
+      throw AppException.validation('altTextEn is required');
+    }
+    if (altEn.length > 500) {
+      throw AppException.validation('altTextEn must be at most 500 characters');
+    }
+    const altArRaw = input.altTextAr?.trim() ?? '';
+    if (altArRaw.length > 500) {
+      throw AppException.validation('altTextAr must be at most 500 characters');
+    }
+    const attributionRaw = input.attribution?.trim() ?? '';
+    if (attributionRaw.length > 1000) {
+      throw AppException.validation('attribution must be at most 1000 characters');
+    }
+    const sourceUrlRaw = input.sourceUrl?.trim() ?? '';
+    if (sourceUrlRaw.length > 2000) {
+      throw AppException.validation('sourceUrl must be at most 2000 characters');
+    }
+    if (sourceUrlRaw) {
+      try {
+        // eslint-disable-next-line no-new
+        new URL(sourceUrlRaw);
+      } catch {
+        throw AppException.validation('sourceUrl must be a valid URL');
+      }
+    }
+    return {
+      altTextEn: altEn,
+      altTextAr: altArRaw.length > 0 ? altArRaw : null,
+      attribution: attributionRaw.length > 0 ? attributionRaw : null,
+      sourceUrl: sourceUrlRaw.length > 0 ? sourceUrlRaw : null,
+    };
+  }
+
+  private async hydrateCountry(code: string) {
+    const row = await this.repo.getCountryByCode(code);
+    if (!row) throw AppException.notFound('Country not found');
+    const mediaRows = await this.repo.listCountryMedia({
+      countryCodes: [String(row.code)],
+      publicOnly: false,
+    });
+    const expiresAt = new Date(
+      Date.now() + CATALOG_COVER_URL_TTL_SECONDS * 1000,
+    ).toISOString();
+    const media: CountryMediaStaffSlot[] = [];
+    for (const item of mediaRows) {
+      if (item.storageBucket !== COUNTRY_MEDIA_BUCKET) continue;
+      const slot: CountryMediaStaffSlot = {
+        role: item.role as CountryMediaRole,
+        platform: item.platform as CountryMediaPlatform,
+        mediaId: item.mediaId,
+        storageBucket: item.storageBucket,
+        storagePath: item.storagePath,
+        altTextEn: item.altTextEn,
+        altTextAr: item.altTextAr,
+        attribution: item.attribution,
+        sourceUrl: item.sourceUrl,
+      };
+      if (this.storage) {
+        try {
+          slot.previewUrl = await this.storage.createSignedDownloadUrl(
+            item.storagePath,
+            CATALOG_COVER_URL_TTL_SECONDS,
+            COUNTRY_MEDIA_BUCKET,
+          );
+          slot.expiresAt = expiresAt;
+        } catch {
+          // Keep staff metadata available during storage outages.
+        }
+      }
+      media.push(slot);
+    }
+
+    const slots = COUNTRY_MEDIA_PLATFORMS.flatMap((platform) =>
+      (['portrait', 'hero', 'cover'] as CountryMediaRole[]).map((role) => ({
+        role,
+        platform,
+        present: media.some((m) => m.role === role && m.platform === platform),
+      })),
+    );
+
+    return { ...row, media, slots };
   }
 
   private async hydratePlace(id: string) {

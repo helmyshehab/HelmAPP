@@ -1420,6 +1420,8 @@ paths:
       summary: List countries (public read-only)
       description: |
         Canonical `geo.countries` lookup for pickers. Read-only; no write methods on `/v1/geo/*`.
+        Optional `includeMedia=true` attaches resolved country media (portrait/hero/cover)
+        with signed URLs. Refresh by re-fetching before `expiresAt`.
       tags: [geo]
       security: []
       parameters:
@@ -1432,6 +1434,21 @@ paths:
         - $ref: "#/components/parameters/SearchQuery"
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
+        - name: includeMedia
+          in: query
+          description: When true, include resolved country media map on each item
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - name: platform
+          in: query
+          description: |
+            Platform preference for media resolution (`web` or `mobile`).
+            Falls back to shared media when a platform-specific asset is absent.
+            Ignored unless `includeMedia=true`. Defaults to `web`.
+          schema:
+            type: string
+            enum: [web, mobile]
       responses:
         "200":
           description: Country list
@@ -1441,6 +1458,42 @@ paths:
                 $ref: "#/components/schemas/GeoCountryListResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
+  /v1/geo/countries/{code}:
+    get:
+      operationId: getGeoCountry
+      summary: Get one country with resolved media (public read-only)
+      description: |
+        Returns a single `geo.countries` row with resolved country media for the
+        requested platform (platform-specific, else shared). Signed media URLs
+        expire; refresh by re-fetching before `expiresAt`.
+      tags: [geo]
+      security: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: ISO-3166-1 alpha-2 country code
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 2
+        - name: platform
+          in: query
+          description: Platform preference for media resolution. Defaults to `web`.
+          schema:
+            type: string
+            enum: [web, mobile]
+      responses:
+        "200":
+          description: Country detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeoCountry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/geo/cities:
     get:
       operationId: listGeoCities
@@ -1821,6 +1874,211 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/admin/catalog/countries:
+    get:
+      operationId: adminListCatalogCountries
+      summary: Staff list of geo countries
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: active
+          in: query
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - $ref: "#/components/parameters/SearchQuery"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Country list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeoCountryListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/catalog/countries/{code}:
+    get:
+      operationId: adminGetCatalogCountry
+      summary: Staff country detail with media slots
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 2
+      responses:
+        "200":
+          description: Country with staff media slots
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CountryAdmin"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/admin/catalog/countries/{code}/media/{role}:
+    post:
+      operationId: adminUploadCountryMedia
+      summary: Upload or replace country media for a role/platform slot
+      description: |
+        Administrator / super-administrator only. Multipart upload (`file` + `altTextEn`,
+        optional `altTextAr`, `attribution`, `sourceUrl`). JPEG/PNG/WebP, max 5 MiB.
+        Platform defaults to `shared`. Concurrent uploads for the same slot return 409.
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 2
+        - name: role
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/CountryMediaRole"
+        - name: platform
+          in: query
+          schema:
+            $ref: "#/components/schemas/CountryMediaPlatform"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, altTextEn]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                altTextEn:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                altTextAr:
+                  type: string
+                  maxLength: 500
+                attribution:
+                  type: string
+                  maxLength: 1000
+                sourceUrl:
+                  type: string
+                  format: uri
+                  maxLength: 2000
+      responses:
+        "200":
+          description: Country with updated media
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CountryAdmin"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    patch:
+      operationId: adminUpdateCountryMediaMetadata
+      summary: Update country media alt text and attribution
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 2
+        - name: role
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/CountryMediaRole"
+        - name: platform
+          in: query
+          schema:
+            $ref: "#/components/schemas/CountryMediaPlatform"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCountryMediaMetadataRequest"
+      responses:
+        "200":
+          description: Country with updated media metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CountryAdmin"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: adminDeleteCountryMedia
+      summary: Remove active country media for a role/platform slot
+      tags: [catalog-admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 2
+        - name: role
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/CountryMediaRole"
+        - name: platform
+          in: query
+          schema:
+            $ref: "#/components/schemas/CountryMediaPlatform"
+      responses:
+        "200":
+          description: Country after media removal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CountryAdmin"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/admin/catalog/places:
     get:
       operationId: adminListCatalogPlaces
@@ -4832,6 +5090,133 @@ components:
           type: integer
         offset:
           type: integer
+    CountryMediaRole:
+      type: string
+      enum: [portrait, hero, cover]
+    CountryMediaPlatform:
+      type: string
+      enum: [shared, web, mobile]
+      default: shared
+    CatalogCountryMediaPublic:
+      type: object
+      required: [url, expiresAt]
+      description: |
+        Traveler-facing country media. URL is server-resolved for a public asset
+        eligible for traveler display. The URL expires at `expiresAt`; refresh by
+        fetching the country/geo endpoint again. Never includes service credentials.
+      properties:
+        url:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
+        altTextEn:
+          type: string
+        altTextAr:
+          type: string
+    CountryMediaPublicMap:
+      type: object
+      additionalProperties: false
+      properties:
+        portrait:
+          $ref: "#/components/schemas/CatalogCountryMediaPublic"
+        hero:
+          $ref: "#/components/schemas/CatalogCountryMediaPublic"
+        cover:
+          $ref: "#/components/schemas/CatalogCountryMediaPublic"
+    UpdateCountryMediaMetadataRequest:
+      type: object
+      required: [altTextEn]
+      additionalProperties: false
+      properties:
+        altTextEn:
+          type: string
+          minLength: 1
+          maxLength: 500
+        altTextAr:
+          type: string
+          maxLength: 500
+          nullable: true
+        attribution:
+          type: string
+          maxLength: 1000
+          nullable: true
+        sourceUrl:
+          type: string
+          format: uri
+          maxLength: 2000
+          nullable: true
+    CountryMediaStaffSlot:
+      type: object
+      required: [role, platform, mediaId, storageBucket, storagePath]
+      properties:
+        role:
+          $ref: "#/components/schemas/CountryMediaRole"
+        platform:
+          $ref: "#/components/schemas/CountryMediaPlatform"
+        mediaId:
+          type: string
+          format: uuid
+        storageBucket:
+          type: string
+        storagePath:
+          type: string
+        altTextEn:
+          type: string
+          nullable: true
+        altTextAr:
+          type: string
+          nullable: true
+        attribution:
+          type: string
+          nullable: true
+        sourceUrl:
+          type: string
+          nullable: true
+        previewUrl:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
+    CountryAdmin:
+      type: object
+      required: [code, nameEn, isActive, media]
+      properties:
+        code:
+          type: string
+          minLength: 2
+          maxLength: 2
+        nameEn:
+          type: string
+        nameAr:
+          type: string
+          nullable: true
+        defaultCurrency:
+          type: string
+          nullable: true
+        phoneCode:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+        media:
+          type: array
+          items:
+            $ref: "#/components/schemas/CountryMediaStaffSlot"
+        slots:
+          type: array
+          items:
+            type: object
+            required: [role, platform, present]
+            properties:
+              role:
+                $ref: "#/components/schemas/CountryMediaRole"
+              platform:
+                $ref: "#/components/schemas/CountryMediaPlatform"
+              present:
+                type: boolean
     GeoCountry:
       type: object
       required: [code, nameEn, isActive]
@@ -4853,6 +5238,8 @@ components:
           nullable: true
         isActive:
           type: boolean
+        media:
+          $ref: "#/components/schemas/CountryMediaPublicMap"
     GeoCountryListResponse:
       type: object
       required: [items, total, limit, offset]

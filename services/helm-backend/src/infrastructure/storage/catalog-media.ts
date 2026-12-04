@@ -5,6 +5,7 @@ import {
   CATALOG_COVER_MAX_BYTES,
   CATALOG_COVER_MIME_TYPES,
   CATALOG_MEDIA_BUCKET,
+  COUNTRY_MEDIA_BUCKET,
   PLACE_COVER_BUCKET,
   PACKAGE_COVER_BUCKET,
   type CatalogCoverMimeType,
@@ -12,6 +13,24 @@ import {
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const COUNTRY_CODE_RE = /^[A-Za-z]{2}$/;
+
+export const COUNTRY_MEDIA_ROLES = ['portrait', 'hero', 'cover'] as const;
+export type CountryMediaRole = (typeof COUNTRY_MEDIA_ROLES)[number];
+
+export const COUNTRY_MEDIA_PLATFORMS = ['shared', 'web', 'mobile'] as const;
+export type CountryMediaPlatform = (typeof COUNTRY_MEDIA_PLATFORMS)[number];
+
+export function isCountryMediaRole(value: string): value is CountryMediaRole {
+  return (COUNTRY_MEDIA_ROLES as readonly string[]).includes(value);
+}
+
+export function isCountryMediaPlatform(
+  value: string,
+): value is CountryMediaPlatform {
+  return (COUNTRY_MEDIA_PLATFORMS as readonly string[]).includes(value);
+}
 
 const EXT_BY_MIME: Record<CatalogCoverMimeType, string> = {
   'image/jpeg': 'jpg',
@@ -200,12 +219,68 @@ export function buildPackageCoverObjectPath(input: {
   });
 }
 
+/** ISO-3166-1 alpha-2 country code segment for storage paths. */
+export function assertSafeCountryCodeSegment(value: string): string {
+  const trimmed = value.trim();
+  if (!COUNTRY_CODE_RE.test(trimmed)) {
+    throw AppException.validation('countryCode must be a 2-letter ISO code');
+  }
+  return trimmed.toUpperCase();
+}
+
+export function assertCountryMediaRole(value: string): CountryMediaRole {
+  const trimmed = value.trim().toLowerCase();
+  if (!isCountryMediaRole(trimmed)) {
+    throw AppException.validation(
+      'Country media role must be portrait, hero, or cover',
+    );
+  }
+  return trimmed;
+}
+
+export function assertCountryMediaPlatform(value: string): CountryMediaPlatform {
+  const trimmed = value.trim().toLowerCase();
+  if (!isCountryMediaPlatform(trimmed)) {
+    throw AppException.validation(
+      'Country media platform must be shared, web, or mobile',
+    );
+  }
+  return trimmed;
+}
+
+/**
+ * Safe object path for country media.
+ * Shape: countries/{countryCode}/{role}/{platform}/{objectId}.{ext}
+ */
+export function buildCountryMediaObjectPath(input: {
+  countryCode: string;
+  role: CountryMediaRole | string;
+  platform: CountryMediaPlatform | string;
+  objectId?: string;
+  extension: string;
+}): string {
+  const countryCode = assertSafeCountryCodeSegment(input.countryCode);
+  const role = assertCountryMediaRole(String(input.role));
+  const platform = assertCountryMediaPlatform(String(input.platform));
+  const objectId = assertSafeStorageSegment(
+    input.objectId ?? randomUUID(),
+    'objectId',
+  );
+  const ext = input.extension.trim().toLowerCase().replace(/^\./, '');
+  if (!/^(jpg|jpeg|png|webp)$/.test(ext)) {
+    throw AppException.validation('Cover file extension must be jpg, jpeg, png, or webp');
+  }
+  const normalizedExt = ext === 'jpeg' ? 'jpg' : ext;
+  return `countries/${countryCode}/${role}/${platform}/${objectId}.${normalizedExt}`;
+}
+
 export function assertCatalogMediaBucket(bucket: string): string {
   const trimmed = bucket.trim();
   if (
     trimmed !== CATALOG_MEDIA_BUCKET
     && trimmed !== PLACE_COVER_BUCKET
     && trimmed !== PACKAGE_COVER_BUCKET
+    && trimmed !== COUNTRY_MEDIA_BUCKET
     && trimmed !== BOOKING_DOCUMENTS_BUCKET
   ) {
     throw AppException.validation(

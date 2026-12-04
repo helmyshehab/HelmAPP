@@ -8,6 +8,7 @@
 export const CATALOG_MEDIA_BUCKET = 'catalog-media';
 export const PLACE_COVER_BUCKET = 'catalog-place-covers';
 export const PACKAGE_COVER_BUCKET = 'catalog-package-covers';
+export const COUNTRY_MEDIA_BUCKET = 'catalog-country-media';
 export const BOOKING_DOCUMENTS_BUCKET = 'booking-documents';
 export const CATALOG_COVER_URL_TTL_SECONDS = 300;
 export const BOOKING_DOCUMENT_URL_TTL_SECONDS = 300;

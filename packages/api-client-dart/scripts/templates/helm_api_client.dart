@@ -1239,13 +1239,29 @@ class HelmApiClient {
     String? q,
     int? limit,
     int? offset,
+    bool? includeMedia,
+    String? platform,
   }) {
     final params = <String, String>{};
     if (q != null) params['q'] = q;
     if (limit != null) params['limit'] = '$limit';
     if (offset != null) params['offset'] = '$offset';
+    if (includeMedia != null) params['includeMedia'] = '$includeMedia';
+    if (platform != null) params['platform'] = platform;
     final query = params.isEmpty ? '' : '?${Uri(queryParameters: params).query}';
     return _getJson('/v1/geo/countries$query');
+  }
+
+  Future<Map<String, dynamic>> getGeoCountry(
+    String code, {
+    String? platform,
+  }) {
+    final params = <String, String>{};
+    if (platform != null) params['platform'] = platform;
+    final query = params.isEmpty ? '' : '?${Uri(queryParameters: params).query}';
+    return _getJson(
+      '/v1/geo/countries/${Uri.encodeComponent(code)}$query',
+    );
   }
 
   Future<Map<String, dynamic>> listGeoCities({String? country, String? q}) {

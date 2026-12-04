@@ -77,7 +77,15 @@ export type CreateDestinationRequest = components["schemas"]["CreateDestinationR
 export type UpdateDestinationRequest = components["schemas"]["UpdateDestinationRequest"];
 export type ReplaceDestinationTagsRequest = components["schemas"]["ReplaceDestinationTagsRequest"];
 export type GeoCountryListResponse = components["schemas"]["GeoCountryListResponse"];
+export type GeoCountry = components["schemas"]["GeoCountry"];
 export type GeoCityListResponse = components["schemas"]["GeoCityListResponse"];
+export type CatalogCountryMediaPublic = components["schemas"]["CatalogCountryMediaPublic"];
+export type CountryMediaPublicMap = components["schemas"]["CountryMediaPublicMap"];
+export type CountryAdmin = components["schemas"]["CountryAdmin"];
+export type CountryMediaRole = components["schemas"]["CountryMediaRole"];
+export type CountryMediaPlatform = components["schemas"]["CountryMediaPlatform"];
+export type UpdateCountryMediaMetadataRequest =
+  components["schemas"]["UpdateCountryMediaMetadataRequest"];
 export type AuditEventListResponse = components["schemas"]["AuditEventListResponse"];
 export type LifecycleStatus = components["schemas"]["LifecycleStatus"];
 export type PackagePublic = components["schemas"]["PackagePublic"];
@@ -593,6 +601,8 @@ export function createHelmClient(options: HelmClientOptions) {
       q?: string;
       limit?: number;
       offset?: number;
+      includeMedia?: boolean;
+      platform?: "web" | "mobile";
     }): Promise<GeoCountryListResponse> {
       return getJson<GeoCountryListResponse>(
         `/v1/geo/countries${qs({
@@ -600,6 +610,18 @@ export function createHelmClient(options: HelmClientOptions) {
           q: params?.q,
           limit: params?.limit,
           offset: params?.offset,
+          includeMedia: params?.includeMedia,
+          platform: params?.platform,
+        })}`,
+      );
+    },
+    async getGeoCountry(
+      code: string,
+      params?: { platform?: "web" | "mobile" },
+    ): Promise<GeoCountry> {
+      return getJson<GeoCountry>(
+        `/v1/geo/countries/${encodeURIComponent(code)}${qs({
+          platform: params?.platform,
         })}`,
       );
     },
@@ -848,6 +870,91 @@ export function createHelmClient(options: HelmClientOptions) {
       const res = await fetchImpl(`${base}${path}`, { method: "DELETE", headers });
       if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
       return (await res.json()) as DestinationAdmin;
+    },
+    async adminListCatalogCountries(params?: {
+      active?: boolean;
+      q?: string;
+      limit?: number;
+      offset?: number;
+    }): Promise<GeoCountryListResponse> {
+      return getJson<GeoCountryListResponse>(
+        `/v1/admin/catalog/countries${qs({
+          active: params?.active,
+          q: params?.q,
+          limit: params?.limit,
+          offset: params?.offset,
+        })}`,
+      );
+    },
+    async adminGetCatalogCountry(code: string): Promise<CountryAdmin> {
+      return getJson<CountryAdmin>(
+        `/v1/admin/catalog/countries/${encodeURIComponent(code)}`,
+      );
+    },
+    async adminUploadCountryMedia(
+      code: string,
+      role: CountryMediaRole,
+      input: {
+        file: Blob;
+        altTextEn: string;
+        altTextAr?: string;
+        attribution?: string;
+        sourceUrl?: string;
+        fileName?: string;
+        platform?: CountryMediaPlatform;
+      },
+    ): Promise<CountryAdmin> {
+      const form = new FormData();
+      form.append("file", input.file, input.fileName ?? "cover");
+      form.append("altTextEn", input.altTextEn);
+      if (input.altTextAr !== undefined) form.append("altTextAr", input.altTextAr);
+      if (input.attribution !== undefined) {
+        form.append("attribution", input.attribution);
+      }
+      if (input.sourceUrl !== undefined) form.append("sourceUrl", input.sourceUrl);
+      const headers = new Headers();
+      if (options.accessToken) {
+        headers.set("Authorization", `Bearer ${options.accessToken}`);
+      }
+      const path = `/v1/admin/catalog/countries/${encodeURIComponent(code)}/media/${encodeURIComponent(role)}${qs({
+        platform: input.platform,
+      })}`;
+      const res = await fetchImpl(`${base}${path}`, {
+        method: "POST",
+        headers,
+        body: form,
+      });
+      if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
+      return (await res.json()) as CountryAdmin;
+    },
+    async adminUpdateCountryMediaMetadata(
+      code: string,
+      role: CountryMediaRole,
+      body: UpdateCountryMediaMetadataRequest,
+      params?: { platform?: CountryMediaPlatform },
+    ): Promise<CountryAdmin> {
+      return sendJson<CountryAdmin>(
+        `/v1/admin/catalog/countries/${encodeURIComponent(code)}/media/${encodeURIComponent(role)}${qs({
+          platform: params?.platform,
+        })}`,
+        { method: "PATCH", body: JSON.stringify(body) },
+      );
+    },
+    async adminDeleteCountryMedia(
+      code: string,
+      role: CountryMediaRole,
+      params?: { platform?: CountryMediaPlatform },
+    ): Promise<CountryAdmin> {
+      const headers = new Headers();
+      if (options.accessToken) {
+        headers.set("Authorization", `Bearer ${options.accessToken}`);
+      }
+      const path = `/v1/admin/catalog/countries/${encodeURIComponent(code)}/media/${encodeURIComponent(role)}${qs({
+        platform: params?.platform,
+      })}`;
+      const res = await fetchImpl(`${base}${path}`, { method: "DELETE", headers });
+      if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
+      return (await res.json()) as CountryAdmin;
     },
     async adminListAuditEvents(params: {
       entityType: string;

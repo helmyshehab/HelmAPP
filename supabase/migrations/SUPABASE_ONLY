@@ -9,3 +9,4 @@
 20261128130000_private_destination_cover_storage.sql
 20261128140000_package_cover_storage.sql
 20261128151000_booking_documents_storage.sql
+20261206121000_country_media_storage.sql

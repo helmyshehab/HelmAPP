@@ -4,12 +4,21 @@ import {
   STORAGE_PORT,
   CATALOG_MEDIA_BUCKET,
   PLACE_COVER_BUCKET,
+  COUNTRY_MEDIA_BUCKET,
   CATALOG_COVER_URL_TTL_SECONDS,
   type StoragePort,
 } from '../../../infrastructure/ports/storage.port';
 import { CATEGORY_GROUPS, isPlaceCategory } from '../domain/categories';
 import { CatalogRepository } from '../infrastructure/catalog.repository';
 import { toPublicCatalogCover, type CatalogCoverRow } from './destination-cover.mapper';
+import {
+  countryMediaRoles,
+  emptyCountryMediaMap,
+  pickCountryMediaForPlatform,
+  toPublicCountryMedia,
+  type CountryMediaAssetRow,
+  type CountryMediaResolvedMap,
+} from './country-media.mapper';
 import {
   assertNoInternalLeak,
   toPublicDestination,
@@ -186,13 +195,91 @@ export class CatalogQueryService {
     q?: string;
     limit?: number;
     offset?: number;
+    includeMedia?: boolean;
+    platform?: 'web' | 'mobile';
   }) {
-    return this.repo.listCountries({
+    const result = await this.repo.listCountries({
       active: query.active,
       q: query.q,
       limit: query.limit ?? 20,
       offset: query.offset ?? 0,
     });
+    if (!query.includeMedia) return result;
+
+    const platform = query.platform ?? 'web';
+    const codes = result.items.map((row) => String(row.code));
+    const mediaByCode = await this.resolvePublicCountryMediaMap(codes, platform);
+    const items = result.items.map((row) => {
+      const body = { ...row } as Record<string, unknown>;
+      const media = mediaByCode.get(String(row.code).toUpperCase());
+      if (media && Object.keys(media).length > 0) body.media = media;
+      assertNoInternalLeak(body);
+      return body;
+    });
+    return { ...result, items };
+  }
+
+  async getCountry(
+    code: string,
+    query: { platform?: 'web' | 'mobile' } = {},
+  ) {
+    const country = await this.repo.getCountryByCode(code);
+    if (!country) throw AppException.notFound('Country not found');
+    const platform = query.platform ?? 'web';
+    const mediaByCode = await this.resolvePublicCountryMediaMap(
+      [String(country.code)],
+      platform,
+    );
+    const body = { ...country } as Record<string, unknown>;
+    const media = mediaByCode.get(String(country.code).toUpperCase());
+    if (media && Object.keys(media).length > 0) body.media = media;
+    assertNoInternalLeak(body);
+    return body;
+  }
+
+  private async resolvePublicCountryMediaMap(
+    countryCodes: string[],
+    platform: 'web' | 'mobile',
+  ): Promise<Map<string, CountryMediaResolvedMap>> {
+    const rows = await this.repo.listCountryMedia({
+      countryCodes,
+      publicOnly: true,
+    });
+    const byCode = new Map<string, CountryMediaAssetRow[]>();
+    for (const row of rows) {
+      if (row.storageBucket !== COUNTRY_MEDIA_BUCKET) continue;
+      const code = row.countryCode.toUpperCase();
+      const list = byCode.get(code) ?? [];
+      list.push(row);
+      byCode.set(code, list);
+    }
+
+    const expiresAt = new Date(
+      Date.now() + CATALOG_COVER_URL_TTL_SECONDS * 1000,
+    ).toISOString();
+    const out = new Map<string, CountryMediaResolvedMap>();
+
+    for (const [code, list] of byCode) {
+      const resolved = emptyCountryMediaMap();
+      for (const role of countryMediaRoles()) {
+        const picked = pickCountryMediaForPlatform(list, role, platform);
+        if (!picked || !this.storage) continue;
+        try {
+          const url = await this.storage.createSignedDownloadUrl(
+            picked.storagePath,
+            CATALOG_COVER_URL_TTL_SECONDS,
+            COUNTRY_MEDIA_BUCKET,
+          );
+          resolved[role] = toPublicCountryMedia(picked, url, expiresAt);
+        } catch {
+          // Country listing remains available when storage signing fails.
+        }
+      }
+      if (Object.keys(resolved).length > 0) out.set(code, resolved);
+    }
+
+    // Ensure codes with no media still have an empty entry skipped by callers.
+    return out;
   }
 
   async listCities(query: {

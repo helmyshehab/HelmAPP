@@ -140,6 +140,31 @@ const updateCoverAltBody = z
   })
   .strict();
 
+const staffCountryListQuery = z.object({
+  active: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
+  q: z.string().max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+});
+
+const countryMediaRoleParam = z.enum(['portrait', 'hero', 'cover']);
+
+const countryMediaPlatformQuery = z.object({
+  platform: z.enum(['shared', 'web', 'mobile']).optional(),
+});
+
+const updateCountryMediaBody = z
+  .object({
+    altTextEn: z.string().min(1).max(500),
+    altTextAr: z.string().max(500).nullable().optional(),
+    attribution: z.string().max(1000).nullable().optional(),
+    sourceUrl: z.string().url().max(2000).nullable().optional(),
+  })
+  .strict();
+
 type UploadedCoverFile = {
   buffer?: Buffer;
   mimetype?: string;
@@ -307,6 +332,83 @@ export class CatalogAdminController {
     @Param('id') id: string,
   ) {
     return this.admin.deletePlaceCover(user, id);
+  }
+
+  @Get('countries')
+  @Roles('operator', 'administrator', 'super-administrator')
+  listCountries(
+    @Query(new ZodValidationPipe(staffCountryListQuery))
+    query: z.infer<typeof staffCountryListQuery>,
+  ) {
+    return this.admin.listStaffCountries(query);
+  }
+
+  @Get('countries/:code')
+  @Roles('operator', 'administrator', 'super-administrator')
+  getCountry(@Param('code') code: string) {
+    return this.admin.getStaffCountry(code);
+  }
+
+  @Post('countries/:code/media/:role')
+  @Roles('administrator', 'super-administrator')
+  @UseInterceptors(CatalogCoverUploadInterceptor('file'))
+  uploadCountryMedia(
+    @CurrentUser() user: AuthPrincipal,
+    @Param('code') code: string,
+    @Param('role', new ZodValidationPipe(countryMediaRoleParam))
+    role: z.infer<typeof countryMediaRoleParam>,
+    @Query(new ZodValidationPipe(countryMediaPlatformQuery))
+    query: z.infer<typeof countryMediaPlatformQuery>,
+    @UploadedFile() file: UploadedCoverFile | undefined,
+    @Body()
+    body: {
+      altTextEn?: string;
+      altTextAr?: string;
+      attribution?: string;
+      sourceUrl?: string;
+    },
+  ) {
+    return this.admin.uploadCountryMedia(
+      user,
+      code,
+      role,
+      query.platform,
+      file?.buffer
+        ? { buffer: file.buffer, mimetype: file.mimetype, size: file.size }
+        : undefined,
+      body?.altTextEn,
+      body?.altTextAr,
+      body?.attribution,
+      body?.sourceUrl,
+    );
+  }
+
+  @Patch('countries/:code/media/:role')
+  @Roles('administrator', 'super-administrator')
+  updateCountryMediaMetadata(
+    @CurrentUser() user: AuthPrincipal,
+    @Param('code') code: string,
+    @Param('role', new ZodValidationPipe(countryMediaRoleParam))
+    role: z.infer<typeof countryMediaRoleParam>,
+    @Query(new ZodValidationPipe(countryMediaPlatformQuery))
+    query: z.infer<typeof countryMediaPlatformQuery>,
+    @Body(new ZodValidationPipe(updateCountryMediaBody))
+    body: z.infer<typeof updateCountryMediaBody>,
+  ) {
+    return this.admin.updateCountryMediaMetadata(user, code, role, query.platform, body);
+  }
+
+  @Delete('countries/:code/media/:role')
+  @Roles('administrator', 'super-administrator')
+  deleteCountryMedia(
+    @CurrentUser() user: AuthPrincipal,
+    @Param('code') code: string,
+    @Param('role', new ZodValidationPipe(countryMediaRoleParam))
+    role: z.infer<typeof countryMediaRoleParam>,
+    @Query(new ZodValidationPipe(countryMediaPlatformQuery))
+    query: z.infer<typeof countryMediaPlatformQuery>,
+  ) {
+    return this.admin.deleteCountryMedia(user, code, role, query.platform);
   }
 
   @Post('places/:id/transition')
