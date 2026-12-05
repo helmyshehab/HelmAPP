@@ -142,6 +142,32 @@ test('planner HTTP: flag, auth, generate with zero AI provider calls', async (t)
 
     const baseUrl = await nestApp.getUrl();
 
+    await t.test('selected traveler quote requires authentication and both quote flags', async () => {
+      const path = '/v1/planner/selected-hotel-quote';
+      const body = {
+        placeId: '22222222-2222-4222-8222-222222222222',
+        checkIn: '2027-03-16', checkOut: '2027-03-17', adults: 2, children: 0,
+      };
+      assert.equal((await httpJson(baseUrl, 'POST', path, undefined, body)).status, 401);
+      const env = nestApp.get(APP_ENV) as {
+        PLANNER_DETERMINISTIC_ENABLED: boolean;
+        HOTEL_LIVE_QUOTES_ENABLED: string;
+        HOTEL_TRAVELER_QUOTES_ENABLED: string;
+      };
+      const previous = env.PLANNER_DETERMINISTIC_ENABLED;
+      env.PLANNER_DETERMINISTIC_ENABLED = true;
+      env.HOTEL_LIVE_QUOTES_ENABLED = 'true';
+      try {
+        assert.equal((await httpJson(baseUrl, 'POST', path, customerToken, body)).status, 404);
+        env.HOTEL_TRAVELER_QUOTES_ENABLED = 'true';
+        assert.equal((await httpJson(baseUrl, 'POST', path, customerToken, { ...body, adults: 3 })).status, 400);
+      } finally {
+        env.PLANNER_DETERMINISTIC_ENABLED = previous;
+        env.HOTEL_LIVE_QUOTES_ENABLED = 'false';
+        env.HOTEL_TRAVELER_QUOTES_ENABLED = 'false';
+      }
+    });
+
     await t.test('flag off → 404', async () => {
       const res = await httpJson(baseUrl, 'POST', '/v1/planner/generate', customerToken, {
         destination: 'phuket',

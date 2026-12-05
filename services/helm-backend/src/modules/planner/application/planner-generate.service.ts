@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { Inject, Injectable } from '@nestjs/common';
 import { AppException } from '../../../common/errors/app.exception';
+import { APP_ENV, type AppEnv } from '../../../infrastructure/config/env';
 import { EstimateService } from '../../pricing/application/estimate.service';
 import {
   ESTIMATE_CALCULATION_VERSION,
@@ -8,6 +9,7 @@ import {
 } from '../../pricing/domain/estimate-types';
 import { PricingRepository } from '../../pricing/infrastructure/pricing.repository';
 import { evaluateBudgetFit } from '../domain/budget-fit';
+import { validateFlightWindows } from '../domain/flight-windows';
 import {
   boundStayOfferAlternatives,
   filterExperienceCandidates,
@@ -18,6 +20,7 @@ import { checkOutFrom, normalizePlannerRequest } from '../domain/normalize';
 import {
   cappedExperienceCandidates,
   cappedStayCandidates,
+  preferenceScoreForTrip,
   rankExperienceCandidates,
   rankStayCandidates,
 } from '../domain/ranking';
@@ -35,6 +38,11 @@ import {
   PLANNER_TRANSFER_MATRIX_VERSION,
 } from '../domain/types';
 import { PlannerRepository } from '../infrastructure/planner.repository';
+import { AllInBudgetService } from './all-in-budget.service';
+import {
+  HotelLiveQuotesService,
+  type HotelLiveSearchResult,
+} from './hotel-live-quotes.service';
 import { ItineraryScheduleValidator } from './itinerary-schedule.validator';
 
 const MAX_DATE_ATTEMPTS = 8;
@@ -50,6 +58,16 @@ export type PlannerGenerateHooks = {
   }) => Promise<void> | void;
 };
 
+type RankedCandidate = {
+  response: PlannerGenerateResponse;
+  preferenceScore: number;
+  totalMinor: number;
+  stableKey: string;
+  stay: StayCandidate;
+  experiences: ExperienceCandidate[];
+  complete: boolean;
+};
+
 @Injectable()
 export class PlannerGenerateService {
   constructor(
@@ -58,10 +76,15 @@ export class PlannerGenerateService {
     @Inject(EstimateService) private readonly estimates: EstimateService,
     @Inject(ItineraryScheduleValidator)
     private readonly scheduleValidator: ItineraryScheduleValidator,
+    @Inject(AllInBudgetService) private readonly allInBudget: AllInBudgetService,
+    @Inject(HotelLiveQuotesService) private readonly hotelQuotes: HotelLiveQuotesService,
+    @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
   normalize(raw: PlannerGenerateRequest) {
-    return normalizePlannerRequest(raw);
+    return normalizePlannerRequest(raw, {
+      allInMockBudget: this.env.PLANNER_ALL_IN_MOCK_BUDGET_ENABLED,
+    });
   }
 
   validateSchedule(input: Parameters<ItineraryScheduleValidator['validate']>[0]) {
@@ -73,7 +96,8 @@ export class PlannerGenerateService {
     hooks: PlannerGenerateHooks = {},
   ): Promise<PlannerGenerateResponse> {
     const aiProviderCalls = 0;
-    const normalized = normalizePlannerRequest(raw);
+    const allIn = this.env.PLANNER_ALL_IN_MOCK_BUDGET_ENABLED;
+    const normalized = normalizePlannerRequest(raw, { allInMockBudget: allIn });
     const baseLimitations: PlannerLimitation[] = [...normalized.limitations];
 
     const hardBudgetBlockedByUnsupported =
@@ -82,27 +106,35 @@ export class PlannerGenerateService {
       normalized.budgetAmountMinor != null;
 
     if (hardBudgetBlockedByUnsupported) {
-      return noMatch({
-        datesEvaluated: [],
-        limitations: baseLimitations,
-        blocking: baseLimitations.filter((l) => l.code === 'hard_budget_unsupported_inclusions'),
-        aiProviderCalls,
-      });
+      return this.finalizeResponse(
+        noMatch({
+          datesEvaluated: [],
+          limitations: baseLimitations,
+          blocking: baseLimitations.filter((l) => l.code === 'hard_budget_unsupported_inclusions'),
+          aiProviderCalls,
+        }),
+        normalized,
+        allIn,
+      );
     }
 
     const destinationId = await this.plannerRepo.resolvePhuketDestinationId();
     if (!destinationId) {
-      return noMatch({
-        datesEvaluated: [],
-        limitations: baseLimitations,
-        blocking: [
-          {
-            code: 'no_published_phuket_destination',
-            message: 'No published Phuket destination with public ancestry is available',
-          },
-        ],
-        aiProviderCalls,
-      });
+      return this.finalizeResponse(
+        noMatch({
+          datesEvaluated: [],
+          limitations: baseLimitations,
+          blocking: [
+            {
+              code: 'no_published_phuket_destination',
+              message: 'No published Phuket destination with public ancestry is available',
+            },
+          ],
+          aiProviderCalls,
+        }),
+        normalized,
+        allIn,
+      );
     }
 
     const stayRaw = await this.plannerRepo.listEligibleStayCandidates(destinationId);
@@ -128,31 +160,36 @@ export class PlannerGenerateService {
           l.code,
         ),
       );
-      return noMatch({
-        datesEvaluated: [],
-        limitations: baseLimitations,
-        blocking:
-          blocking.length > 0
-            ? blocking
-            : [
-                {
-                  code: 'no_eligible_stay',
-                  message: 'No eligible single-unit Phuket stay matched mandatory constraints',
-                },
-              ],
-        aiProviderCalls,
-      });
+      return this.finalizeResponse(
+        noMatch({
+          datesEvaluated: [],
+          limitations: baseLimitations,
+          blocking:
+            blocking.length > 0
+              ? blocking
+              : [
+                  {
+                    code: 'no_eligible_stay',
+                    message: 'No eligible single-unit Phuket stay matched mandatory constraints',
+                  },
+                ],
+          aiProviderCalls,
+        }),
+        normalized,
+        allIn,
+      );
     }
 
+    const dateLimit = allIn
+      ? normalized.candidateCheckIns.length
+      : Math.min(MAX_DATE_ATTEMPTS, normalized.candidateCheckIns.length);
     const datesTried: string[] = [];
     let lastBlocking: PlannerLimitation[] = [];
-    let firstIncomplete: {
-      response: PlannerGenerateResponse;
-      stay: StayCandidate;
-      experiences: ExperienceCandidate[];
-    } | undefined;
+    let firstIncomplete: RankedCandidate | undefined;
+    const completeFits: RankedCandidate[] = [];
+    const targetComplete: RankedCandidate[] = [];
 
-    for (const checkIn of normalized.candidateCheckIns.slice(0, MAX_DATE_ATTEMPTS)) {
+    for (const checkIn of normalized.candidateCheckIns.slice(0, dateLimit)) {
       datesTried.push(checkIn);
       const checkOut = checkOutFrom(checkIn, normalized.nights);
       const rankedStays = cappedStayCandidates(
@@ -250,41 +287,62 @@ export class PlannerGenerateService {
           if (experienceStale) continue;
 
           let estimate: EstimateResult;
-          try {
-            estimate = await this.estimates.calculate({
-              party: { adults: normalized.adults, children: normalized.childCount },
-              stay: {
-                checkIn,
-                checkOut,
-                placeId: stay.placeId,
-                accommodationUnitId: stay.unitId,
-                offerId: stay.offerId ?? undefined,
-                occupancyCode: normalized.occupancyCode,
-                currency: 'THB',
-              },
-              experiences: experienceSelections.map((e) => ({
-                experienceId: e.experienceId,
-                offerId: e.offerId,
-                serviceDate: e.serviceDate,
-              })),
-              asOfDate: normalized.asOfDate,
-              displayCurrency: normalized.displayCurrency,
-              marketCode: normalized.marketCode,
+          let allInQuoteVersion: string | undefined;
+
+          if (allIn) {
+            const composed = await this.allInBudget.compose({
+              normalized,
+              checkIn,
+              checkOut,
+              stay,
+              experiences: filled.experiences,
             });
-          } catch (error) {
-            if (!(error instanceof AppException) || error.code !== 'VALIDATION_FAILED') throw error;
-            // Expected pricing validation failures can make this combination ineligible.
-            lastBlocking = [
-              {
-                code: 'pricing_rejected_combination',
-                message: 'Estimate rejected the selected inventory; trying bounded alternatives',
-              },
-            ];
-            continue;
+            const flightWindows = validateFlightWindows({
+              nights: normalized.nights,
+              schedule: filled.schedule,
+              flight: composed.flightQuote,
+              transfer: composed.transferQuote,
+            });
+            if (!flightWindows.ok) {
+              lastBlocking = flightWindows.limitations;
+              continue;
+            }
+            estimate = composed.estimate;
+            allInQuoteVersion = composed.quoteVersion;
+          } else {
+            try {
+              estimate = await this.estimates.calculate({
+                party: { adults: normalized.adults, children: normalized.childCount },
+                stay: {
+                  checkIn,
+                  checkOut,
+                  placeId: stay.placeId,
+                  accommodationUnitId: stay.unitId,
+                  offerId: stay.offerId ?? undefined,
+                  occupancyCode: normalized.occupancyCode,
+                  currency: 'THB',
+                },
+                experiences: experienceSelections.map((e) => ({
+                  experienceId: e.experienceId,
+                  offerId: e.offerId,
+                  serviceDate: e.serviceDate,
+                })),
+                asOfDate: normalized.asOfDate,
+                displayCurrency: normalized.displayCurrency,
+                marketCode: normalized.marketCode,
+              });
+            } catch (error) {
+              if (!(error instanceof AppException) || error.code !== 'VALIDATION_FAILED') throw error;
+              lastBlocking = [
+                {
+                  code: 'pricing_rejected_combination',
+                  message: 'Estimate rejected the selected inventory; trying bounded alternatives',
+                },
+              ];
+              continue;
+            }
           }
 
-          // Refresh the selected records, including mandatory facts and schedule metadata.
-          // A changed candidate must be scheduled and priced again before it can be returned.
           if (!(await this.selectionIsCurrent(destinationId, stay, filled.experiences))) {
             lastBlocking = [{
               code: 'stale_eligibility',
@@ -293,7 +351,6 @@ export class PlannerGenerateService {
             continue;
           }
 
-          // Expired / missing rates → try next offer alternative rather than returning early.
           if (!estimate.completeness.isComplete) {
             lastBlocking = estimate.completeness.missing.map((m) => ({
               code: m.code,
@@ -324,7 +381,10 @@ export class PlannerGenerateService {
           }
 
           if (budget.blocksHardBudget) {
-            lastBlocking = budget.blocking ? [budget.blocking] : budget.limitations;
+            lastBlocking = [
+              ...(budget.blocking ? [budget.blocking] : budget.limitations),
+              ...(allIn ? estimate.completeness.missing : []),
+            ];
             continue;
           }
 
@@ -341,10 +401,11 @@ export class PlannerGenerateService {
               missing: [...estimate.completeness.missing, ...missingInclusions],
             },
           } : estimate;
+
           const response: PlannerGenerateResponse = {
             outcome: isComplete ? 'validated_complete' : 'validated_incomplete_estimate',
             destinationScope: 'phuket',
-            datesEvaluated: datesTried,
+            datesEvaluated: [...datesTried],
             selectedCheckIn: checkIn,
             selectedCheckOut: checkOut,
             nights: normalized.nights,
@@ -368,34 +429,200 @@ export class PlannerGenerateService {
               calculationVersion: estimate.calculationVersion ?? ESTIMATE_CALCULATION_VERSION,
             },
             aiProviderCalls,
+            ...(allInQuoteVersion
+              ? {
+                  allInQuoteVersion,
+                  syntheticPricing: true,
+                }
+              : {}),
           };
-          if (isComplete) return response;
-          firstIncomplete ??= { response, stay, experiences: filled.experiences };
+
+          const totalMinor =
+            responseEstimate.totals.groupTotalMinor ??
+            responseEstimate.totals.groupSubtotalMinor ??
+            Number.MAX_SAFE_INTEGER;
+          const ranked: RankedCandidate = {
+            response,
+            preferenceScore: preferenceScoreForTrip(
+              stay,
+              filled.experiences,
+              normalized.interestTags,
+            ),
+            totalMinor,
+            stableKey: [
+              checkIn,
+              stay.placeId,
+              stay.unitId,
+              stay.offerId ?? '',
+              ...filled.experiences.map((e) => `${e.experienceId}:${e.offerId}`),
+            ].join('|'),
+            stay,
+            experiences: filled.experiences,
+            complete: isComplete,
+          };
+
+          if (allIn) {
+            if (isComplete) {
+              if (
+                normalized.budgetKind === 'hard_cap' &&
+                normalized.budgetAmountMinor != null &&
+                budget.hardBudgetFit === true
+              ) {
+                completeFits.push(ranked);
+              } else if (normalized.budgetKind !== 'hard_cap') {
+                targetComplete.push(ranked);
+              }
+            } else {
+              firstIncomplete ??= ranked;
+            }
+            continue;
+          }
+
+          // Legacy first-fit path.
+          if (isComplete) {
+            return this.finalizeResponse(response, normalized, allIn);
+          }
+          firstIncomplete ??= ranked;
         }
       }
     }
 
+    if (allIn) {
+      const pool =
+        normalized.budgetKind === 'hard_cap' ? completeFits : targetComplete;
+      if (pool.length > 0) {
+        pool.sort(compareRankedCandidates);
+        const winner = pool[0]!;
+        if (!(await this.selectionIsCurrent(destinationId, winner.stay, winner.experiences))) {
+          return this.finalizeResponse(
+            noMatch({
+              datesEvaluated: datesTried,
+              limitations: baseLimitations.concat([
+                { code: 'stale_eligibility', message: 'Selected inventory changed during generation' },
+              ]),
+              blocking: [
+                { code: 'stale_eligibility', message: 'Selected inventory changed during generation' },
+              ],
+              aiProviderCalls,
+            }),
+            normalized,
+            allIn,
+          );
+        }
+        const cheapestTotal = Math.min(...pool.map((c) => c.totalMinor));
+        const response: PlannerGenerateResponse = {
+          ...winner.response,
+          datesEvaluated: datesTried,
+          selectionReason:
+            winner.totalMinor === cheapestTotal ? 'Cheapest trip checked.' : undefined,
+        };
+        return this.finalizeResponse(response, normalized, allIn);
+      }
+
+      if (
+        normalized.budgetKind !== 'hard_cap' &&
+        firstIncomplete &&
+        (await this.selectionIsCurrent(destinationId, firstIncomplete.stay, firstIncomplete.experiences))
+      ) {
+        return this.finalizeResponse(
+          { ...firstIncomplete.response, datesEvaluated: datesTried },
+          normalized,
+          allIn,
+        );
+      }
+
+      return this.finalizeResponse(
+        noMatch({
+          datesEvaluated: datesTried,
+          limitations: baseLimitations.concat(lastBlocking),
+          blocking:
+            lastBlocking.length > 0
+              ? lastBlocking
+              : [
+                  {
+                    code: 'no_feasible_combination',
+                    message:
+                      normalized.budgetKind === 'hard_cap'
+                        ? 'No complete all-in combination fit the hard budget after checking feasible dates, stays, activities, flights, and transfers'
+                        : 'No stay/experience combination passed scheduling, eligibility recheck, and pricing constraints',
+                  },
+                ],
+          aiProviderCalls,
+        }),
+        normalized,
+        allIn,
+      );
+    }
+
     if (firstIncomplete) {
       const { response, stay, experiences } = firstIncomplete;
-      if (await this.selectionIsCurrent(destinationId, stay, experiences)) return response;
+      if (await this.selectionIsCurrent(destinationId, stay, experiences)) {
+        return this.finalizeResponse(
+          { ...response, datesEvaluated: datesTried },
+          normalized,
+          allIn,
+        );
+      }
       lastBlocking = [{ code: 'stale_eligibility', message: 'Selected inventory changed during generation' }];
     }
 
-    return noMatch({
-      datesEvaluated: datesTried,
-      limitations: baseLimitations.concat(lastBlocking),
-      blocking:
-        lastBlocking.length > 0
-          ? lastBlocking
-          : [
-              {
-                code: 'no_feasible_combination',
-                message:
-                  'No stay/experience combination passed scheduling, eligibility recheck, and pricing constraints',
-              },
-            ],
-      aiProviderCalls,
+    return this.finalizeResponse(
+      noMatch({
+        datesEvaluated: datesTried,
+        limitations: baseLimitations.concat(lastBlocking),
+        blocking:
+          lastBlocking.length > 0
+            ? lastBlocking
+            : [
+                {
+                  code: 'no_feasible_combination',
+                  message:
+                    'No stay/experience combination passed scheduling, eligibility recheck, and pricing constraints',
+                },
+              ],
+        aiProviderCalls,
+      }),
+      normalized,
+      allIn,
+    );
+  }
+
+  /**
+   * Attach honesty flags + optional automatic hotel observation.
+   * Live stay totals stay outside authoritative estimate line items.
+   */
+  private async finalizeResponse(
+    response: PlannerGenerateResponse,
+    normalized: import('../domain/types').NormalizedPlannerRequest,
+    allIn: boolean,
+  ): Promise<PlannerGenerateResponse> {
+    const synthetic = response.syntheticPricing === true || allIn;
+    // Mock flights/transfers (or missing live stack) must never claim a verified live fit.
+    const liveBudgetVerified = false;
+    let next: PlannerGenerateResponse = {
+      ...response,
+      ...(synthetic || response.outcome !== 'no_match'
+        ? { liveBudgetVerified }
+        : { liveBudgetVerified: null }),
+    };
+    if (synthetic) {
+      next = { ...next, syntheticPricing: true };
+    }
+
+    if (this.env.HOTEL_LIVE_QUOTES_ENABLED !== 'true' ||
+        this.env.HOTEL_TRAVELER_QUOTES_ENABLED !== 'true') {
+      return next;
+    }
+    if (next.outcome === 'no_match' && !next.selected?.placeId) {
+      // Still report catalog coverage for flexible/fixed requests when party is supported.
+      const observation = await this.hotelQuotes.observeForPlanner({ normalized });
+      return { ...next, hotelObservation: toHotelObservation(observation) };
+    }
+    const observation = await this.hotelQuotes.observeForPlanner({
+      normalized,
+      selectedPlaceId: next.selected?.placeId,
     });
+    return { ...next, hotelObservation: toHotelObservation(observation) };
   }
 
   private async selectionIsCurrent(
@@ -415,6 +642,33 @@ export class PlannerGenerateService {
         currentExperiences.some((candidate) => isDeepStrictEqual(candidate, experience)),
       );
   }
+}
+
+function toHotelObservation(
+  observation: HotelLiveSearchResult,
+): NonNullable<PlannerGenerateResponse['hotelObservation']> {
+  const best = observation.cheapestChecked;
+  return {
+    status: observation.status,
+    hotelName: best?.hotelName ?? null,
+    placeId: best?.placeId ?? null,
+    checkIn: best?.checkIn ?? null,
+    checkOut: best?.checkOut ?? null,
+    amountMinor: best?.totalMinor ?? null,
+    currency: 'USD',
+    supplierConfirmationRequired: true,
+    datesChecked: observation.datesChecked,
+    possibleCheckInDates: observation.possibleCheckInDates,
+    rangeCoverage: observation.rangeCoverage,
+    selectionReason: observation.selectionReason,
+  };
+}
+
+function compareRankedCandidates(a: RankedCandidate, b: RankedCandidate): number {
+  // Higher preference first, then lower total, then stable key.
+  if (b.preferenceScore !== a.preferenceScore) return b.preferenceScore - a.preferenceScore;
+  if (a.totalMinor !== b.totalMinor) return a.totalMinor - b.totalMinor;
+  return a.stableKey.localeCompare(b.stableKey);
 }
 
 function noMatch(args: {

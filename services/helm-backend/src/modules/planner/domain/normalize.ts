@@ -9,13 +9,17 @@ import type {
 } from './types';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-/** Not priced by EstimateService — hard budgets cannot ignore these. */
-const UNSUPPORTED_INCLUSIONS: PlannerBudgetInclusion[] = [
-  'flights',
-  'other',
-  'meals',
-  'transfers',
-];
+const IATA_RE = /^[A-Z]{3}$/;
+
+/** Never priced — hard budgets cannot ignore these even in all-in mock mode. */
+const ALWAYS_UNSUPPORTED: PlannerBudgetInclusion[] = ['other', 'meals'];
+
+/** Priced only when PLANNER_ALL_IN_MOCK_BUDGET_ENABLED. */
+const ALL_IN_PRICED_EXTRA: PlannerBudgetInclusion[] = ['flights', 'transfers'];
+
+export type NormalizePlannerOptions = {
+  allInMockBudget?: boolean;
+};
 
 /** Strict calendar date: rejects 2027-02-30 and similar impossible days. */
 export function assertCalendarDate(value: string, field: string): void {
@@ -61,6 +65,13 @@ function enumerateRange(from: string, to: string): string[] {
   return out;
 }
 
+function unsupportedForMode(
+  allInMockBudget: boolean,
+): PlannerBudgetInclusion[] {
+  if (allInMockBudget) return ALWAYS_UNSUPPORTED;
+  return [...ALWAYS_UNSUPPORTED, ...ALL_IN_PRICED_EXTRA];
+}
+
 /**
  * Normalize traveler answers for the Phuket pilot.
  * Derives nights consistently from half-open [checkIn, checkOut) and rejects conflicts.
@@ -68,7 +79,10 @@ function enumerateRange(from: string, to: string): string[] {
  */
 export function normalizePlannerRequest(
   raw: PlannerGenerateRequest,
+  options: NormalizePlannerOptions = {},
 ): NormalizedPlannerRequest {
+  const allInMockBudget = Boolean(options.allInMockBudget);
+
   if (raw.destination !== 'phuket' && raw.destination !== 'help_me_choose') {
     throw AppException.validation('destination must be phuket or help_me_choose for this pilot');
   }
@@ -95,15 +109,18 @@ export function normalizePlannerRequest(
   if (budgetInclusions.length === 0) {
     throw AppException.validation('budgetInclusions must include at least one category');
   }
+  const unsupportedList = unsupportedForMode(allInMockBudget);
   const unsupportedInclusions = budgetInclusions.filter((i) =>
-    UNSUPPORTED_INCLUSIONS.includes(i),
+    unsupportedList.includes(i),
   );
 
   const limitations: PlannerLimitation[] = [];
   for (const inc of unsupportedInclusions) {
     limitations.push({
       code: 'unsupported_budget_inclusion',
-      message: `Budget inclusion "${inc}" is not priced by the Phuket planner; it remains a traveler limitation`,
+      message: allInMockBudget
+        ? `Budget inclusion "${inc}" is not priced by the all-in mock planner; it remains a traveler limitation`
+        : `Budget inclusion "${inc}" is not priced by the Phuket planner; it remains a traveler limitation`,
       field: 'budgetInclusions',
     });
   }
@@ -129,10 +146,26 @@ export function normalizePlannerRequest(
   ) {
     limitations.push({
       code: 'hard_budget_unsupported_inclusions',
-      message:
-        'Hard all-in budget cannot be satisfied while unpriced inclusions (flights, meals, transfers, or other) are selected',
+      message: allInMockBudget
+        ? 'Hard all-in budget cannot be satisfied while unpriced inclusions (meals or other) are selected'
+        : 'Hard all-in budget cannot be satisfied while unpriced inclusions (flights, meals, transfers, or other) are selected',
       field: 'budgetKind',
     });
+  }
+
+  let departureAirportCode: string | null = null;
+  if (raw.departureAirportCode != null && raw.departureAirportCode !== '') {
+    const code = raw.departureAirportCode.trim().toUpperCase();
+    if (!IATA_RE.test(code)) {
+      throw AppException.validation('departureAirportCode must be a 3-letter IATA code');
+    }
+    departureAirportCode = code;
+  }
+
+  if (allInMockBudget && budgetInclusions.includes('flights') && !departureAirportCode) {
+    throw AppException.validation(
+      'departureAirportCode is required when flights are included in the all-in budget planner',
+    );
   }
 
   const occupancy = resolveOccupancyCode(raw.adults, childrenAges.length, raw.occupancyCode);
@@ -252,6 +285,8 @@ export function normalizePlannerRequest(
         : (raw.displayCurrency ?? budgetCurrency),
     asOfDate,
     limitations,
+    allInMockBudget,
+    departureAirportCode,
   };
 }
 

@@ -51,11 +51,37 @@ type DemoTripBooking = {
   quote: TripDraftQuote;
   constraints: Record<string, unknown>;
   createdAt: string;
+  bookingKind?: 'ubud_demo' | 'phuket_planner';
+  paymentStatus?: 'awaiting_payment' | 'deposit_paid' | 'paid_in_full';
+  fulfillmentStatus?: 'awaiting_operations' | 'confirmed';
+  currency?: string;
+  totalMinor?: number;
+  depositMinor?: number;
+  balanceMinor?: number;
+  amountPaidMinor?: number;
+  balanceDueDate?: string | null;
+  syntheticPricing?: boolean;
+  mockPayment?: boolean;
 };
 
 type StaffDemoTripBooking = Pick<
   DemoTripBooking,
-  'id' | 'title' | 'status' | 'services' | 'quote' | 'constraints' | 'createdAt'
+  | 'id'
+  | 'title'
+  | 'status'
+  | 'services'
+  | 'quote'
+  | 'constraints'
+  | 'createdAt'
+  | 'bookingKind'
+  | 'paymentStatus'
+  | 'fulfillmentStatus'
+  | 'currency'
+  | 'totalMinor'
+  | 'amountPaidMinor'
+  | 'balanceDueDate'
+  | 'syntheticPricing'
+  | 'mockPayment'
 >;
 
 type ServiceRow = {
@@ -77,9 +103,21 @@ const bookingHeaderProjection = sql`
   id::text as id,
   draft_id::text as "draftId",
   title,
-  quote_json as quote,
+  case when booking_kind = 'phuket_planner'
+    then quote_json || jsonb_build_object('id', quote_id::text)
+    else quote_json end as quote,
   constraints_json as constraints,
-  to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "createdAt"
+  to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "createdAt",
+  booking_kind as "bookingKind",
+  payment_status as "paymentStatus",
+  currency,
+  total_minor::int as "totalMinor",
+  deposit_minor::int as "depositMinor",
+  balance_minor::int as "balanceMinor",
+  amount_paid_minor::int as "amountPaidMinor",
+  balance_due_date::text as "balanceDueDate",
+  synthetic_pricing as "syntheticPricing",
+  mock_payment as "mockPayment"
 `;
 
 function mapService(row: ServiceRow): DemoBookingServiceItem {
@@ -242,13 +280,36 @@ export class DemoTripBookingsService {
   }
 
   private async hydrate(
-    header: Omit<DemoTripBooking, 'services' | 'status'>,
+    header: Omit<DemoTripBooking, 'services' | 'status' | 'fulfillmentStatus'>,
     { tx, asStaff = false }: { tx?: DbExecutor; asStaff?: boolean } = {},
   ): Promise<DemoTripBooking> {
     const services = await this.loadServices(header.id, tx);
+    const status = bookingStatus(services);
+    const quote = { ...header.quote, transferTotalEgp: header.quote.transferTotalEgp ?? 0 };
+    if (header.bookingKind === 'phuket_planner') {
+      const itinerary = header.constraints.itinerary as {
+        nights: number;
+        answers: { adults: number; childrenAges?: number[] };
+      };
+      // Keep the legacy quote envelope readable. Phuket payment amounts use the
+      // authoritative minor-unit fields and itemized prices in the frozen snapshot.
+      Object.assign(quote, {
+        draftId: header.draftId,
+        source: 'demo',
+        travelerCount: itinerary.answers.adults + (itinerary.answers.childrenAges?.length ?? 0),
+        nights: itinerary.nights,
+        flightTotalEgp: 0,
+        lodgingTotalEgp: 0,
+        activitiesTotalEgp: 0,
+        totalEgp: Math.round((header.totalMinor ?? 0) / 100),
+        createdAt: header.createdAt,
+        expiresAt: header.createdAt,
+        lodgingLineItems: [],
+      });
+    }
     return {
       ...header,
-      quote: { ...header.quote, transferTotalEgp: header.quote.transferTotalEgp ?? 0 },
+      quote,
       services: services.map((service) =>
         asStaff || service.status === 'confirmed'
           ? service
@@ -258,7 +319,8 @@ export class DemoTripBookingsService {
               document: { available: false, fileName: null, contentType: null },
             },
       ),
-      status: bookingStatus(services),
+      status,
+      fulfillmentStatus: status === 'confirmed' ? 'confirmed' : 'awaiting_operations',
     };
   }
 
@@ -267,6 +329,7 @@ export class DemoTripBookingsService {
       select ${bookingHeaderProjection}
       from bookings.demo_trip_bookings
       where user_id = ${userId}::uuid
+        and payment_status in ('deposit_paid', 'paid_in_full')
       order by created_at desc, id desc
     `);
     const items = [];
@@ -283,14 +346,18 @@ export class DemoTripBookingsService {
       where id = ${id}::uuid and user_id = ${userId}::uuid
     `);
     if (!rows[0]) throw AppException.notFound('Demo booking not found');
+    // Traveler Trips list hides unpaid rows; direct get still allows payment retries.
     return this.hydrate(rows[0]);
   }
 
   async listForStaff(id?: string): Promise<{ items: StaffDemoTripBooking[] }> {
+    // Admission rule: Operations sees a booking only after successful initial payment.
+    // awaiting_payment rows (failed/abandoned checkout) stay internal for payment retries.
     const rows = await this.requireDb().execute<Omit<DemoTripBooking, 'services' | 'status'>>(sql`
       select ${bookingHeaderProjection}
       from bookings.demo_trip_bookings
-      ${id ? sql`where id = ${id}::uuid` : sql``}
+      where payment_status in ('deposit_paid', 'paid_in_full')
+      ${id ? sql`and id = ${id}::uuid` : sql``}
       order by created_at desc, id desc
       limit 25
     `);
@@ -305,6 +372,15 @@ export class DemoTripBookingsService {
         quote: full.quote,
         constraints: full.constraints,
         createdAt: full.createdAt,
+        bookingKind: full.bookingKind,
+        paymentStatus: full.paymentStatus,
+        fulfillmentStatus: full.fulfillmentStatus,
+        currency: full.currency,
+        totalMinor: full.totalMinor,
+        amountPaidMinor: full.amountPaidMinor,
+        balanceDueDate: full.balanceDueDate,
+        syntheticPricing: full.syntheticPricing,
+        mockPayment: full.mockPayment,
       });
     }
     return { items };
@@ -321,6 +397,20 @@ export class DemoTripBookingsService {
     },
   ): Promise<DemoTripBooking> {
     return this.requireDb().transaction(async (tx) => {
+      const admitted = await tx.execute<{ paymentStatus: string }>(sql`
+        select payment_status as "paymentStatus"
+        from bookings.demo_trip_bookings
+        where id = ${bookingId}::uuid
+        for update
+      `);
+      if (
+        !admitted[0] ||
+        (admitted[0].paymentStatus !== 'deposit_paid' &&
+          admitted[0].paymentStatus !== 'paid_in_full')
+      ) {
+        throw AppException.notFound('Demo booking not found');
+      }
+
       const rows = await tx.execute<ServiceRow & { booking_exists: boolean }>(sql`
         select
           s.id::text as id,

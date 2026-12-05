@@ -13,14 +13,24 @@ import {
   type EnrichmentProposedField,
   type EnrichmentResultV1,
 } from '../../../modules/catalog/domain/enrichment-contract';
+import {
+  PLANNING_CONTRACT_VERSION,
+  PLANNING_MOCK_LATENCY_MS,
+  type PlanningAdapterResult,
+  type PlanningInput,
+  type PlanningResultV1,
+} from '../../../modules/planner/domain/planning-contract';
 
 /**
- * MOCK AI adapter — deterministic offline itineraries / enrichment.
+ * MOCK AI adapter — deterministic offline itineraries / enrichment / planning.
  * Not a real LLM. Paid AI requires Helmy approval (BD-09).
- * Enrichment treats evidence as untrusted data and has no tools.
+ * Enrichment and planning treat inputs as untrusted data and have no tools.
  */
 @Injectable()
 export class MockAiAdapter implements AiPort {
+  /** Test seam: force timeout / refusal / invalid without a real provider. */
+  simulatePlanningOutcome: 'ok' | 'timeout' | 'refusal' | 'invalid' = 'ok';
+
   async generate(input: AiGenerateInput): Promise<AiGenerateResult> {
     return {
       provider: 'mock',
@@ -35,6 +45,105 @@ export class MockAiAdapter implements AiPort {
         })),
         note: 'MOCK: replace with real AiPort after Helmy approval',
       },
+    };
+  }
+
+  async planItinerary(input: PlanningInput): Promise<PlanningAdapterResult> {
+    const started = Date.now();
+    if (this.simulatePlanningOutcome === 'timeout') {
+      return {
+        provider: 'mock',
+        latencyMs: Math.max(PLANNING_MOCK_LATENCY_MS, Date.now() - started),
+        mock: true,
+        providerSpendUsd: 0,
+        promptTokens: 0,
+        completionTokens: 0,
+        outcome: 'timeout',
+        result: null,
+      };
+    }
+    if (this.simulatePlanningOutcome === 'refusal') {
+      return {
+        provider: 'mock',
+        latencyMs: Math.max(PLANNING_MOCK_LATENCY_MS, Date.now() - started),
+        mock: true,
+        providerSpendUsd: 0,
+        promptTokens: 12,
+        completionTokens: 4,
+        outcome: 'refusal',
+        result: null,
+        refusalCode: 'mock_refusal',
+      };
+    }
+    if (this.simulatePlanningOutcome === 'invalid') {
+      return {
+        provider: 'mock',
+        latencyMs: Math.max(PLANNING_MOCK_LATENCY_MS, Date.now() - started),
+        mock: true,
+        providerSpendUsd: 0,
+        promptTokens: 12,
+        completionTokens: 8,
+        outcome: 'invalid',
+        result: null,
+      };
+    }
+
+    // Prefer a stay that already has a concrete offer alias so mock plans price
+    // via offer rates instead of the monthly-profile-only path.
+    const stay =
+      input.candidates.stays.find((s) => (s.offerAliases?.length ?? 0) > 0) ??
+      input.candidates.stays[0];
+    const experiences = input.candidates.experiences;
+    if (!stay) {
+      return {
+        provider: 'mock',
+        latencyMs: Math.max(PLANNING_MOCK_LATENCY_MS, Date.now() - started),
+        mock: true,
+        providerSpendUsd: 0,
+        promptTokens: 8,
+        completionTokens: 2,
+        outcome: 'refusal',
+        result: null,
+        refusalCode: 'no_stay_candidates',
+      };
+    }
+
+    const slotsNeeded = Math.max(1, input.skeleton.stopsPerDay * Math.min(input.preferences.nights, 3));
+    const experienceSlots: PlanningResultV1['experienceSlots'] = [];
+    for (let i = 0; i < Math.min(slotsNeeded, experiences.length); i++) {
+      const exp = experiences[i]!;
+      const offerAlias = exp.offerAliases[0];
+      if (!offerAlias) continue;
+      experienceSlots.push({
+        dayNumber: Math.min(input.preferences.nights, i + 1),
+        experienceAlias: exp.alias,
+        offerAlias,
+        reasonCode: 'interest_match',
+      });
+    }
+
+    const result: PlanningResultV1 = {
+      contractVersion: PLANNING_CONTRACT_VERSION,
+      stayAlias: stay.alias,
+      stayOfferAlias: stay.offerAliases[0],
+      experienceSlots,
+      alternatives: experiences.slice(1, 3).map((exp) => ({
+        kind: 'experience' as const,
+        alias: exp.alias,
+        reasonCode: 'nearby_alternative',
+      })),
+      reasonCodes: ['mock_deterministic_selection'],
+    };
+
+    return {
+      provider: 'mock',
+      latencyMs: Math.max(PLANNING_MOCK_LATENCY_MS, Date.now() - started),
+      mock: true,
+      providerSpendUsd: 0,
+      promptTokens: 48 + input.candidates.stays.length + input.candidates.experiences.length,
+      completionTokens: 24 + experienceSlots.length,
+      outcome: 'ok',
+      result,
     };
   }
 

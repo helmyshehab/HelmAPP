@@ -480,9 +480,11 @@ export interface paths {
         get: operations["listTripRequests"];
         put?: never;
         /**
-         * Submit a saved Build draft as an immutable trip request
-         * @description Verifies draft ownership and copies the saved itinerary into a frozen snapshot.
-         *     One request per draft; retries and concurrent submissions return the same request.
+         * Retired — manual trip request creation is no longer accepted
+         * @deprecated
+         * @description Manual trip-request creation is retired. Historical requests for a draft
+         *     still return the existing snapshot (idempotent). New creates return 410.
+         *     Travelers should save a draft or proceed to payment when checkout is enabled.
          */
         post: operations["createTripRequest"];
         delete?: never;
@@ -534,6 +536,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/planner/selected-hotel-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a fixed-date stay total for a selected Phuket hotel
+         * @description Default-off pilot for two adults. Returns an observed after-tax USD stay
+         *     total if the curated hotel has a verified mapping and quote. Observations
+         *     are not authoritative estimate line items. Live calls stay off in automated tests.
+         */
+        post: operations["checkSelectedHotelQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planner/checkout/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prepare a Phuket planner checkout offer (default-off)
+         * @description Revalidates itinerary and pricing, then returns a bound offer with deposit/full
+         *     amounts. Gated by `PHUKET_BOOKING_CHECKOUT_ENABLED` (default off). Mock payments only.
+         */
+        post: operations["preparePhuketCheckoutOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planner/checkout/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept offer and collect deposit or full payment (mock) */
+        post: operations["payPhuketCheckoutOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planner/checkout/bookings/{id}/pay-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pay remaining balance after Operations confirmation (mock) */
+        post: operations["payPhuketBookingBalance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planner/checkout/bookings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Traveler Phuket booking payment and fulfillment status */
+        get: operations["getPhuketBookingPayment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/planner/generate": {
         parameters: {
             query?: never;
@@ -552,6 +648,154 @@ export interface paths {
          *     Does not save drafts, submit trip requests, call AI providers, or take payment.
          */
         post: operations["generatePlannerItinerary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planner/personalize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate a personalized Phuket itinerary (mock AI)
+         * @description Prompt 6 personalization. Gated by `PLANNER_PERSONALIZATION_ENABLED` and requires
+         *     `PLANNER_DETERMINISTIC_ENABLED` for fallback. Returns a preview token for optional save.
+         */
+        post: operations["personalizePlannerItinerary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planner/previews/{token}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save a planner preview as an owned draft */
+        post: operations["savePlannerPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planner/drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a planner-managed draft with itinerary */
+        get: operations["getPlannerDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planner/drafts/{id}/replace-stay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace the stay on a planner draft (optimistic version) */
+        post: operations["replacePlannerDraftStay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planner/drafts/{id}/replace-experience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace an experience on a planner draft */
+        post: operations["replacePlannerDraftExperience"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planner/drafts/{id}/regenerate-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Regenerate one day on a planner draft */
+        post: operations["regeneratePlannerDraftDay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planner/drafts/{id}/refresh-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a refreshed plan and estimate without mutating the draft
+         * @description Revalidates and reprices the saved itinerary. The draft row is unchanged
+         *     until the traveler accepts via acceptPlannerDraftRefresh.
+         */
+        post: operations["previewPlannerDraftRefresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planner/drafts/{id}/accept-refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a refresh preview onto the same draft
+         * @description Atomically saves the previewed plan and estimate to the same draft and
+         *     bumps planVersion. If the draft or live quote drifted, a new preview is required.
+         */
+        post: operations["acceptPlannerDraftRefresh"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1802,6 +2046,8 @@ export interface components {
         CreateTripRequestRequest: {
             /** Format: uuid */
             draftId: string;
+            /** @description Required for Phuket planner drafts to reject stale submissions */
+            expectedPlanVersion?: number;
         };
         UpdateTripRequestRequest: {
             /** @enum {string} */
@@ -1852,6 +2098,21 @@ export interface components {
             };
             /** Format: date-time */
             createdAt: string;
+            /** @enum {string} */
+            bookingKind?: "ubud_demo" | "phuket_planner";
+            /** @enum {string} */
+            paymentStatus?: "awaiting_payment" | "deposit_paid" | "paid_in_full";
+            /** @enum {string} */
+            fulfillmentStatus?: "awaiting_operations" | "confirmed";
+            currency?: string;
+            totalMinor?: number;
+            depositMinor?: number;
+            balanceMinor?: number;
+            amountPaidMinor?: number;
+            /** Format: date */
+            balanceDueDate?: string | null;
+            syntheticPricing?: boolean;
+            mockPayment?: boolean;
         };
         StaffDemoTripBooking: {
             /** Format: uuid */
@@ -1866,6 +2127,50 @@ export interface components {
             };
             /** Format: date-time */
             createdAt: string;
+            /** @enum {string} */
+            bookingKind?: "ubud_demo" | "phuket_planner";
+            /** @enum {string} */
+            paymentStatus?: "awaiting_payment" | "deposit_paid" | "paid_in_full";
+            /** @enum {string} */
+            fulfillmentStatus?: "awaiting_operations" | "confirmed";
+            currency?: string;
+            totalMinor?: number;
+            amountPaidMinor?: number;
+            /** Format: date */
+            balanceDueDate?: string | null;
+            syntheticPricing?: boolean;
+            mockPayment?: boolean;
+        };
+        PhuketCheckoutOffer: {
+            offerToken: string;
+            /** Format: date-time */
+            expiresAt: string;
+            offerFingerprint: string;
+            requiresAcceptance: boolean;
+            payment: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        PhuketBookingPaymentView: {
+            /** Format: uuid */
+            bookingId: string;
+            /** @enum {string} */
+            paymentStatus: "awaiting_payment" | "deposit_paid" | "paid_in_full";
+            /** @enum {string} */
+            fulfillmentStatus: "awaiting_operations" | "confirmed";
+            totalMinor: number;
+            amountPaidMinor: number;
+            remainingMinor?: number;
+            /** Format: date */
+            balanceDueDate?: string | null;
+            canPayBalance?: boolean;
+            /** @constant */
+            mockPayment: true;
+            syntheticPricing?: boolean;
+        } & {
+            [key: string]: unknown;
         };
         StaffDemoTripBookingList: {
             items: components["schemas"]["StaffDemoTripBooking"][];
@@ -3086,6 +3391,8 @@ export interface components {
             displayCurrency?: string;
             /** Format: date */
             asOfDate?: string;
+            /** @description IATA origin airport when flights are included. Required when the all-in mock budget flag is enabled and flights are a budget inclusion. */
+            departureAirportCode?: string;
         };
         PlannerRestrictions: {
             dietary?: string[];
@@ -3168,6 +3475,197 @@ export interface components {
             };
             /** @description Must be 0 for Prompt 5 deterministic path */
             aiProviderCalls: number;
+            /** @description Version label for synthetic all-in quotes when used */
+            allInQuoteVersion?: string;
+            /** @description Human-readable selection note (e.g. "Cheapest trip checked.") when the all-in mock budget planner ranked complete options */
+            selectionReason?: string;
+            /** @description True when the trip total used labeled synthetic/mock quotes */
+            syntheticPricing?: boolean;
+            /** @description False until live flights, transfers, and approved FX can verify an all-in total. Synthetic mock amounts never claim a real trip fits. */
+            liveBudgetVerified?: boolean | null;
+            hotelObservation?: components["schemas"]["PlannerHotelObservationSummary"];
+        };
+        PlannerHotelObservation: {
+            /** Format: uuid */
+            placeId: string;
+            /** Format: date */
+            checkIn: string;
+            /** Format: date */
+            checkOut: string;
+            /** @constant */
+            currency: "USD";
+            totalMinor: number | null;
+            hotelName?: string | null;
+            /** @constant */
+            supplierConfirmationRequired: true;
+            datesChecked?: {
+                /** Format: date */
+                checkIn: string;
+                /** Format: date */
+                checkOut: string;
+            }[];
+            possibleCheckInDates?: number;
+            rangeCoverage?: number;
+            /** @description Present as Cheapest stay checked. when a priced observation was ranked */
+            selectionReason?: string | null;
+            /** @enum {string} */
+            status?: "ok" | "unsupported_party" | "no_results" | "not_configured";
+        };
+        PlannerHotelObservationSummary: {
+            status: string;
+            hotelName: string | null;
+            /** Format: uuid */
+            placeId: string | null;
+            /** Format: date */
+            checkIn: string | null;
+            /** Format: date */
+            checkOut: string | null;
+            amountMinor: number | null;
+            /** @constant */
+            currency: "USD";
+            /** @constant */
+            supplierConfirmationRequired: true;
+            datesChecked: {
+                /** Format: date */
+                checkIn: string;
+                /** Format: date */
+                checkOut: string;
+            }[];
+            possibleCheckInDates: number;
+            rangeCoverage: number;
+            selectionReason: string | null;
+        };
+        PlannerPersonalizeResponse: components["schemas"]["PlannerGenerateResponse"] & {
+            /** @enum {string} */
+            mode: "personalized" | "deterministic_fallback";
+            previewToken?: string;
+            /** Format: date-time */
+            previewExpiresAt?: string;
+            planning?: {
+                [key: string]: unknown;
+            };
+        };
+        PlannerPreviewSaveRequest: {
+            clientRequestKey?: string;
+            title?: string;
+        };
+        PlannerDraftRow: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            destinationId?: string | null;
+            title?: string | null;
+            constraints: {
+                [key: string]: unknown;
+            };
+            planVersion: number;
+            plannerSource: string | null;
+            /** Format: uuid */
+            estimateSnapshotId?: string | null;
+            /** Format: date */
+            selectedCheckIn?: string | null;
+            /** Format: date */
+            selectedCheckOut?: string | null;
+            plannerVersions?: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PlannerItineraryItem: {
+            /** Format: uuid */
+            id: string;
+            position: number;
+            title?: string | null;
+            notes?: string | null;
+            role?: string | null;
+            /** Format: uuid */
+            placeId?: string | null;
+            /** Format: uuid */
+            experienceId?: string | null;
+            /** Format: uuid */
+            accommodationUnitId?: string | null;
+            /** Format: uuid */
+            offerId?: string | null;
+            startLocal?: string | null;
+            endLocal?: string | null;
+            durationMinutes?: number | null;
+            areaSlug?: string | null;
+        };
+        PlannerItineraryDay: {
+            /** Format: uuid */
+            id: string;
+            position: number;
+            label?: string | null;
+            /** Format: date */
+            localDate?: string | null;
+            items: components["schemas"]["PlannerItineraryItem"][];
+        };
+        PlannerDraftView: {
+            draft: components["schemas"]["PlannerDraftRow"];
+            /** @description Traveler-facing Phuket planner snapshot (kind phuket_planner_v1) */
+            content?: {
+                [key: string]: unknown;
+            } | null;
+            itinerary: components["schemas"]["PlannerItineraryDay"][];
+            estimateSummary?: {
+                [key: string]: unknown;
+            } | null;
+            refreshNeeded: boolean;
+            planVersion: number;
+            schedule?: components["schemas"]["PlannerScheduleStop"][];
+            selected?: components["schemas"]["PlannerSelectedInventory"];
+            limitations?: components["schemas"]["PlannerLimitation"][];
+        };
+        PlannerDraftMutationResponse: components["schemas"]["PlannerDraftView"] & {
+            conflict?: boolean;
+        };
+        PlannerReplaceStayRequest: {
+            expectedPlanVersion: number;
+            /** Format: uuid */
+            unitId: string;
+            /** Format: uuid */
+            offerId?: string;
+        };
+        PlannerReplaceExperienceRequest: {
+            expectedPlanVersion: number;
+            /** Format: uuid */
+            experienceId: string;
+            /** Format: uuid */
+            offerId: string;
+            /** Format: uuid */
+            replaceExperienceId?: string;
+        };
+        PlannerRegenerateDayRequest: {
+            expectedPlanVersion: number;
+            dayNumber: number;
+        };
+        PlannerExpectedVersionRequest: {
+            expectedPlanVersion: number;
+        };
+        PlannerAcceptRefreshRequest: {
+            expectedPlanVersion: number;
+            previewToken: string;
+        };
+        PlannerDraftRefreshPreview: {
+            /** Format: uuid */
+            draftId: string;
+            basePlanVersion: number;
+            previewToken: string;
+            /** Format: date-time */
+            previewExpiresAt: string;
+            /** @description Traveler-facing refreshed snapshot (not yet saved) */
+            content: {
+                [key: string]: unknown;
+            };
+            estimateSummary: {
+                [key: string]: unknown;
+            } | null;
+            schedule: components["schemas"]["PlannerScheduleStop"][];
+            selected: components["schemas"]["PlannerSelectedInventory"];
+            limitations: components["schemas"]["PlannerLimitation"][];
         };
         /** @description RFC 7807 problem+json */
         Problem: {
@@ -4096,7 +4594,16 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Created or replayed trip request */
+            /** @description Existing historical trip request for this draft (idempotent) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripRequest"];
+                };
+            };
+            /** @description Created or replayed trip request (legacy; no longer issued for new drafts) */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -4108,6 +4615,15 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            /** @description Manual trip requests are retired for new drafts */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getTripRequest: {
@@ -4202,6 +4718,192 @@ export interface operations {
             };
         };
     };
+    checkSelectedHotelQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    placeId: string;
+                    /** Format: date */
+                    checkIn: string;
+                    /** Format: date */
+                    checkOut: string;
+                    /** @constant */
+                    adults: 2;
+                    /** @constant */
+                    children: 0;
+                };
+            };
+        };
+        responses: {
+            /** @description Transient quote observation with supplier confirmation required */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerHotelObservation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description Provider configuration or quota unavailable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    preparePhuketCheckoutOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    draftId?: string;
+                    previewToken?: string;
+                    expectedPlanVersion?: number;
+                    clientRequestKey: string;
+                    title?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Checkout offer ready for traveler acceptance and payment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhuketCheckoutOffer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description Price or inventory drift; accept refreshed offer */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    payPhuketCheckoutOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    offerToken: string;
+                    offerFingerprint: string;
+                    clientRequestKey: string;
+                    simulateFailure?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Booking payment ledger after mock charge attempt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhuketBookingPaymentView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description Offer mismatch, expiry, or payment conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    payPhuketBookingBalance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    clientRequestKey: string;
+                    simulateFailure?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated payment ledger */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhuketBookingPaymentView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description Balance not due or Operations not confirmed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getPhuketBookingPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Payment ledger + booking snapshot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhuketBookingPaymentView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     generatePlannerItinerary: {
         parameters: {
             query?: never;
@@ -4244,6 +4946,230 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    personalizePlannerItinerary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlannerGenerateRequest"] & {
+                    clientRequestKey?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Personalized or deterministic-fallback planner outcome */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerPersonalizeResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    savePlannerPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PlannerPreviewSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved planner draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerDraftView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getPlannerDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Planner draft view */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerDraftView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    replacePlannerDraftStay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlannerReplaceStayRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated draft or version conflict payload */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerDraftMutationResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    replacePlannerDraftExperience: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlannerReplaceExperienceRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated draft or version conflict payload */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerDraftMutationResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    regeneratePlannerDraftDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlannerRegenerateDayRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated draft or version conflict payload */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerDraftMutationResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    previewPlannerDraftRefresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlannerExpectedVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Fresh preview for the same draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerDraftRefreshPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    acceptPlannerDraftRefresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlannerAcceptRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description Draft updated with the accepted preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerDraftMutationResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listPackages: {

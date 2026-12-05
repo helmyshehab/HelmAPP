@@ -15,6 +15,8 @@ import '../../widgets/helm_globe_canvas.dart';
 import '../trip_gen/published_catalog.dart';
 import '../trip_gen/trip_answers.dart';
 import '../trip_gen/trip_demo_pricing.dart';
+import '../trip_gen/phuket_planner_eligibility.dart';
+import '../trip_gen/phuket_trip_preview.dart';
 import '../trip_gen/trip_flow_routes.dart';
 import '../trip_gen/trip_preview_editorial.dart';
 import '../trip_gen/trip_preview_screen.dart';
@@ -374,6 +376,27 @@ class _MoneyTakesYouOptionsScreenState
     _focusPresentation(presentation, animate: true);
   }
 
+  Future<void> _openPhuketPlannerSurprise() async {
+    final session = widget.auth.session;
+    if (session == null) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: tripPreviewRouteName),
+        builder: (context) => PhuketTripPreview(
+          answers: widget.answers,
+          auth: widget.auth,
+          apiClient: widget.apiClient,
+          draftId: widget.draftId,
+          surpriseHandoff: true,
+          onDraftIdChanged: widget.onDraftIdChanged,
+          onExitToExplore: widget.onExitToExplore,
+          onOpenTrips: widget.onOpenTrips,
+          onDraftsChanged: widget.onDraftsChanged,
+        ),
+      ),
+    );
+  }
+
   Future<void> _openPreview(MoneyTakesYouOption option) async {
     widget.onAnswersChanged(option.answers);
     await Navigator.of(context).push<void>(
@@ -598,6 +621,18 @@ class _MoneyTakesYouOptionsScreenState
                 const SizedBox.shrink(
                   key: MoneyTakesYouOptionsScreen.disclosureKey,
                 ),
+              if (isSurprisePhuketPlannerHandoff(widget.answers) &&
+                  widget.auth.session != null) ...[
+                const SizedBox(height: HelmSpacing.sm),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FilledButton.tonal(
+                    key: const Key('money-takes-you-phuket-planner'),
+                    onPressed: _openPhuketPlannerSurprise,
+                    child: const Text('Personalized Phuket plan'),
+                  ),
+                ),
+              ],
               if (_error != null) ...[
                 const SizedBox(height: HelmSpacing.sm),
                 Text(

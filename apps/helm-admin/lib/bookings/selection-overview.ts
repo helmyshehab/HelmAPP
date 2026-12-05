@@ -517,6 +517,45 @@ export function buildBookingSelectionOverview(
   booking: Pick<StaffDemoTripBooking, "quote" | "constraints" | "services">,
 ): BookingSelectionOverview {
   const constraints = isRecord(booking.constraints) ? booking.constraints : {};
+  if (constraints.kind === "phuket_planner_request_v1" && isRecord(constraints.itinerary)) {
+    const itinerary = constraints.itinerary;
+    const answers = isRecord(itinerary.answers) ? itinerary.answers : {};
+    const origin = asString(answers.departureAirportCode);
+    const lines = Array.isArray(constraints.priceLines) ? constraints.priceLines.filter(isRecord) : [];
+    const flightLine = lines.find((line) => asString(line.key)?.startsWith("allin-flight-"));
+    const transferLine = lines.find((line) => asString(line.key)?.startsWith("allin-transfer-"));
+    const transferAmount = transferLine?.currency === "EGP" ? asNumber(transferLine.totalMinor) : null;
+    const flight = buildFlight(constraints, booking.services);
+    const transfer = buildTransfer(booking.quote, booking.services);
+    const days = new Map<number, SelectionOverviewItineraryDay>();
+    const schedule = Array.isArray(itinerary.schedule) ? itinerary.schedule.filter(isRecord) : [];
+    for (const stop of schedule) {
+      const dayNumber = asNumber(stop.dayNumber);
+      const name = asString(stop.label);
+      if (dayNumber == null || !name) continue;
+      const day = days.get(dayNumber) ?? {
+        dayNumber, title: `Day ${dayNumber}`, isMoveDay: false,
+        baseAreaLabel: null, moveNote: null, stops: [],
+      };
+      const time = [asString(stop.startLocal), asString(stop.endLocal)].filter(Boolean).join("–");
+      day.stops.push({ slug: `Stop ${day.stops.length + 1}`, name: time ? `${time} · ${name}` : name });
+      days.set(dayNumber, day);
+    }
+    const checkIn = schedule.find((stop) => stop.role === "accommodation");
+    const stayName = asString(checkIn?.label)?.replace(/^Check-in · /, "");
+    return {
+      flight: flight && {
+        ...flight,
+        label: asString(flightLine?.label) ?? (origin ? `${origin} ↔ HKT` : flight.label),
+      },
+      stays: buildStays(booking.quote, constraints, booking.services).map((stay) => ({
+        ...stay, propertyName: stayName ?? stay.propertyName,
+      })),
+      activities: buildActivities(constraints, booking.services),
+      itinerary: [...days.values()].sort((a, b) => a.dayNumber - b.dayNumber),
+      transfer: transfer && { ...transfer, amountEgp: transferAmount == null ? null : transferAmount / 100 },
+    };
+  }
   return {
     flight: buildFlight(constraints, booking.services),
     stays: buildStays(booking.quote, constraints, booking.services),

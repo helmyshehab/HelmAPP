@@ -1,11 +1,24 @@
-import { Body, Controller, HttpCode, HttpStatus, Inject, Post } from '@nestjs/common';
+import type { EstimateResult } from '../../pricing/domain/estimate-types';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Param,
+  Post,
+} from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentUser } from '../../../common/auth/current-user.decorator';
 import { AppException } from '../../../common/errors/app.exception';
 import { ZodValidationPipe } from '../../../common/http/zod-validation.pipe';
 import { APP_ENV, type AppEnv } from '../../../infrastructure/config/env';
 import type { AuthPrincipal } from '../../../infrastructure/ports/auth.port';
+import { PlannerDraftsService } from '../application/planner-drafts.service';
+import { HotelLiveQuotesService } from '../application/hotel-live-quotes.service';
 import { PlannerGenerateService } from '../application/planner-generate.service';
+import { PlannerPersonalizeService } from '../application/planner-personalize.service';
 import { assertCalendarDate } from '../domain/normalize';
 
 const isoDate = z
@@ -67,6 +80,54 @@ const plannerGenerateBody = z
     marketCode: z.string().min(2).max(32).optional(),
     displayCurrency: z.string().min(3).max(3).optional(),
     asOfDate: isoDate.optional(),
+    departureAirportCode: z
+      .string()
+      .trim()
+      .length(3)
+      .regex(/^[A-Za-z]{3}$/)
+      .transform((v) => v.toUpperCase())
+      .optional(),
+    clientRequestKey: z.string().min(8).max(128).optional(),
+  })
+  .strict();
+
+const savePreviewBody = z
+  .object({
+    clientRequestKey: z.string().min(8).max(128).optional(),
+    title: z.string().min(1).max(120).optional(),
+  })
+  .strict();
+
+const expectedVersionBody = z
+  .object({
+    expectedPlanVersion: z.number().int().min(1),
+  })
+  .strict();
+
+const replaceStayBody = expectedVersionBody
+  .extend({
+    unitId: z.string().uuid(),
+    offerId: z.string().uuid().optional(),
+  })
+  .strict();
+
+const replaceExperienceBody = expectedVersionBody
+  .extend({
+    experienceId: z.string().uuid(),
+    offerId: z.string().uuid(),
+    replaceExperienceId: z.string().uuid().optional(),
+  })
+  .strict();
+
+const regenerateDayBody = expectedVersionBody
+  .extend({
+    dayNumber: z.number().int().min(1).max(15),
+  })
+  .strict();
+
+const acceptRefreshBody = expectedVersionBody
+  .extend({
+    previewToken: z.string().min(32).max(128),
   })
   .strict();
 
@@ -81,8 +142,54 @@ function requireUser(user: AuthPrincipal | undefined): AuthPrincipal {
 export class PlannerController {
   constructor(
     @Inject(PlannerGenerateService) private readonly planner: PlannerGenerateService,
+    @Inject(PlannerPersonalizeService)
+    private readonly personalizeService: PlannerPersonalizeService,
+    @Inject(PlannerDraftsService) private readonly drafts: PlannerDraftsService,
+    @Inject(HotelLiveQuotesService) private readonly hotelQuotes: HotelLiveQuotesService,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
+
+  @Post('selected-hotel-quote')
+  @HttpCode(HttpStatus.OK)
+  async selectedHotelQuote(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Body(new ZodValidationPipe(z.object({
+      placeId: z.string().uuid(), checkIn: isoDate, checkOut: isoDate,
+      adults: z.literal(2), children: z.literal(0),
+    }).strict()))
+    body: { placeId: string; checkIn: string; checkOut: string; adults: 2; children: 0 },
+  ) {
+    requireUser(user);
+    if (!this.env.PLANNER_DETERMINISTIC_ENABLED ||
+        this.env.HOTEL_LIVE_QUOTES_ENABLED !== 'true' ||
+        this.env.HOTEL_TRAVELER_QUOTES_ENABLED !== 'true') {
+      throw AppException.notFound('Traveler hotel quotes are not enabled');
+    }
+    const result = await this.hotelQuotes.search({
+      mode: 'fixed', checkIn: body.checkIn, checkOut: body.checkOut,
+    }, body.placeId, { adults: body.adults, children: body.children });
+    if (result.status === 'not_configured') {
+      throw AppException.conflict('Hotel quotes are not configured');
+    }
+    if (result.status === 'unsupported_party') {
+      throw AppException.validation('Hotel quotes support 2 adults and 0 children only');
+    }
+    const best = result.cheapestChecked;
+    return {
+      placeId: body.placeId,
+      checkIn: best?.checkIn ?? body.checkIn,
+      checkOut: best?.checkOut ?? body.checkOut,
+      currency: result.currency,
+      totalMinor: best?.totalMinor ?? null,
+      hotelName: best?.hotelName ?? null,
+      supplierConfirmationRequired: true as const,
+      datesChecked: result.datesChecked,
+      possibleCheckInDates: result.possibleCheckInDates,
+      rangeCoverage: result.rangeCoverage,
+      selectionReason: result.selectionReason,
+      status: result.status,
+    };
+  }
 
   @Post('generate')
   @HttpCode(HttpStatus.OK)
@@ -95,6 +202,144 @@ export class PlannerController {
     if (!this.env.PLANNER_DETERMINISTIC_ENABLED) {
       throw AppException.notFound('Deterministic planner is not enabled');
     }
-    return this.planner.generate(body);
+    const { clientRequestKey: _key, ...request } = body;
+    return this.planner.generate(request);
+  }
+
+  @Post('personalize')
+  @HttpCode(HttpStatus.OK)
+  async personalize(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Body(new ZodValidationPipe(plannerGenerateBody))
+    body: z.infer<typeof plannerGenerateBody>,
+  ) {
+    const principal = requireUser(user);
+    if (!this.env.PLANNER_PERSONALIZATION_ENABLED) {
+      throw AppException.notFound('Personalized planner is not enabled');
+    }
+    if (!this.env.PLANNER_DETERMINISTIC_ENABLED) {
+      throw AppException.notFound(
+        'Personalized planner requires deterministic fallback to be enabled',
+      );
+    }
+    const { clientRequestKey, ...request } = body;
+    const result = await this.personalizeService.personalize(principal, request, { clientRequestKey });
+    if (!result.estimate) return result;
+    const estimate = result.estimate as unknown as EstimateResult;
+    return {
+      ...result,
+      estimate: {
+        calculationVersion: estimate.calculationVersion,
+        displayCurrency: estimate.displayCurrency,
+        totals: estimate.totals,
+        completeness: estimate.completeness,
+        availability: estimate.availability,
+        quoteExpiresAt: estimate.quoteExpiresAt,
+        lineItems: estimate.lineItems.map((line) => ({
+          key: line.key,
+          kind: line.kind,
+          label: line.label,
+          quantity: line.quantity,
+          unitAmountMinor: line.unitAmountMinor,
+          totalMinor: line.totalMinor,
+          currency: line.currency,
+        })),
+      },
+    };
+  }
+
+  @Post('previews/:token/save')
+  @HttpCode(HttpStatus.OK)
+  savePreview(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('token') token: string,
+    @Body(new ZodValidationPipe(savePreviewBody)) body: z.infer<typeof savePreviewBody>,
+  ) {
+    const principal = requireUser(user);
+    if (!this.env.PLANNER_PERSONALIZATION_ENABLED) {
+      throw AppException.notFound('Personalized planner is not enabled');
+    }
+    if (!token || token.length < 32) {
+      throw AppException.validation('preview token is required');
+    }
+    return this.drafts.saveFromPreview(principal, {
+      previewToken: token,
+      clientRequestKey: body.clientRequestKey,
+      title: body.title,
+    });
+  }
+
+  @Get('drafts/:id')
+  getDraft(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('id') id: string,
+  ) {
+    const principal = requireUser(user);
+    if (!z.string().uuid().safeParse(id).success) {
+      throw AppException.validation('draft id must be a UUID');
+    }
+    return this.drafts.get(principal, id);
+  }
+
+  @Post('drafts/:id/replace-stay')
+  @HttpCode(HttpStatus.OK)
+  replaceStay(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(replaceStayBody)) body: z.infer<typeof replaceStayBody>,
+  ) {
+    const principal = requireUser(user);
+    return this.drafts.replaceStay(principal, id, body);
+  }
+
+  @Post('drafts/:id/replace-experience')
+  @HttpCode(HttpStatus.OK)
+  replaceExperience(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(replaceExperienceBody))
+    body: z.infer<typeof replaceExperienceBody>,
+  ) {
+    const principal = requireUser(user);
+    return this.drafts.replaceExperience(principal, id, body);
+  }
+
+  @Post('drafts/:id/regenerate-day')
+  @HttpCode(HttpStatus.OK)
+  regenerateDay(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(regenerateDayBody)) body: z.infer<typeof regenerateDayBody>,
+  ) {
+    const principal = requireUser(user);
+    return this.drafts.regenerateDay(principal, id, body);
+  }
+
+  @Post('drafts/:id/refresh-preview')
+  @HttpCode(HttpStatus.OK)
+  refreshPreview(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(expectedVersionBody)) body: z.infer<typeof expectedVersionBody>,
+  ) {
+    const principal = requireUser(user);
+    if (!z.string().uuid().safeParse(id).success) {
+      throw AppException.validation('draft id must be a UUID');
+    }
+    return this.drafts.previewRefresh(principal, id, body);
+  }
+
+  @Post('drafts/:id/accept-refresh')
+  @HttpCode(HttpStatus.OK)
+  acceptRefresh(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(acceptRefreshBody)) body: z.infer<typeof acceptRefreshBody>,
+  ) {
+    const principal = requireUser(user);
+    if (!z.string().uuid().safeParse(id).success) {
+      throw AppException.validation('draft id must be a UUID');
+    }
+    return this.drafts.acceptRefresh(principal, id, body);
   }
 }

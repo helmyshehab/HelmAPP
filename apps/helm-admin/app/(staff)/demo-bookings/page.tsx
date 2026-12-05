@@ -10,7 +10,7 @@ import { requireStaff } from "../../../lib/auth/require-staff";
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-export const metadata = { title: "Demo Bookings — Helm Admin" };
+export const metadata = { title: "Bookings — Helm Admin" };
 
 function detailsFromForm(form: FormData): Record<string, string> {
   const details: Record<string, string> = {};
@@ -78,6 +78,15 @@ export default async function DemoBookingsPage({
           quote: booking.quote,
           constraints: booking.constraints,
           createdAt: booking.createdAt,
+          bookingKind: booking.bookingKind,
+          paymentStatus: booking.paymentStatus,
+          fulfillmentStatus: booking.fulfillmentStatus,
+          currency: booking.currency,
+          totalMinor: booking.totalMinor,
+          amountPaidMinor: booking.amountPaidMinor,
+          balanceDueDate: booking.balanceDueDate,
+          syntheticPricing: booking.syntheticPricing,
+          mockPayment: booking.mockPayment,
         },
         error: null,
       };
@@ -122,6 +131,15 @@ export default async function DemoBookingsPage({
           quote: booking.quote,
           constraints: booking.constraints,
           createdAt: booking.createdAt,
+          bookingKind: booking.bookingKind,
+          paymentStatus: booking.paymentStatus,
+          fulfillmentStatus: booking.fulfillmentStatus,
+          currency: booking.currency,
+          totalMinor: booking.totalMinor,
+          amountPaidMinor: booking.amountPaidMinor,
+          balanceDueDate: booking.balanceDueDate,
+          syntheticPricing: booking.syntheticPricing,
+          mockPayment: booking.mockPayment,
         },
         error: null,
       };
@@ -132,7 +150,10 @@ export default async function DemoBookingsPage({
 
   return (
     <>
-      <h1 className={styles.title}>Demo Bookings</h1>
+      <h1 className={styles.title}>Bookings</h1>
+      <p className={styles.subtitle}>
+        Operations fulfillment for traveler bookings. Demo Ubud bookings remain labeled as demo.
+      </p>
       <form className={styles.filters}>
         <label className={styles.field}>
           <span>Booking ID</span>
@@ -144,18 +165,20 @@ export default async function DemoBookingsPage({
       {error ? (
         <p role="alert" className={styles.errorBox}>{error}</p>
       ) : items.length === 0 ? (
-        <p className={styles.empty}>{id ? "No demo booking matches that ID." : "No demo bookings yet."}</p>
+        <p className={styles.empty}>{id ? "No booking matches that ID." : "No bookings yet."}</p>
       ) : id ? (
-        <BookingConfirmations
-          key={items[0]!.id}
-          booking={items[0]!}
-          updateAction={updateAction}
-          uploadAction={uploadAction}
-        />
+        <>
+          <BookingConfirmations
+            key={items[0]!.id}
+            booking={items[0]!}
+            updateAction={updateAction}
+            uploadAction={uploadAction}
+          />
+        </>
       ) : (
         <div className={styles.tableWrap}>
           <table className={styles.table}>
-            <caption>Recent demo bookings</caption>
+            <caption>Recent bookings</caption>
             <thead>
               <tr>
                 <th scope="col">Booking</th>
@@ -168,11 +191,22 @@ export default async function DemoBookingsPage({
                 <tr key={booking.id}>
                   <td>
                     <Link className={styles.rowLink} href={`/demo-bookings?id=${booking.id}`}>
-                      {booking.title || "Demo booking"} <code>{booking.id}</code>
+                      {booking.title ||
+                        (booking.bookingKind === "phuket_planner"
+                          ? "Phuket booking"
+                          : "Demo booking")}{" "}
+                      <code>{booking.id}</code>
                     </Link>
                   </td>
                   <td>
-                    {booking.status === "confirmed" ? "Trip ready" : "Booking in progress"}
+                    {booking.status === "confirmed"
+                      ? "Trip ready"
+                      : booking.bookingKind === "phuket_planner"
+                        ? "Awaiting Operations"
+                        : "Booking in progress"}
+                    {booking.paymentStatus
+                      ? ` · ${booking.paymentStatus}`
+                      : ""}
                   </td>
                   <td>
                     <time dateTime={booking.createdAt}>{booking.createdAt}</time>

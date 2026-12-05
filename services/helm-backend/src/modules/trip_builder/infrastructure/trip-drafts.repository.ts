@@ -259,6 +259,23 @@ export class TripDraftsRepository {
       .filter((r): r is TripDraftRow => r !== null);
   }
 
+  async getPlannerSourceForOwner(
+    userId: string,
+    id: string,
+  ): Promise<string | null | undefined> {
+    const db = this.requireDb();
+    const rows = await db.execute<{ planner_source: string | null }>(sql`
+      select planner_source
+      from trips.trip_drafts
+      where id = ${id}::uuid
+        and user_id = ${userId}::uuid
+        and deleted_at is null
+      limit 1
+    `);
+    if (!rows[0]) return undefined;
+    return rows[0].planner_source;
+  }
+
   async getForOwner(userId: string, id: string): Promise<TripDraftRow | null> {
     const db = this.requireDb();
     const rows = await db.execute(sql`

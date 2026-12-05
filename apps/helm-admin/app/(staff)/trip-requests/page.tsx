@@ -54,10 +54,10 @@ export default async function TripRequestsPage({
 
   return (
     <>
-      <h1 className={styles.title}>Trip Requests</h1>
+      <h1 className={styles.title}>Trip Requests (historical)</h1>
       <p className={styles.subtitle}>
-        Review traveler-submitted itineraries. Status moves Submitted → Under review or Declined;
-        Declined is final. Staff notes stay staff-only.
+        Manual trip requests are retired from the active traveler flow. This archive keeps
+        historical submissions. New paid trips appear under Bookings after successful payment.
       </p>
       <form className={styles.filters}>
         <label className={styles.field}>

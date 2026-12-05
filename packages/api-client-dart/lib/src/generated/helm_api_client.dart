@@ -91,6 +91,11 @@ class PlannerGenerateResponse {
     this.schedule,
     this.selected,
     this.estimate,
+    this.allInQuoteVersion,
+    this.selectionReason,
+    this.syntheticPricing,
+    this.liveBudgetVerified,
+    this.hotelObservation,
   });
 
   final String outcome;
@@ -108,6 +113,11 @@ class PlannerGenerateResponse {
   final List<Map<String, dynamic>>? schedule;
   final Map<String, dynamic>? selected;
   final Map<String, dynamic>? estimate;
+  final String? allInQuoteVersion;
+  final String? selectionReason;
+  final bool? syntheticPricing;
+  final bool? liveBudgetVerified;
+  final Map<String, dynamic>? hotelObservation;
 
   factory PlannerGenerateResponse.fromJson(Map<String, dynamic> json) =>
       PlannerGenerateResponse(
@@ -140,7 +150,92 @@ class PlannerGenerateResponse {
         estimate: json['estimate'] == null
             ? null
             : Map<String, dynamic>.from(json['estimate'] as Map),
+        allInQuoteVersion: json['allInQuoteVersion'] as String?,
+        selectionReason: json['selectionReason'] as String?,
+        syntheticPricing: json['syntheticPricing'] as bool?,
+        liveBudgetVerified: json['liveBudgetVerified'] as bool?,
+        hotelObservation: json['hotelObservation'] == null
+            ? null
+            : Map<String, dynamic>.from(json['hotelObservation'] as Map),
       );
+}
+
+class PlannerPersonalizeResponse {
+  PlannerPersonalizeResponse({
+    required this.plan,
+    this.mode,
+    this.previewToken,
+    this.previewExpiresAt,
+  });
+
+  final PlannerGenerateResponse plan;
+  final String? mode;
+  final String? previewToken;
+  final String? previewExpiresAt;
+
+  factory PlannerPersonalizeResponse.fromJson(Map<String, dynamic> json) =>
+      PlannerPersonalizeResponse(
+        plan: PlannerGenerateResponse.fromJson(json),
+        mode: json['mode'] as String?,
+        previewToken: json['previewToken'] as String?,
+        previewExpiresAt: json['previewExpiresAt'] as String?,
+      );
+}
+
+class PlannerManagedDraftView {
+  PlannerManagedDraftView({
+    required this.draft,
+    required this.content,
+    required this.refreshNeeded,
+  });
+
+  final Map<String, dynamic> draft;
+  final Map<String, dynamic> content;
+  final bool refreshNeeded;
+
+  String get draftId => draft['id'] as String;
+  int get planVersion => (draft['planVersion'] as num?)?.toInt() ?? 1;
+}
+
+class PlannerDraftMutationResult {
+  PlannerDraftMutationResult({
+    required this.view,
+    required this.conflict,
+  });
+
+  final PlannerManagedDraftView view;
+  final bool conflict;
+}
+
+class PlannerDraftRefreshPreview {
+  PlannerDraftRefreshPreview({
+    required this.draftId,
+    required this.basePlanVersion,
+    required this.previewToken,
+    required this.previewExpiresAt,
+    required this.content,
+    required this.estimateSummary,
+  });
+
+  final String draftId;
+  final int basePlanVersion;
+  final String previewToken;
+  final String previewExpiresAt;
+  final Map<String, dynamic> content;
+  final Map<String, dynamic>? estimateSummary;
+
+  factory PlannerDraftRefreshPreview.fromJson(Map<String, dynamic> json) {
+    return PlannerDraftRefreshPreview(
+      draftId: json['draftId'] as String,
+      basePlanVersion: (json['basePlanVersion'] as num).toInt(),
+      previewToken: json['previewToken'] as String,
+      previewExpiresAt: json['previewExpiresAt'] as String,
+      content: Map<String, dynamic>.from(json['content'] as Map),
+      estimateSummary: json['estimateSummary'] is Map
+          ? Map<String, dynamic>.from(json['estimateSummary'] as Map)
+          : null,
+    );
+  }
 }
 
 class BootstrapCustomerProfileResponse {
@@ -495,6 +590,17 @@ class DemoTripBooking {
     required this.quote,
     required this.constraints,
     required this.createdAt,
+    this.bookingKind,
+    this.paymentStatus,
+    this.fulfillmentStatus,
+    this.currency,
+    this.totalMinor,
+    this.depositMinor,
+    this.balanceMinor,
+    this.amountPaidMinor,
+    this.balanceDueDate,
+    this.syntheticPricing,
+    this.mockPayment,
   });
 
   final String id;
@@ -505,6 +611,17 @@ class DemoTripBooking {
   final TripDraftQuote quote;
   final Map<String, dynamic> constraints;
   final String createdAt;
+  final String? bookingKind;
+  final String? paymentStatus;
+  final String? fulfillmentStatus;
+  final String? currency;
+  final int? totalMinor;
+  final int? depositMinor;
+  final int? balanceMinor;
+  final int? amountPaidMinor;
+  final String? balanceDueDate;
+  final bool? syntheticPricing;
+  final bool? mockPayment;
 
   factory DemoTripBooking.fromJson(Map<String, dynamic> json) => DemoTripBooking(
         id: json['id'] as String,
@@ -517,6 +634,17 @@ class DemoTripBooking {
         quote: TripDraftQuote.fromJson(json['quote'] as Map<String, dynamic>),
         constraints: json['constraints'] as Map<String, dynamic>,
         createdAt: json['createdAt'] as String,
+        bookingKind: json['bookingKind'] as String?,
+        paymentStatus: json['paymentStatus'] as String?,
+        fulfillmentStatus: json['fulfillmentStatus'] as String?,
+        currency: json['currency'] as String?,
+        totalMinor: (json['totalMinor'] as num?)?.toInt(),
+        depositMinor: (json['depositMinor'] as num?)?.toInt(),
+        balanceMinor: (json['balanceMinor'] as num?)?.toInt(),
+        amountPaidMinor: (json['amountPaidMinor'] as num?)?.toInt(),
+        balanceDueDate: json['balanceDueDate'] as String?,
+        syntheticPricing: json['syntheticPricing'] as bool?,
+        mockPayment: json['mockPayment'] as bool?,
       );
 }
 
@@ -764,6 +892,123 @@ class HelmApiClient {
   }
 
   /// Prompt 5 deterministic Phuket planner (AI disabled). Requires server flag.
+  Future<Map<String, dynamic>> checkSelectedHotelQuote({
+    required String accessToken,
+    required String placeId,
+    required String checkIn,
+    required String checkOut,
+  }) async {
+    final response = await _http.post(
+      _u('/v1/planner/selected-hotel-quote'),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'placeId': placeId,
+        'checkIn': checkIn,
+        'checkOut': checkOut,
+        'adults': 2,
+        'children': 0,
+      }),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('checkSelectedHotelQuote failed: ${response.statusCode}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> preparePhuketCheckoutOffer({
+    required String accessToken,
+    required String clientRequestKey,
+    String? draftId,
+    String? previewToken,
+    int? expectedPlanVersion,
+    String? title,
+  }) async {
+    final response = await _http.post(
+      _u('/v1/planner/checkout/prepare'),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'clientRequestKey': clientRequestKey,
+        if (draftId != null) 'draftId': draftId,
+        if (previewToken != null) 'previewToken': previewToken,
+        if (expectedPlanVersion != null) 'expectedPlanVersion': expectedPlanVersion,
+        if (title != null) 'title': title,
+      }),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('preparePhuketCheckoutOffer failed: ${response.statusCode}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> payPhuketCheckoutOffer({
+    required String accessToken,
+    required String offerToken,
+    required String offerFingerprint,
+    required String clientRequestKey,
+    bool simulateFailure = false,
+  }) async {
+    final response = await _http.post(
+      _u('/v1/planner/checkout/pay'),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'offerToken': offerToken,
+        'offerFingerprint': offerFingerprint,
+        'clientRequestKey': clientRequestKey,
+        if (simulateFailure) 'simulateFailure': true,
+      }),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('payPhuketCheckoutOffer failed: ${response.statusCode}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> payPhuketBookingBalance({
+    required String accessToken,
+    required String bookingId,
+    required String clientRequestKey,
+    bool simulateFailure = false,
+  }) async {
+    final response = await _http.post(
+      _u('/v1/planner/checkout/bookings/$bookingId/pay-balance'),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'clientRequestKey': clientRequestKey,
+        if (simulateFailure) 'simulateFailure': true,
+      }),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('payPhuketBookingBalance failed: ${response.statusCode}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> getPhuketBookingPayment({
+    required String accessToken,
+    required String bookingId,
+  }) async {
+    final response = await _http.get(
+      _u('/v1/planner/checkout/bookings/$bookingId'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (response.statusCode != 200) {
+      throw Exception('getPhuketBookingPayment failed: ${response.statusCode}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
   Future<PlannerGenerateResponse> generatePlannerItinerary({
     required String accessToken,
     required Map<String, dynamic> body,
@@ -782,6 +1027,244 @@ class HelmApiClient {
     return PlannerGenerateResponse.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
+  }
+
+  /// Prompt 6 personalized Phuket planner (requires server personalization flag).
+  Future<PlannerPersonalizeResponse> personalizePlannerItinerary({
+    required String accessToken,
+    required Map<String, dynamic> body,
+  }) async {
+    final res = await _http.post(
+      _u('/v1/planner/personalize'),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(body),
+    );
+    if (res.statusCode != 200) {
+      throw Exception('personalizePlannerItinerary failed: ${res.statusCode} ${res.body}');
+    }
+    return PlannerPersonalizeResponse.fromJson(
+      jsonDecode(res.body) as Map<String, dynamic>,
+    );
+  }
+
+  Future<PlannerManagedDraftView> savePlannerPreview({
+    required String accessToken,
+    required String previewToken,
+    String? clientRequestKey,
+    String? title,
+  }) async {
+    final body = <String, dynamic>{};
+    if (clientRequestKey != null) body['clientRequestKey'] = clientRequestKey;
+    if (title != null) body['title'] = title;
+    final res = await _http.post(
+      _u('/v1/planner/previews/${Uri.encodeComponent(previewToken)}/save'),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(body),
+    );
+    if (res.statusCode != 200) {
+      throw Exception('savePlannerPreview failed: ${res.statusCode} ${res.body}');
+    }
+  return _plannerManagedDraftFromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  Future<PlannerManagedDraftView> getPlannerDraft({
+    required String accessToken,
+    required String id,
+  }) async {
+    final res = await _http.get(
+      _u('/v1/planner/drafts/${Uri.encodeComponent(id)}'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode != 200) {
+      throw Exception('getPlannerDraft failed: ${res.statusCode} ${res.body}');
+    }
+    return _plannerManagedDraftFromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  PlannerDraftMutationResult _plannerMutationFromJson(Map<String, dynamic> json) {
+    return PlannerDraftMutationResult(
+      view: _plannerManagedDraftFromJson(json),
+      conflict: json['conflict'] as bool? ?? false,
+    );
+  }
+
+  PlannerManagedDraftView _plannerManagedDraftFromJson(Map<String, dynamic> json) {
+    final draft = Map<String, dynamic>.from(json['draft'] as Map);
+    final topPlanVersion = (json['planVersion'] as num?)?.toInt();
+    if (topPlanVersion != null) {
+      draft['planVersion'] = topPlanVersion;
+    }
+    final contentRaw = json['content'];
+    final Map<String, dynamic> content;
+    if (contentRaw is Map) {
+      content = Map<String, dynamic>.from(contentRaw);
+    } else {
+      final nested = draft['constraints'];
+      final phuket = nested is Map ? nested['phuket'] : null;
+      content = phuket is Map
+          ? Map<String, dynamic>.from(phuket)
+          : <String, dynamic>{
+              if (json['schedule'] != null) 'schedule': json['schedule'],
+              if (json['selected'] != null) 'selected': json['selected'],
+              if (json['estimateSummary'] != null)
+                'estimateSummary': json['estimateSummary'],
+              if (json['limitations'] != null) 'limitations': json['limitations'],
+            };
+    }
+    return PlannerManagedDraftView(
+      draft: draft,
+      content: content,
+      refreshNeeded: json['refreshNeeded'] as bool? ?? false,
+    );
+  }
+
+  Future<PlannerDraftMutationResult> replacePlannerDraftStay({
+    required String accessToken,
+    required String draftId,
+    required int expectedPlanVersion,
+    required String unitId,
+    String? offerId,
+  }) async {
+    final body = <String, dynamic>{
+      'expectedPlanVersion': expectedPlanVersion,
+      'unitId': unitId,
+    };
+    if (offerId != null) body['offerId'] = offerId;
+    final res = await _http.post(
+      _u(
+        '/v1/planner/drafts/${Uri.encodeComponent(draftId)}/replace-stay',
+      ),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(body),
+    );
+    if (res.statusCode != 200) {
+      throw Exception(
+        'replacePlannerDraftStay failed: ${res.statusCode} ${res.body}',
+      );
+    }
+    return _plannerMutationFromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  Future<PlannerDraftMutationResult> replacePlannerDraftExperience({
+    required String accessToken,
+    required String draftId,
+    required int expectedPlanVersion,
+    required String experienceId,
+    required String offerId,
+    String? replaceExperienceId,
+  }) async {
+    final body = <String, dynamic>{
+      'expectedPlanVersion': expectedPlanVersion,
+      'experienceId': experienceId,
+      'offerId': offerId,
+    };
+    if (replaceExperienceId != null) {
+      body['replaceExperienceId'] = replaceExperienceId;
+    }
+    final res = await _http.post(
+      _u(
+        '/v1/planner/drafts/${Uri.encodeComponent(draftId)}/replace-experience',
+      ),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(body),
+    );
+    if (res.statusCode != 200) {
+      throw Exception(
+        'replacePlannerDraftExperience failed: ${res.statusCode} ${res.body}',
+      );
+    }
+    return _plannerMutationFromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  Future<PlannerDraftMutationResult> regeneratePlannerDraftDay({
+    required String accessToken,
+    required String draftId,
+    required int expectedPlanVersion,
+    required int dayNumber,
+  }) async {
+    final res = await _http.post(
+      _u(
+        '/v1/planner/drafts/${Uri.encodeComponent(draftId)}/regenerate-day',
+      ),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'expectedPlanVersion': expectedPlanVersion,
+        'dayNumber': dayNumber,
+      }),
+    );
+    if (res.statusCode != 200) {
+      throw Exception(
+        'regeneratePlannerDraftDay failed: ${res.statusCode} ${res.body}',
+      );
+    }
+    return _plannerMutationFromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  Future<PlannerDraftRefreshPreview> previewPlannerDraftRefresh({
+    required String accessToken,
+    required String draftId,
+    required int expectedPlanVersion,
+  }) async {
+    final res = await _http.post(
+      _u(
+        '/v1/planner/drafts/${Uri.encodeComponent(draftId)}/refresh-preview',
+      ),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'expectedPlanVersion': expectedPlanVersion}),
+    );
+    if (res.statusCode != 200) {
+      throw Exception(
+        'previewPlannerDraftRefresh failed: ${res.statusCode} ${res.body}',
+      );
+    }
+    return PlannerDraftRefreshPreview.fromJson(
+      jsonDecode(res.body) as Map<String, dynamic>,
+    );
+  }
+
+  Future<PlannerDraftMutationResult> acceptPlannerDraftRefresh({
+    required String accessToken,
+    required String draftId,
+    required int expectedPlanVersion,
+    required String previewToken,
+  }) async {
+    final res = await _http.post(
+      _u(
+        '/v1/planner/drafts/${Uri.encodeComponent(draftId)}/accept-refresh',
+      ),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'expectedPlanVersion': expectedPlanVersion,
+        'previewToken': previewToken,
+      }),
+    );
+    if (res.statusCode != 200) {
+      throw Exception(
+        'acceptPlannerDraftRefresh failed: ${res.statusCode} ${res.body}',
+      );
+    }
+    return _plannerMutationFromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   Future<TripDraftListResponse> listTripDrafts({required String accessToken}) async {
@@ -1090,14 +1573,19 @@ class HelmApiClient {
   Future<TripRequest> createTripRequest({
     required String accessToken,
     required String draftId,
+    int? expectedPlanVersion,
   }) async {
+    final body = <String, dynamic>{'draftId': draftId};
+    if (expectedPlanVersion != null) {
+      body['expectedPlanVersion'] = expectedPlanVersion;
+    }
     final res = await _http.post(
       _u('/v1/trips/requests'),
       headers: {
         'Authorization': 'Bearer $accessToken',
         'Content-Type': 'application/json',
       },
-      body: jsonEncode({'draftId': draftId}),
+      body: jsonEncode(body),
     );
     if (res.statusCode != 201) {
       throw Exception('createTripRequest failed: ${res.statusCode}');

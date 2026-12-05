@@ -297,17 +297,22 @@ class _HelmShellState extends State<HelmShell> {
 
   Future<void> _openTripMode(
     DemoTripBooking booking,
-    TripPreviewDraftSnapshot snapshot,
+    TripPreviewDraftSnapshot? snapshot,
   ) async {
     if (widget.auth.session == null || _tripModeRoute != null) return;
-    // Trip Mode is exclusive to confirmed paid journeys — same gate as Trip Brief.
     if (booking.status != 'confirmed') return;
-    if (tryParseTripPreviewDraft(booking.constraints) == null) return;
-    final trip = planFromUbudTripPreviewDraft(snapshot);
+    final isPhuket = booking.bookingKind == 'phuket_planner';
+    final itinerary =
+        isPhuket ? phuketBookingTripModeDays(booking.constraints) : null;
+    if (isPhuket ? itinerary!.isEmpty : snapshot == null) return;
+    final trip = isPhuket ? null : planFromUbudTripPreviewDraft(snapshot!);
     final route = MaterialPageRoute<void>(
       builder: (_) => TripDemoModeScreen(
-        destinationName: trip.destinationName,
-        days: demoBookingDays(trip, snapshot.includedActivitySlugs),
+        destinationName: trip?.destinationName ?? 'Phuket',
+        days: trip == null
+            ? const []
+            : demoBookingDays(trip, snapshot!.includedActivitySlugs),
+        itinerary: itinerary,
       ),
     );
     _tripModeRoute = route;

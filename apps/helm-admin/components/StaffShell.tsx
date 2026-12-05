@@ -11,9 +11,8 @@ const NAV = [
   { href: "/places", label: "Places" },
   { href: "/packages", label: "Packages" },
   { href: "/import", label: "Import" },
-  { href: "/demo-bookings", label: "Demo Bookings" },
+  { href: "/demo-bookings", label: "Bookings" },
   { href: "/support-inbox", label: "Support Inbox" },
-  { href: "/trip-requests", label: "Trip Requests" },
 ] as const;
 
 type StaffShellProps = {

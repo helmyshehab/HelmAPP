@@ -406,6 +406,37 @@ export function BookingConfirmations({
 
   return (
     <div className={styles.stack}>
+      {display.bookingKind === "phuket_planner" || display.paymentStatus ? (
+        <div className={styles.panel}>
+          <p>
+            Payment: {String(display.paymentStatus ?? "—")} · Paid{" "}
+            {display.amountPaidMinor == null
+              ? "—"
+              : `${((display.amountPaidMinor as number) / 100).toFixed(2)} ${String(display.currency ?? "EGP")}`}
+            {" · "}Remaining{" "}
+            {display.totalMinor == null || display.amountPaidMinor == null
+              ? "—"
+              : `${(
+                  ((display.totalMinor as number) -
+                    (display.amountPaidMinor as number)) /
+                  100
+                ).toFixed(2)} ${String(display.currency ?? "EGP")}`}
+            {display.balanceDueDate
+              ? ` due ${String(display.balanceDueDate)}`
+              : ""}
+          </p>
+          <p>
+            Fulfillment:{" "}
+            {display.status === "confirmed"
+              ? "Confirmed"
+              : "Awaiting Operations"}
+            {display.syntheticPricing
+              ? " · Synthetic / mock pricing"
+              : ""}
+            {display.mockPayment !== false ? " · Mock payment" : ""}
+          </p>
+        </div>
+      ) : null}
       <TravelerSelectionOverview overview={overview} />
       <section className={styles.panel}>
         <h2>{display.title || "Demo booking"}</h2>
@@ -418,10 +449,12 @@ export function BookingConfirmations({
               ? "Trip ready"
               : "Booking in progress"}
         </p>
-        <p>
+        {display.bookingKind === "phuket_planner" ? <p>
+          Quote total {((display.totalMinor ?? 0) / 100).toFixed(2)} {display.currency}
+        </p> : <p>
           Quote total {display.quote.totalEgp} {display.quote.currency} ·{" "}
           {display.quote.travelerCount} travelers · {display.quote.nights} nights
-        </p>
+        </p>}
         {error && <p role="alert" className={styles.errorBox}>{error}</p>}
         <h3 className={styles.title}>Confirm services</h3>
         <ul>

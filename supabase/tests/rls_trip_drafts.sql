@@ -108,18 +108,21 @@ begin
     raise exception 'draft status changed after converted attempt (got %)', title_val;
   end if;
 
-  -- A cannot transfer ownership to B (RLS WITH CHECK + immutable owner trigger)
+  -- A cannot transfer ownership to B (column grants / RLS / immutable owner)
   begin
     update trips.trip_drafts
       set user_id = '99999999-9999-9999-9999-999999999999'
       where id = draft_id;
     raise exception 'customer A transferred draft ownership to B';
   exception
+    when insufficient_privilege then
+      null;
     when others then
       if sqlerrm like '%row-level security%'
          or sqlerrm like '%policy%'
          or sqlerrm like '%owner cannot be changed%'
-         or sqlstate = '23514' then
+         or sqlstate = '23514'
+         or sqlstate = '42501' then
         null;
       else
         raise;
@@ -171,15 +174,27 @@ begin
       end if;
   end;
 
-  -- Claim attempt: invent a row id and try to update owner to self (still invisible)
-  update trips.trip_drafts
-    set user_id = '99999999-9999-9999-9999-999999999999',
-        title = 'stolen'
-    where id = draft_id;
-  get diagnostics n = row_count;
-  if n <> 0 then
-    raise exception 'customer B claimed customer A draft via update';
-  end if;
+  -- Claim attempt: invent a row id and try to update owner to self
+  -- (column grants may deny user_id writes; otherwise RLS must hide the row)
+  begin
+    update trips.trip_drafts
+      set user_id = '99999999-9999-9999-9999-999999999999',
+          title = 'stolen'
+      where id = draft_id;
+    get diagnostics n = row_count;
+    if n <> 0 then
+      raise exception 'customer B claimed customer A draft via update';
+    end if;
+  exception
+    when insufficient_privilege then
+      null;
+    when others then
+      if sqlstate = '42501' then
+        null;
+      else
+        raise;
+      end if;
+  end;
 
   -- B can still create their own draft
   insert into trips.trip_drafts (user_id, title, constraints_json, status)
@@ -193,6 +208,30 @@ begin
   if n <> 1 then
     raise exception 'customer B should see only own draft, got %', n;
   end if;
+
+  -- JWT cannot forge planner-managed metadata on insert
+  begin
+    insert into trips.trip_drafts (
+      user_id, title, constraints_json, status, planner_source, plan_version
+    ) values (
+      '99999999-9999-9999-9999-999999999999',
+      'B forged planner draft',
+      '{}'::jsonb,
+      'draft',
+      'phuket_personalized',
+      1
+    );
+    raise exception 'JWT forged planner_source on insert';
+  exception
+    when insufficient_privilege then
+      null;
+    when others then
+      if sqlerrm like '%planner-managed%' or sqlstate = '42501' then
+        null;
+      else
+        raise;
+      end if;
+  end;
 
   raise notice 'RLS_TRIP_DRAFTS_OK';
 end $$;

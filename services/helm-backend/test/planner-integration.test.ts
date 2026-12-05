@@ -11,11 +11,14 @@ import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from '../src/infrastructure/adapters/drizzle/schema.ts';
+import { AllInBudgetService } from '../src/modules/planner/application/all-in-budget.service.ts';
+import { HotelLiveQuotesService } from '../src/modules/planner/application/hotel-live-quotes.service.ts';
 import { PlannerGenerateService } from '../src/modules/planner/application/planner-generate.service.ts';
 import { ItineraryScheduleValidator } from '../src/modules/planner/application/itinerary-schedule.validator.ts';
 import { PlannerRepository } from '../src/modules/planner/infrastructure/planner.repository.ts';
 import { EstimateService } from '../src/modules/pricing/application/estimate.service.ts';
 import { PricingRepository } from '../src/modules/pricing/infrastructure/pricing.repository.ts';
+import type { AppEnv } from '../src/infrastructure/config/env.ts';
 import { listPlainPostgresMigrationFiles } from './support/plain-postgres-migrations.ts';
 import {
   advanceLifecycle,
@@ -62,11 +65,17 @@ test('Prompt 5 planner integration: generate, filters, serviceDate, stale eligib
     const pricingRepo = new PricingRepository(db as never);
     const estimates = new EstimateService(pricingRepo);
     const plannerRepo = new PlannerRepository(db as never);
+    const env = {
+      PLANNER_ALL_IN_MOCK_BUDGET_ENABLED: false,
+    } as AppEnv;
     const planner = new PlannerGenerateService(
       plannerRepo,
       pricingRepo,
       estimates,
       new ItineraryScheduleValidator(PHUKET_TRANSFER_TEST_FIXTURE),
+      new AllInBudgetService(pricingRepo),
+      new HotelLiveQuotesService(plannerRepo, env),
+      env,
     );
 
     const ids = await seedPlannerPhuketFixtures(client);
@@ -228,38 +237,43 @@ test('Prompt 5 planner integration: generate, filters, serviceDate, stale eligib
     });
 
     await t.test('unknown mandatory accessibility excludes and explains verification', async () => {
-      // Remove accessibility facts from hotel amenities
-      await client!`
-        update catalog.place_accommodation_details
-        set amenities = '["safety:verified","min_age:0"]'::jsonb
-        where place_id = ${ids.hotelId}::uuid
-      `;
-      const res = await planner.generate({
-        destination: 'phuket',
-        dateMode: 'exact',
-        checkIn: '2026-08-10',
-        checkOut: '2026-08-12',
-        adults: 2,
-        asOfDate: '2026-07-01',
-        displayCurrency: 'THB',
-        restrictions: { accessibility: ['wheelchair'] },
-      });
-      assert.equal(res.outcome, 'no_match');
-      assert.ok(
-        [...res.limitations, ...res.blockingConstraints].some(
-          (l) => l.code === 'verification_required',
-        ),
-      );
-      // restore
-      await client!`
-        update catalog.place_accommodation_details
-        set amenities = ${JSON.stringify([
-          'accessibility:wheelchair',
-          'safety:verified',
-          'min_age:0',
-        ])}::jsonb
-        where place_id = ${ids.hotelId}::uuid
-      `;
+      // Strip accessibility facts from every published stay — Patong was added for
+      // all-in transfer tradeoffs and must not silently satisfy wheelchair needs.
+      const wheelchairAmenities = JSON.stringify([
+        'accessibility:wheelchair',
+        'safety:verified',
+        'min_age:0',
+      ]);
+      const unknownAmenities = JSON.stringify(['safety:verified', 'min_age:0']);
+      try {
+        await client!`
+          update catalog.place_accommodation_details
+          set amenities = ${unknownAmenities}::jsonb
+          where place_id in (${ids.hotelId}::uuid, ${ids.patongHotelId}::uuid)
+        `;
+        const res = await planner.generate({
+          destination: 'phuket',
+          dateMode: 'exact',
+          checkIn: '2026-08-10',
+          checkOut: '2026-08-12',
+          adults: 2,
+          asOfDate: '2026-07-01',
+          displayCurrency: 'THB',
+          restrictions: { accessibility: ['wheelchair'] },
+        });
+        assert.equal(res.outcome, 'no_match');
+        assert.ok(
+          [...res.limitations, ...res.blockingConstraints].some(
+            (l) => l.code === 'verification_required',
+          ),
+        );
+      } finally {
+        await client!`
+          update catalog.place_accommodation_details
+          set amenities = ${wheelchairAmenities}::jsonb
+          where place_id in (${ids.hotelId}::uuid, ${ids.patongHotelId}::uuid)
+        `;
+      }
     });
 
     await t.test('unpublished ancestor hides inventory', async () => {

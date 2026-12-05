@@ -1,4 +1,5 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
+import { PlannerModule } from '../planner/planner.module';
 import {
   BookingSupportController,
   BookingSupportStaffController,
@@ -6,14 +7,19 @@ import {
 import { BookingSupportService } from './booking-support.service';
 import { DemoTripBookingsController, DemoTripBookingStaffController } from './demo-trip-bookings.controller';
 import { DemoTripBookingsService } from './demo-trip-bookings.service';
+import { PhuketCheckoutController } from './phuket-checkout.controller';
+import { PhuketCheckoutService } from './phuket-checkout.service';
 
 @Module({
+  imports: [forwardRef(() => PlannerModule)],
   controllers: [
     DemoTripBookingsController,
     DemoTripBookingStaffController,
     BookingSupportController,
     BookingSupportStaffController,
+    PhuketCheckoutController,
   ],
-  providers: [DemoTripBookingsService, BookingSupportService],
+  providers: [DemoTripBookingsService, BookingSupportService, PhuketCheckoutService],
+  exports: [DemoTripBookingsService, PhuketCheckoutService],
 })
 export class BookingsModule {}

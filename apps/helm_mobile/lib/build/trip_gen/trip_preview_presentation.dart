@@ -199,6 +199,8 @@ class TripPreviewFooterView {
     this.restriction,
     this.restrictionKey,
     this.quoteError,
+    this.continueLabel,
+    this.continuingLabel,
   });
 
   final bool showCheckout;
@@ -207,6 +209,8 @@ class TripPreviewFooterView {
   final String? restriction;
   final Key? restrictionKey;
   final String? quoteError;
+  final String? continueLabel;
+  final String? continuingLabel;
 }
 
 class TripPreviewStopActionView {

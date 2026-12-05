@@ -4,6 +4,7 @@ import 'package:helm_api_client/helm_api_client.dart';
 import 'package:http/http.dart' as http;
 
 import '../auth/traveler_session.dart';
+import '../build/trip_gen/planner_strings.dart';
 import '../build/trip_gen/trip_demo_pricing.dart';
 import '../build/trip_gen/trip_preview_draft.dart';
 import '../config/api_config.dart';
@@ -16,7 +17,7 @@ import 'trip_mode_companion_card.dart';
 /// Opens Trip Mode for a paid booking that already passed Trip Brief eligibility.
 typedef OpenTripModeCallback = void Function(
   DemoTripBooking booking,
-  TripPreviewDraftSnapshot snapshot,
+  TripPreviewDraftSnapshot? snapshot,
 );
 
 class TripsTab extends StatefulWidget {
@@ -35,7 +36,6 @@ class _TripsTabState extends State<TripsTab> {
   http.Client? _ownedClient;
   late final HelmApiClient _api;
   List<DemoTripBooking> _bookings = const [];
-  List<TripRequest> _requests = const [];
   bool _loading = false;
   bool _failed = false;
   late int _generation;
@@ -64,7 +64,6 @@ class _TripsTabState extends State<TripsTab> {
     final generation = _generation;
     setState(() {
       _bookings = const [];
-      _requests = const [];
       _loading = session != null;
       _failed = false;
     });
@@ -72,12 +71,9 @@ class _TripsTabState extends State<TripsTab> {
     try {
       final bookings =
           await _api.listDemoTripBookings(accessToken: session.accessToken);
-      final requests =
-          await _api.listTripRequests(accessToken: session.accessToken);
       if (!mounted || generation != _generation) return;
       setState(() {
         _bookings = bookings;
-        _requests = requests;
         _loading = false;
       });
     } catch (_) {
@@ -108,8 +104,15 @@ class _TripsTabState extends State<TripsTab> {
           child: OutlinedButton(
               onPressed: _load, child: const Text('Retry loading trips')));
     }
-    if (_bookings.isEmpty && _requests.isEmpty) {
-      return const Center(child: Text('No trips or requests yet'));
+    if (_bookings.isEmpty) {
+      return Center(
+        child: Text(
+          PlannerStrings.bilingual(
+            'No paid trips yet. Saved drafts stay under Build → Your journeys.',
+            'لا رحلات مدفوعة بعد. المسودات المحفوظة في الإنشاء ← رحلاتك.',
+          ),
+        ),
+      );
     }
 
     return ListView(
@@ -122,76 +125,16 @@ class _TripsTabState extends State<TripsTab> {
               icon: const Icon(Icons.refresh),
               label: const Text('Refresh trips')),
         ),
-        for (final request in _requests) _requestCard(request),
         for (final booking in _bookings) _bookingCard(booking),
       ],
     );
   }
 
-  Widget _requestCard(TripRequest request) {
-    final snapshot = tryParseTripPreviewDraft(request.constraints);
-    return Card(
-      key: Key('trips-request-${request.id}'),
-      child: ListTile(
-        leading: const Icon(Icons.assignment_outlined),
-        title: Text(request.title ?? 'Trip request'),
-        subtitle: Text(
-          '${_requestStatusLabel(request.status)} · ${request.destinationSlug}\n'
-          'Submitted itinerary is fixed; edit continues in Build.',
-        ),
-        trailing: snapshot != null ? const Icon(Icons.chevron_right) : null,
-        onTap: snapshot == null
-            ? null
-            : () => _openSubmittedItinerary(context, request, snapshot),
-      ),
-    );
-  }
-
-  Future<void> _openSubmittedItinerary(
-    BuildContext context,
-    TripRequest request,
-    TripPreviewDraftSnapshot snapshot,
-  ) async {
-    final plan = planFromTripPreviewDraft(snapshot);
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: Text(request.title ?? 'Submitted itinerary')),
-          body: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(
-                _requestStatusLabel(request.status),
-                key: const Key('trips-request-status'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              Text('Destination: ${request.destinationSlug}'),
-              Text('Hotel: ${snapshot.hotelSlug}'),
-              Text(
-                'Included: ${snapshot.includedActivitySlugs.isEmpty ? '—' : snapshot.includedActivitySlugs.join(', ')}',
-              ),
-              const SizedBox(height: 16),
-              for (final day in plan.days) ...[
-                Text(day.title, style: Theme.of(context).textTheme.titleSmall),
-                if (day.stops.isEmpty) const Text('Open time'),
-                for (final stop in day.stops) Text(stop.place.nameEn),
-                const SizedBox(height: 12),
-              ],
-              const Text(
-                'This is the submitted copy. Keep editing your private draft in Build.',
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _bookingCard(DemoTripBooking booking) {
     final tripReady = booking.status == 'confirmed';
-    final confirmedCount =
-        booking.services.where((service) => service.status == 'confirmed').length;
+    final confirmedCount = booking.services
+        .where((service) => service.status == 'confirmed')
+        .length;
     return Card(
       key: Key('trips-demo-booking-${booking.id}'),
       child: ListTile(
@@ -254,6 +197,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
   late DemoTripBooking _booking;
   String? _docError;
   bool _openingDoc = false;
+  bool _payingBalance = false;
   late int _generation;
   DialogRoute<void>? _documentRoute;
 
@@ -292,6 +236,56 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     setState(() => _booking = booking);
   }
 
+  Future<void> _payBalance() async {
+    if (_payingBalance) return;
+    setState(() {
+      _payingBalance = true;
+      _docError = null;
+    });
+    try {
+      final paid = await widget.api.payPhuketBookingBalance(
+        accessToken: widget.accessToken,
+        bookingId: _booking.id,
+        clientRequestKey:
+            'balance-${_booking.id}-${DateTime.now().toUtc().millisecondsSinceEpoch}',
+      );
+      if (!mounted) return;
+      final attempt = paid['paymentAttempt'] as Map?;
+      if (attempt?['status'] == 'failed') {
+        setState(() {
+          _payingBalance = false;
+          _docError = PlannerStrings.bilingual(
+            'Mock payment failed. Your amount due is unchanged — try again.',
+            'فشل الدفع التجريبي. المبلغ المستحق لم يتغيّر — حاول مرة أخرى.',
+          );
+        });
+        return;
+      }
+      await _refresh();
+      if (!mounted) return;
+      setState(() => _payingBalance = false);
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(
+            PlannerStrings.bilingual(
+              'Paid in full. Mock payment — no real charge.',
+              'تم الدفع بالكامل. دفع تجريبي — بلا خصم حقيقي.',
+            ),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _payingBalance = false;
+        _docError = PlannerStrings.bilingual(
+          'Could not pay the balance. Refresh and try again.',
+          'تعذّر دفع الباقي. حدّث الصفحة وحاول مرة أخرى.',
+        );
+      });
+    }
+  }
+
   Future<void> _contactHelm({DemoBookingService? service}) async {
     if (!mounted) return;
     await Navigator.of(context).push(
@@ -301,8 +295,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           accessToken: widget.accessToken,
           bookingId: _booking.id,
           bookingTitle: _booking.title,
-          initialDraft:
-              service == null ? '' : tripBriefSupportStarter(service),
+          initialDraft: service == null ? '' : tripBriefSupportStarter(service),
         ),
       ),
     );
@@ -336,7 +329,8 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           key: Key('trips-doc-dialog-${service.id}'),
           title: Text(download.fileName),
           content: image == null
-              ? const Text('Copy the link to open this document in your browser.')
+              ? const Text(
+                  'Copy the link to open this document in your browser.')
               : SizedBox(
                   width: 520,
                   height: MediaQuery.sizeOf(dialogContext).height * 0.55,
@@ -349,9 +343,12 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                       frameBuilder: (context, child, frame, synchronous) =>
                           synchronous || frame != null
                               ? child
-                              : const Center(child: CircularProgressIndicator()),
-                      errorBuilder: (context, error, stackTrace) => const Center(
-                        child: Text('Could not display this image. Close and try again.'),
+                              : const Center(
+                                  child: CircularProgressIndicator()),
+                      errorBuilder: (context, error, stackTrace) =>
+                          const Center(
+                        child: Text(
+                            'Could not display this image. Close and try again.'),
                       ),
                     ),
                   ),
@@ -364,7 +361,8 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                 } catch (_) {
                   if (dialogContext.mounted) {
                     ScaffoldMessenger.maybeOf(dialogContext)?.showSnackBar(
-                      const SnackBar(content: Text('Could not copy the document link.')),
+                      const SnackBar(
+                          content: Text('Could not copy the document link.')),
                     );
                   }
                   return;
@@ -460,14 +458,40 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
               style: textTheme.bodyMedium,
             ),
           ],
+          if (brief.primaryAction == TripBriefPrimaryAction.payBalance) ...[
+            const SizedBox(height: HelmSpacing.md),
+            FilledButton(
+              key: const Key('trips-pay-balance'),
+              onPressed: _payingBalance ? null : _payBalance,
+              child: Text(
+                _payingBalance
+                    ? PlannerStrings.bilingual('Paying…', 'جارٍ الدفع…')
+                    : tripBriefPrimaryActionLabel(
+                        TripBriefPrimaryAction.payBalance,
+                        booking: _booking,
+                      ),
+              ),
+            ),
+            Text(
+              PlannerStrings.bilingual(
+                'Mock payment — no real charge.',
+                'دفع تجريبي — بلا خصم حقيقي.',
+              ),
+              style: textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
           const SizedBox(height: HelmSpacing.xl),
           BookingTimeline(booking: _booking),
           const SizedBox(height: HelmSpacing.xl),
           TripModeCompanionCard(
             state: brief.tripModeState,
-            onOpenTripMode: brief.primaryAction == null || snapshot == null
-                ? null
-                : () => widget.onOpenTrip?.call(_booking, snapshot),
+            onOpenTripMode:
+                brief.tripModeState == TripBriefTripModeState.open &&
+                        widget.onOpenTrip != null
+                    ? () => widget.onOpenTrip!(_booking, snapshot)
+                    : null,
           ),
           if (brief.nextUpcoming != null) ...[
             const SizedBox(height: HelmSpacing.xl),
@@ -689,18 +713,5 @@ class _ServiceBriefTile extends StatelessWidget {
         ],
       ],
     );
-  }
-}
-
-String _requestStatusLabel(String status) {
-  switch (status) {
-    case 'submitted':
-      return 'Submitted';
-    case 'under_review':
-      return 'Under review';
-    case 'declined':
-      return 'Declined';
-    default:
-      return status;
   }
 }

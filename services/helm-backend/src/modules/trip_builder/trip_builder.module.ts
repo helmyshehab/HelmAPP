@@ -1,4 +1,5 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
+import { PlannerModule } from '../planner/planner.module';
 import { TripDraftsController } from './api/trip-drafts.controller';
 import {
   TripRequestsController,
@@ -12,6 +13,7 @@ import { TripDraftsRepository } from './infrastructure/trip-drafts.repository';
  * TripBuilderModule — private trip drafts + trip requests (owner-scoped API).
  */
 @Module({
+  imports: [forwardRef(() => PlannerModule)],
   controllers: [TripDraftsController, TripRequestsController, TripRequestsStaffController],
   providers: [TripDraftsRepository, TripDraftsService, TripRequestsService],
   exports: [TripDraftsService, TripRequestsService],

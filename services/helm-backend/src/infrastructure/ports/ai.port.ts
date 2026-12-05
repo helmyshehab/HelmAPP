@@ -2,6 +2,10 @@ import type {
   EnrichmentInput,
   EnrichmentResultV1,
 } from '../../modules/catalog/domain/enrichment-contract';
+import type {
+  PlanningAdapterResult,
+  PlanningInput,
+} from '../../modules/planner/domain/planning-contract';
 
 export type AiGenerateInput = {
   purpose: 'itinerary' | 'recommend';
@@ -32,6 +36,11 @@ export interface AiPort {
    * Prompt 4 ships the mock adapter only; outbound/provider spend stays disabled.
    */
   enrichCatalog(input: EnrichmentInput): Promise<AiEnrichmentResult>;
+  /**
+   * Typed Phuket planning selection — tool-free. Input uses request-scoped aliases only.
+   * Prompt 6 ships the mock adapter; provider spend stays $0 until separate approval.
+   */
+  planItinerary(input: PlanningInput): Promise<PlanningAdapterResult>;
 }
 
 export const AI_PORT = Symbol('AI_PORT');

@@ -1,11 +1,7 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { AppException } from '../../../common/errors/app.exception';
 import { DRIZZLE, type DrizzleClient } from '../../../infrastructure/adapters/drizzle/drizzle.client';
-import {
-  expectedDestinationSlugForContent,
-  parseBuildCompatiblePackageContent,
-} from '../../packages/domain/trip-preview-content';
 
 export type TripRequestStatus = 'submitted' | 'under_review' | 'declined';
 
@@ -95,74 +91,31 @@ export class TripRequestsService {
   }
 
   /**
-   * Idempotent submit: concurrent retries with the same draft return the same row.
-   * Snapshot is taken from the draft at first successful insert only.
+   * Manual trip-request creation is retired. Historical rows remain readable;
+   * retries for an already-submitted draft still return that snapshot. New
+   * creates are rejected — travelers save drafts or use checkout payment.
    */
-  async submit(userId: string, draftId: string): Promise<TripRequestPublic> {
-    return this.requireDb().transaction(async (tx) => {
-      const owned = await tx.execute<{
-        id: string;
-        title: string | null;
-        constraints: Record<string, unknown>;
-        deletedAt: string | null;
-      }>(sql`
-        select id::text as id,
-          title,
-          constraints_json as constraints,
-          to_char(deleted_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "deletedAt"
-        from trips.trip_drafts
-        where id = ${draftId}::uuid
-          and user_id = ${userId}::uuid
-        for update
-      `);
-      if (!owned[0]) throw AppException.notFound('Trip draft not found');
+  async submit(
+    userId: string,
+    draftId: string,
+    _opts: { expectedPlanVersion?: number } = {},
+  ): Promise<TripRequestPublic> {
+    const existing = await this.requireDb().execute<TripRequestPublic>(sql`
+      select ${publicProjection}
+      from trips.trip_requests
+      where draft_id = ${draftId}::uuid
+        and user_id = ${userId}::uuid
+      limit 1
+    `);
+    // Preserve historical idempotent reads for older clients.
+    if (existing[0]) return existing[0];
 
-      const existing = await tx.execute<TripRequestPublic>(sql`
-        select ${publicProjection}
-        from trips.trip_requests
-        where draft_id = ${draftId}::uuid
-        limit 1
-      `);
-      // Idempotent: keep returning the snapshot even if Build soft-deleted the draft.
-      if (existing[0]) return existing[0];
-      if (owned[0].deletedAt != null) {
-        throw AppException.notFound('Trip draft not found');
-      }
-
-      let destinationSlug: string;
-      try {
-        const parsed = parseBuildCompatiblePackageContent(owned[0].constraints);
-        destinationSlug = expectedDestinationSlugForContent(parsed);
-      } catch {
-        throw AppException.validation(
-          'Save a Build-compatible Ubud or Istanbul itinerary before requesting a trip',
-        );
-      }
-
-      const inserted = await tx.execute<TripRequestPublic>(sql`
-        insert into trips.trip_requests (
-          user_id, draft_id, title, destination_slug, constraints_json, status
-        ) values (
-          ${userId}::uuid,
-          ${draftId}::uuid,
-          ${owned[0].title},
-          ${destinationSlug},
-          ${JSON.stringify(owned[0].constraints)}::jsonb,
-          'submitted'
-        )
-        on conflict (draft_id) do nothing
-        returning ${publicProjection}
-      `);
-      if (inserted[0]) return inserted[0];
-
-      const raced = await tx.execute<TripRequestPublic>(sql`
-        select ${publicProjection}
-        from trips.trip_requests
-        where draft_id = ${draftId}::uuid
-        limit 1
-      `);
-      if (!raced[0]) throw AppException.conflict('Could not create trip request');
-      return raced[0];
+    throw new AppException({
+      status: HttpStatus.GONE,
+      code: 'NOT_FOUND',
+      title: 'Gone',
+      detail:
+        'Manual trip requests are retired. Save a draft for later, or proceed to payment when checkout is available.',
     });
   }
 

@@ -38,7 +38,73 @@ const envSchema = z.object({
         .transform((v) => v === 'true' || v === '1'),
     ])
     .default(false),
+  /**
+   * Prompt 6 personalized Phuket planner (AI mock). Default off.
+   * Requires PLANNER_DETERMINISTIC_ENABLED for deterministic fallback.
+   */
+  PLANNER_PERSONALIZATION_ENABLED: z
+    .union([
+      z.boolean(),
+      z
+        .enum(['true', 'false', '1', '0'])
+        .transform((v) => v === 'true' || v === '1'),
+    ])
+    .default(false),
+  /**
+   * Mock all-in budget planner (flights + stays + activities + airport transfers).
+   * Default off. Requires PLANNER_DETERMINISTIC_ENABLED for the generate path.
+   */
+  PLANNER_ALL_IN_MOCK_BUDGET_ENABLED: z
+    .union([
+      z.boolean(),
+      z
+        .enum(['true', 'false', '1', '0'])
+        .transform((v) => v === 'true' || v === '1'),
+    ])
+    .default(false),
+  /**
+   * When true, blocks AI adapter planItinerary calls while still allowing
+   * gated deterministic generation / fallback.
+   */
+  PLANNER_AI_KILL_SWITCH: z
+    .union([
+      z.boolean(),
+      z
+        .enum(['true', 'false', '1', '0'])
+        .transform((v) => v === 'true' || v === '1'),
+    ])
+    .default(false),
+  HOTEL_LIVE_QUOTES_ENABLED: z.enum(['true', 'false']).default('false'),
+  HOTEL_TRAVELER_QUOTES_ENABLED: z.enum(['true', 'false']).default('false'),
+  HOTEL_LIVE_QUOTE_SERPAPI_KEY: z.string().min(1).optional(),
+  HOTEL_LIVE_QUOTE_MAPPINGS_JSON: z.string().max(32_768).optional(),
+  /** Monthly SerpAPI attempt budget (includes retries). Default 200. */
+  HOTEL_LIVE_QUOTE_MAX_CALLS_PER_MONTH: z.coerce.number().int().min(1).max(10_000).default(200),
+  /** Extra attempts after the first failure for timeout/provider_error. Default 1. */
+  HOTEL_LIVE_QUOTE_MAX_RETRIES: z.coerce.number().int().min(0).max(3).default(1),
+  /** Max evenly spaced check-in samples for flexible windows. Default 6. */
+  HOTEL_LIVE_QUOTE_DATE_SAMPLE_LIMIT: z.coerce.number().int().min(1).max(21).default(6),
+  /** Max mapped eligible hotels per search. Default 8. */
+  HOTEL_LIVE_QUOTE_MAX_HOTELS: z.coerce.number().int().min(1).max(32).default(8),
   PLANNER_PHUKET_TRANSFER_MINUTES_JSON: z.string().max(32_768).optional(),
+  /** Daily full personalized generation quota per authenticated traveler. */
+  PLANNER_QUOTA_FULL_GENERATE_PER_DAY: z.coerce.number().int().min(0).max(100).default(5),
+  /** Daily day-regeneration quota per authenticated traveler. */
+  PLANNER_QUOTA_DAY_REGEN_PER_DAY: z.coerce.number().int().min(0).max(100).default(10),
+  /** Preview session TTL in seconds. */
+  PLANNER_PREVIEW_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(1800),
+  /**
+   * Phuket planner booking checkout (deposit/balance, mock payments).
+   * Default off — does not replace Ubud demo checkout or trip requests.
+   */
+  PHUKET_BOOKING_CHECKOUT_ENABLED: z
+    .union([
+      z.boolean(),
+      z
+        .enum(['true', 'false', '1', '0'])
+        .transform((v) => v === 'true' || v === '1'),
+    ])
+    .default(false),
 
   /**
    * Object storage for catalog covers.

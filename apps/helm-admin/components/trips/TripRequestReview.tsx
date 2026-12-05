@@ -20,6 +20,63 @@ function statusLabel(status: string): string {
 
 function itinerarySummary(constraints: Record<string, unknown>): string[] {
   const lines: string[] = [];
+  if (constraints.kind === "phuket_planner_request_v1") {
+    const itinerary = constraints.itinerary as
+      | {
+          selectedCheckIn?: string;
+          nights?: number;
+          estimateSummary?: {
+            currency?: string;
+            groupTotalMinor?: number | null;
+            supplierConfirmationRequired?: boolean;
+            isComplete?: boolean;
+            syntheticPricing?: boolean;
+            liveBudgetVerified?: boolean | null;
+            missingCodes?: string[];
+          };
+          schedule?: { dayNumber?: number; label?: string; role?: string }[];
+          answers?: { adults?: number; childrenAges?: number[] };
+        }
+      | undefined;
+    lines.push(
+      `Phuket planner snapshot · frozen ${String(constraints.frozenAt ?? "—")} · plan v${String(constraints.planVersion ?? "—")}`,
+    );
+    lines.push(
+      `Stay ${String(itinerary?.selectedCheckIn ?? "—")} · ${String(itinerary?.nights ?? "—")} nights · party ${String(itinerary?.answers?.adults ?? "—")}a${Array.isArray(itinerary?.answers?.childrenAges) && itinerary.answers.childrenAges.length ? `+${itinerary.answers.childrenAges.length}c` : ""}`,
+    );
+    const est = itinerary?.estimateSummary;
+    if (est) {
+      const amount =
+        est.groupTotalMinor == null
+          ? "—"
+          : `${est.currency ?? "EGP"} ${(est.groupTotalMinor / 100).toLocaleString(undefined, {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}`;
+      lines.push(
+        `Estimate ${amount} · complete=${String(est.isComplete)} · supplierConfirmation=${String(est.supplierConfirmationRequired)}`,
+      );
+      if (est.syntheticPricing === true) {
+        lines.push("Pricing basis: labeled synthetic / mock quotes (not live supplier totals)");
+      }
+      if (est.liveBudgetVerified === false) {
+        lines.push("Live all-in budget fit: unverified");
+      }
+      if (Array.isArray(est.missingCodes) && est.missingCodes.length) {
+        lines.push(`Estimate missing: ${est.missingCodes.join(", ")}`);
+      }
+    }
+    if (Array.isArray(constraints.missingCosts) && constraints.missingCosts.length) {
+      lines.push(`Missing costs: ${(constraints.missingCosts as string[]).join(", ")}`);
+    }
+    for (const stop of itinerary?.schedule ?? []) {
+      if (stop.role === "experience" || stop.role === "accommodation") {
+        lines.push(`Day ${stop.dayNumber ?? "?"}: ${stop.label ?? stop.role}`);
+      }
+    }
+    return lines;
+  }
+
   const answers = constraints.answers as Record<string, unknown> | undefined;
   const selections = constraints.selections as Record<string, unknown> | undefined;
   const itinerary = constraints.itinerary as

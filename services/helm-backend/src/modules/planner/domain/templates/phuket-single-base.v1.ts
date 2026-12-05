@@ -23,6 +23,7 @@ export function fillPhuketSingleBaseTemplate(args: {
   stay: StayCandidate;
   experiencePicks: ExperienceCandidate[];
   stopsPerDay: number;
+  experiencePicksByDay?: ReadonlyMap<number, readonly ExperienceCandidate[]>;
   transferMatrix: PlannerTransferMatrix;
 }): FilledPhuketPlan {
   const schedule: PlannerScheduleStop[] = [];
@@ -68,7 +69,9 @@ export function fillPhuketSingleBaseTemplate(args: {
     }
 
     for (let s = 0; s < stopsToday; s++) {
-      const exp = args.experiencePicks[expIdx++];
+      const exp = args.experiencePicksByDay
+        ? args.experiencePicksByDay.get(day)?.[s]
+        : args.experiencePicks[expIdx++];
       if (!exp) break;
       const duration = exp.durationMinutes && exp.durationMinutes > 0 ? exp.durationMinutes : 180;
       const transferPad = lastPlaceId === exp.placeId ? 0 : transferPadMinutes(lastArea, exp.areaSlug, args.transferMatrix);

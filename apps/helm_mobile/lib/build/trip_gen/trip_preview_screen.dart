@@ -117,7 +117,6 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
   String? _quoteError;
   Timer? _quoteExpiration;
   bool _requestingQuote = false;
-  String? _requestStatus;
   bool _cleared = false;
   Set<String>? _publishedSlugs;
   Map<String, PlaceListItem> _publishedPlacesBySlug = const {};
@@ -181,27 +180,6 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     );
     widget.auth.sessionListenable.addListener(_onAuthChanged);
     unawaited(_loadCatalog());
-    unawaited(_loadExistingRequest());
-  }
-
-  Future<void> _loadExistingRequest() async {
-    final session = widget.auth.session;
-    final draftId = _draftId;
-    if (session == null || draftId == null) return;
-    final generation = widget.auth.authGeneration;
-    try {
-      final items = await widget.apiClient
-          .listTripRequests(accessToken: session.accessToken);
-      if (!mounted || !_isAuthCurrent(generation) || _cleared) return;
-      for (final item in items) {
-        if (item.draftId == draftId) {
-          setState(() => _requestStatus = item.status);
-          return;
-        }
-      }
-    } catch (_) {
-      // Legacy request status is optional on the booking preview.
-    }
   }
 
   Future<void> _loadCatalog() async {
@@ -1298,7 +1276,6 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
         _quote = null;
         _quoteConstraints = null;
         _quoteError = null;
-        _requestStatus = null;
         _createClientRequestKey = null;
         _createReplayTitle = null;
         _createReplayConstraints = null;
@@ -1573,9 +1550,7 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
                   stop.place.nameEn,
           },
         ),
-        requestStatusLabel: _requestStatus == null
-            ? null
-            : 'Trip request status: ${_requestStatusLabel(_requestStatus!)}',
+        requestStatusLabel: null,
         showEditAnswers: true,
         onEditAnswers: _saving ? null : _editAnswers,
         showBackToExplore: true,
@@ -1873,18 +1848,6 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
   }
 }
 
-String _requestStatusLabel(String status) {
-  switch (status) {
-    case 'submitted':
-      return 'Submitted';
-    case 'under_review':
-      return 'Under review';
-    case 'declined':
-      return 'Declined';
-    default:
-      return status;
-  }
-}
 
 String _tripLabel(TripPreviewPlan plan) {
   final travelers = plan.answers.travelerCount!;

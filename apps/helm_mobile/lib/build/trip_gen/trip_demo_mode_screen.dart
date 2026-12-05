@@ -42,6 +42,31 @@ class TripModeDayRead {
   }
 }
 
+List<TripModeDayRead> phuketBookingTripModeDays(
+  Map<String, dynamic> constraints,
+) {
+  if (constraints['kind'] != 'phuket_planner_request_v1') return const [];
+  final itinerary = constraints['itinerary'];
+  if (itinerary is! Map || itinerary['schedule'] is! List) return const [];
+  final days = <int, List<TripModeStopRead>>{};
+  for (final stop in itinerary['schedule'] as List) {
+    if (stop is! Map) continue;
+    final day = stop['dayNumber'];
+    final label = stop['label'];
+    if (day is! int || day < 1 || label is! String || label.isEmpty) continue;
+    final start = stop['startLocal'];
+    final end = stop['endLocal'];
+    days.putIfAbsent(day, () => []).add(TripModeStopRead(
+          name: label,
+          subtitle: start is String && end is String ? '$start – $end' : null,
+        ));
+  }
+  return [
+    for (final day in days.keys.toList()..sort())
+      TripModeDayRead(title: 'Day $day in Phuket', stops: days[day]!),
+  ];
+}
+
 class TripDemoModeScreen extends StatefulWidget {
   const TripDemoModeScreen({
     super.key,

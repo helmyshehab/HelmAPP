@@ -81,6 +81,15 @@ export class TripDraftsService {
     id: string,
     body: UpdateTripDraftBody,
   ): Promise<TripDraftRow> {
+    const plannerSource = await this.drafts.getPlannerSourceForOwner(principal.userId, id);
+    if (plannerSource === undefined) {
+      throw AppException.notFound('Trip draft not found');
+    }
+    if (plannerSource != null) {
+      throw AppException.conflict(
+        'Planner-managed drafts must be updated through planner draft APIs, not legacy draft edit',
+      );
+    }
     const row = await this.drafts.updateForOwner({
       userId: principal.userId,
       id,

@@ -10,6 +10,8 @@ import { TripRequestsService } from '../application/trip-requests.service';
 const submitBody = z
   .object({
     draftId: z.string().uuid(),
+    /** Required for Phuket planner drafts to reject stale submissions. */
+    expectedPlanVersion: z.number().int().min(1).optional(),
   })
   .strict();
 
@@ -51,7 +53,9 @@ export class TripRequestsController {
     @Body(new ZodValidationPipe(submitBody)) body: z.infer<typeof submitBody>,
   ) {
     if (!user) throw AppException.unauthorized();
-    return this.requests.submit(user.userId, body.draftId);
+    return this.requests.submit(user.userId, body.draftId, {
+      expectedPlanVersion: body.expectedPlanVersion,
+    });
   }
 }
 
