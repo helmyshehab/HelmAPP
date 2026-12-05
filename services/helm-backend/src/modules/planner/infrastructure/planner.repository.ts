@@ -117,30 +117,26 @@ export class PlannerRepository {
       left join geo.areas a on a.id = p.area_id
       left join catalog.place_accommodation_details pad on pad.place_id = p.id
       left join catalog.place_dining_details pdd on pdd.place_id = p.id
-      join lateral (
-        select candidate.id, candidate.availability_status::text as availability_status, candidate.code
-        from pricing.offers candidate
-        where candidate.accommodation_unit_id = u.id and candidate.is_active = true
-
-        union all
-
-        select null::uuid, 'unknown'::text, null::text
-        where not exists (
-          select 1 from pricing.offers unavailable
-          where unavailable.accommodation_unit_id = u.id and unavailable.is_active = true
-            and unavailable.availability_status = 'unavailable'
-        ) or exists (
-          select 1 from pricing.offers eligible
-          where eligible.accommodation_unit_id = u.id and eligible.is_active = true
-            and eligible.availability_status is distinct from 'unavailable'
-        )
-      ) o on true
+      left join pricing.offers o
+        on o.accommodation_unit_id = u.id
+        and o.is_active = true
+        and o.availability_status is distinct from 'unavailable'
       where p.destination_id = ${destinationId}::uuid
         ${unitId ? sql`and u.id = ${unitId}::uuid` : sql``}
         and u.is_active = true
         and p.lifecycle_status = 'published'
         and catalog.destination_ancestry_is_public(p.destination_id)
-      order by u.id, o.code nulls first
+        -- Keep units that only have unavailable offers out of the shortlist.
+        and (
+          o.id is not null
+          or not exists (
+            select 1 from pricing.offers blocked
+            where blocked.accommodation_unit_id = u.id
+              and blocked.is_active = true
+              and blocked.availability_status = 'unavailable'
+          )
+        )
+      order by u.id, o.code nulls last
     `);
 
     return (rows as unknown[]).map((raw) => {

@@ -63,6 +63,13 @@ DemoTripBooking _booking({
   required String status,
   List<DemoBookingService>? services,
   Map<String, dynamic>? constraints,
+  String? bookingKind,
+  String? paymentStatus,
+  String? currency,
+  int? totalMinor,
+  int? amountPaidMinor,
+  int? balanceMinor,
+  String? balanceDueDate,
 }) {
   return DemoTripBooking(
     id: _bookingId,
@@ -100,11 +107,19 @@ DemoTripBooking _booking({
     ),
     constraints: constraints ?? const {},
     createdAt: '2026-11-28T00:00:00.000Z',
+    bookingKind: bookingKind,
+    paymentStatus: paymentStatus,
+    currency: currency,
+    totalMinor: totalMinor,
+    amountPaidMinor: amountPaidMinor,
+    balanceMinor: balanceMinor,
+    balanceDueDate: balanceDueDate,
   );
 }
 
 void main() {
-  test('pending confirmation without traveler action explains Helm is handling it',
+  test(
+      'pending confirmation without traveler action explains Helm is handling it',
       () {
     final brief = buildTripBrief(
       _booking(status: 'pending_confirmation'),
@@ -114,6 +129,97 @@ void main() {
     expect(brief.tripModeState, TripBriefTripModeState.preparing);
     expect(brief.pendingExplanation, contains('nothing you need to do'));
     expect(brief.statusLabel, 'Booking in progress');
+  });
+
+  test('confirmed Phuket deposit booking offers Pay balance', () {
+    final booking = _booking(
+      status: 'confirmed',
+      bookingKind: 'phuket_planner',
+      paymentStatus: 'deposit_paid',
+      currency: 'EGP',
+      totalMinor: 10100,
+      amountPaidMinor: 5050,
+      balanceMinor: 5050,
+      balanceDueDate: '2027-05-15',
+      constraints: const {
+        'kind': 'phuket_planner_request_v1',
+        'itinerary': {
+          'schedule': [
+            {'dayNumber': 1, 'label': 'Check-in · Kata Hotel'},
+          ],
+        },
+      },
+      services: [
+        DemoBookingService(
+          id: _stayId,
+          kind: 'stay',
+          activitySlug: null,
+          status: 'confirmed',
+          details: const {},
+          attentionNote: null,
+          document: _noDoc,
+          confirmedAt: '2027-01-01T00:00:00.000Z',
+        ),
+      ],
+    );
+    final brief = buildTripBrief(booking, now: DateTime.utc(2027, 1, 2));
+    expect(brief.primaryAction, TripBriefPrimaryAction.payBalance);
+    expect(brief.tripModeState, TripBriefTripModeState.open);
+    expect(
+      tripBriefPrimaryActionLabel(
+        TripBriefPrimaryAction.payBalance,
+        booking: booking,
+      ),
+      'Pay EGP 50.50 by 2027-05-15',
+    );
+    expect(brief.pendingExplanation, contains('50.50'));
+    expect(brief.pendingExplanation, contains('2027-05-15'));
+    expect(brief.statusLabel, 'Confirmed · Balance due');
+  });
+
+  test('deposit-paid Phuket booking explains Operations confirmation count', () {
+    final brief = buildTripBrief(
+      _booking(
+        status: 'pending_confirmation',
+        bookingKind: 'phuket_planner',
+        paymentStatus: 'deposit_paid',
+        currency: 'EGP',
+        totalMinor: 10000,
+        amountPaidMinor: 5000,
+        balanceMinor: 5000,
+        services: [
+          DemoBookingService(
+            id: _stayId,
+            kind: 'stay',
+            activitySlug: null,
+            status: 'confirmed',
+            details: const {},
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: '2027-01-01T00:00:00.000Z',
+          ),
+          DemoBookingService(
+            id: _transferId,
+            kind: 'transfers',
+            activitySlug: null,
+            status: 'pending',
+            details: const {},
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: null,
+          ),
+        ],
+      ),
+      now: DateTime.utc(2027, 1, 2),
+    );
+    expect(brief.primaryAction, isNull);
+    expect(brief.tripModeState, TripBriefTripModeState.preparing);
+    expect(
+      brief.pendingExplanation,
+      'Deposit received — Operations is confirming your services '
+      '(1 of 2 confirmed).',
+    );
+    expect(brief.statusLabel, contains('Deposit received'));
   });
 
   test('confirmed booking with parseable draft offers Open Trip Mode', () {
@@ -342,7 +448,9 @@ void main() {
         final path = request.url.path;
         if (path == '/v1/trips/demo-bookings') {
           return http.Response(
-            jsonEncode({'items': [bookingJson]}),
+            jsonEncode({
+              'items': [bookingJson]
+            }),
             200,
             headers: {'content-type': 'application/json; charset=utf-8'},
           );
@@ -468,7 +576,8 @@ void main() {
     expect(formatTripBriefDateTime(null), isNull);
     expect(formatTripBriefDateTime(''), isNull);
     expect(formatTripBriefDateTime('not-a-date'), isNull);
-    expect(formatTripBriefDateTime('2026-12-01T14:00:00.000Z'), contains('Dec'));
+    expect(
+        formatTripBriefDateTime('2026-12-01T14:00:00.000Z'), contains('Dec'));
   });
 
   testWidgets('service statuses remain readable at narrow width and large text',
@@ -546,7 +655,9 @@ void main() {
         final path = request.url.path;
         if (path == '/v1/trips/demo-bookings') {
           return http.Response(
-            jsonEncode({'items': [bookingJson]}),
+            jsonEncode({
+              'items': [bookingJson]
+            }),
             200,
             headers: {'content-type': 'application/json; charset=utf-8'},
           );
@@ -590,7 +701,9 @@ void main() {
       scrollable: detailScroll,
     );
     expect(
-      tester.widget<Text>(find.byKey(Key('trips-service-status-$_stayId'))).data,
+      tester
+          .widget<Text>(find.byKey(Key('trips-service-status-$_stayId')))
+          .data,
       'Confirmed',
     );
     await tester.scrollUntilVisible(
@@ -680,7 +793,9 @@ void main() {
           final path = request.url.path;
           if (path == '/v1/trips/demo-bookings') {
             return http.Response(
-              jsonEncode({'items': [bookingJson]}),
+              jsonEncode({
+                'items': [bookingJson]
+              }),
               200,
               headers: {'content-type': 'application/json; charset=utf-8'},
             );
@@ -720,7 +835,8 @@ void main() {
       expect(find.byKey(const Key('trips-booking-status')), findsOneWidget);
       expect(find.textContaining('Needs attention'), findsWidgets);
       expect(find.byKey(const Key('trips-brief-pending')), findsOneWidget);
-      expect(find.byKey(const Key('trips-trip-mode-companion')), findsOneWidget);
+      expect(
+          find.byKey(const Key('trips-trip-mode-companion')), findsOneWidget);
       expect(find.text('The adventure is getting closer.'), findsOneWidget);
       expect(
         find.text('Unlocks after booking confirmation'),
@@ -777,7 +893,8 @@ void main() {
         findsOneWidget,
       );
       // Opening Contact Helm must not auto-send; composer stays editable.
-      expect(find.byKey(const Key('support-conversation-send')), findsOneWidget);
+      expect(
+          find.byKey(const Key('support-conversation-send')), findsOneWidget);
       expect(find.text('Send'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
@@ -845,7 +962,9 @@ void main() {
           final path = request.url.path;
           if (path == '/v1/trips/demo-bookings') {
             return http.Response(
-              jsonEncode({'items': [bookingJson]}),
+              jsonEncode({
+                'items': [bookingJson]
+              }),
               200,
               headers: {'content-type': 'application/json; charset=utf-8'},
             );
@@ -889,7 +1008,8 @@ void main() {
         200,
         scrollable: detailScroll,
       );
-      expect(find.byKey(const Key('trips-trip-mode-companion')), findsOneWidget);
+      expect(
+          find.byKey(const Key('trips-trip-mode-companion')), findsOneWidget);
       expect(find.text('Your world awaits.'), findsOneWidget);
       expect(find.byKey(const Key('trips-open-trip-mode')), findsOneWidget);
       expect(find.text('The adventure is getting closer.'), findsNothing);

@@ -1,6 +1,6 @@
 /**
- * Trip requests API — owner submit, staff review, idempotent duplicates,
- * snapshot frozen after draft edits (Ubud + Istanbul).
+ * Trip requests API — creation retired (410); historical rows remain readable
+ * and staff-reviewable. Ubud demo checkout path stays intact.
  */
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
@@ -199,51 +199,51 @@ test('trip requests: submit snapshot, isolate owners, staff review, both destina
     const istanbulDraftId = String(draftIstanbul.json.id);
 
     assert.equal((await httpJson(baseUrl, 'POST', '/v1/trips/requests')).status, 401);
-    assert.equal(
-      (
-        await httpJson(baseUrl, 'POST', '/v1/trips/requests', tokenB, {
-          draftId: ubudDraftId,
-        })
-      ).status,
-      404,
-    );
 
-    const [first, retry] = await Promise.all([
-      httpJson(baseUrl, 'POST', '/v1/trips/requests', tokenA, { draftId: ubudDraftId }),
-      httpJson(baseUrl, 'POST', '/v1/trips/requests', tokenA, { draftId: ubudDraftId }),
-    ]);
-    assert.equal(first.status, 201, JSON.stringify(first.json));
-    assert.equal(retry.status, 201, JSON.stringify(retry.json));
-    assert.equal(first.json.id, retry.json.id);
-    assert.equal(first.json.status, 'submitted');
-    assert.equal(first.json.destinationSlug, 'ubud');
-    assert.deepEqual(first.json.constraints, ubudConstraints);
-    assert.equal('staffNote' in first.json, false);
-
-    const edited = await httpJson(baseUrl, 'PATCH', `/v1/trips/drafts/${ubudDraftId}`, tokenA, {
-      constraints: {
-        ...ubudConstraints,
-        answers: { ...ubudConstraints.answers, travelerCount: 4 },
-      },
-    });
-    assert.equal(edited.status, 200, JSON.stringify(edited.json));
-    const again = await httpJson(baseUrl, 'POST', '/v1/trips/requests', tokenA, {
+    const retiredCreate = await httpJson(baseUrl, 'POST', '/v1/trips/requests', tokenA, {
       draftId: ubudDraftId,
     });
-    assert.equal(again.status, 201);
-    assert.equal(again.json.id, first.json.id);
-    assert.deepEqual(again.json.constraints, ubudConstraints);
+    assert.equal(retiredCreate.status, 410, JSON.stringify(retiredCreate.json));
+    assert.match(String(retiredCreate.json.detail ?? ''), /retired/i);
 
-    const istanbulReq = await httpJson(baseUrl, 'POST', '/v1/trips/requests', tokenA, {
+    const alsoRetired = await httpJson(baseUrl, 'POST', '/v1/trips/requests', tokenA, {
       draftId: istanbulDraftId,
     });
-    assert.equal(istanbulReq.status, 201, JSON.stringify(istanbulReq.json));
-    assert.equal(istanbulReq.json.destinationSlug, 'istanbul');
-    assert.deepEqual(istanbulReq.json.constraints, istanbulConstraints);
+    assert.equal(alsoRetired.status, 410, JSON.stringify(alsoRetired.json));
+
+    const historicalId = randomUUID();
+    const fixtureSqlSeed = postgres(disposableUrl, { max: 1 });
+    try {
+      await fixtureSqlSeed`
+        insert into trips.trip_requests (
+          id, user_id, draft_id, title, destination_slug, constraints_json, status
+        ) values (
+          ${historicalId}::uuid,
+          ${userA}::uuid,
+          ${ubudDraftId}::uuid,
+          ${'Historical Ubud request'},
+          ${'ubud'},
+          ${fixtureSqlSeed.json(ubudConstraints)},
+          'submitted'
+        )
+      `;
+    } finally {
+      await fixtureSqlSeed.end({ timeout: 5 });
+    }
+
+    const replay = await httpJson(baseUrl, 'POST', '/v1/trips/requests', tokenA, {
+      draftId: ubudDraftId,
+    });
+    assert.ok(replay.status === 200 || replay.status === 201, JSON.stringify(replay.json));
+    assert.equal(replay.json.id, historicalId);
+    assert.equal(replay.json.status, 'submitted');
+    assert.deepEqual(replay.json.constraints, ubudConstraints);
+    assert.equal('staffNote' in replay.json, false);
+    const first = replay;
 
     const listA = await httpJson(baseUrl, 'GET', '/v1/trips/requests', tokenA);
     assert.equal(listA.status, 200);
-    assert.equal((listA.json.items as Json[]).length, 2);
+    assert.equal((listA.json.items as Json[]).length, 1);
     for (const item of listA.json.items as Json[]) {
       assert.equal('staffNote' in item, false);
     }

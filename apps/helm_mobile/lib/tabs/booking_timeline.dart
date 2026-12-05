@@ -23,30 +23,50 @@ extension BookingTimelineStepX on BookingTimelineStep {
 
 /// Maps a paid demo booking to timeline completion.
 ///
-/// Payment is always complete for rows in Trips (drafts never appear here).
+/// Ubud demo rows are fully paid on create. Phuket planner rows may show
+/// deposit → Operations → balance → paid in full.
 List<({BookingTimelineStep step, bool complete, bool current})>
     bookingTimelineSteps(DemoTripBooking booking) {
   final tripReady = booking.status == 'confirmed';
+  final paymentStatus = booking.paymentStatus;
+  final paidInFull =
+      paymentStatus == null || paymentStatus == 'paid_in_full';
+  final depositPaid =
+      paidInFull || paymentStatus == 'deposit_paid';
   return [
     (
       step: BookingTimelineStep.paymentReceived,
-      complete: true,
-      current: false,
+      complete: depositPaid,
+      current: !depositPaid,
     ),
     (
       step: BookingTimelineStep.bookingInProgress,
       complete: tripReady,
-      current: !tripReady,
+      current: depositPaid && !tripReady,
     ),
     (
       step: BookingTimelineStep.tripReady,
-      complete: tripReady,
+      complete: tripReady && paidInFull,
       current: tripReady,
     ),
   ];
 }
 
 String bookingPhaseLabel(DemoTripBooking booking) {
+  if (booking.paymentStatus == 'paid_in_full') {
+    return 'Paid in full';
+  }
+  if (booking.paymentStatus == 'deposit_paid' &&
+      booking.status == 'confirmed') {
+    return 'Confirmed · Balance due';
+  }
+  if (booking.paymentStatus == 'deposit_paid') {
+    final confirmed = booking.services
+        .where((service) => service.status == 'confirmed')
+        .length;
+    return 'Deposit received — Operations is confirming your services '
+        '($confirmed of ${booking.services.length})';
+  }
   if (booking.status == 'confirmed') return 'Trip ready';
   final needsAttention =
       booking.services.any((service) => service.status == 'needs_attention');

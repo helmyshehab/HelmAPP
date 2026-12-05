@@ -58,6 +58,8 @@ class _TripPreviewScaffoldState extends State<TripPreviewScaffold> {
               restriction: footer.restriction,
               restrictionKey: footer.restrictionKey,
               quoteError: footer.quoteError,
+              continueLabel: footer.continueLabel,
+              continuingLabel: footer.continuingLabel,
             ),
       body: Column(
         children: [

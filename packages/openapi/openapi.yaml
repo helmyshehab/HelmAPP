@@ -818,10 +818,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
     post:
       operationId: createTripRequest
-      summary: Submit a saved Build draft as an immutable trip request
+      summary: Retired — manual trip request creation is no longer accepted
+      deprecated: true
       description: |
-        Verifies draft ownership and copies the saved itinerary into a frozen snapshot.
-        One request per draft; retries and concurrent submissions return the same request.
+        Manual trip-request creation is retired. Historical requests for a draft
+        still return the existing snapshot (idempotent). New creates return 410.
+        Travelers should save a draft or proceed to payment when checkout is enabled.
       tags: [trips]
       security:
         - bearerAuth: []
@@ -832,8 +834,14 @@ paths:
             schema:
               $ref: "#/components/schemas/CreateTripRequestRequest"
       responses:
+        "200":
+          description: Existing historical trip request for this draft (idempotent)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TripRequest"
         "201":
-          description: Created or replayed trip request
+          description: Created or replayed trip request (legacy; no longer issued for new drafts)
           content:
             application/json:
               schema:
@@ -844,6 +852,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "410":
+          description: Manual trip requests are retired for new drafts
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /v1/trips/requests/{id}:
     get:
       operationId: getTripRequest
@@ -928,6 +942,177 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /v1/planner/selected-hotel-quote:
+    post:
+      operationId: checkSelectedHotelQuote
+      tags: [planner]
+      summary: Check a fixed-date stay total for a selected Phuket hotel
+      description: |
+        Default-off pilot for two adults. Returns an observed after-tax USD stay
+        total if the curated hotel has a verified mapping and quote. Observations
+        are not authoritative estimate line items. Live calls stay off in automated tests.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [placeId, checkIn, checkOut, adults, children]
+              properties:
+                placeId: { type: string, format: uuid }
+                checkIn: { type: string, format: date }
+                checkOut: { type: string, format: date }
+                adults: { type: integer, const: 2 }
+                children: { type: integer, const: 0 }
+      responses:
+        "200":
+          description: Transient quote observation with supplier confirmation required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerHotelObservation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Provider configuration or quota unavailable
+  /v1/planner/checkout/prepare:
+    post:
+      operationId: preparePhuketCheckoutOffer
+      tags: [planner]
+      summary: Prepare a Phuket planner checkout offer (default-off)
+      description: |
+        Revalidates itinerary and pricing, then returns a bound offer with deposit/full
+        amounts. Gated by `PHUKET_BOOKING_CHECKOUT_ENABLED` (default off). Mock payments only.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [clientRequestKey]
+              properties:
+                draftId: { type: string, format: uuid }
+                previewToken: { type: string }
+                expectedPlanVersion: { type: integer, minimum: 1 }
+                clientRequestKey: { type: string, minLength: 8, maxLength: 128 }
+                title: { type: string }
+      responses:
+        "200":
+          description: Checkout offer ready for traveler acceptance and payment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhuketCheckoutOffer"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Price or inventory drift; accept refreshed offer
+  /v1/planner/checkout/pay:
+    post:
+      operationId: payPhuketCheckoutOffer
+      tags: [planner]
+      summary: Accept offer and collect deposit or full payment (mock)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [offerToken, offerFingerprint, clientRequestKey]
+              properties:
+                offerToken: { type: string }
+                offerFingerprint: { type: string }
+                clientRequestKey: { type: string, minLength: 8, maxLength: 128 }
+                simulateFailure: { type: boolean }
+      responses:
+        "200":
+          description: Booking payment ledger after mock charge attempt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhuketBookingPaymentView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Offer mismatch, expiry, or payment conflict
+  /v1/planner/checkout/bookings/{id}/pay-balance:
+    post:
+      operationId: payPhuketBookingBalance
+      tags: [planner]
+      summary: Pay remaining balance after Operations confirmation (mock)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [clientRequestKey]
+              properties:
+                clientRequestKey: { type: string, minLength: 8, maxLength: 128 }
+                simulateFailure: { type: boolean }
+      responses:
+        "200":
+          description: Updated payment ledger
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhuketBookingPaymentView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Balance not due or Operations not confirmed
+  /v1/planner/checkout/bookings/{id}:
+    get:
+      operationId: getPhuketBookingPayment
+      tags: [planner]
+      summary: Traveler Phuket booking payment and fulfillment status
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Payment ledger + booking snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhuketBookingPaymentView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/planner/generate:
     post:
       operationId: generatePlannerItinerary
@@ -970,6 +1155,264 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /v1/planner/personalize:
+    post:
+      operationId: personalizePlannerItinerary
+      summary: Generate a personalized Phuket itinerary (mock AI)
+      description: |
+        Prompt 6 personalization. Gated by `PLANNER_PERSONALIZATION_ENABLED` and requires
+        `PLANNER_DETERMINISTIC_ENABLED` for fallback. Returns a preview token for optional save.
+      tags: [planner]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/PlannerGenerateRequest"
+                - type: object
+                  properties:
+                    clientRequestKey:
+                      type: string
+                      minLength: 8
+                      maxLength: 128
+      responses:
+        "200":
+          description: Personalized or deterministic-fallback planner outcome
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerPersonalizeResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/planner/previews/{token}/save:
+    post:
+      operationId: savePlannerPreview
+      summary: Save a planner preview as an owned draft
+      tags: [planner]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 32
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlannerPreviewSaveRequest"
+      responses:
+        "200":
+          description: Saved planner draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerDraftView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/planner/drafts/{id}:
+    get:
+      operationId: getPlannerDraft
+      summary: Get a planner-managed draft with itinerary
+      tags: [planner]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Planner draft view
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerDraftView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/planner/drafts/{id}/replace-stay:
+    post:
+      operationId: replacePlannerDraftStay
+      summary: Replace the stay on a planner draft (optimistic version)
+      tags: [planner]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlannerReplaceStayRequest"
+      responses:
+        "200":
+          description: Updated draft or version conflict payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerDraftMutationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/planner/drafts/{id}/replace-experience:
+    post:
+      operationId: replacePlannerDraftExperience
+      summary: Replace an experience on a planner draft
+      tags: [planner]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlannerReplaceExperienceRequest"
+      responses:
+        "200":
+          description: Updated draft or version conflict payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerDraftMutationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/planner/drafts/{id}/regenerate-day:
+    post:
+      operationId: regeneratePlannerDraftDay
+      summary: Regenerate one day on a planner draft
+      tags: [planner]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlannerRegenerateDayRequest"
+      responses:
+        "200":
+          description: Updated draft or version conflict payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerDraftMutationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/planner/drafts/{id}/refresh-preview:
+    post:
+      operationId: previewPlannerDraftRefresh
+      summary: Preview a refreshed plan and estimate without mutating the draft
+      description: |
+        Revalidates and reprices the saved itinerary. The draft row is unchanged
+        until the traveler accepts via acceptPlannerDraftRefresh.
+      tags: [planner]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlannerExpectedVersionRequest"
+      responses:
+        "200":
+          description: Fresh preview for the same draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerDraftRefreshPreview"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/planner/drafts/{id}/accept-refresh:
+    post:
+      operationId: acceptPlannerDraftRefresh
+      summary: Accept a refresh preview onto the same draft
+      description: |
+        Atomically saves the previewed plan and estimate to the same draft and
+        bumps planVersion. If the draft or live quote drifted, a new preview is required.
+      tags: [planner]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlannerAcceptRefreshRequest"
+      responses:
+        "200":
+          description: Draft updated with the accepted preview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerDraftMutationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /v1/packages:
     get:
       operationId: listPackages
@@ -3522,6 +3965,10 @@ components:
       required: [draftId]
       properties:
         draftId: {type: string, format: uuid}
+        expectedPlanVersion:
+          type: integer
+          minimum: 1
+          description: Required for Phuket planner drafts to reject stale submissions
     UpdateTripRequestRequest:
       type: object
       additionalProperties: false
@@ -3586,6 +4033,17 @@ components:
           type: object
           additionalProperties: true
         createdAt: {type: string, format: date-time}
+        bookingKind: {type: string, enum: [ubud_demo, phuket_planner]}
+        paymentStatus: {type: string, enum: [awaiting_payment, deposit_paid, paid_in_full]}
+        fulfillmentStatus: {type: string, enum: [awaiting_operations, confirmed]}
+        currency: {type: string}
+        totalMinor: {type: integer}
+        depositMinor: {type: integer}
+        balanceMinor: {type: integer}
+        amountPaidMinor: {type: integer}
+        balanceDueDate: {type: string, format: date, nullable: true}
+        syntheticPricing: {type: boolean}
+        mockPayment: {type: boolean}
     StaffDemoTripBooking:
       type: object
       required: [id, title, status, services, quote, constraints, createdAt]
@@ -3603,6 +4061,42 @@ components:
           type: object
           additionalProperties: true
         createdAt: {type: string, format: date-time}
+        bookingKind: {type: string, enum: [ubud_demo, phuket_planner]}
+        paymentStatus: {type: string, enum: [awaiting_payment, deposit_paid, paid_in_full]}
+        fulfillmentStatus: {type: string, enum: [awaiting_operations, confirmed]}
+        currency: {type: string}
+        totalMinor: {type: integer}
+        amountPaidMinor: {type: integer}
+        balanceDueDate: {type: string, format: date, nullable: true}
+        syntheticPricing: {type: boolean}
+        mockPayment: {type: boolean}
+    PhuketCheckoutOffer:
+      type: object
+      additionalProperties: true
+      required: [offerToken, expiresAt, offerFingerprint, payment, requiresAcceptance]
+      properties:
+        offerToken: {type: string}
+        expiresAt: {type: string, format: date-time}
+        offerFingerprint: {type: string}
+        requiresAcceptance: {type: boolean}
+        payment:
+          type: object
+          additionalProperties: true
+    PhuketBookingPaymentView:
+      type: object
+      additionalProperties: true
+      required: [bookingId, paymentStatus, fulfillmentStatus, totalMinor, amountPaidMinor, mockPayment]
+      properties:
+        bookingId: {type: string, format: uuid}
+        paymentStatus: {type: string, enum: [awaiting_payment, deposit_paid, paid_in_full]}
+        fulfillmentStatus: {type: string, enum: [awaiting_operations, confirmed]}
+        totalMinor: {type: integer}
+        amountPaidMinor: {type: integer}
+        remainingMinor: {type: integer}
+        balanceDueDate: {type: string, format: date, nullable: true}
+        canPayBalance: {type: boolean}
+        mockPayment: {type: boolean, const: true}
+        syntheticPricing: {type: boolean}
     StaffDemoTripBookingList:
       type: object
       required: [items]
@@ -6043,6 +6537,14 @@ components:
         asOfDate:
           type: string
           format: date
+        departureAirportCode:
+          type: string
+          description: >
+            IATA origin airport when flights are included. Required when the
+            all-in mock budget flag is enabled and flights are a budget inclusion.
+          pattern: "^[A-Za-z]{3}$"
+          minLength: 3
+          maxLength: 3
     PlannerRestrictions:
       type: object
       additionalProperties: false
@@ -6123,7 +6625,6 @@ components:
               placeId: { type: string, format: uuid }
     PlannerGenerateResponse:
       type: object
-      additionalProperties: false
       required:
         [
           outcome,
@@ -6185,6 +6686,293 @@ components:
           type: integer
           minimum: 0
           description: Must be 0 for Prompt 5 deterministic path
+        allInQuoteVersion:
+          type: string
+          description: Version label for synthetic all-in quotes when used
+        selectionReason:
+          type: string
+          description: >
+            Human-readable selection note (e.g. "Cheapest trip checked.") when
+            the all-in mock budget planner ranked complete options
+        syntheticPricing:
+          type: boolean
+          description: True when the trip total used labeled synthetic/mock quotes
+        liveBudgetVerified:
+          type: boolean
+          nullable: true
+          description: >
+            False until live flights, transfers, and approved FX can verify an
+            all-in total. Synthetic mock amounts never claim a real trip fits.
+        hotelObservation:
+          $ref: "#/components/schemas/PlannerHotelObservationSummary"
+    PlannerHotelObservation:
+      type: object
+      required:
+        [
+          placeId,
+          checkIn,
+          checkOut,
+          currency,
+          totalMinor,
+          supplierConfirmationRequired,
+        ]
+      properties:
+        placeId: { type: string, format: uuid }
+        checkIn: { type: string, format: date }
+        checkOut: { type: string, format: date }
+        currency: { type: string, const: USD }
+        totalMinor: { type: [integer, "null"], minimum: 1 }
+        hotelName: { type: [string, "null"] }
+        supplierConfirmationRequired: { type: boolean, const: true }
+        datesChecked:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [checkIn, checkOut]
+            properties:
+              checkIn: { type: string, format: date }
+              checkOut: { type: string, format: date }
+        possibleCheckInDates: { type: integer, minimum: 0 }
+        rangeCoverage: { type: number, minimum: 0, maximum: 1 }
+        selectionReason:
+          type: [string, "null"]
+          description: Present as Cheapest stay checked. when a priced observation was ranked
+        status:
+          type: string
+          enum: [ok, unsupported_party, no_results, not_configured]
+    PlannerHotelObservationSummary:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          status,
+          hotelName,
+          placeId,
+          checkIn,
+          checkOut,
+          amountMinor,
+          currency,
+          supplierConfirmationRequired,
+          datesChecked,
+          possibleCheckInDates,
+          rangeCoverage,
+          selectionReason,
+        ]
+      properties:
+        status: { type: string }
+        hotelName: { type: [string, "null"] }
+        placeId: { type: [string, "null"], format: uuid }
+        checkIn: { type: [string, "null"], format: date }
+        checkOut: { type: [string, "null"], format: date }
+        amountMinor: { type: [integer, "null"], minimum: 1 }
+        currency: { type: string, const: USD }
+        supplierConfirmationRequired: { type: boolean, const: true }
+        datesChecked:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [checkIn, checkOut]
+            properties:
+              checkIn: { type: string, format: date }
+              checkOut: { type: string, format: date }
+        possibleCheckInDates: { type: integer, minimum: 0 }
+        rangeCoverage: { type: number, minimum: 0, maximum: 1 }
+        selectionReason: { type: [string, "null"] }
+    PlannerPersonalizeResponse:
+      allOf:
+        - $ref: "#/components/schemas/PlannerGenerateResponse"
+        - type: object
+          required: [mode]
+          properties:
+            mode:
+              type: string
+              enum: [personalized, deterministic_fallback]
+            previewToken:
+              type: string
+            previewExpiresAt:
+              type: string
+              format: date-time
+            planning:
+              type: object
+              additionalProperties: true
+    PlannerPreviewSaveRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        clientRequestKey:
+          type: string
+          minLength: 8
+          maxLength: 128
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+    PlannerDraftRow:
+      type: object
+      additionalProperties: false
+      required: [id, planVersion, plannerSource, constraints, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        destinationId: { type: string, format: uuid, nullable: true }
+        title: { type: string, nullable: true }
+        constraints:
+          type: object
+          additionalProperties: true
+        planVersion: { type: integer, minimum: 1 }
+        plannerSource: { type: string, nullable: true }
+        estimateSnapshotId: { type: string, format: uuid, nullable: true }
+        selectedCheckIn: { type: string, format: date, nullable: true }
+        selectedCheckOut: { type: string, format: date, nullable: true }
+        plannerVersions:
+          type: object
+          additionalProperties: true
+          nullable: true
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    PlannerItineraryItem:
+      type: object
+      additionalProperties: false
+      required: [id, position]
+      properties:
+        id: { type: string, format: uuid }
+        position: { type: integer }
+        title: { type: string, nullable: true }
+        notes: { type: string, nullable: true }
+        role: { type: string, nullable: true }
+        placeId: { type: string, format: uuid, nullable: true }
+        experienceId: { type: string, format: uuid, nullable: true }
+        accommodationUnitId: { type: string, format: uuid, nullable: true }
+        offerId: { type: string, format: uuid, nullable: true }
+        startLocal: { type: string, nullable: true }
+        endLocal: { type: string, nullable: true }
+        durationMinutes: { type: integer, nullable: true }
+        areaSlug: { type: string, nullable: true }
+    PlannerItineraryDay:
+      type: object
+      additionalProperties: false
+      required: [id, position, items]
+      properties:
+        id: { type: string, format: uuid }
+        position: { type: integer }
+        label: { type: string, nullable: true }
+        localDate: { type: string, format: date, nullable: true }
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannerItineraryItem"
+    PlannerDraftView:
+      type: object
+      additionalProperties: false
+      required: [draft, itinerary, refreshNeeded, planVersion]
+      properties:
+        draft:
+          $ref: "#/components/schemas/PlannerDraftRow"
+        content:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: Traveler-facing Phuket planner snapshot (kind phuket_planner_v1)
+        itinerary:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannerItineraryDay"
+        estimateSummary:
+          type: object
+          additionalProperties: true
+          nullable: true
+        refreshNeeded: { type: boolean }
+        planVersion: { type: integer, minimum: 1 }
+        schedule:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannerScheduleStop"
+        selected:
+          $ref: "#/components/schemas/PlannerSelectedInventory"
+        limitations:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannerLimitation"
+    PlannerDraftMutationResponse:
+      allOf:
+        - $ref: "#/components/schemas/PlannerDraftView"
+        - type: object
+          properties:
+            conflict: { type: boolean }
+    PlannerReplaceStayRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedPlanVersion, unitId]
+      properties:
+        expectedPlanVersion: { type: integer, minimum: 1 }
+        unitId: { type: string, format: uuid }
+        offerId: { type: string, format: uuid }
+    PlannerReplaceExperienceRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedPlanVersion, experienceId, offerId]
+      properties:
+        expectedPlanVersion: { type: integer, minimum: 1 }
+        experienceId: { type: string, format: uuid }
+        offerId: { type: string, format: uuid }
+        replaceExperienceId: { type: string, format: uuid }
+    PlannerRegenerateDayRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedPlanVersion, dayNumber]
+      properties:
+        expectedPlanVersion: { type: integer, minimum: 1 }
+        dayNumber: { type: integer, minimum: 1, maximum: 15 }
+    PlannerExpectedVersionRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedPlanVersion]
+      properties:
+        expectedPlanVersion: { type: integer, minimum: 1 }
+    PlannerAcceptRefreshRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedPlanVersion, previewToken]
+      properties:
+        expectedPlanVersion: { type: integer, minimum: 1 }
+        previewToken: { type: string, minLength: 32, maxLength: 128 }
+    PlannerDraftRefreshPreview:
+      type: object
+      additionalProperties: false
+      required:
+        - draftId
+        - basePlanVersion
+        - previewToken
+        - previewExpiresAt
+        - content
+        - estimateSummary
+        - schedule
+        - selected
+        - limitations
+      properties:
+        draftId: { type: string, format: uuid }
+        basePlanVersion: { type: integer, minimum: 1 }
+        previewToken: { type: string, minLength: 32 }
+        previewExpiresAt: { type: string, format: date-time }
+        content:
+          type: object
+          additionalProperties: true
+          description: Traveler-facing refreshed snapshot (not yet saved)
+        estimateSummary:
+          type: object
+          additionalProperties: true
+          nullable: true
+        schedule:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannerScheduleStop"
+        selected:
+          $ref: "#/components/schemas/PlannerSelectedInventory"
+        limitations:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannerLimitation"
     Problem:
       type: object
       description: RFC 7807 problem+json
@@ -6211,7 +6999,7 @@ tags:
   - name: trips
     description: Authenticated private trip drafts and read-only itineraries (owner-scoped)
   - name: planner
-    description: Deterministic Phuket itinerary generation (AI disabled; default-off server flag)
+    description: Deterministic and personalized Phuket planner (flags default off; mock AI only)
   - name: support
     description: Booking-linked traveler and staff support inbox (plain-text messages)
   - name: packages

@@ -427,8 +427,20 @@ jobs:
             test/planner-normalize.test.ts \
             test/planner-validator.test.ts \
             test/planner-integration.test.ts \
+            test/hotel-live-quotes.test.ts \
             test/planner-http.test.ts \
-            test/planner-benchmark.test.ts | tee "$out"
+            test/planner-benchmark.test.ts \
+            test/planner-personalize.test.ts \
+            test/planner-drafts.test.ts \
+            test/planner-concurrency.test.ts \
+            test/planner-aliases.test.ts \
+            test/planner-p6-migration-upgrade.test.ts \
+            test/planner-all-in-budget.test.ts \
+            test/planner-all-in-walkthrough.test.ts \
+            test/phuket-deposit.test.ts \
+            test/phuket-checkout-flow.test.ts \
+            test/phuket-payment-admission-walkthrough.test.ts \
+            test/problem-filter-sanitize.test.ts | tee "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
 

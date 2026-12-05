@@ -312,6 +312,38 @@ begin
     raise exception 'draft missing after itinerary delete';
   end if;
 
+  -- JWT cannot write itinerary on planner-managed drafts (elevated seed + JWT deny)
+  reset role;
+  insert into trips.trip_drafts (
+    user_id, title, constraints_json, status, planner_source, plan_version
+  ) values (
+    '55555555-5555-5555-5555-555555555555',
+    'Planner-managed draft',
+    '{}'::jsonb,
+    'draft',
+    'phuket_personalized',
+    1
+  )
+  returning id into draft_a;
+
+  set local role helm_authenticated;
+  perform set_config('request.jwt.claim.sub', '55555555-5555-5555-5555-555555555555', true);
+
+  begin
+    insert into trips.itinerary_days (draft_id, position, label)
+    values (draft_a, 1, 'Day 1');
+    raise exception 'JWT wrote itinerary day on planner-managed draft';
+  exception
+    when insufficient_privilege then
+      null;
+    when others then
+      if sqlerrm like '%planner-managed%' or sqlstate = '42501' then
+        null;
+      else
+        raise;
+      end if;
+  end;
+
   raise notice 'RLS_TRIP_ITINERARY_OK';
 end $$;
 

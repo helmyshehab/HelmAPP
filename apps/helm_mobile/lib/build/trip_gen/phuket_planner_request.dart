@@ -1,0 +1,160 @@
+import 'dart:math';
+
+import 'departure_airport.dart';
+import 'phuket_planner_eligibility.dart';
+import 'planner_rollout.dart';
+import 'trip_answers.dart';
+
+String newPhuketPlannerClientRequestKey() {
+  final random = Random.secure();
+  final suffix =
+      List.generate(12, (_) => random.nextInt(16).toRadixString(16)).join();
+  return 'phuket-planner-${DateTime.now().toUtc().microsecondsSinceEpoch}-$suffix';
+}
+
+/// Maps questionnaire answers to the Prompt 5/6 planner request body.
+Map<String, dynamic> buildPhuketPlannerRequestBody(
+  TripAnswers answers, {
+  bool surpriseHandoff = false,
+  String? clientRequestKey,
+  DateTime? today,
+}) {
+  final destination = surpriseHandoff || isSurprisePhuketPlannerHandoff(answers)
+      ? 'help_me_choose'
+      : 'phuket';
+  final adults = answers.resolvedAdultCount;
+  final childrenAges = answers.childAges;
+  final now = today ?? DateTime.now();
+  final preferredMonth = answers.preferredMonth ?? now.month;
+  final preferredYear = preferredMonth < now.month ? now.year + 1 : now.year;
+
+  final dateMode = switch (answers.dateMode) {
+    TripDateMode.exactDates => 'exact',
+    TripDateMode.flexibleRange => 'flexible_range',
+    TripDateMode.preferredMonth => 'flexible_month',
+    TripDateMode.nightsOnly => 'flexible_month',
+  };
+
+  final body = <String, dynamic>{
+    'destination': destination,
+    'dateMode': dateMode,
+    'adults': adults,
+    'nights': answers.nights,
+    'pace': _plannerPace(answers.pace),
+    'interests': [
+      for (final interest in answers.resolvedInterests) _plannerInterest(interest),
+    ],
+    'budgetCurrency': tripBudgetCurrency,
+    'budgetKind':
+        answers.budgetKind == TripBudgetKind.firmCap ? 'hard_cap' : 'target',
+    'budgetInclusions': _plannerBudgetInclusions(answers),
+    'displayCurrency': tripBudgetCurrency,
+    'clientRequestKey': clientRequestKey ?? newPhuketPlannerClientRequestKey(),
+  };
+
+  if (childrenAges.isNotEmpty) {
+    body['childrenAges'] = childrenAges;
+  }
+
+  final budgetEgp = answers.budgetEgp;
+  if (budgetEgp != null) {
+    body['budgetAmountMinor'] = budgetEgp * 100;
+  }
+
+  if (dateMode == 'exact') {
+    final start = answers.exactStartDate;
+    final end = answers.exactEndDate;
+    if (start != null && end != null) {
+      body['checkIn'] = _isoDate(start);
+      body['checkOut'] = _isoDate(end);
+    }
+  } else if (dateMode == 'flexible_range') {
+    final from = answers.flexibleStartDate;
+    final to = answers.flexibleEndDate;
+    if (from != null && to != null) {
+      body['flexibleFrom'] = _isoDate(from);
+      body['flexibleTo'] = _isoDate(to);
+    }
+  } else {
+    body['preferredMonth'] = preferredMonth;
+    body['preferredYear'] = preferredYear;
+  }
+
+  final restrictions = <String, dynamic>{};
+  final dietary = _splitNeeds(answers.dietaryNeeds);
+  if (dietary.isNotEmpty) restrictions['dietary'] = dietary;
+  final accessibility = _splitNeeds(answers.accessibilityNeeds);
+  if (accessibility.isNotEmpty) {
+    restrictions['accessibility'] = accessibility;
+  }
+  if (restrictions.isNotEmpty) {
+    body['restrictions'] = restrictions;
+  }
+
+  final inclusions = body['budgetInclusions'] as List<String>;
+  if (inclusions.contains('flights')) {
+    final airport = resolveDepartureAirportCode(
+      departureCity: answers.departureCity,
+      departureCityId: answers.departureCityId,
+    );
+    if (airport != null) {
+      body['departureAirportCode'] = airport;
+    } else if (PlannerRollout.isPhuketAllInBudgetEnabled) {
+      throw StateError(
+        'departureAirportCode is required when flights are included in the all-in budget planner',
+      );
+    }
+  }
+
+  return body;
+}
+
+String _isoDate(DateTime date) {
+  final y = date.year.toString().padLeft(4, '0');
+  final m = date.month.toString().padLeft(2, '0');
+  final d = date.day.toString().padLeft(2, '0');
+  return '$y-$m-$d';
+}
+
+String _plannerPace(TripPace pace) => switch (pace) {
+      TripPace.relaxed => 'relaxed',
+      TripPace.balanced => 'balanced',
+      TripPace.packed => 'packed',
+    };
+
+String _plannerInterest(TripInterest interest) => switch (interest) {
+      TripInterest.culture => 'culture',
+      TripInterest.adventure => 'adventure',
+      TripInterest.food => 'food',
+      TripInterest.nature => 'nature',
+      TripInterest.nightlife => 'nightlife',
+    };
+
+List<String> _plannerBudgetInclusions(TripAnswers answers) {
+  final out = <String>[];
+  for (final cat in answers.budgetCategories) {
+    switch (cat) {
+      case TripBudgetCategory.stays:
+        out.add('stays');
+      case TripBudgetCategory.activities:
+        out.add('activities');
+      case TripBudgetCategory.flights:
+        out.add('flights');
+      case TripBudgetCategory.meals:
+        out.add('meals');
+      case TripBudgetCategory.localTransport:
+        out.add('transfers');
+    }
+  }
+  if (out.isEmpty) return const ['stays', 'activities'];
+  return out;
+}
+
+List<String> _splitNeeds(String raw) {
+  return raw
+      .split(RegExp(r'[,;\n]'))
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .take(20)
+      .toList();
+}

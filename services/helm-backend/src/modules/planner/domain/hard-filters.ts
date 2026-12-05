@@ -263,10 +263,8 @@ export function boundStayOfferAlternatives(candidates: StayCandidate[]): StayCan
       .sort((a, b) => (a.offerId ?? '').localeCompare(b.offerId ?? ''));
     const profileOnly = list.find((c) => !c.offerId);
     out.push(...withOffers.slice(0, MAX_OFFERS_PER_UNIT));
+    // Monthly-profile path only when the unit has no active offer alternatives.
     if (profileOnly && withOffers.length === 0) {
-      out.push(profileOnly);
-    } else if (profileOnly) {
-      // Keep monthly-profile path as an additional alternative when offers exist.
       out.push(profileOnly);
     }
   }

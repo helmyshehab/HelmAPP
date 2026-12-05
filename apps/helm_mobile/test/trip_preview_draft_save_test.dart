@@ -331,7 +331,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Trips'));
       await tester.pumpAndSettle();
-      expect(find.text('No trips or requests yet'), findsOneWidget);
+      expect(find.textContaining('No paid trips yet'), findsOneWidget);
       await tester.tap(find.text('Build'));
       await tester.pumpAndSettle();
       await _fillAndOpenPreview(tester);
@@ -509,7 +509,7 @@ void main() {
       auth.setSession(
           const TravelerSession(userId: 'user-b', accessToken: 'token-b'));
       await tester.pumpAndSettle();
-      expect(find.text('No trips or requests yet'), findsOneWidget);
+      expect(find.textContaining('No paid trips yet'), findsOneWidget);
 
       // A new shell reopens Trip Mode using the server booking alone.
       await tester.pumpWidget(const SizedBox());

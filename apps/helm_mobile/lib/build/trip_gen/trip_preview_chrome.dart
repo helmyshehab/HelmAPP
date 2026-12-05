@@ -31,7 +31,7 @@ class TripPreviewHeader extends StatelessWidget {
   final bool dirty;
 
   String get _tooltip {
-    if (!saved) return 'Save trip';
+    if (!saved) return 'Save for later';
     if (dirty) return 'Save changes';
     return 'Remove saved trip';
   }
@@ -594,6 +594,8 @@ class TripPreviewStickyFooter extends StatelessWidget {
     this.restriction,
     this.restrictionKey,
     this.quoteError,
+    this.continueLabel,
+    this.continuingLabel,
   });
 
   final bool showCheckout;
@@ -602,6 +604,8 @@ class TripPreviewStickyFooter extends StatelessWidget {
   final String? restriction;
   final Key? restrictionKey;
   final String? quoteError;
+  final String? continueLabel;
+  final String? continuingLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -651,7 +655,9 @@ class TripPreviewStickyFooter extends StatelessWidget {
                       ),
                     ),
                     child: Text(
-                      continuing ? 'Getting quote…' : 'Review & continue',
+                      continuing
+                          ? (continuingLabel ?? 'Getting quote…')
+                          : (continueLabel ?? 'Review & continue'),
                     ),
                   )
                 else

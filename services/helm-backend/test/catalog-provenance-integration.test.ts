@@ -35,6 +35,13 @@ async function withDb<T>(
   ) => Promise<T>,
 ): Promise<T> {
   if (!databaseUrl) throw new Error('DATABASE_URL required');
+  const target = new URL(databaseUrl);
+  const localHost = ['127.0.0.1', 'localhost', '[::1]'].includes(target.hostname);
+  if (localHost && target.port === '54322' && target.pathname === '/postgres') {
+    throw new Error(
+      'Catalog provenance tests create published fixtures. Use a disposable PostgreSQL database instead of the local Supabase app database.',
+    );
+  }
   const client = postgres(databaseUrl, { max: 1 });
   try {
     const db = drizzle(client, { schema });

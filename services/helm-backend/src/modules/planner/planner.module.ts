@@ -3,28 +3,52 @@ import { APP_ENV, type AppEnv } from '../../infrastructure/config/env';
 import { PricingModule } from '../pricing/pricing.module';
 import { PlannerController } from './api/planner.controller';
 import { ItineraryScheduleValidator } from './application/itinerary-schedule.validator';
+import { PlannerAssemblyService } from './application/planner-assembly.service';
+import { PlannerDraftsService } from './application/planner-drafts.service';
+import { AllInBudgetService } from './application/all-in-budget.service';
+import { HotelLiveQuotesService } from './application/hotel-live-quotes.service';
 import { PlannerGenerateService } from './application/planner-generate.service';
+import { PlannerPersonalizeService } from './application/planner-personalize.service';
 import { parsePhuketTransferMatrix } from './domain/transfers/phuket-area-transfer-matrix.v1';
+import { PlannerDraftsRepository } from './infrastructure/planner-drafts.repository';
+import { PlannerPreviewRepository } from './infrastructure/planner-preview.repository';
+import { PlannerQuotaRepository } from './infrastructure/planner-quota.repository';
 import { PlannerRepository } from './infrastructure/planner.repository';
 
 /**
- * Prompt 5 — deterministic Phuket planner (AI disabled).
- * Read-only generation behind PLANNER_DETERMINISTIC_ENABLED.
+ * Prompt 5 + 6 — deterministic and personalized Phuket planner.
+ * HTTP paths gated by PLANNER_DETERMINISTIC_ENABLED / PLANNER_PERSONALIZATION_ENABLED.
  */
 @Module({
   imports: [PricingModule],
   controllers: [PlannerController],
   providers: [
     PlannerRepository,
+    PlannerPreviewRepository,
+    PlannerQuotaRepository,
+    PlannerDraftsRepository,
+    AllInBudgetService,
     PlannerGenerateService,
+    HotelLiveQuotesService,
+    PlannerAssemblyService,
+    PlannerPersonalizeService,
+    PlannerDraftsService,
     {
       provide: ItineraryScheduleValidator,
       inject: [APP_ENV],
-      useFactory: (env: AppEnv) => new ItineraryScheduleValidator(
-        parsePhuketTransferMatrix(env.PLANNER_PHUKET_TRANSFER_MINUTES_JSON),
-      ),
+      useFactory: (env: AppEnv) =>
+        new ItineraryScheduleValidator(
+          parsePhuketTransferMatrix(env.PLANNER_PHUKET_TRANSFER_MINUTES_JSON),
+        ),
     },
   ],
-  exports: [PlannerGenerateService, ItineraryScheduleValidator],
+  exports: [
+    PlannerGenerateService,
+    PlannerPersonalizeService,
+    PlannerDraftsService,
+    PlannerAssemblyService,
+    PlannerRepository,
+    ItineraryScheduleValidator,
+  ],
 })
 export class PlannerModule {}

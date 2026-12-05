@@ -7,6 +7,11 @@ import 'package:helm_mobile/tabs/booking_timeline.dart';
 DemoTripBooking _booking({
   required String status,
   List<DemoBookingService>? services,
+  String? bookingKind,
+  String? paymentStatus,
+  int? totalMinor,
+  int? amountPaidMinor,
+  int? balanceMinor,
 }) {
   return DemoTripBooking(
     id: '11111111-1111-4111-8111-111111111111',
@@ -48,6 +53,11 @@ DemoTripBooking _booking({
     ),
     constraints: const {},
     createdAt: '2026-11-28T00:00:00.000Z',
+    bookingKind: bookingKind,
+    paymentStatus: paymentStatus,
+    totalMinor: totalMinor,
+    amountPaidMinor: amountPaidMinor,
+    balanceMinor: balanceMinor,
   );
 }
 
@@ -117,5 +127,45 @@ void main() {
       SupportConfig.supportUriForBooking('11111111-1111-4111-8111-111111111111'),
       isNull,
     );
+  });
+
+  test('Phuket deposit booking awaits Operations until confirmed', () {
+    final booking = _booking(
+      status: 'pending_confirmation',
+      bookingKind: 'phuket_planner',
+      paymentStatus: 'deposit_paid',
+      totalMinor: 10000,
+      amountPaidMinor: 5000,
+      balanceMinor: 5000,
+    );
+    expect(
+      bookingPhaseLabel(booking),
+      'Deposit received — Operations is confirming your services (0 of 1)',
+    );
+    final steps = bookingTimelineSteps(booking);
+    expect(steps[0].complete, isTrue);
+    expect(steps[1].complete, isFalse);
+    expect(steps[1].current, isTrue);
+  });
+
+  test('confirmed deposit booking shows balance due then paid in full', () {
+    final due = _booking(
+      status: 'confirmed',
+      bookingKind: 'phuket_planner',
+      paymentStatus: 'deposit_paid',
+      totalMinor: 10000,
+      amountPaidMinor: 5000,
+      balanceMinor: 5000,
+    );
+    expect(bookingPhaseLabel(due), 'Confirmed · Balance due');
+    final paid = _booking(
+      status: 'confirmed',
+      bookingKind: 'phuket_planner',
+      paymentStatus: 'paid_in_full',
+      totalMinor: 10000,
+      amountPaidMinor: 10000,
+      balanceMinor: 5000,
+    );
+    expect(bookingPhaseLabel(paid), 'Paid in full');
   });
 }

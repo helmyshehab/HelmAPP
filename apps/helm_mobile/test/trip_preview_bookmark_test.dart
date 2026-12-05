@@ -227,7 +227,7 @@ void main() {
     await _pumpPreview(tester, auth: auth, client: client);
 
     expect(_outlinedBookmark(), findsOneWidget);
-    expect(find.byTooltip('Save trip'), findsOneWidget);
+    expect(find.byTooltip('Save for later'), findsOneWidget);
 
     await _tapBookmark(tester);
     await _finishMutation(tester);
@@ -330,7 +330,7 @@ void main() {
     expect(find.byKey(const Key('trip-preview-unsave-success')), findsOneWidget);
     expect(deleteCalls, 1);
     expect(_outlinedBookmark(), findsOneWidget);
-    expect(find.byTooltip('Save trip'), findsOneWidget);
+    expect(find.byTooltip('Save for later'), findsOneWidget);
     expect(
       tester
           .widget<Text>(find.byKey(const Key('trip-preview-estimate-total')))

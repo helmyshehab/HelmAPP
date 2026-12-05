@@ -40,7 +40,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         msg: 'request_failed',
         status: problem.status,
         code: problem.code,
-        path: req.originalUrl,
+        path: redactRequestPath(req.originalUrl),
         request_id: requestId,
       },
       undefined,
@@ -111,12 +111,15 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     }
 
     const isProd = this.env?.NODE_ENV === 'production';
+    const rawDetail = exception instanceof Error ? exception.message : 'unknown';
     this.logger?.error(
       {
         msg: 'unhandled_exception',
-        detail: exception instanceof Error ? exception.message : 'unknown',
+        detail: sanitizeUnhandledDetail(rawDetail),
         // Stack traces stay server-side and only outside production.
-        ...(isProd || !(exception instanceof Error) ? {} : { stack: exception.stack }),
+        ...(isProd || !(exception instanceof Error)
+          ? {}
+          : { stack: exception.stack?.split('\n').filter((line) => /^\s+at /.test(line)).join('\n') }),
       },
       undefined,
       'ProblemDetailsFilter',
@@ -130,4 +133,23 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       request_id: requestId,
     };
   }
+}
+
+export function redactRequestPath(url: string): string {
+  const path = url.split('?')[0] ?? '';
+  return path.replace(/(\/planner\/previews\/)[^/]+/g, '$1[redacted]');
+}
+
+/** Strip query params, token hashes, and preview payload fragments from driver errors. */
+export function sanitizeUnhandledDetail(message: string): string {
+  if (/^failed query:|^params:/im.test(message)) return 'Database query failed';
+  return message
+    .replace(/postgresql:\/\/[^\s]+/gi, 'postgresql://***')
+    .replace(/password=[^\s&]+/gi, 'password=***')
+    .replace(/token_hash[=:\s]+[a-f0-9]+/gi, 'token_hash=***')
+    .replace(/preview[_-]?token[=:\s]+[A-Za-z0-9._-]+/gi, 'preview_token=***')
+    .replace(/\?[^\s]+/g, '?***')
+    .replace(/"payload"\s*:\s*\{[\s\S]*?\}/gi, '"payload":{}')
+    .replace(/preview_sessions[^\n]{0,200}/gi, 'preview_sessions ***')
+    .slice(0, 240);
 }

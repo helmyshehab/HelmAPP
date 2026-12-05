@@ -15,6 +15,8 @@ import 'suggested_route.dart';
 import 'trip_answers.dart';
 import 'trip_flow_routes.dart';
 import 'trip_planner.dart';
+import 'phuket_planner_eligibility.dart';
+import 'phuket_trip_preview.dart';
 import 'trip_planner_destination_eligibility.dart';
 import 'trip_preview_draft.dart';
 import 'trip_preview_screen.dart';
@@ -520,6 +522,34 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
 
     // Rules-based route calculation stays separate from UI so a future AI
     // planner can replace buildSuggestedRoute without changing this handoff.
+    if (isPhuketPlannerBuild(answers)) {
+      final session = widget.auth.session;
+      if (session == null) {
+        setState(() {
+          _stepError = 'Sign in to plan Phuket with HELM.';
+        });
+        return;
+      }
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: tripPreviewRouteName),
+          builder: (_) => PhuketTripPreview(
+            answers: answers,
+            apiClient: widget.apiClient,
+            auth: widget.auth,
+            draftId: _draftId,
+            onDraftIdChanged: (id) {
+              _draftId = id;
+              widget.onDraftIdChanged?.call(id);
+            },
+            onExitToExplore: widget.onExitToExplore,
+            onOpenTrips: widget.onOpenTrips,
+            onDraftsChanged: widget.onDraftsChanged,
+          ),
+        ),
+      );
+      return;
+    }
     if (answers.destination == TripDestinationChoice.thailand) {
       await Navigator.of(context).push<void>(MaterialPageRoute(
         settings: const RouteSettings(name: tripPreviewRouteName),

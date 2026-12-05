@@ -12,6 +12,9 @@ import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from '../src/infrastructure/adapters/drizzle/schema.ts';
+import type { AppEnv } from '../src/infrastructure/config/env.ts';
+import { AllInBudgetService } from '../src/modules/planner/application/all-in-budget.service.ts';
+import { HotelLiveQuotesService } from '../src/modules/planner/application/hotel-live-quotes.service.ts';
 import { PlannerGenerateService } from '../src/modules/planner/application/planner-generate.service.ts';
 import { ItineraryScheduleValidator } from '../src/modules/planner/application/itinerary-schedule.validator.ts';
 import { PlannerRepository } from '../src/modules/planner/infrastructure/planner.repository.ts';
@@ -58,11 +61,17 @@ test('Prompt 5 planner benchmark and shortlist EXPLAIN', async (t) => {
     const db = drizzle(client, { schema });
     const pricingRepo = new PricingRepository(db as never);
     const plannerRepo = new PlannerRepository(db as never);
+    const env = {
+      PLANNER_ALL_IN_MOCK_BUDGET_ENABLED: false,
+    } as AppEnv;
     const planner = new PlannerGenerateService(
       plannerRepo,
       pricingRepo,
       new EstimateService(pricingRepo),
       new ItineraryScheduleValidator(PHUKET_TRANSFER_TEST_FIXTURE),
+      new AllInBudgetService(pricingRepo),
+      new HotelLiveQuotesService(plannerRepo, env),
+      env,
     );
 
     await seedPlannerPhuketFixtures(client);

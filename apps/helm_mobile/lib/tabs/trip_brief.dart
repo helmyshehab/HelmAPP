@@ -1,6 +1,7 @@
 import 'package:helm_api_client/helm_api_client.dart';
 
 import '../build/trip_gen/trip_answers.dart';
+import '../build/trip_gen/trip_demo_mode_screen.dart';
 import '../build/trip_gen/trip_preview_draft.dart';
 import '../build/trip_gen/trip_planner.dart';
 import 'booking_timeline.dart';
@@ -9,6 +10,9 @@ import 'booking_timeline.dart';
 enum TripBriefPrimaryAction {
   /// Opens the existing Trip Mode / day companion for a confirmed booking.
   openTripMode,
+
+  /// Pays the remaining Phuket planner balance after Operations confirmation.
+  payBalance,
 }
 
 /// Editorial Trip Mode card state on paid Trip Brief.
@@ -111,10 +115,37 @@ TripBrief buildTripBrief(
   final needsAttention =
       booking.services.any((service) => service.status == 'needs_attention');
   final tripReady = booking.status == 'confirmed';
-  final canViewItinerary = tripReady && resolved != null;
+  final canViewItinerary = tripReady &&
+      (booking.bookingKind == 'phuket_planner'
+          ? phuketBookingTripModeDays(booking.constraints).isNotEmpty
+          : resolved != null);
+
+  final canPayBalance = booking.bookingKind == 'phuket_planner' &&
+      booking.paymentStatus == 'deposit_paid' &&
+      tripReady &&
+      (booking.balanceMinor ?? 0) > 0 &&
+      ((booking.totalMinor ?? 0) - (booking.amountPaidMinor ?? 0)) > 0;
+
+  final confirmedCount =
+      booking.services.where((service) => service.status == 'confirmed').length;
+  final serviceCount = booking.services.length;
 
   String? pendingExplanation;
-  if (!tripReady && !needsAttention) {
+  if (canPayBalance) {
+    final currency = booking.currency ?? 'EGP';
+    final remaining =
+        (booking.totalMinor ?? 0) - (booking.amountPaidMinor ?? 0);
+    final due = booking.balanceDueDate;
+    pendingExplanation = due == null
+        ? 'Your itinerary is confirmed. Pay the remaining $currency '
+            '${(remaining / 100).toStringAsFixed(2)} to finish payment.'
+        : 'Your itinerary is confirmed. Pay the remaining $currency '
+            '${(remaining / 100).toStringAsFixed(2)} by $due.';
+  } else if (booking.paymentStatus == 'deposit_paid' && !tripReady) {
+    pendingExplanation =
+        'Deposit received — Operations is confirming your services '
+        '($confirmedCount of $serviceCount confirmed).';
+  } else if (!tripReady && !needsAttention) {
     pendingExplanation =
         'Helm is confirming your remaining services. There is nothing you need '
         'to do right now — this trip will update when confirmations are ready.';
@@ -124,8 +155,12 @@ TripBrief buildTripBrief(
         'attention before they can be confirmed.';
   }
 
+  // When balance remains after Ops confirmation, show Pay balance as the
+  // Trip Brief primary control; Open Trip Mode stays on the companion card.
   TripBriefPrimaryAction? primary;
-  if (canViewItinerary) {
+  if (canPayBalance) {
+    primary = TripBriefPrimaryAction.payBalance;
+  } else if (canViewItinerary) {
     primary = TripBriefPrimaryAction.openTripMode;
   }
   final tripModeState = canViewItinerary
@@ -170,10 +205,21 @@ TripBrief buildTripBrief(
   );
 }
 
-String tripBriefPrimaryActionLabel(TripBriefPrimaryAction action) {
+String tripBriefPrimaryActionLabel(
+  TripBriefPrimaryAction action, {
+  DemoTripBooking? booking,
+}) {
   switch (action) {
     case TripBriefPrimaryAction.openTripMode:
       return 'Open Trip Mode';
+    case TripBriefPrimaryAction.payBalance:
+      if (booking == null) return 'Pay balance';
+      final currency = booking.currency ?? 'EGP';
+      final remaining =
+          (booking.totalMinor ?? 0) - (booking.amountPaidMinor ?? 0);
+      final amount = '$currency ${(remaining / 100).toStringAsFixed(2)}';
+      final due = booking.balanceDueDate;
+      return due == null ? 'Pay $amount' : 'Pay $amount by $due';
   }
 }
 
@@ -346,7 +392,8 @@ String? formatTripBriefDateOnly(DateTime? date) {
 bool _includeService(DemoBookingService service, DemoTripBooking booking) {
   // Transfers appear only when the booking actually includes that service row.
   if (service.kind == 'transfers') {
-    return booking.services.any((s) => s.id == service.id && s.kind == 'transfers');
+    return booking.services
+        .any((s) => s.id == service.id && s.kind == 'transfers');
   }
   return true;
 }

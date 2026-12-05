@@ -65,6 +65,11 @@ export type PlannerGenerateRequest = {
   displayCurrency?: string;
   /** Override estimate as-of (tests). */
   asOfDate?: string;
+  /**
+   * IATA origin airport when flights are a budget inclusion.
+   * Required under PLANNER_ALL_IN_MOCK_BUDGET_ENABLED when flights are included.
+   */
+  departureAirportCode?: string;
 };
 
 export type PlannerLimitation = {
@@ -126,6 +131,32 @@ export type PlannerGenerateResponse = {
     calculationVersion?: string;
   };
   aiProviderCalls: number;
+  /** Present when PLANNER_ALL_IN_MOCK_BUDGET_ENABLED priced the trip. */
+  allInQuoteVersion?: string;
+  /** e.g. "Cheapest trip checked." when the winner is also lowest total. */
+  selectionReason?: string;
+  /** True when synthetic/mock quotes were used for the all-in total. */
+  syntheticPricing?: boolean;
+  /**
+   * False until live flights + transfers + approved FX can verify an all-in total.
+   * Synthetic mock amounts must never claim a real trip fits.
+   */
+  liveBudgetVerified?: boolean | null;
+  /** Live hotel stay observation — separate from authoritative estimate line items. */
+  hotelObservation?: {
+    status: string;
+    hotelName: string | null;
+    placeId: string | null;
+    checkIn: string | null;
+    checkOut: string | null;
+    amountMinor: number | null;
+    currency: 'USD';
+    supplierConfirmationRequired: true;
+    datesChecked: Array<{ checkIn: string; checkOut: string }>;
+    possibleCheckInDates: number;
+    rangeCoverage: number;
+    selectionReason: 'Cheapest stay checked.' | null;
+  };
 };
 
 export type StayCandidate = {
@@ -212,4 +243,7 @@ export type NormalizedPlannerRequest = {
   displayCurrency: string;
   asOfDate: string;
   limitations: PlannerLimitation[];
+  /** Set when all-in mock budget mode is active for this request. */
+  allInMockBudget: boolean;
+  departureAirportCode: string | null;
 };

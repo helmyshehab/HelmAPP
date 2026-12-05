@@ -315,40 +315,60 @@ test('trip drafts: private CRUD, current quotes, and idempotent simulated bookin
       204,
     );
 
-    // Submitted unpaid request does not block Build soft-delete; request remains.
+    // Historical unpaid request does not block Build soft-delete; request remains.
+    const unpaidConstraints = {
+      kind: 'ubud_trip_preview',
+      version: 1,
+      answers: {
+        budgetEgp: 85000,
+        destination: 'ubud',
+        travelerCount: 2,
+        lifestyle: 'culture',
+        nights: 2,
+        amenities: ['Pool'],
+      },
+      selections: {
+        flightId: 'economy-example',
+        hotelSlug: 'ubud-village-hotel',
+        includedActivitySlugs: ['ubud-sacred-monkey-forest'],
+      },
+      itinerary: {
+        days: [
+          { dayNumber: 1, stopSlugs: ['ubud-sacred-monkey-forest', 'ubud-moksa'] },
+          { dayNumber: 2, stopSlugs: ['ubud-moksa'] },
+        ],
+      },
+    };
     const unpaidDraft = await httpJson(baseUrl, 'POST', '/v1/trips/drafts', tokenA, {
       title: 'Submitted unpaid journey',
-      constraints: {
-        kind: 'ubud_trip_preview',
-        version: 1,
-        answers: {
-          budgetEgp: 85000,
-          destination: 'ubud',
-          travelerCount: 2,
-          lifestyle: 'culture',
-          nights: 2,
-          amenities: ['Pool'],
-        },
-        selections: {
-          flightId: 'economy-example',
-          hotelSlug: 'ubud-village-hotel',
-          includedActivitySlugs: ['ubud-sacred-monkey-forest'],
-        },
-        itinerary: {
-          days: [
-            { dayNumber: 1, stopSlugs: ['ubud-sacred-monkey-forest', 'ubud-moksa'] },
-            { dayNumber: 2, stopSlugs: ['ubud-moksa'] },
-          ],
-        },
-      },
+      constraints: unpaidConstraints,
     });
     assert.equal(unpaidDraft.status, 201, JSON.stringify(unpaidDraft.json));
     const unpaidId = String(unpaidDraft.json.id);
+    const unpaidRequestId = randomUUID();
+    const seedSql = postgres(disposableUrl, { max: 1 });
+    try {
+      await seedSql`
+        insert into trips.trip_requests (
+          id, user_id, draft_id, title, destination_slug, constraints_json, status
+        ) values (
+          ${unpaidRequestId}::uuid,
+          ${userA}::uuid,
+          ${unpaidId}::uuid,
+          ${'Historical unpaid request'},
+          ${'ubud'},
+          ${seedSql.json(unpaidConstraints)},
+          'submitted'
+        )
+      `;
+    } finally {
+      await seedSql.end({ timeout: 5 });
+    }
     const submitted = await httpJson(baseUrl, 'POST', '/v1/trips/requests', tokenA, {
       draftId: unpaidId,
     });
-    assert.equal(submitted.status, 201, JSON.stringify(submitted.json));
-    const unpaidRequestId = String(submitted.json.id);
+    assert.ok(submitted.status === 200 || submitted.status === 201, JSON.stringify(submitted.json));
+    assert.equal(submitted.json.id, unpaidRequestId);
     const deleteUnpaid = await httpJson(
       baseUrl,
       'DELETE',

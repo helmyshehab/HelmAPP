@@ -5,14 +5,30 @@ import type {
   PlannerLimitation,
 } from './types';
 
-/** Inclusions the Prompt 2 estimate can price today. */
+/** Inclusions the Prompt 2 estimate can price today (flag-off path). */
 export const PRICED_INCLUSIONS: readonly PlannerBudgetInclusion[] = ['stays', 'activities'];
+
+/** Inclusions priced by the mock all-in budget composer. */
+export const ALL_IN_PRICED_INCLUSIONS: readonly PlannerBudgetInclusion[] = [
+  'stays',
+  'activities',
+  'flights',
+  'transfers',
+];
+
+export function pricedInclusionsFor(
+  allInMockBudget: boolean,
+): readonly PlannerBudgetInclusion[] {
+  return allInMockBudget ? ALL_IN_PRICED_INCLUSIONS : PRICED_INCLUSIONS;
+}
 
 /** Inclusions that require priced coverage but are not yet on the estimate. */
 export function unpricedRequiredInclusions(
   inclusions: readonly PlannerBudgetInclusion[],
+  allInMockBudget = false,
 ): PlannerBudgetInclusion[] {
-  return inclusions.filter((i) => !PRICED_INCLUSIONS.includes(i));
+  const priced = pricedInclusionsFor(allInMockBudget);
+  return inclusions.filter((i) => !priced.includes(i));
 }
 
 export type BudgetFitResult = {
@@ -34,7 +50,10 @@ export function evaluateBudgetFit(args: {
 }): BudgetFitResult {
   const { normalized, estimate } = args;
   const limitations: PlannerLimitation[] = [];
-  const unpriced = unpricedRequiredInclusions(normalized.budgetInclusions);
+  const unpriced = unpricedRequiredInclusions(
+    normalized.budgetInclusions,
+    normalized.allInMockBudget,
+  );
 
   for (const inc of unpriced) {
     limitations.push({
@@ -46,7 +65,10 @@ export function evaluateBudgetFit(args: {
 
   if (normalized.budgetInclusions.includes('stays')) {
     const hasStay = estimate.lineItems.some(
-      (l) => l.kind === 'accommodation_night' || l.kind === 'cleaning_fee',
+      (l) =>
+        l.kind === 'accommodation_night' ||
+        l.kind === 'cleaning_fee' ||
+        l.key.startsWith('allin-stay'),
     );
     if (!hasStay) {
       limitations.push({
@@ -59,10 +81,13 @@ export function evaluateBudgetFit(args: {
 
   if (normalized.budgetInclusions.includes('activities')) {
     const hasExp = estimate.lineItems.some(
-      (l) => l.kind === 'experience' || l.kind === 'transport',
+      (l) =>
+        l.kind === 'experience' ||
+        l.key.startsWith('allin-activity') ||
+        (l.kind === 'transport' &&
+          !l.key.startsWith('allin-transfer') &&
+          !l.key.startsWith('allin-flight')),
     );
-    // Activities may be empty on a stay-only plan; only require when schedule selected experiences
-    // or when hard_cap demands them. Hard-cap with activities and zero experience lines → incomplete.
     if (
       normalized.budgetKind === 'hard_cap' &&
       !hasExp &&
@@ -71,6 +96,28 @@ export function evaluateBudgetFit(args: {
       limitations.push({
         code: 'missing_priced_inclusion',
         message: 'Budget includes activities but experience prices are missing',
+        field: 'budgetInclusions',
+      });
+    }
+  }
+
+  if (normalized.allInMockBudget && normalized.budgetInclusions.includes('flights')) {
+    const hasFlight = estimate.lineItems.some((l) => l.key.startsWith('allin-flight'));
+    if (!hasFlight) {
+      limitations.push({
+        code: 'missing_priced_inclusion',
+        message: 'Budget includes flights but no flight quote was priced',
+        field: 'budgetInclusions',
+      });
+    }
+  }
+
+  if (normalized.allInMockBudget && normalized.budgetInclusions.includes('transfers')) {
+    const hasTransfer = estimate.lineItems.some((l) => l.key.startsWith('allin-transfer'));
+    if (!hasTransfer) {
+      limitations.push({
+        code: 'missing_priced_inclusion',
+        message: 'Budget includes airport transfers but no transfer quote was priced',
         field: 'budgetInclusions',
       });
     }

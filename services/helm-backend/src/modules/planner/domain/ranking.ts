@@ -59,27 +59,62 @@ function weighted(
   );
 }
 
+export function preferenceScoreForStay(
+  stay: StayCandidate,
+  interestTags: string[],
+  preferredArea: string | null = null,
+): number {
+  return weighted({
+    interest: interestScore(stay.tags, interestTags),
+    budget: budgetFitScore('stay'),
+    editorial: editorialScore(stay.isFeatured, stay.ratingValue),
+    geography: geographyScore(stay.areaSlug, preferredArea),
+    season: seasonScore(stay),
+  });
+}
+
+export function preferenceScoreForExperience(
+  experience: ExperienceCandidate,
+  interestTags: string[],
+  preferredArea: string | null = null,
+): number {
+  return weighted({
+    interest: interestScore(experience.tags, interestTags),
+    budget: budgetFitScore('experience'),
+    editorial: editorialScore(experience.isFeatured, experience.ratingValue),
+    geography: geographyScore(experience.areaSlug, preferredArea),
+    season: seasonScore(experience),
+  });
+}
+
+/** Combined preference score for a stay + experience set (mean of parts). */
+export function preferenceScoreForTrip(
+  stay: StayCandidate,
+  experiences: ExperienceCandidate[],
+  interestTags: string[],
+): number {
+  const stayScore = preferenceScoreForStay(stay, interestTags, stay.areaSlug);
+  if (experiences.length === 0) return stayScore;
+  const expTotal = experiences.reduce(
+    (sum, e) => sum + preferenceScoreForExperience(e, interestTags, stay.areaSlug),
+    0,
+  );
+  return (stayScore + expTotal / experiences.length) / 2;
+}
+
 export function rankStayCandidates(
   candidates: StayCandidate[],
   interestTags: string[],
   preferredArea: string | null = null,
 ): StayCandidate[] {
   return [...candidates].sort((a, b) => {
-    const sa = weighted({
-      interest: interestScore(a.tags, interestTags),
-      budget: budgetFitScore('stay'),
-      editorial: editorialScore(a.isFeatured, a.ratingValue),
-      geography: geographyScore(a.areaSlug, preferredArea),
-      season: seasonScore(a),
-    });
-    const sb = weighted({
-      interest: interestScore(b.tags, interestTags),
-      budget: budgetFitScore('stay'),
-      editorial: editorialScore(b.isFeatured, b.ratingValue),
-      geography: geographyScore(b.areaSlug, preferredArea),
-      season: seasonScore(b),
-    });
+    const sa = preferenceScoreForStay(a, interestTags, preferredArea);
+    const sb = preferenceScoreForStay(b, interestTags, preferredArea);
     if (sb !== sa) return sb - sa;
+    // Prefer offer-priced stays over monthly-profile-only units when scores tie.
+    const offerRank = (c: StayCandidate) => (c.offerId ? 1 : 0);
+    const od = offerRank(b) - offerRank(a);
+    if (od !== 0) return od;
     return a.unitId.localeCompare(b.unitId);
   });
 }
@@ -90,20 +125,8 @@ export function rankExperienceCandidates(
   preferredArea: string | null = null,
 ): ExperienceCandidate[] {
   return [...candidates].sort((a, b) => {
-    const sa = weighted({
-      interest: interestScore(a.tags, interestTags),
-      budget: budgetFitScore('experience'),
-      editorial: editorialScore(a.isFeatured, a.ratingValue),
-      geography: geographyScore(a.areaSlug, preferredArea),
-      season: seasonScore(a),
-    });
-    const sb = weighted({
-      interest: interestScore(b.tags, interestTags),
-      budget: budgetFitScore('experience'),
-      editorial: editorialScore(b.isFeatured, b.ratingValue),
-      geography: geographyScore(b.areaSlug, preferredArea),
-      season: seasonScore(b),
-    });
+    const sa = preferenceScoreForExperience(a, interestTags, preferredArea);
+    const sb = preferenceScoreForExperience(b, interestTags, preferredArea);
     if (sb !== sa) return sb - sa;
     return a.experienceId.localeCompare(b.experienceId);
   });

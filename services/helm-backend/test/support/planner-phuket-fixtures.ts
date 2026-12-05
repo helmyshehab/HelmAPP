@@ -9,15 +9,19 @@ export type PlannerFixtureIds = {
   destId: string;
   unpublishedAncestorId: string;
   hotelId: string;
+  /** Cheaper Patong stay used by all-in budget transfer tradeoff tests. */
+  patongHotelId: string;
   smallHotelId: string;
   activityPlaceId: string;
   remotePlaceId: string;
   unitId: string;
+  patongUnitId: string;
   wholeUnitId: string;
   smallUnitId: string;
   experienceId: string;
   expOfferId: string;
   stayOfferId: string;
+  patongStayOfferId: string;
   unknownAvailOfferId: string;
   unavailableOfferId: string;
   supplierId: string;
@@ -56,15 +60,18 @@ export async function seedPlannerPhuketFixtures(
     destId: randomUUID(),
     unpublishedAncestorId: randomUUID(),
     hotelId: randomUUID(),
+    patongHotelId: randomUUID(),
     smallHotelId: randomUUID(),
     activityPlaceId: randomUUID(),
     remotePlaceId: randomUUID(),
     unitId: randomUUID(),
+    patongUnitId: randomUUID(),
     wholeUnitId: randomUUID(),
     smallUnitId: randomUUID(),
     experienceId: randomUUID(),
     expOfferId: randomUUID(),
     stayOfferId: randomUUID(),
+    patongStayOfferId: randomUUID(),
     unknownAvailOfferId: randomUUID(),
     unavailableOfferId: randomUUID(),
     supplierId: randomUUID(),
@@ -121,6 +128,9 @@ export async function seedPlannerPhuketFixtures(
       (${ids.hotelId}::uuid, ${ids.destId}::uuid, ${ids.cityId}::uuid, ${ids.areaKataId}::uuid,
        'accommodation', ${'kata-hotel-' + ids.hotelId.slice(0, 6)}, 'Kata Hotel', 'فندق كاتا',
        'draft', true, 4.6, 'staff'),
+      (${ids.patongHotelId}::uuid, ${ids.destId}::uuid, ${ids.cityId}::uuid, ${ids.areaPatongId}::uuid,
+       'accommodation', ${'patong-hotel-' + ids.patongHotelId.slice(0, 6)}, 'Patong Budget Hotel', 'فندق باتونغ',
+       'draft', true, 4.6, 'staff'),
       (${ids.smallHotelId}::uuid, ${ids.destId}::uuid, ${ids.cityId}::uuid, ${ids.areaKataId}::uuid,
        'accommodation', ${'tiny-' + ids.smallHotelId.slice(0, 6)}, 'Tiny Room Hotel', 'صغير',
        'draft', false, 4.0, 'staff'),
@@ -131,22 +141,38 @@ export async function seedPlannerPhuketFixtures(
        'activity', ${'patong-act-' + ids.remotePlaceId.slice(0, 6)}, 'Patong Show', 'باتونغ',
        'draft', false, 4.2, 'staff')
   `;
-  for (const id of [ids.hotelId, ids.smallHotelId, ids.activityPlaceId, ids.remotePlaceId]) {
+  for (const id of [
+    ids.hotelId,
+    ids.patongHotelId,
+    ids.smallHotelId,
+    ids.activityPlaceId,
+    ids.remotePlaceId,
+  ]) {
     await advanceLifecycle(client, 'catalog.places', id);
   }
 
   await client`
     insert into catalog.place_accommodation_details (
       place_id, accommodation_type, amenities, check_in_time, check_out_time
-    ) values (
-      ${ids.hotelId}::uuid, 'hotel',
-      ${JSON.stringify([
-        'accessibility:wheelchair',
-        'safety:verified',
-        'min_age:0',
-      ])}::text::jsonb,
-      '15:00', '11:00'
-    )
+    ) values
+      (
+        ${ids.hotelId}::uuid, 'hotel',
+        ${JSON.stringify([
+          'accessibility:wheelchair',
+          'safety:verified',
+          'min_age:0',
+        ])}::text::jsonb,
+        '15:00', '11:00'
+      ),
+      (
+        ${ids.patongHotelId}::uuid, 'hotel',
+        ${JSON.stringify([
+          'accessibility:wheelchair',
+          'safety:verified',
+          'min_age:0',
+        ])}::text::jsonb,
+        '15:00', '11:00'
+      )
   `;
   await client`
     insert into catalog.place_activity_details (
@@ -169,6 +195,7 @@ export async function seedPlannerPhuketFixtures(
     insert into catalog.place_tags (place_id, tag_id)
     values
       (${ids.hotelId}::uuid, ${ids.tagBeachId}::uuid),
+      (${ids.patongHotelId}::uuid, ${ids.tagBeachId}::uuid),
       (${ids.activityPlaceId}::uuid, ${ids.tagBeachId}::uuid),
       (${ids.activityPlaceId}::uuid, ${ids.tagHeritageId}::uuid)
     on conflict do nothing
@@ -179,6 +206,7 @@ export async function seedPlannerPhuketFixtures(
       id, place_id, slug, name_en, name_ar, unit_kind, max_occupancy, max_adults, max_children
     ) values
       (${ids.unitId}::uuid, ${ids.hotelId}::uuid, 'deluxe', 'Deluxe', 'ديلوكس', 'room', 3, 2, 1),
+      (${ids.patongUnitId}::uuid, ${ids.patongHotelId}::uuid, 'deluxe', 'Deluxe', 'ديلوكس', 'room', 3, 2, 1),
       (${ids.wholeUnitId}::uuid, ${ids.hotelId}::uuid, 'villa', 'Villa', 'فيلا', 'whole_unit', 6, 4, 2),
       (${ids.smallUnitId}::uuid, ${ids.smallHotelId}::uuid, 'single', 'Single', 'فردي', 'room', 1, 1, 0)
   `;
@@ -204,6 +232,8 @@ export async function seedPlannerPhuketFixtures(
     ) values
       (${ids.stayOfferId}::uuid, 'accommodation_unit', ${ids.unitId}::uuid, null, ${ids.supplierId}::uuid,
        'stay-bar', 'Stay BAR', 'available', true),
+      (${ids.patongStayOfferId}::uuid, 'accommodation_unit', ${ids.patongUnitId}::uuid, null, ${ids.supplierId}::uuid,
+       'patong-stay-bar', 'Patong Stay BAR', 'available', true),
       (${ids.expOfferId}::uuid, 'experience', null, ${ids.experienceId}::uuid, ${ids.supplierId}::uuid,
        'cruise', 'Cruise', 'available', true),
       (${ids.unknownAvailOfferId}::uuid, 'experience', null, ${ids.experienceId}::uuid, ${ids.supplierId}::uuid,

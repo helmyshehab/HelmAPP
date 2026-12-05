@@ -165,7 +165,7 @@ void main() {
   );
 
   testWidgets(
-    'existing request status loads and hides the request button',
+    'historical request status is not shown on Ubud preview',
     (tester) async {
       final api = HelmApiClient(
         baseUrl: 'https://api.test',
@@ -203,16 +203,16 @@ void main() {
       await showPreviewSection(tester, 'Details');
       expect(
         find.byKey(const Key('trip-preview-request-status')),
-        findsOneWidget,
+        findsNothing,
       );
-      expect(find.textContaining('Under review'), findsOneWidget);
+      expect(find.textContaining('Under review'), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
       auth.dispose();
     },
   );
 
-  testWidgets('Trips shows legacy bookings alongside submitted requests',
+  testWidgets('Trips shows paid bookings only, not trip requests',
       (tester) async {
     final api = HelmApiClient(
       baseUrl: 'https://api.test',
@@ -286,19 +286,10 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('trips-request-$_requestId')), findsOneWidget);
+    expect(find.byKey(const Key('trips-request-$_requestId')), findsNothing);
     expect(find.text('Legacy Ubud booking'), findsOneWidget);
     expect(find.textContaining('3000 EGP'), findsOneWidget);
-    expect(find.textContaining('Submitted'), findsWidgets);
 
-    await tester.tap(find.byKey(const Key('trips-request-$_requestId')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('trips-request-status')), findsOneWidget);
-    expect(find.textContaining('Submitted'), findsWidgets);
-    expect(find.textContaining('ubud-village-hotel'), findsOneWidget);
-
-    await tester.pageBack();
-    await tester.pumpAndSettle();
     await tester
         .tap(find.byKey(const Key('trips-demo-booking-legacy-booking')));
     await tester.pumpAndSettle();

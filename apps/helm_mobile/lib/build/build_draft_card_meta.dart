@@ -45,7 +45,14 @@ String? formatDraftTravelMeta(TripDraft draft) {
   final parts = <String>[
     switch (destination) {
       TripDestinationChoice.istanbul => 'Istanbul',
-    TripDestinationChoice.thailand => 'Thailand',
+      TripDestinationChoice.thailand =>
+        (draft.constraints['kind'] == 'phuket_planner_v1' ||
+                (draft.constraints['phuket'] is Map &&
+                    (draft.constraints['phuket'] as Map)['kind'] ==
+                        'phuket_planner_v1') ||
+                answers['destination']?.toString() == 'phuket')
+            ? 'Phuket'
+            : 'Thailand',
       TripDestinationChoice.ubud || TripDestinationChoice.surprise => 'Ubud',
     },
   ];
@@ -64,7 +71,19 @@ String? formatDraftTravelMeta(TripDraft draft) {
 String draftCardTitle(TripDraft draft) => draftListLabel(draft);
 
 Map<String, dynamic>? _previewAnswers(Map<String, dynamic> constraints) {
+  final nested = constraints['phuket'];
+  if (nested is Map) {
+    final fromNested = _previewAnswers(Map<String, dynamic>.from(nested));
+    if (fromNested != null) return fromNested;
+  }
   final kind = constraints['kind'];
+  if (kind == 'phuket_planner_v1') {
+    final answersRaw = constraints['answers'];
+    if (answersRaw is Map) {
+      return Map<String, dynamic>.from(answersRaw);
+    }
+    return null;
+  }
   if (kind != ubudTripPreviewConstraintKind &&
       kind != tripPreviewConstraintKind) {
     return null;
@@ -78,6 +97,7 @@ Map<String, dynamic>? _previewAnswers(Map<String, dynamic> constraints) {
 
 TripDestinationChoice? _parseDestination(Object? raw) {
   if (raw is! String) return null;
+  if (raw == 'phuket') return TripDestinationChoice.thailand;
   for (final value in TripDestinationChoice.values) {
     if (value.name == raw) return value;
   }
