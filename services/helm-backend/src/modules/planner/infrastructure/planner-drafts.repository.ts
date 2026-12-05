@@ -197,14 +197,16 @@ export class PlannerDraftsRepository {
         consumed_at: string | null;
         request_fingerprint: string;
       }>(sql`
-        select id::text as id,
-          consumed_at::text as consumed_at,
-          request_fingerprint
-        from planner.preview_sessions
-        where token_hash = ${input.previewTokenHash}
-          and user_id = ${input.userId}::uuid
-          and expires_at > now()
-        for update
+        select s.id::text as id,
+          s.consumed_at::text as consumed_at,
+          s.request_fingerprint
+        from planner.preview_session_tokens t
+        join planner.preview_sessions s on s.id = t.preview_session_id
+        where t.token_hash = ${input.previewTokenHash}
+          and s.user_id = ${input.userId}::uuid
+          and s.expires_at > now()
+          and s.status = 'ready'
+        for update of s
       `);
       const preview = lockedPreview[0];
       if (!preview) {

@@ -198,23 +198,16 @@ test('planner concurrency: identical personalize key and consumed saves', async 
       `;
       assert.ok(Number(counterRows[0]?.reserved_count ?? 0) >= 1);
 
-      const saveA = await httpJson(
+      const save = (token: string) => httpJson(
         baseUrl,
         'POST',
-        `/v1/planner/previews/${tokenA}/save`,
+        `/v1/planner/previews/${token}/save`,
         customerToken,
-        { clientRequestKey: `conc-save-a-${randomUUID()}`, title: 'Concurrent A' },
+        { clientRequestKey: `conc-save-${randomUUID()}`, title: 'Concurrent save' },
       );
+      const [saveA, saveB] = await Promise.all([save(tokenA), save(tokenB)]);
       assert.equal(saveA.status, 200, JSON.stringify(saveA.json));
       const draftId = (saveA.json.draft as { id: string }).id;
-
-      const saveB = await httpJson(
-        baseUrl,
-        'POST',
-        `/v1/planner/previews/${tokenB}/save`,
-        customerToken,
-        { clientRequestKey: `conc-save-b-${randomUUID()}`, title: 'Concurrent B' },
-      );
       assert.equal(saveB.status, 200, JSON.stringify(saveB.json));
       assert.equal((saveB.json.draft as { id: string }).id, draftId);
 
