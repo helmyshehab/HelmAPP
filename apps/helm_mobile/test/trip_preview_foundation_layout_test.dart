@@ -51,7 +51,7 @@ void main() {
       expect(tester.getRect(find.byKey(HelmWordmark.englishKey)).overlaps(save),
           isFalse,
           reason: '$item');
-      expect(find.byTooltip('Save trip'), findsOneWidget, reason: '$item');
+      expect(find.byTooltip('Save for later'), findsOneWidget, reason: '$item');
       expect(save.left, greaterThanOrEqualTo(0), reason: '$item');
       expect(save.right, lessThanOrEqualTo(view.width + 0.1), reason: '$item');
       expect(save.top, greaterThanOrEqualTo(0), reason: '$item');
