@@ -7,7 +7,6 @@ import 'package:helm_mobile/auth/fake_traveler_auth.dart';
 import 'package:helm_mobile/auth/traveler_session.dart';
 import 'package:helm_mobile/build/trip_gen/phuket_trip_preview.dart';
 import 'package:helm_mobile/build/trip_gen/planner_rollout.dart';
-import 'package:helm_mobile/build/trip_gen/planner_strings.dart';
 import 'package:helm_mobile/build/trip_gen/route_intent.dart';
 import 'package:helm_mobile/build/trip_gen/trip_answers.dart';
 import 'package:http/http.dart' as http;
