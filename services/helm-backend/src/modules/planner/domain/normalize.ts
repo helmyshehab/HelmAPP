@@ -14,11 +14,12 @@ const IATA_RE = /^[A-Z]{3}$/;
 /** Never priced — hard budgets cannot ignore these even in all-in mock mode. */
 const ALWAYS_UNSUPPORTED: PlannerBudgetInclusion[] = ['other', 'meals'];
 
-/** Priced only when PLANNER_ALL_IN_MOCK_BUDGET_ENABLED. */
+/** Priced when all-in mock or live itinerary pilot is enabled. */
 const ALL_IN_PRICED_EXTRA: PlannerBudgetInclusion[] = ['flights', 'transfers'];
 
 export type NormalizePlannerOptions = {
   allInMockBudget?: boolean;
+  liveItineraryPilot?: boolean;
 };
 
 /** Strict calendar date: rejects 2027-02-30 and similar impossible days. */
@@ -65,10 +66,20 @@ function enumerateRange(from: string, to: string): string[] {
   return out;
 }
 
+function sampleLiveCheckIns(from: string, to: string): string[] {
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date());
+  const first = from < today ? today : from;
+  if (first > to) return [];
+  const span = (Date.parse(to) - Date.parse(first)) / 86_400_000;
+  return [...new Set([first, addDays(first, Math.floor(span / 2)), to])];
+}
+
 function unsupportedForMode(
-  allInMockBudget: boolean,
+  pricesFlightsAndTransfers: boolean,
 ): PlannerBudgetInclusion[] {
-  if (allInMockBudget) return ALWAYS_UNSUPPORTED;
+  if (pricesFlightsAndTransfers) return ALWAYS_UNSUPPORTED;
   return [...ALWAYS_UNSUPPORTED, ...ALL_IN_PRICED_EXTRA];
 }
 
@@ -81,7 +92,10 @@ export function normalizePlannerRequest(
   raw: PlannerGenerateRequest,
   options: NormalizePlannerOptions = {},
 ): NormalizedPlannerRequest {
-  const allInMockBudget = Boolean(options.allInMockBudget);
+  // Live itinerary takes precedence over synthetic all-in when both flags are on.
+  const liveItineraryPilot = Boolean(options.liveItineraryPilot);
+  const allInMockBudget = Boolean(options.allInMockBudget) && !liveItineraryPilot;
+  const pricesFlightsAndTransfers = allInMockBudget || liveItineraryPilot;
 
   if (raw.destination !== 'phuket' && raw.destination !== 'help_me_choose') {
     throw AppException.validation('destination must be phuket or help_me_choose for this pilot');
@@ -109,7 +123,7 @@ export function normalizePlannerRequest(
   if (budgetInclusions.length === 0) {
     throw AppException.validation('budgetInclusions must include at least one category');
   }
-  const unsupportedList = unsupportedForMode(allInMockBudget);
+  const unsupportedList = unsupportedForMode(pricesFlightsAndTransfers);
   const unsupportedInclusions = budgetInclusions.filter((i) =>
     unsupportedList.includes(i),
   );
@@ -118,8 +132,8 @@ export function normalizePlannerRequest(
   for (const inc of unsupportedInclusions) {
     limitations.push({
       code: 'unsupported_budget_inclusion',
-      message: allInMockBudget
-        ? `Budget inclusion "${inc}" is not priced by the all-in mock planner; it remains a traveler limitation`
+      message: pricesFlightsAndTransfers
+        ? `Budget inclusion "${inc}" is not priced by the ${liveItineraryPilot ? 'live itinerary' : 'all-in mock'} planner; it remains a traveler limitation`
         : `Budget inclusion "${inc}" is not priced by the Phuket planner; it remains a traveler limitation`,
       field: 'budgetInclusions',
     });
@@ -146,7 +160,7 @@ export function normalizePlannerRequest(
   ) {
     limitations.push({
       code: 'hard_budget_unsupported_inclusions',
-      message: allInMockBudget
+      message: pricesFlightsAndTransfers
         ? 'Hard all-in budget cannot be satisfied while unpriced inclusions (meals or other) are selected'
         : 'Hard all-in budget cannot be satisfied while unpriced inclusions (flights, meals, transfers, or other) are selected',
       field: 'budgetKind',
@@ -162,9 +176,15 @@ export function normalizePlannerRequest(
     departureAirportCode = code;
   }
 
-  if (allInMockBudget && budgetInclusions.includes('flights') && !departureAirportCode) {
+  if (pricesFlightsAndTransfers && budgetInclusions.includes('flights') && !departureAirportCode) {
     throw AppException.validation(
       'departureAirportCode is required when flights are included in the all-in budget planner',
+    );
+  }
+
+  if (liveItineraryPilot && (raw.adults !== 2 || childrenAges.length !== 0)) {
+    throw AppException.validation(
+      'Live itinerary pilot supports exactly two adults and zero children',
     );
   }
 
@@ -219,7 +239,9 @@ export function normalizePlannerRequest(
       if (day === midDay) continue;
       preferred.push(`${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`);
     }
-    candidateCheckIns = preferred.slice(0, 14);
+    candidateCheckIns = liveItineraryPilot
+      ? sampleLiveCheckIns(preferred[0]!, addDays(preferred[0]!, maxStartDay - 1))
+      : preferred.slice(0, 14);
   } else if (raw.dateMode === 'flexible_range') {
     if (nights == null || !Number.isInteger(nights) || nights < 1 || nights > 14) {
       throw AppException.validation('flexible_range requires nights between 1 and 14');
@@ -236,7 +258,9 @@ export function normalizePlannerRequest(
     if (lastStart < raw.flexibleFrom) {
       throw AppException.validation('flexible window is too short for the requested nights');
     }
-    candidateCheckIns = enumerateRange(raw.flexibleFrom, lastStart).slice(0, 21);
+    candidateCheckIns = liveItineraryPilot
+      ? sampleLiveCheckIns(raw.flexibleFrom, lastStart)
+      : enumerateRange(raw.flexibleFrom, lastStart).slice(0, 21);
   } else {
     throw AppException.validation('unsupported dateMode');
   }
@@ -286,6 +310,7 @@ export function normalizePlannerRequest(
     asOfDate,
     limitations,
     allInMockBudget,
+    liveItineraryPilot,
     departureAirportCode,
   };
 }

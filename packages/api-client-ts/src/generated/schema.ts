@@ -536,6 +536,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/planner/live-quote-pilot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Observe exact-date flight and hotel prices for the Phuket pilot
+         * @description Authenticated, default-off test path for two adults. Observations are
+         *     separate from planner estimates and checkout. Transfer references apply
+         *     to the displayed hotel, pickup date, and time only.
+         */
+        post: operations["observePhuketLiveQuotePilot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/planner/selected-hotel-quote": {
         parameters: {
             query?: never;
@@ -646,8 +668,58 @@ export interface paths {
          *     Returns a validated plan with a complete estimate, a validated plan with a
          *     clearly incomplete estimate, or no-match with blocking constraints.
          *     Does not save drafts, submit trip requests, call AI providers, or take payment.
+         *     Live itinerary mode may return the first complete trip with liveSearch.status
+         *     comparing while bounded date comparison continues.
          */
         post: operations["generatePlannerItinerary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planner/live-search/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Poll progressive live itinerary search status
+         * @description Owner-scoped poll for flexible live search comparison. Continues only while
+         *     the traveler can see status (poll keeps comparisonVisible). Returns dates
+         *     checked, alternate complete options, and selectionReason only when finished.
+         */
+        get: operations["getPlannerLiveSearch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/planner/live-search/{sessionId}/select": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Select a better live-search alternate with a full validated plan
+         * @description Owner-scoped selection of an alternate complete trip. Returns the full
+         *     itinerary, itemized EGP estimate, and a new checkout preview credential.
+         *     Valid stored evidence is reused without provider calls. Expired evidence
+         *     is refreshed for the selected option only; checkout requires traveler
+         *     acceptance of a complete current quote. Failed refresh leaves the
+         *     accepted plan unchanged. Rejects expired sessions, unknown options, and
+         *     other travelers' sessions.
+         */
+        post: operations["selectPlannerLiveSearchAlternate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3481,9 +3553,147 @@ export interface components {
             selectionReason?: string;
             /** @description True when the trip total used labeled synthetic/mock quotes */
             syntheticPricing?: boolean;
-            /** @description False until live flights, transfers, and approved FX can verify an all-in total. Synthetic mock amounts never claim a real trip fits. */
+            /** @description False until live flights, transfers, and approved FX can verify an all-in total. Synthetic mock amounts never claim a real trip fits. Live itinerary mode may set true only when every required cost is covered. */
             liveBudgetVerified?: boolean | null;
             hotelObservation?: components["schemas"]["PlannerHotelObservationSummary"];
+            flightObservation?: {
+                status: string;
+                requests: number;
+                /** @description Lowest verified seller round-trip observation when present */
+                quote: {
+                    [key: string]: unknown;
+                } | null;
+            } | null;
+            transferReferences?: {
+                /** @enum {string} */
+                direction: "airport_to_hotel" | "hotel_to_airport";
+                pickupLocal: string | null;
+                totalMinor: number;
+                currency: string;
+                vehicle: string;
+                source: string;
+                fitAssumption: string;
+                /** Format: uuid */
+                areaRateId?: string;
+                priceBasis?: string;
+                driveMinutes?: number | null;
+            }[];
+            /** @description True when staff-approved pilot transfer references are treated as fitting the selected flights without revalidating pickup times. */
+            transferFitAssumed?: boolean;
+            /** @description Owner-scoped expiring preview credential issued for live generate */
+            previewToken?: string;
+            /** Format: date-time */
+            previewExpiresAt?: string;
+            /** @description Version label for the live itinerary composer when used */
+            liveItineraryQuoteVersion?: string;
+            liveSearch?: components["schemas"]["PlannerLiveSearchStatus"];
+            /** @description Better complete trips found after the traveler started reviewing the primary. Explicit selection is required; the reviewed itinerary stays until chosen. */
+            alternateOptions?: components["schemas"]["PlannerLiveAlternateOption"][];
+        };
+        PlannerLiveSearchStatus: {
+            /** Format: uuid */
+            sessionId: string;
+            /** @enum {string} */
+            status: "comparing" | "complete" | "expired" | "quota_exhausted" | "deadline_reached" | "cancelled";
+            datesChecked: string[];
+            datesPending: string[];
+            comparisonVisible: boolean;
+        };
+        PlannerLiveAlternateOption: {
+            /** Format: date */
+            selectedCheckIn: string;
+            /** Format: date */
+            selectedCheckOut: string;
+            totalMinor: number;
+            currency: string;
+            previewToken?: string;
+            selectionKey: string;
+        };
+        PlannerLiveSearchPoll: {
+            liveSearch: components["schemas"]["PlannerLiveSearchStatus"];
+            selectionReason?: string | null;
+            alternateOptions: components["schemas"]["PlannerLiveAlternateOption"][];
+            /** Format: date */
+            primarySelectedCheckIn?: string | null;
+            primaryTotalMinor?: number | null;
+        };
+        PlannerLiveSearchSelectResponse: {
+            plan: components["schemas"]["PlannerGenerateResponse"];
+            requiresAcceptance: boolean;
+            /** Format: date */
+            previousSelectedCheckIn: string | null;
+            previousTotalMinor: number | null;
+            priceDifferenceMinor: number | null;
+            refreshed: boolean;
+        };
+        PhuketLiveQuotePilot: {
+            /** @constant */
+            adults: 2;
+            /** Format: date */
+            checkIn: string;
+            /** Format: date */
+            checkOut: string;
+            /** @enum {string} */
+            hotelStatus: "ok" | "unsupported_party" | "no_results" | "not_configured";
+            hotel: {
+                /** Format: uuid */
+                placeId: string;
+                hotelName: string;
+                /** Format: date */
+                checkIn: string;
+                /** Format: date */
+                checkOut: string;
+                totalMinor: number;
+                /** @constant */
+                currency: "USD";
+                /** @constant */
+                status: "priced";
+                /** @constant */
+                supplierConfirmationRequired: true;
+            } | null;
+            flight: {
+                /** @enum {string} */
+                status: "observed" | "no_results" | "baggage_unverified" | "search_cap_reached" | "quota_exhausted" | "provider_unavailable";
+                requests: number;
+                quote: {
+                    totalMinor: number;
+                    /** @constant */
+                    currency: "USD";
+                    seller: string;
+                    /** @constant */
+                    checkedBagsPerAdult: 1;
+                    /** @description Seller wording that shows an included checked bag per adult on the round-trip fare. */
+                    baggageEvidence: string;
+                    outboundDurationMinutes: number;
+                    inboundDurationMinutes: number;
+                    /** @enum {integer} */
+                    outboundStops: 0 | 1;
+                    /** @enum {integer} */
+                    inboundStops: 0 | 1;
+                    outbound: components["schemas"]["PilotFlightSegment"][];
+                    inbound: components["schemas"]["PilotFlightSegment"][];
+                } | null;
+            } | null;
+            transferReferences: {
+                /** @enum {string} */
+                direction: "airport_to_hotel" | "hotel_to_airport";
+                pickupLocal: string;
+                totalMinor: number;
+                currency: string;
+                vehicle: string;
+                source: string;
+            }[];
+            /** @constant */
+            liveBudgetVerified: false;
+            /** @constant */
+            supplierConfirmationRequired: true;
+        };
+        PilotFlightSegment: {
+            from: string;
+            to: string;
+            departureLocal: string;
+            arrivalLocal: string;
+            flightNumber: string;
         };
         PlannerHotelObservation: {
             /** Format: uuid */
@@ -4718,6 +4928,43 @@ export interface operations {
             };
         };
     };
+    observePhuketLiveQuotePilot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    origin: string;
+                    /** Format: date */
+                    checkIn: string;
+                    /** Format: date */
+                    checkOut: string;
+                    /** Format: uuid */
+                    placeId: string;
+                    /** @constant */
+                    adults: 2;
+                };
+            };
+        };
+        responses: {
+            /** @description Flight and hotel observations with dated transfer references */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhuketLiveQuotePilot"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     checkSelectedHotelQuote: {
         parameters: {
             query?: never;
@@ -4946,6 +5193,63 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    getPlannerLiveSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live search session snapshot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerLiveSearchPoll"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    selectPlannerLiveSearchAlternate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    selectionKey: string;
+                    clientRequestKey?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Selected alternate plan with checkout credential */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerLiveSearchSelectResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     personalizePlannerItinerary: {

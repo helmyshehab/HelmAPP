@@ -20,6 +20,11 @@ abstract final class PlannerRollout {
     defaultValue: false,
   );
 
+  static const bool _liveItineraryCompileTime = bool.fromEnvironment(
+    'HELM_PHUKET_LIVE_ITINERARY_ENABLED',
+    defaultValue: false,
+  );
+
   static const bool _hotelQuotesCompileTime = bool.fromEnvironment(
     'HELM_PHUKET_HOTEL_QUOTES_ENABLED',
     defaultValue: false,
@@ -43,6 +48,7 @@ abstract final class PlannerRollout {
   static bool? _phuketPlannerTestOverride;
   static bool? _phuketPersonalizationTestOverride;
   static bool? _allInBudgetTestOverride;
+  static bool? _liveItineraryTestOverride;
 
   /// When true, eligible Phuket Build / Surprise handoffs use the shared
   /// planner-backed Trip Preview instead of Thailand demo catalog preview.
@@ -58,6 +64,11 @@ abstract final class PlannerRollout {
   /// departure airport so the server can rank mock complete trips.
   static bool get isPhuketAllInBudgetEnabled =>
       _allInBudgetTestOverride ?? _allInBudgetCompileTime;
+
+  /// When true, request includes flights/transfers and the server live
+  /// itinerary composer prices hotel + flight + transfers + activities in EGP.
+  static bool get isPhuketLiveItineraryEnabled =>
+      _liveItineraryTestOverride ?? _liveItineraryCompileTime;
 
   @visibleForTesting
   static set phuketPlannerEnabledOverride(bool? value) {
@@ -75,6 +86,11 @@ abstract final class PlannerRollout {
   }
 
   @visibleForTesting
+  static set phuketLiveItineraryEnabledOverride(bool? value) {
+    _liveItineraryTestOverride = value;
+  }
+
+  @visibleForTesting
   static set phuketBookingCheckoutEnabledOverride(bool? value) {
     _bookingCheckoutTestOverride = value;
   }
@@ -86,5 +102,6 @@ abstract final class PlannerRollout {
     _phuketPlannerTestOverride = null;
     _phuketPersonalizationTestOverride = null;
     _allInBudgetTestOverride = null;
+    _liveItineraryTestOverride = null;
   }
 }

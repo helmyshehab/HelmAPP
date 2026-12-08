@@ -376,6 +376,10 @@ class _TripPreviewScaffoldState extends State<TripPreviewScaffold> {
             children: [
               const TripPreviewSectionHeading('The finer details'),
               const SizedBox(height: HelmSpacing.md),
+              if (details.priceBreakdown case final breakdown?) ...[
+                breakdown,
+                const SizedBox(height: HelmSpacing.md),
+              ],
               if (details.surpriseText case final surprise?) ...[
                 Text(
                   surprise,

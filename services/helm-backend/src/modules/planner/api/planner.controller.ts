@@ -17,6 +17,8 @@ import { APP_ENV, type AppEnv } from '../../../infrastructure/config/env';
 import type { AuthPrincipal } from '../../../infrastructure/ports/auth.port';
 import { PlannerDraftsService } from '../application/planner-drafts.service';
 import { HotelLiveQuotesService } from '../application/hotel-live-quotes.service';
+import { PhuketLiveQuotePilotService } from '../application/phuket-live-quote-pilot.service';
+import { LiveItinerarySearchOrchestrator } from '../application/live-itinerary-search.orchestrator';
 import { PlannerGenerateService } from '../application/planner-generate.service';
 import { PlannerPersonalizeService } from '../application/planner-personalize.service';
 import { assertCalendarDate } from '../domain/normalize';
@@ -146,8 +148,97 @@ export class PlannerController {
     private readonly personalizeService: PlannerPersonalizeService,
     @Inject(PlannerDraftsService) private readonly drafts: PlannerDraftsService,
     @Inject(HotelLiveQuotesService) private readonly hotelQuotes: HotelLiveQuotesService,
+    @Inject(PhuketLiveQuotePilotService) private readonly liveQuotePilot: PhuketLiveQuotePilotService,
+    @Inject(LiveItinerarySearchOrchestrator)
+    private readonly liveSearch: LiveItinerarySearchOrchestrator,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
+
+  @Get('live-search/:sessionId')
+  @HttpCode(HttpStatus.OK)
+  async getLiveSearch(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('sessionId') sessionId: string,
+  ) {
+    const principal = requireUser(user);
+    if (!this.env.PLANNER_DETERMINISTIC_ENABLED ||
+        this.env.PLANNER_LIVE_ITINERARY_ENABLED !== 'true') {
+      throw AppException.notFound('Live itinerary search is not enabled');
+    }
+    if (!/^[0-9a-f-]{36}$/i.test(sessionId)) {
+      throw AppException.validation('Invalid live search session id');
+    }
+    const session = await this.liveSearch.getSession(sessionId, principal.userId);
+    if (!session) throw AppException.notFound('Live search session not found');
+    return {
+      liveSearch: {
+        sessionId: session.id,
+        status: session.status,
+        datesChecked: session.datesChecked,
+        datesPending: session.datesPending,
+        comparisonVisible: session.comparisonVisible,
+      },
+      selectionReason: session.selectionReason,
+      alternateOptions: session.alternateOptions,
+      primarySelectedCheckIn: session.primaryPlan?.selectedCheckIn ?? null,
+      primaryTotalMinor:
+        (session.primaryPlan?.estimate as { totals?: { groupTotalMinor?: number } } | null)
+          ?.totals?.groupTotalMinor ?? null,
+    };
+  }
+
+  @Post('live-search/:sessionId/select')
+  @HttpCode(HttpStatus.OK)
+  async selectLiveSearchAlternate(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('sessionId') sessionId: string,
+    @Body(new ZodValidationPipe(z.object({
+      selectionKey: z.string().min(1).max(512),
+      clientRequestKey: z.string().min(8).max(128).optional(),
+    }).strict()))
+    body: { selectionKey: string; clientRequestKey?: string },
+  ) {
+    const principal = requireUser(user);
+    if (!this.env.PLANNER_DETERMINISTIC_ENABLED ||
+        this.env.PLANNER_LIVE_ITINERARY_ENABLED !== 'true') {
+      throw AppException.notFound('Live itinerary search is not enabled');
+    }
+    if (!/^[0-9a-f-]{36}$/i.test(sessionId)) {
+      throw AppException.validation('Invalid live search session id');
+    }
+    const selected = await this.planner.selectLiveSearchAlternate({
+      sessionId,
+      userId: principal.userId,
+      selectionKey: body.selectionKey,
+      principal,
+      clientRequestKey: body.clientRequestKey,
+    });
+    return {
+      plan: selected.plan,
+      requiresAcceptance: selected.requiresAcceptance,
+      previousSelectedCheckIn: selected.previousSelectedCheckIn,
+      previousTotalMinor: selected.previousTotalMinor,
+      priceDifferenceMinor: selected.priceDifferenceMinor,
+      refreshed: selected.refreshed,
+    };
+  }
+
+  @Post('live-quote-pilot')
+  @HttpCode(HttpStatus.OK)
+  async observeLiveQuotePilot(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Body(new ZodValidationPipe(z.object({
+      origin: z.string().regex(/^[A-Z]{3}$/),
+      checkIn: isoDate,
+      checkOut: isoDate,
+      placeId: z.string().uuid(),
+      adults: z.literal(2),
+    }).strict()))
+    body: { origin: string; checkIn: string; checkOut: string; placeId: string; adults: 2 },
+  ) {
+    requireUser(user);
+    return this.liveQuotePilot.observe(body);
+  }
 
   @Post('selected-hotel-quote')
   @HttpCode(HttpStatus.OK)
@@ -198,12 +289,12 @@ export class PlannerController {
     @Body(new ZodValidationPipe(plannerGenerateBody))
     body: z.infer<typeof plannerGenerateBody>,
   ) {
-    requireUser(user);
+    const principal = requireUser(user);
     if (!this.env.PLANNER_DETERMINISTIC_ENABLED) {
       throw AppException.notFound('Deterministic planner is not enabled');
     }
-    const { clientRequestKey: _key, ...request } = body;
-    return this.planner.generate(request);
+    const { clientRequestKey, ...request } = body;
+    return this.planner.generate(request, {}, { principal, clientRequestKey });
   }
 
   @Post('personalize')
@@ -256,9 +347,6 @@ export class PlannerController {
     @Body(new ZodValidationPipe(savePreviewBody)) body: z.infer<typeof savePreviewBody>,
   ) {
     const principal = requireUser(user);
-    if (!this.env.PLANNER_PERSONALIZATION_ENABLED) {
-      throw AppException.notFound('Personalized planner is not enabled');
-    }
     if (!token || token.length < 32) {
       throw AppException.validation('preview token is required');
     }

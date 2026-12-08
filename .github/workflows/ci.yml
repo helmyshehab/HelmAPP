@@ -443,6 +443,28 @@ jobs:
             test/problem-filter-sanitize.test.ts | tee "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
+      - name: Phuket live search evidence and alternate checkout (must not skip)
+        timeout-minutes: 15
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          SUPABASE_JWT_SECRET: test-only-helm-jwt-secret-min-32-chars!!
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          pnpm --filter @helm/helm-backend exec node --import tsx --test \
+            --test-reporter=tap --test-concurrency=1 --test-force-exit \
+            --test-timeout=180000 \
+            test/live-itinerary-search-orchestrator.test.ts \
+            test/live-itinerary-search-baseline.test.ts \
+            test/live-quote-keys.test.ts \
+            test/compose-live-pilot-estimate.test.ts \
+            test/planner-live-quote-evidence.test.ts \
+            test/serpapi-round-trip-quotes.test.ts \
+            test/phuket-live-select-walkthrough.test.ts \
+            test/phuket-live-checkout-walkthrough.test.ts \
+            test/planner-preview-issuer-expiry.test.ts | tee "$out"
+          grep -E '^# fail 0$' "$out"
+          grep -E '^# skipped 0$' "$out"
 
   # Single shared Flutter web preview → staging API + Supabase anon.
   # Runs only after green CI on main. Hosting: GitHub Pages ($0).

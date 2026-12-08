@@ -76,6 +76,18 @@ const envSchema = z.object({
     .default(false),
   HOTEL_LIVE_QUOTES_ENABLED: z.enum(['true', 'false']).default('false'),
   HOTEL_TRAVELER_QUOTES_ENABLED: z.enum(['true', 'false']).default('false'),
+  PLANNER_LIVE_QUOTE_PILOT_ENABLED: z.enum(['true', 'false']).default('false'),
+  /**
+   * Live Cairo↔Phuket itinerary (hotel + flight + transfers + activities → EGP).
+   * Default off. Requires PLANNER_DETERMINISTIC_ENABLED and HOTEL_LIVE_QUOTES_ENABLED.
+   */
+  PLANNER_LIVE_ITINERARY_ENABLED: z.enum(['true', 'false']).default('false'),
+  PLANNER_AIR_ARABIA_VERIFIED_FARES_JSON: z.string().max(32768).optional(),
+  PLANNER_AIR_ARABIA_PILOT_FARE_JSON: z.string().max(1024).optional(),
+  PLANNER_PREFERRED_AIRLINES_ENABLED: z.enum(['true', 'false']).default('false'),
+  PLANNER_FLIGHT_QUOTE_MAX_CALLS_PER_MONTH: z.coerce.number().int().min(1).max(10_000).default(30),
+  /** Per-search SerpAPI request budget for multi-combination flight checks. Default 8. */
+  PLANNER_FLIGHT_QUOTE_MAX_REQUESTS_PER_SEARCH: z.coerce.number().int().min(1).max(50).default(8),
   HOTEL_LIVE_QUOTE_SERPAPI_KEY: z.string().min(1).optional(),
   HOTEL_LIVE_QUOTE_MAPPINGS_JSON: z.string().max(32_768).optional(),
   /** Monthly SerpAPI attempt budget (includes retries). Default 200. */
@@ -86,6 +98,15 @@ const envSchema = z.object({
   HOTEL_LIVE_QUOTE_DATE_SAMPLE_LIMIT: z.coerce.number().int().min(1).max(21).default(6),
   /** Max mapped eligible hotels per search. Default 8. */
   HOTEL_LIVE_QUOTE_MAX_HOTELS: z.coerce.number().int().min(1).max(32).default(8),
+  /** Max concurrent live date candidates under one generate request. Default 2. */
+  PLANNER_LIVE_SEARCH_MAX_CONCURRENT_DATES: z.coerce.number().int().min(1).max(4).default(2),
+  /** Wall-clock deadline for a live itinerary search (ms). Default 45000. */
+  PLANNER_LIVE_SEARCH_DEADLINE_MS: z.coerce.number().int().min(1000).max(180_000).default(45_000),
+  /**
+   * When false, live generate stays serial (baseline measurement).
+   * Default true whenever live itinerary is enabled at runtime.
+   */
+  PLANNER_LIVE_SEARCH_ORCHESTRATOR_ENABLED: z.enum(['true', 'false']).default('true'),
   PLANNER_PHUKET_TRANSFER_MINUTES_JSON: z.string().max(32_768).optional(),
   /** Daily full personalized generation quota per authenticated traveler. */
   PLANNER_QUOTA_FULL_GENERATE_PER_DAY: z.coerce.number().int().min(0).max(100).default(5),

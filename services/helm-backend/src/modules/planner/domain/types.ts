@@ -157,6 +157,58 @@ export type PlannerGenerateResponse = {
     rangeCoverage: number;
     selectionReason: 'Cheapest stay checked.' | null;
   };
+  /** Live round-trip flight observation for the live itinerary pilot. */
+  flightObservation?: {
+    status: string;
+    requests: number;
+    quote: Record<string, unknown> | null;
+  } | null;
+  /** Staff-approved airport transfer references used in the live pilot total. */
+  transferReferences?: Array<{
+    direction: string;
+    pickupLocal: string | null;
+    totalMinor: number;
+    currency: string;
+    vehicle: string;
+    source: string;
+    fitAssumption: string;
+    areaRateId?: string;
+    priceBasis?: string;
+    driveMinutes?: number | null;
+  }>;
+  /** True when pilot transfer refs are treated as fitting without revalidating pickup times. */
+  transferFitAssumed?: boolean;
+  /** Version label for the live pilot itinerary composer. */
+  liveItineraryQuoteVersion?: string;
+  /** Owner-scoped expiring preview credential (live generate / personalize). */
+  previewToken?: string;
+  previewExpiresAt?: string;
+  /** Progressive live search status (flexible comparison continues while visible). */
+  liveSearch?: {
+    sessionId: string;
+    status:
+      | 'comparing'
+      | 'complete'
+      | 'expired'
+      | 'quota_exhausted'
+      | 'deadline_reached'
+      | 'cancelled';
+    datesChecked: string[];
+    datesPending: string[];
+    comparisonVisible: boolean;
+  };
+  /**
+   * Better complete trips found after the traveler started reviewing the primary.
+   * Selecting one is explicit — the reviewed itinerary stays until chosen.
+   */
+  alternateOptions?: Array<{
+    selectedCheckIn: string;
+    selectedCheckOut: string;
+    totalMinor: number;
+    currency: string;
+    previewToken?: string;
+    selectionKey: string;
+  }>;
 };
 
 export type StayCandidate = {
@@ -164,6 +216,7 @@ export type StayCandidate = {
   placeSlug: string;
   placeNameEn: string;
   destinationId: string;
+  areaId: string | null;
   areaSlug: string | null;
   unitId: string;
   unitSlug: string;
@@ -189,6 +242,14 @@ export type StayCandidate = {
   safetyFactKnown: boolean;
 };
 
+export type FixedHotelPickup = {
+  hotelPlaceId: string;
+  start: string;
+  end: string;
+  serviceFrom: string;
+  serviceUntil: string;
+};
+
 export type ExperienceCandidate = {
   experienceId: string;
   experienceSlug: string;
@@ -203,6 +264,7 @@ export type ExperienceCandidate = {
   ratingValue: number | null;
   durationMinutes: number | null;
   openingWindows: Array<{ start: string; end: string }>;
+  fixedHotelPickup?: FixedHotelPickup;
   dietaryOptions: string[];
   suitableFor: string[];
   accessibilityFacts: string[];
@@ -245,5 +307,7 @@ export type NormalizedPlannerRequest = {
   limitations: PlannerLimitation[];
   /** Set when all-in mock budget mode is active for this request. */
   allInMockBudget: boolean;
+  /** Set when the live itinerary pilot prices flights/transfers/hotel observations. */
+  liveItineraryPilot: boolean;
   departureAirportCode: string | null;
 };

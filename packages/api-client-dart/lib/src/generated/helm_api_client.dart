@@ -96,6 +96,14 @@ class PlannerGenerateResponse {
     this.syntheticPricing,
     this.liveBudgetVerified,
     this.hotelObservation,
+    this.flightObservation,
+    this.transferReferences,
+    this.transferFitAssumed,
+    this.liveItineraryQuoteVersion,
+    this.previewToken,
+    this.previewExpiresAt,
+    this.liveSearch,
+    this.alternateOptions,
   });
 
   final String outcome;
@@ -118,6 +126,14 @@ class PlannerGenerateResponse {
   final bool? syntheticPricing;
   final bool? liveBudgetVerified;
   final Map<String, dynamic>? hotelObservation;
+  final Map<String, dynamic>? flightObservation;
+  final List<Map<String, dynamic>>? transferReferences;
+  final bool? transferFitAssumed;
+  final String? liveItineraryQuoteVersion;
+  final String? previewToken;
+  final String? previewExpiresAt;
+  final Map<String, dynamic>? liveSearch;
+  final List<Map<String, dynamic>>? alternateOptions;
 
   factory PlannerGenerateResponse.fromJson(Map<String, dynamic> json) =>
       PlannerGenerateResponse(
@@ -157,6 +173,22 @@ class PlannerGenerateResponse {
         hotelObservation: json['hotelObservation'] == null
             ? null
             : Map<String, dynamic>.from(json['hotelObservation'] as Map),
+        flightObservation: json['flightObservation'] == null
+            ? null
+            : Map<String, dynamic>.from(json['flightObservation'] as Map),
+        transferReferences: (json['transferReferences'] as List<dynamic>?)
+            ?.map((e) => Map<String, dynamic>.from(e as Map))
+            .toList(),
+        transferFitAssumed: json['transferFitAssumed'] as bool?,
+        liveItineraryQuoteVersion: json['liveItineraryQuoteVersion'] as String?,
+        previewToken: json['previewToken'] as String?,
+        previewExpiresAt: json['previewExpiresAt'] as String?,
+        liveSearch: json['liveSearch'] == null
+            ? null
+            : Map<String, dynamic>.from(json['liveSearch'] as Map),
+        alternateOptions: (json['alternateOptions'] as List<dynamic>?)
+            ?.map((e) => Map<String, dynamic>.from(e as Map))
+            .toList(),
       );
 }
 
@@ -891,6 +923,34 @@ class HelmApiClient {
     );
   }
 
+  /// Observe flight and hotel prices for the default-off two-adult Phuket pilot.
+  Future<Map<String, dynamic>> observePhuketLiveQuotePilot({
+    required String accessToken,
+    required String origin,
+    required String placeId,
+    required String checkIn,
+    required String checkOut,
+  }) async {
+    final response = await _http.post(
+      _u('/v1/planner/live-quote-pilot'),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'origin': origin,
+        'placeId': placeId,
+        'checkIn': checkIn,
+        'checkOut': checkOut,
+        'adults': 2,
+      }),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('observePhuketLiveQuotePilot failed: ${response.statusCode}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
   /// Prompt 5 deterministic Phuket planner (AI disabled). Requires server flag.
   Future<Map<String, dynamic>> checkSelectedHotelQuote({
     required String accessToken,
@@ -1029,6 +1089,46 @@ class HelmApiClient {
     );
   }
 
+  /// Poll progressive live itinerary search comparison status.
+  Future<Map<String, dynamic>> getPlannerLiveSearch({
+    required String accessToken,
+    required String sessionId,
+  }) async {
+    final res = await _http.get(
+      _u('/v1/planner/live-search/$sessionId'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode != 200) {
+      throw Exception('getPlannerLiveSearch failed: ${res.statusCode}');
+    }
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// Owner-scoped selection of a live-search alternate with full plan + checkout token.
+  Future<Map<String, dynamic>> selectPlannerLiveSearchAlternate({
+    required String accessToken,
+    required String sessionId,
+    required String selectionKey,
+    String? clientRequestKey,
+  }) async {
+    final body = <String, dynamic>{'selectionKey': selectionKey};
+    if (clientRequestKey != null) body['clientRequestKey'] = clientRequestKey;
+    final res = await _http.post(
+      _u('/v1/planner/live-search/$sessionId/select'),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(body),
+    );
+    if (res.statusCode != 200) {
+      throw Exception(
+        'selectPlannerLiveSearchAlternate failed: ${res.statusCode} ${res.body}',
+      );
+    }
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   /// Prompt 6 personalized Phuket planner (requires server personalization flag).
   Future<PlannerPersonalizeResponse> personalizePlannerItinerary({
     required String accessToken,
@@ -1116,6 +1216,25 @@ class HelmApiClient {
                 'estimateSummary': json['estimateSummary'],
               if (json['limitations'] != null) 'limitations': json['limitations'],
             };
+    }
+    // Prefer traveler-visible line items from the hydrated top-level summary when
+    // the nested draft snapshot still omits them (older saves / snapshot-only rows).
+    final topSummary = json['estimateSummary'];
+    if (topSummary is Map) {
+      final topLines = topSummary['lineItems'];
+      if (topLines is List) {
+        final nestedRaw = content['estimateSummary'];
+        final nested = nestedRaw is Map
+            ? Map<String, dynamic>.from(nestedRaw)
+            : <String, dynamic>{};
+        if (nested['lineItems'] is! List) {
+          nested['lineItems'] = [
+            for (final line in topLines)
+              if (line is Map) Map<String, dynamic>.from(line),
+          ];
+          content['estimateSummary'] = nested;
+        }
+      }
     }
     return PlannerManagedDraftView(
       draft: draft,

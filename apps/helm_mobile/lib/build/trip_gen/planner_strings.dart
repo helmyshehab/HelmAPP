@@ -53,8 +53,26 @@ abstract final class PlannerStrings {
   static const String liveBudgetUnverifiedAr =
       'ملاءمة الميزانية الشاملة المباشرة غير مؤكدة حتى تتوفر أسعار الرحلات والنقل الحقيقية.';
 
+  static const String transferFitAssumedEn =
+      'Pilot transfer fit assumed: staff-approved THB references are treated as fitting the selected flights.';
+  static const String transferFitAssumedAr =
+      'افتُرض ملاءمة النقل للمطار في التجربة: تُعامل مراجع الأسعار بالبات كمناسبة للرحلات المختارة.';
+
+  static const String transferTimingBlockedEn =
+      'Transfer prices are shown, but checkout is blocked until a sourced drive duration confirms airport pickup timing.';
+  static const String transferTimingBlockedAr =
+      'أسعار النقل ظاهرة، لكن الدفع متوقف حتى يؤكد زمن القيادة المسجّل مواعيد النقل من وإلى المطار.';
+
   static const String cheapestStayCheckedEn = 'Cheapest stay checked.';
   static const String cheapestStayCheckedAr = 'أرخص إقامة تم فحصها.';
+
+  static const String stillComparingEn =
+      'Still checking other dates. Your current trip stays until you choose another.';
+  static const String stillComparingAr =
+      'ما زلنا نتحقق من تواريخ أخرى. تبقى رحلتك الحالية حتى تختار غيرها.';
+
+  static const String betterOptionEn = 'Better trip found — tap to switch';
+  static const String betterOptionAr = 'وُجدت رحلة أفضل — اضغط للتبديل';
 
   static const String saveForLaterEn = 'Save for later';
   static const String saveForLaterAr = 'احفظ للاحقاً';

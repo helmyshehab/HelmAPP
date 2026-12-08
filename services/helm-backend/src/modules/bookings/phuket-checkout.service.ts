@@ -13,8 +13,10 @@ import {
   type PhuketPlannerDraftContent,
 } from '../planner/domain/planner-draft-content';
 import { normalizePlannerRequest } from '../planner/domain/normalize';
-import { filterExperienceCandidates } from '../planner/domain/hard-filters';
+import { filterExperienceCandidates, filterStayCandidates } from '../planner/domain/hard-filters';
+import type { PlannerGenerateRequest } from '../planner/domain/types';
 import { PlannerAssemblyService } from '../planner/application/planner-assembly.service';
+import type { LivePilotProviderEvidence } from '../planner/domain/quotes/compose-live-pilot-estimate';
 import {
   publicEstimateSummary,
   PlannerDraftsService,
@@ -136,7 +138,10 @@ export class PhuketCheckoutService {
     let liveFingerprintParts: unknown;
 
     if (input.previewToken && !draftId) {
-      if (!this.env.PLANNER_PERSONALIZATION_ENABLED) {
+      const liveItinerary =
+        this.env.PLANNER_LIVE_ITINERARY_ENABLED === 'true' &&
+        this.env.HOTEL_LIVE_QUOTES_ENABLED === 'true';
+      if (!this.env.PLANNER_PERSONALIZATION_ENABLED && !liveItinerary) {
         throw AppException.notFound('Phuket booking checkout is not enabled');
       }
       // Persist preview as a draft first so checkout shares draft freeze semantics.
@@ -203,6 +208,9 @@ export class PhuketCheckoutService {
         'Trip estimate is incomplete; resolve missing costs before checkout',
       );
     }
+    if (estimateSummary.currency !== 'EGP') {
+      throw AppException.conflict('Phuket checkout requires a complete quote in EGP');
+    }
 
     const tripStart = plannerDraft.selectedCheckIn;
     const checkoutDate = todayInPhuket();
@@ -217,7 +225,7 @@ export class PhuketCheckoutService {
     const syntheticPricing = estimateSummary.syntheticPricing === true;
     const payment: OfferPayment = {
       mode: split.collectFullUpfront ? 'full' : 'deposit',
-      currency: String(estimateSummary.currency ?? 'EGP'),
+      currency: 'EGP',
       totalMinor: split.totalMinor,
       dueNowMinor: split.depositMinor,
       balanceMinor: split.balanceMinor,
@@ -235,7 +243,16 @@ export class PhuketCheckoutService {
     });
 
     const offerToken = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
-    const expiresAt = new Date(Date.now() + this.env.PLANNER_PREVIEW_TTL_SECONDS * 1000).toISOString();
+    const now = Date.now();
+    const providerExpiry = revalidated.assembled.estimate!.quoteExpiresAt;
+    const expiryMs = Math.min(
+      now + this.env.PLANNER_PREVIEW_TTL_SECONDS * 1000,
+      providerExpiry == null ? Infinity : Date.parse(providerExpiry),
+    );
+    if (!Number.isFinite(expiryMs) || expiryMs <= now) {
+      throw AppException.conflict('Live prices expired. Prepare a new checkout offer');
+    }
+    const expiresAt = new Date(expiryMs).toISOString();
     const frozenPreview = {
       kind: PHUKET_PLANNER_REQUEST_KIND,
       version: 1,
@@ -354,10 +371,6 @@ export class PhuketCheckoutService {
         throw AppException.conflict('Checkout offer is no longer available');
       }
       if (Date.parse(offer.expiresAt) <= Date.now()) {
-        await tx.execute(sql`
-          update bookings.checkout_offers set status = 'expired'
-          where id = ${offer.id}::uuid
-        `);
         throw AppException.conflict('Checkout offer expired; prepare a new offer');
       }
       const currentDraft = await tx.execute(sql`
@@ -728,7 +741,10 @@ export class PhuketCheckoutService {
       throw AppException.conflict('No published Phuket destination is available');
     }
     const asOfDate = todayInPhuket();
-    const requestLike = {
+    // Older drafts can be repriced from the original traveler-visible answers.
+    // Current drafts additionally retain mandatory restrictions in the saved request.
+    const requestLike: PlannerGenerateRequest = {
+      ...(plannerDraft.request as PlannerGenerateRequest | undefined),
       destination: 'phuket' as const,
       dateMode: 'exact' as const,
       checkIn: plannerDraft.selectedCheckIn,
@@ -752,15 +768,17 @@ export class PhuketCheckoutService {
     };
     const normalized = normalizePlannerRequest(requestLike, {
       allInMockBudget: this.env.PLANNER_ALL_IN_MOCK_BUDGET_ENABLED === true,
+      liveItineraryPilot:
+        this.env.PLANNER_LIVE_ITINERARY_ENABLED === 'true' &&
+        this.env.HOTEL_LIVE_QUOTES_ENABLED === 'true',
     });
     const stayRows = await this.plannerRepo.listEligibleStayCandidates(
       destinationId,
       plannerDraft.selected.accommodationUnitId,
     );
-    const stay = stayRows.find((c) =>
-      plannerDraft.selected.stayOfferId
-        ? c.offerId === plannerDraft.selected.stayOfferId
-        : c.unitId === plannerDraft.selected.accommodationUnitId,
+    const stay = filterStayCandidates(stayRows, normalized).accepted.find((c) =>
+      c.unitId === plannerDraft.selected.accommodationUnitId &&
+      (c.offerId ?? null) === (plannerDraft.selected.stayOfferId ?? null),
     );
     if (!stay) {
       throw AppException.conflict(
@@ -782,6 +800,23 @@ export class PhuketCheckoutService {
       }
       experiences.push(match);
     }
+    let reuseEvidence: LivePilotProviderEvidence | null = null;
+    if (estimateSnapshotId) {
+      const [snap] = await this.requireDb().execute<{
+        selectedInventory: Record<string, unknown> | null;
+      }>(sql`
+        select selected_inventory as "selectedInventory"
+        from pricing.estimate_snapshots
+        where id = ${estimateSnapshotId}::uuid
+      `);
+      const evidence = snap?.selectedInventory?.providerEvidence;
+      if (evidence && typeof evidence === 'object') {
+        reuseEvidence = evidence as LivePilotProviderEvidence;
+      }
+    }
+    if (reuseEvidence && !normalized.liveItineraryPilot) {
+      throw AppException.conflict('Live pricing is currently unavailable for this draft');
+    }
     const assembled = await this.assembly.assembleWithSchedule({
       destinationId,
       normalized,
@@ -789,10 +824,20 @@ export class PhuketCheckoutService {
       stay,
       schedule: plannerDraft.schedule,
       experiences,
+      reuseEvidence,
     });
     if (assembled.response.outcome === 'no_match' || !assembled.estimate) {
       throw AppException.conflict(
         'Inventory or pricing changed; accept the refreshed offer before payment',
+      );
+    }
+    if (!assembled.estimate.completeness.isComplete) {
+      const timingGap = assembled.estimate.completeness.missing.find((m) =>
+        m.code === 'missing_transfer_drive_duration' || m.code === 'transfer_timing_unverified',
+      );
+      throw AppException.conflict(
+        timingGap?.message ??
+          'Quote is incomplete; accept a refreshed complete offer before payment',
       );
     }
     const estimateSummary = publicEstimateSummary(

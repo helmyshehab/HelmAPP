@@ -92,6 +92,20 @@ Map<String, dynamic> buildPhuketPlannerRequestBody(
   }
 
   final inclusions = body['budgetInclusions'] as List<String>;
+  final needsFlightOrigin = PlannerRollout.isPhuketLiveItineraryEnabled ||
+      PlannerRollout.isPhuketAllInBudgetEnabled;
+  if (needsFlightOrigin && !inclusions.contains('flights')) {
+    inclusions.add('flights');
+  }
+  if (needsFlightOrigin && !inclusions.contains('transfers')) {
+    inclusions.add('transfers');
+  }
+  if (needsFlightOrigin && !inclusions.contains('stays')) {
+    inclusions.add('stays');
+  }
+  if (needsFlightOrigin && !inclusions.contains('activities')) {
+    inclusions.add('activities');
+  }
   if (inclusions.contains('flights')) {
     final airport = resolveDepartureAirportCode(
       departureCity: answers.departureCity,
@@ -99,7 +113,7 @@ Map<String, dynamic> buildPhuketPlannerRequestBody(
     );
     if (airport != null) {
       body['departureAirportCode'] = airport;
-    } else if (PlannerRollout.isPhuketAllInBudgetEnabled) {
+    } else if (needsFlightOrigin) {
       throw StateError(
         'departureAirportCode is required when flights are included in the all-in budget planner',
       );

@@ -33,8 +33,8 @@ test('planner personalization migration upgrades from Prompt 5 base', async (t) 
   for (const followOn of P6_FOLLOW_ONS) {
     assert.ok(files.includes(followOn), `${followOn} must be listed`);
   }
-  const skip = new Set([P6, ...P6_FOLLOW_ONS]);
-  const baseFiles = files.filter((f) => !skip.has(f));
+  const baseFiles = files.filter((file) => file < P6);
+  const upgradeFiles = files.filter((file) => file >= P6);
 
   try {
     await adminSql.unsafe(`create database "${disposableDb}"`);
@@ -45,9 +45,8 @@ test('planner personalization migration upgrades from Prompt 5 base', async (t) 
       for (const file of baseFiles) {
         await sql.unsafe(readFileSync(path.join(migrationsDir, file), 'utf8'));
       }
-      await sql.unsafe(readFileSync(path.join(migrationsDir, P6), 'utf8'));
-      for (const followOn of P6_FOLLOW_ONS) {
-        await sql.unsafe(readFileSync(path.join(migrationsDir, followOn), 'utf8'));
+      for (const file of upgradeFiles) {
+        await sql.unsafe(readFileSync(path.join(migrationsDir, file), 'utf8'));
       }
       const cols = await sql`
         select column_name

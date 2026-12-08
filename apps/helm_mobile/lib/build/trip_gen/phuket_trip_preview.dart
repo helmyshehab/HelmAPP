@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
@@ -60,6 +62,7 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
   String? _mode;
   String? _statusBanner;
   bool _refreshNeeded = false;
+  bool _alternateAcceptancePending = false;
   late String? _draftId = widget.draftId;
   int _planVersion = 1;
   int _requestGeneration = 0;
@@ -73,8 +76,14 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
   String? _pendingRefreshToken;
   int? _pendingRefreshBaseVersion;
   int _activeSection = 0;
+  final _priceBreakdownKey = GlobalKey();
   final Set<int> _expandedDays = <int>{1};
   String? _loadError;
+  Timer? _liveSearchPoll;
+  String? _liveSearchSessionId;
+  List<Map<String, dynamic>> _liveAlternates = const [];
+  String? _liveComparisonStatus;
+  int _selectGeneration = 0;
 
   @override
   void initState() {
@@ -93,8 +102,208 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
 
   @override
   void dispose() {
+    _stopLiveSearchPoll();
     widget.auth.sessionListenable.removeListener(_onAuthChanged);
     super.dispose();
+  }
+
+  void _stopLiveSearchPoll() {
+    _liveSearchPoll?.cancel();
+    _liveSearchPoll = null;
+  }
+
+  void _startLiveSearchPoll(String sessionId) {
+    _stopLiveSearchPoll();
+    _liveSearchSessionId = sessionId;
+    _liveSearchPoll = Timer.periodic(const Duration(seconds: 2), (_) {
+      unawaited(_pollLiveSearch());
+    });
+    unawaited(_pollLiveSearch());
+  }
+
+  Future<void> _pollLiveSearch() async {
+    final sessionId = _liveSearchSessionId;
+    final selectionGeneration = _selectGeneration;
+    final session = widget.auth.session;
+    if (sessionId == null || session == null || !mounted) {
+      _stopLiveSearchPoll();
+      return;
+    }
+    try {
+      final poll = await widget.apiClient.getPlannerLiveSearch(
+        accessToken: session.accessToken,
+        sessionId: sessionId,
+      );
+      if (!mounted ||
+          _liveSearchSessionId != sessionId ||
+          selectionGeneration != _selectGeneration) {
+        return;
+      }
+      final liveSearch = poll['liveSearch'];
+      final status = liveSearch is Map
+          ? liveSearch['status']?.toString()
+          : null;
+      final alternates = (poll['alternateOptions'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      final selectionReason = poll['selectionReason'] as String?;
+      setState(() {
+        _liveComparisonStatus = status;
+        _liveAlternates = alternates;
+        // Keep reviewed plan in place — only update comparison metadata.
+        if (_plan != null && selectionReason != null && status == 'complete') {
+          _plan = PlannerGenerateResponse.fromJson({
+            ..._planToJson(_plan!),
+            'selectionReason': selectionReason,
+            'datesEvaluated': liveSearch is Map
+                ? (liveSearch['datesChecked'] as List<dynamic>? ??
+                    _plan!.datesEvaluated)
+                : _plan!.datesEvaluated,
+            'liveSearch': liveSearch,
+            'alternateOptions': alternates,
+          });
+        } else if (_plan != null && liveSearch is Map) {
+          _plan = PlannerGenerateResponse.fromJson({
+            ..._planToJson(_plan!),
+            'datesEvaluated':
+                (liveSearch['datesChecked'] as List<dynamic>? ??
+                    _plan!.datesEvaluated),
+            'liveSearch': liveSearch,
+            'alternateOptions': alternates,
+          });
+        }
+      });
+      if (status != null && status != 'comparing') {
+        _stopLiveSearchPoll();
+      }
+    } catch (_) {
+      // Keep the reviewed itinerary; retry on the next tick while mounted.
+    }
+  }
+
+  Map<String, dynamic> _planToJson(PlannerGenerateResponse plan) => {
+        'outcome': plan.outcome,
+        'destinationScope': plan.destinationScope,
+        'datesEvaluated': plan.datesEvaluated,
+        'hardBudgetFit': plan.hardBudgetFit,
+        'supplierConfirmationRequired': plan.supplierConfirmationRequired,
+        'limitations': plan.limitations,
+        'blockingConstraints': plan.blockingConstraints,
+        'versions': plan.versions,
+        'aiProviderCalls': plan.aiProviderCalls,
+        'selectedCheckIn': plan.selectedCheckIn,
+        'selectedCheckOut': plan.selectedCheckOut,
+        'nights': plan.nights,
+        'schedule': plan.schedule,
+        'selected': plan.selected,
+        'estimate': plan.estimate,
+        'allInQuoteVersion': plan.allInQuoteVersion,
+        'selectionReason': plan.selectionReason,
+        'syntheticPricing': plan.syntheticPricing,
+        'liveBudgetVerified': plan.liveBudgetVerified,
+        'hotelObservation': plan.hotelObservation,
+        'flightObservation': plan.flightObservation,
+        'transferReferences': plan.transferReferences,
+        'transferFitAssumed': plan.transferFitAssumed,
+        'liveItineraryQuoteVersion': plan.liveItineraryQuoteVersion,
+        'previewToken': plan.previewToken ?? _previewToken,
+        'previewExpiresAt': plan.previewExpiresAt,
+        'liveSearch': plan.liveSearch,
+        'alternateOptions': plan.alternateOptions,
+      };
+
+  Future<void> _selectAlternate(Map<String, dynamic> option) async {
+    // Explicit traveler choice — replace dates, itinerary, estimate, and token together.
+    final selectionKey = option['selectionKey'] as String?;
+    final sessionId = _liveSearchSessionId;
+    final session = widget.auth.session;
+    if (selectionKey == null ||
+        sessionId == null ||
+        session == null ||
+        _plan == null ||
+        _mutating ||
+        _saving ||
+        _openingCheckout) {
+      return;
+    }
+    final generation = ++_selectGeneration;
+    final previousPlan = _plan;
+    final previousToken = _previewToken;
+    final previousAlternates = _liveAlternates;
+    setState(() => _mutating = true);
+    try {
+      final selected = await widget.apiClient.selectPlannerLiveSearchAlternate(
+        accessToken: session.accessToken,
+        sessionId: sessionId,
+        selectionKey: selectionKey,
+      );
+      if (!mounted || generation != _selectGeneration) return;
+      final planJson = selected['plan'];
+      if (planJson is! Map) {
+        throw Exception('select response missing plan');
+      }
+      final plan = PlannerGenerateResponse.fromJson(
+        Map<String, dynamic>.from(planJson),
+      );
+      final requiresAcceptance = selected['requiresAcceptance'] == true;
+      final priceDifferenceMinor = selected['priceDifferenceMinor'];
+      final difference = priceDifferenceMinor is int
+          ? priceDifferenceMinor
+          : priceDifferenceMinor is num
+              ? priceDifferenceMinor.toInt()
+              : null;
+      setState(() {
+        _plan = plan;
+        _previewToken = plan.previewToken;
+        _liveAlternates = plan.alternateOptions ?? const [];
+        _hasUnsavedPreview = true;
+        _saveClientRequestKey = null;
+        _alternateAcceptancePending = requiresAcceptance;
+        _mutating = false;
+        _statusBanner = _modeBanner(_mode);
+        if (requiresAcceptance) {
+          final diffLabel = difference == null
+              ? null
+              : difference == 0
+                  ? 'Same total as your previous plan.'
+                  : difference > 0
+                      ? 'EGP ${_formatEstimateMinor(difference)} more than your previous plan.'
+                      : 'EGP ${_formatEstimateMinor(-difference)} less than your previous plan.';
+          final diffLabelAr = difference == null
+              ? 'راجع الإجمالي الجديد قبل الدفع.'
+              : difference == 0
+                  ? 'الإجمالي يساوي سعر خطتك السابقة.'
+                  : '${_formatEstimateMinor(difference.abs())} ج.م ${difference > 0 ? 'أكثر' : 'أقل'} من خطتك السابقة.';
+          _statusBanner = PlannerStrings.bilingual(
+            diffLabel == null
+                ? 'Prices updated — review the new total before checkout.'
+                : 'Prices updated — $diffLabel Review before checkout.',
+            'تم تحديث الأسعار. $diffLabelAr',
+          );
+        }
+      });
+      if (requiresAcceptance && mounted) {
+        _scrollToPriceBreakdown();
+      }
+    } catch (_) {
+      if (!mounted || generation != _selectGeneration) return;
+      // Keep the last accepted plan intact on failure.
+      setState(() {
+        _plan = previousPlan;
+        _previewToken = previousToken;
+        _liveAlternates = previousAlternates;
+        _mutating = false;
+      });
+      _showSnack(
+        PlannerStrings.bilingual(
+          'Could not select that trip. Your current plan is unchanged.',
+          'تعذر اختيار تلك الرحلة. خطتك الحالية لم تتغير.',
+        ),
+        key: const Key('trip-preview-select-alternate-error'),
+        error: true,
+      );
+    }
   }
 
   void _onAuthChanged() {
@@ -120,6 +329,7 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
     _draftId = view.draftId;
     _planVersion = view.planVersion;
     _refreshNeeded = view.refreshNeeded;
+    _alternateAcceptancePending = false;
     _hasUnsavedPreview = false;
     if (!preserveSubmitConflict) {
       _versionSubmitConflict = false;
@@ -145,23 +355,67 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
       !_mutating &&
       !_saving;
 
+  bool get _liveEstimateComplete {
+    final estimate = _plan?.estimate;
+    if (estimate == null) return _plan?.outcome == 'validated_complete';
+    final completeness = estimate['completeness'];
+    if (completeness is Map && completeness['isComplete'] == false) return false;
+    return _plan?.outcome == 'validated_complete';
+  }
+
   bool get _canProceedToPayment =>
       PlannerRollout.isPhuketBookingCheckoutEnabled &&
       (_draftId != null || (_previewToken != null && _previewToken!.length >= 32)) &&
       !_refreshNeeded &&
+      !_alternateAcceptancePending &&
       !_versionSubmitConflict &&
       _pendingRefreshToken == null &&
       !_openingCheckout &&
       !_mutating &&
       !_saving &&
       _plan != null &&
-      _plan!.outcome != 'no_match';
+      _plan!.outcome != 'no_match' &&
+      (_plan!.liveItineraryQuoteVersion == null || _liveEstimateComplete);
+
+  String? get _livePreviewCheckoutRestriction {
+    final plan = _plan;
+    if (plan?.liveItineraryQuoteVersion == null || plan?.outcome == 'no_match') {
+      return null;
+    }
+    final missing = plan?.estimate?['completeness'] is Map
+        ? (plan!.estimate!['completeness'] as Map)['missing']
+        : null;
+    final gaps = missing is List
+        ? missing.whereType<Map>().map((m) => m['code']?.toString()).toSet()
+        : <String?>{};
+    if (gaps.contains('missing_transfer_drive_duration') ||
+        gaps.contains('transfer_timing_unverified')) {
+      return PlannerStrings.bilingual(
+        PlannerStrings.transferTimingBlockedEn,
+        PlannerStrings.transferTimingBlockedAr,
+      );
+    }
+    if (_draftId == null && (_previewToken == null || _previewToken!.length < 32)) {
+      return PlannerStrings.bilingual(
+        'Price preview only. Regenerate to receive a checkout credential.',
+        'هذه معاينة للأسعار. أعد الإنشاء للحصول على اعتماد الدفع.',
+      );
+    }
+    if (!_liveEstimateComplete) {
+      return PlannerStrings.bilingual(
+        'Checkout needs a complete quote. Review missing prices before payment.',
+        'يتطلب الدفع سعراً كاملاً. راجع الأسعار الناقصة قبل الدفع.',
+      );
+    }
+    return null;
+  }
 
   bool get _canSaveForLater =>
       widget.auth.session != null &&
       ((_draftId == null && _previewToken != null) ||
           (_draftId != null && _hasUnsavedPreview)) &&
       !_saving &&
+      !_alternateAcceptancePending &&
       !_mutating;
 
   PlannerGenerateResponse? _planFromDraftContent(Map<String, dynamic> content) {
@@ -202,7 +456,13 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
   }
 
   Map<String, dynamic> _estimateFromSummary(Map<String, dynamic> summary) {
+    final rawLines = summary['lineItems'];
     return {
+      if (rawLines is List)
+        'lineItems': [
+          for (final line in rawLines)
+            if (line is Map) Map<String, dynamic>.from(line),
+        ],
       'totals': {
         'currency': summary['currency'] ?? 'EGP',
         'groupTotalMinor': summary['groupTotalMinor'],
@@ -252,6 +512,9 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
 
   Future<void> _generatePlan() async {
     final generation = ++_requestGeneration;
+    ++_selectGeneration;
+    _stopLiveSearchPoll();
+    _liveSearchSessionId = null;
     final session = widget.auth.session;
     if (session == null) {
       setState(() => _loadError = 'Sign in to plan Phuket.');
@@ -260,6 +523,8 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
     setState(() {
       _loadError = null;
       _plan = null;
+      _alternateAcceptancePending = false;
+      _mutating = false;
     });
     try {
       await widget.apiClient.bootstrapCustomerProfile(
@@ -281,7 +546,11 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
           accessToken: session.accessToken,
           body: body,
         );
-        response = PlannerPersonalizeResponse(plan: plan);
+        response = PlannerPersonalizeResponse(
+          plan: plan,
+          previewToken: plan.previewToken,
+          previewExpiresAt: plan.previewExpiresAt,
+        );
       }
       if (!mounted || generation != _requestGeneration) return;
       var banner = _modeBanner(response.mode);
@@ -297,7 +566,19 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
         _mode = response.mode;
         _statusBanner = banner;
         _hasUnsavedPreview = true;
+        _liveAlternates = response.plan.alternateOptions ?? const [];
+        _liveComparisonStatus =
+            response.plan.liveSearch?['status']?.toString();
       });
+      final sessionId = response.plan.liveSearch?['sessionId']?.toString();
+      if (sessionId != null && sessionId.isNotEmpty) {
+        // Keep session id for owner-scoped alternate select even when comparison
+        // already finished; only poll while status is still comparing.
+        _liveSearchSessionId = sessionId;
+        if (response.plan.liveSearch?['status'] == 'comparing') {
+          _startLiveSearchPoll(sessionId);
+        }
+      }
       await _checkHotelQuote(response.plan);
     } catch (e) {
       if (!mounted || generation != _requestGeneration) return;
@@ -337,19 +618,22 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
   Future<void> _proceedToPayment() async {
     final session = widget.auth.session;
     if (session == null || !_canProceedToPayment) return;
+    final checkoutDraftId = _hasUnsavedPreview && _previewToken != null
+        ? null
+        : _draftId;
     setState(() => _openingCheckout = true);
     try {
       final offer = await widget.apiClient.preparePhuketCheckoutOffer(
         accessToken: session.accessToken,
         clientRequestKey:
             'checkout-${DateTime.now().toUtc().millisecondsSinceEpoch}',
-        draftId: _draftId,
-        previewToken: _draftId == null ? _previewToken : null,
-        expectedPlanVersion: _draftId != null ? _planVersion : null,
+        draftId: checkoutDraftId,
+        previewToken: checkoutDraftId == null ? _previewToken : null,
+        expectedPlanVersion: checkoutDraftId != null ? _planVersion : null,
         title: tripPreviewDraftTitle(_answers),
       );
       if (!mounted) return;
-      if (_draftId == null && offer['draftId'] is String) {
+      if (checkoutDraftId == null && offer['draftId'] is String) {
         setState(() {
           _draftId = offer['draftId'] as String;
           _hasUnsavedPreview = false;
@@ -389,7 +673,7 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
   }
 
   Future<void> _save() async {
-    if (_saving) return;
+    if (_saving || _mutating || _alternateAcceptancePending) return;
     final session = widget.auth.session;
     final token = _previewToken;
     if (session == null) return;
@@ -504,6 +788,16 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
 
   Future<void> _refreshAndAccept() async {
     if (_saving || _mutating || _openingCheckout) return;
+    if (_alternateAcceptancePending) {
+      setState(() {
+        _alternateAcceptancePending = false;
+        _statusBanner = PlannerStrings.bilingual(
+          'Updated prices accepted. You can continue to checkout.',
+          'تم قبول الأسعار المحدّثة. يمكنك المتابعة إلى الدفع.',
+        );
+      });
+      return;
+    }
     final draftId = _draftId;
     final session = widget.auth.session;
     // Same draft only: preview must already be shown; accept commits it.
@@ -765,10 +1059,14 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
     await _generatePlan();
   }
 
-  int _egpWholeFromMinor(int minor) => minor ~/ 100;
-
-  String _formatEstimateMinor(int minor) =>
-      TripEgpInput.format(_egpWholeFromMinor(minor));
+  String _formatEstimateMinor(int minor) {
+    final amount = minor.abs();
+    final whole = TripEgpInput.format(amount ~/ 100);
+    final fraction = amount % 100;
+    final sign = minor < 0 ? '-' : '';
+    if (fraction == 0) return '$sign$whole';
+    return '$sign$whole.${fraction.toString().padLeft(2, '0')}';
+  }
 
   int? _groupTotalMinor(PlannerGenerateResponse plan) {
     final estimate = plan.estimate;
@@ -814,6 +1112,55 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
         out.add('$label · $currency ${_formatEstimateMinor(total.toInt())}');
       } else {
         out.add('$label · price missing');
+      }
+    }
+    return out;
+  }
+
+  List<String> _liveSelectionLines(PlannerGenerateResponse plan) {
+    final out = <String>[];
+    final hotel = plan.hotelObservation;
+    if (hotel != null) {
+      final name = hotel['hotelName']?.toString() ?? 'Selected hotel';
+      final amount = hotel['amountMinor'];
+      final currency = hotel['currency']?.toString() ?? 'USD';
+      if (amount is num) {
+        out.add(
+          'Hotel · $name · $currency ${_formatEstimateMinor(amount.toInt())}',
+        );
+      } else {
+        out.add('Hotel · $name · quote pending');
+      }
+    }
+    final flight = plan.flightObservation;
+    final quote = flight?['quote'];
+    if (quote is Map) {
+      final seller = quote['seller']?.toString() ?? 'Selected flight';
+      final amount = quote['totalMinor'];
+      final currency = quote['currency']?.toString() ?? 'USD';
+      final bags = quote['baggageEvidence']?.toString();
+      final amountLabel = amount is num
+          ? '$currency ${_formatEstimateMinor(amount.toInt())}'
+          : 'price pending';
+      out.add(
+        bags == null || bags.isEmpty
+            ? 'Flight · $seller · $amountLabel'
+            : 'Flight · $seller · $amountLabel · $bags',
+      );
+    } else if (flight != null) {
+      out.add('Flight · ${flight['status'] ?? 'unavailable'}');
+    }
+    final transfers = plan.transferReferences;
+    if (transfers != null) {
+      for (final transfer in transfers) {
+        final direction = transfer['direction']?.toString() ?? 'transfer';
+        final amount = transfer['totalMinor'];
+        final currency = transfer['currency']?.toString() ?? 'THB';
+        final vehicle = transfer['vehicle']?.toString() ?? 'vehicle';
+        final amountLabel = amount is num
+            ? '$currency ${_formatEstimateMinor(amount.toInt())}'
+            : 'price pending';
+        out.add('Transfer · $direction · $vehicle · $amountLabel');
       }
     }
     return out;
@@ -1086,8 +1433,9 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
         key: const Key('trip-preview-all-in-no-match'),
       ));
     }
-    if (plan.syntheticPricing == true ||
-        PlannerRollout.isPhuketAllInBudgetEnabled) {
+    if (plan.liveItineraryQuoteVersion == null &&
+        (plan.syntheticPricing == true ||
+            PlannerRollout.isPhuketAllInBudgetEnabled)) {
       children.add(Text(
         PlannerStrings.bilingual(
           PlannerStrings.syntheticPricingEn,
@@ -1096,15 +1444,34 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
         key: const Key('trip-preview-synthetic-pricing'),
       ));
     }
-    if (plan.liveBudgetVerified == false ||
-        plan.syntheticPricing == true ||
-        PlannerRollout.isPhuketAllInBudgetEnabled) {
+    if (plan.liveItineraryQuoteVersion == null &&
+        (plan.liveBudgetVerified == false ||
+            plan.syntheticPricing == true ||
+            PlannerRollout.isPhuketAllInBudgetEnabled)) {
       children.add(Text(
         PlannerStrings.bilingual(
           PlannerStrings.liveBudgetUnverifiedEn,
           PlannerStrings.liveBudgetUnverifiedAr,
         ),
         key: const Key('trip-preview-live-budget-unverified'),
+      ));
+    }
+    if (plan.transferFitAssumed == true) {
+      children.add(Text(
+        PlannerStrings.bilingual(
+          PlannerStrings.transferFitAssumedEn,
+          PlannerStrings.transferFitAssumedAr,
+        ),
+        key: const Key('trip-preview-transfer-fit-assumed'),
+      ));
+    }
+    if (_liveComparisonStatus == 'comparing') {
+      children.add(Text(
+        PlannerStrings.bilingual(
+          PlannerStrings.stillComparingEn,
+          PlannerStrings.stillComparingAr,
+        ),
+        key: const Key('trip-preview-live-comparing'),
       ));
     }
     if (plan.selectionReason != null && plan.selectionReason!.isNotEmpty) {
@@ -1116,13 +1483,37 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
     if (_datesCheckedSummary(plan) case final dates?) {
       children.add(Text(dates, key: const Key('trip-preview-dates-checked')));
     }
-    final itemized = _itemizedLines(plan);
-    if (itemized.isNotEmpty) {
+    if (_liveAlternates.isNotEmpty) {
       children.add(Column(
-        key: const Key('trip-preview-all-in-itemized'),
+        key: const Key('trip-preview-live-alternates'),
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final line in itemized) Text(line),
+          for (final option in _liveAlternates)
+            Padding(
+              padding: const EdgeInsets.only(bottom: HelmSpacing.sm),
+              child: OutlinedButton(
+                key: Key(
+                  'trip-preview-live-alternate-${option['selectionKey']}',
+                ),
+                onPressed: _mutating ? null : () => _selectAlternate(option),
+                child: Text(
+                  PlannerStrings.bilingual(
+                    '${PlannerStrings.betterOptionEn} · ${option['selectedCheckIn']} · ${option['currency'] ?? 'EGP'} ${option['totalMinor']}',
+                    '${PlannerStrings.betterOptionAr} · ${option['selectedCheckIn']} · ${option['currency'] ?? 'EGP'} ${option['totalMinor']}',
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ));
+    }
+    final liveSelection = _liveSelectionLines(plan);
+    if (liveSelection.isNotEmpty) {
+      children.add(Column(
+        key: const Key('trip-preview-live-selection'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final line in liveSelection) Text(line),
         ],
       ));
     }
@@ -1140,7 +1531,8 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
         key: const Key('trip-preview-price-drift'),
       ));
     }
-    if (_refreshNeeded ||
+    if (_alternateAcceptancePending ||
+        _refreshNeeded ||
         _versionSubmitConflict ||
         (_hasUnsavedPreview && _draftId != null)) {
       children.add(FilledButton(
@@ -1148,10 +1540,10 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
         onPressed: (_mutating || _saving) ? null : _refreshAndAccept,
         child: Text(
           PlannerStrings.bilingual(
-            _pendingRefreshToken == null
+            !_alternateAcceptancePending && _pendingRefreshToken == null
                 ? 'Review updated plan'
                 : 'Accept updated plan',
-            _pendingRefreshToken == null
+            !_alternateAcceptancePending && _pendingRefreshToken == null
                 ? 'راجع الخطة المحدّثة'
                 : 'اقبل الخطة المحدّثة',
           ),
@@ -1189,6 +1581,13 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
           _openingCheckout ? 'جارٍ فتح الدفع…' : PlannerStrings.proceedPaymentAr,
         )),
       ));
+      final restriction = _livePreviewCheckoutRestriction;
+      if (restriction != null) {
+        children.add(Text(
+          restriction,
+          key: const Key('trip-preview-live-checkout-restriction'),
+        ));
+      }
     } else if (_plan != null && _plan!.outcome != 'no_match') {
       children.add(Text(
         PlannerStrings.bilingual(
@@ -1213,6 +1612,13 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
     );
   }
 
+  void _scrollToPriceBreakdown() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final breakdown = _priceBreakdownKey.currentContext;
+      if (breakdown != null) Scrollable.ensureVisible(breakdown);
+    });
+  }
+
   TripPreviewPresentation _presentation(PlannerGenerateResponse plan) {
     final nights = plan.nights ?? _answers.nights ?? 1;
     final travelers = _answers.travelerCount ?? _answers.resolvedAdultCount;
@@ -1224,17 +1630,22 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
       for (final interest in _answers.resolvedInterests)
         interestLabel(interest),
     ].join(', ');
+    final itemized = _itemizedLines(plan);
+    final capabilities = TripPreviewCapabilities(
+      // Keep the estimate strip visible when a quote has pricing gaps.
+      showBudget: totalMinor != null ||
+          plan.outcome == 'no_match' ||
+          plan.outcome == 'validated_incomplete_estimate' ||
+          plan.liveItineraryQuoteVersion != null,
+      showFlights: false,
+      showStays: false,
+      showTripMode: false,
+      showEstimateFooter: PlannerRollout.isPhuketBookingCheckoutEnabled &&
+          _plan != null &&
+          _plan!.outcome != 'no_match',
+    );
     return TripPreviewPresentation(
-      capabilities: TripPreviewCapabilities(
-        // Keep the estimate strip for no_match so pricing blockers stay visible.
-        showBudget: totalMinor != null || plan.outcome == 'no_match',
-        showFlights: false,
-        showStays: false,
-        showTripMode: false,
-        showEstimateFooter: PlannerRollout.isPhuketBookingCheckoutEnabled &&
-            _plan != null &&
-            _plan!.outcome != 'no_match',
-      ),
+      capabilities: capabilities,
       activeSection: _activeSection,
       onSelectSection: (index) {
         if (index == _activeSection) return;
@@ -1245,11 +1656,17 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
       saving: _saving,
       saved: _draftId != null,
       dirty: _hasUnsavedPreview,
-      budget: totalMinor == null && plan.outcome != 'no_match'
+      budget: totalMinor == null &&
+              plan.outcome != 'no_match' &&
+              plan.outcome != 'validated_incomplete_estimate' &&
+              plan.liveItineraryQuoteVersion == null
           ? null
           : TripPreviewBudgetView(
-              totalEgpLabel:
-                  plan.outcome == 'no_match' ? 'No matching trip' : totalLabel,
+              totalEgpLabel: plan.outcome == 'no_match'
+                  ? 'No matching trip'
+                  : totalMinor == null
+                      ? 'Estimate pending'
+                      : totalLabel,
               differenceLabel: [
                 if (plan.outcome == 'no_match') _noMatchSummary(plan),
                 if (_statusBanner != null) _statusBanner!,
@@ -1259,8 +1676,12 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
                     PlannerStrings.syntheticPricingEn,
                     PlannerStrings.syntheticPricingAr,
                   ),
+                if (plan.transferFitAssumed == true)
+                  PlannerStrings.bilingual(
+                    PlannerStrings.transferFitAssumedEn,
+                    PlannerStrings.transferFitAssumedAr,
+                  ),
                 if (_datesCheckedSummary(plan) case final dates?) dates,
-                ..._itemizedLines(plan),
                 if (_missingSummary(plan) case final missing?) missing,
                 if (plan.supplierConfirmationRequired)
                   PlannerStrings.bilingual(
@@ -1269,7 +1690,14 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
                   ),
               ].join('\n'),
               overBudget: plan.hardBudgetFit == false,
-              onOpenBreakdown: () {},
+              onOpenBreakdown: () {
+                final index =
+                    capabilities.sections.indexOf(TripPreviewSectionId.details);
+                if (_activeSection != index) {
+                  setState(() => _activeSection = index);
+                }
+                _scrollToPriceBreakdown();
+              },
             ),
       footer: PlannerRollout.isPhuketBookingCheckoutEnabled &&
               _plan != null &&
@@ -1286,7 +1714,7 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
                 'Opening checkout…',
                 'جارٍ فتح الدفع…',
               ),
-              restriction:
+              restriction: _livePreviewCheckoutRestriction ??
                   'Mock payment · Prices are estimates until Operations confirms.',
             )
           : null,
@@ -1309,6 +1737,26 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
         onEditAnswers: _saving ? null : _editAnswers,
         showBackToExplore: widget.onExitToExplore != null,
         onBackToExplore: _saving ? null : widget.onExitToExplore,
+        priceBreakdown: itemized.isEmpty
+            ? null
+            : KeyedSubtree(
+                key: _priceBreakdownKey,
+                child: Column(
+                  key: const Key('trip-preview-all-in-itemized'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      PlannerStrings.bilingual(
+                        'Price breakdown',
+                        'تفاصيل الأسعار',
+                      ),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: HelmSpacing.sm),
+                    for (final line in itemized) Text(line),
+                  ],
+                ),
+              ),
         coverage: _plannerStatusPanel(plan),
         requestStatusLabel: null,
       ),

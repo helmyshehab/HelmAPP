@@ -77,6 +77,9 @@ export class PlannerPersonalizeService {
 
     const normalized = normalizePlannerRequest(raw, {
       allInMockBudget: this.env.PLANNER_ALL_IN_MOCK_BUDGET_ENABLED,
+      liveItineraryPilot:
+        this.env.PLANNER_LIVE_ITINERARY_ENABLED === 'true' &&
+        this.env.HOTEL_LIVE_QUOTES_ENABLED === 'true',
     });
     const baseLimitations: PlannerLimitation[] = [...normalized.limitations];
     const inputFingerprint = fingerprintNormalizedRequest(normalized);
@@ -425,6 +428,9 @@ export class PlannerPersonalizeService {
       fingerprintNormalizedRequest(
         normalizePlannerRequest(raw, {
           allInMockBudget: this.env.PLANNER_ALL_IN_MOCK_BUDGET_ENABLED,
+      liveItineraryPilot:
+        this.env.PLANNER_LIVE_ITINERARY_ENABLED === 'true' &&
+        this.env.HOTEL_LIVE_QUOTES_ENABLED === 'true',
         }),
       );
     return this.attachPreview(

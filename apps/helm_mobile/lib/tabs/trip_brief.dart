@@ -1,10 +1,35 @@
 import 'package:helm_api_client/helm_api_client.dart';
 
+import '../build/trip_gen/planner_strings.dart';
 import '../build/trip_gen/trip_answers.dart';
 import '../build/trip_gen/trip_demo_mode_screen.dart';
 import '../build/trip_gen/trip_preview_draft.dart';
 import '../build/trip_gen/trip_planner.dart';
 import 'booking_timeline.dart';
+
+List<String> tripBookingPaymentLines(DemoTripBooking booking) {
+  final total = booking.totalMinor;
+  if (booking.bookingKind != 'phuket_planner' || total == null) return const [];
+  final currency = booking.currency ?? 'EGP';
+  String money(int minor) => '$currency ${(minor / 100).toStringAsFixed(2)}';
+  final paid = booking.amountPaidMinor;
+  final remaining = paid == null ? null : total - paid;
+  final due = booking.balanceDueDate;
+  return [
+    PlannerStrings.bilingual(
+        'Trip total · ${money(total)}', 'إجمالي الرحلة · ${money(total)}'),
+    if (booking.paymentStatus == 'deposit_paid' && paid != null)
+      PlannerStrings.bilingual(
+          'Deposit paid · ${money(paid)}', 'العربون المدفوع · ${money(paid)}'),
+    if (remaining != null &&
+        remaining > 0 &&
+        booking.paymentStatus == 'deposit_paid')
+      PlannerStrings.bilingual(
+        'Remaining balance · ${money(remaining)}${due == null ? '' : ' · due by $due'}',
+        'المبلغ المتبقي · ${money(remaining)}${due == null ? '' : ' · يُستحق في $due'}',
+      ),
+  ];
+}
 
 /// Traveler-facing primary CTA on the Trips booking detail (Trip Brief).
 enum TripBriefPrimaryAction {

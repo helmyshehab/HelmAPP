@@ -81,6 +81,133 @@ export class PlannerRepository {
     return row.id ? str(row.id) : null;
   }
 
+  async findFlightSearchRoute(destinationId: string, origin: string): Promise<string | null> {
+    const rows = await this.db.execute(sql`
+      select arrival_airport from planner.flight_search_routes
+      where destination_id = ${destinationId}::uuid and departure_airport = ${origin}
+        and arrival_airport = 'HKT'
+    `);
+    const row = asRecord((rows as unknown[])[0]);
+    return row.arrival_airport ? str(row.arrival_airport) : null;
+  }
+
+  async listAirportTransferObservations(
+    placeId: string, airport: string, checkIn: string, checkOut: string, allowPreviousEvening = false,
+  ) {
+    const rows = await this.db.execute(sql`
+      select direction, to_char(pickup_at at time zone 'Asia/Bangkok', 'YYYY-MM-DD HH24:MI') as pickup_local,
+        total_minor, currency, vehicle, source, drive_minutes
+      from planner.airport_transfer_observations
+      where place_id = ${placeId}::uuid and airport = ${airport} and quoted_adults = 2
+        and (
+          (direction = 'airport_to_hotel' and (pickup_at at time zone 'Asia/Bangkok')::date = ${checkIn}::date)
+          or (direction = 'hotel_to_airport' and (pickup_at at time zone 'Asia/Bangkok')::date
+              between ${checkOut}::date - ${allowPreviousEvening ? 1 : 0}::integer and ${checkOut}::date)
+        )
+      order by pickup_at, total_minor, id
+      limit 10
+    `);
+    return (rows as unknown[]).map((value) => {
+      const row = asRecord(value);
+      return {
+        direction: str(row.direction),
+        pickupLocal: str(row.pickup_local),
+        totalMinor: Number(row.total_minor),
+        currency: str(row.currency),
+        vehicle: str(row.vehicle),
+        source: str(row.source),
+        driveMinutes: num(row.drive_minutes),
+      };
+    });
+  }
+
+  /**
+   * Flat area-wide airport transfer rates (no pickup time). Drive minutes come from the
+   * sourced observation used as provenance — never charged as a second transfer line.
+   */
+  async listAirportAreaTransferRates(
+    areaId: string,
+    airport: string,
+    quotedAdults: number,
+  ): Promise<Array<{
+    areaRateId: string;
+    direction: string;
+    totalMinor: number;
+    currency: string;
+    vehicle: string;
+    source: string;
+    priceBasis: string;
+    driveMinutes: number | null;
+    sourceObservationId: string;
+  }>> {
+    const rows = await this.db.execute(sql`
+      select r.id::text as area_rate_id,
+        r.direction,
+        r.total_minor,
+        r.currency,
+        r.vehicle,
+        r.price_basis,
+        o.source,
+        o.drive_minutes,
+        r.source_observation_id::text as source_observation_id
+      from planner.airport_area_transfer_rates r
+      join planner.airport_transfer_observations o on o.id = r.source_observation_id
+      where r.area_id = ${areaId}::uuid
+        and r.airport = ${airport}
+        and r.quoted_adults = ${quotedAdults}
+      order by r.direction, r.vehicle, r.id
+    `);
+    return (rows as unknown[]).map((value) => {
+      const row = asRecord(value);
+      return {
+        areaRateId: str(row.area_rate_id),
+        direction: str(row.direction),
+        totalMinor: Number(row.total_minor),
+        currency: str(row.currency),
+        vehicle: str(row.vehicle),
+        source: str(row.source),
+        priceBasis: str(row.price_basis),
+        driveMinutes: num(row.drive_minutes),
+        sourceObservationId: str(row.source_observation_id),
+      };
+    });
+  }
+
+  /** Places covered by area rates (both directions) or legacy dated observations. */
+  async listPlacesWithTransferCoverage(
+    airport: string,
+    checkIn: string,
+    checkOut: string,
+  ): Promise<Set<string>> {
+    const rows = await this.db.execute(sql`
+      select place_id::text as place_id from (
+        select p.id as place_id
+        from catalog.places p
+        where p.area_id in (
+          select area_id
+          from planner.airport_area_transfer_rates
+          where airport = ${airport} and quoted_adults = 2
+          group by area_id
+          having count(distinct direction) >= 2
+        )
+        union
+        select place_id
+        from planner.airport_transfer_observations
+        where airport = ${airport} and quoted_adults = 2
+          and (
+            (direction = 'airport_to_hotel' and (pickup_at at time zone 'Asia/Bangkok')::date = ${checkIn}::date)
+            or
+            (direction = 'hotel_to_airport' and (pickup_at at time zone 'Asia/Bangkok')::date = ${checkOut}::date)
+          )
+        group by place_id
+        having count(distinct direction) >= 2
+      ) covered
+    `);
+    return new Set(
+      (rows as unknown[]).map((value) => str(asRecord(value).place_id)),
+    );
+  }
+
   async listEligibleStayCandidates(destinationId: string, unitId?: string): Promise<StayCandidate[]> {
     const rows = await this.db.execute(sql`
       select
@@ -88,6 +215,7 @@ export class PlannerRepository {
         p.slug as place_slug,
         p.name_en as place_name_en,
         p.destination_id,
+        p.area_id::text as area_id,
         a.slug as area_slug,
         u.id as unit_id,
         u.slug as unit_slug,
@@ -149,6 +277,7 @@ export class PlannerRepository {
         placeSlug: str(row.place_slug),
         placeNameEn: str(row.place_name_en),
         destinationId: str(row.destination_id),
+        areaId: row.area_id ? str(row.area_id) : null,
         areaSlug: row.area_slug ? str(row.area_slug) : null,
         unitId: str(row.unit_id),
         unitSlug: str(row.unit_slug),
@@ -209,6 +338,11 @@ export class PlannerRepository {
         v.rating_value,
         coalesce(pact.typical_duration_minutes, patr.typical_duration_minutes) as duration_minutes,
         coalesce(pdd.opening_hours, '{}'::jsonb) as opening_hours,
+        pickup.hotel_place_id as pickup_hotel_id,
+        to_char(pickup.pickup_time, 'HH24:MI') as pickup_start,
+        to_char(pickup.return_time, 'HH24:MI') as pickup_end,
+        pickup.service_from::text as pickup_service_from,
+        pickup.service_until::text as pickup_service_until,
         coalesce(pdd.dietary_options, '{}'::text[]) as dietary_options,
         coalesce(pact.suitable_for, coalesce(patr.suitable_for, '{}'::text[])) as suitable_for,
         pnd.age_restriction,
@@ -224,6 +358,7 @@ export class PlannerRepository {
         on o.experience_id = e.id
        and o.is_active = true
        and o.availability_status is distinct from 'unavailable'
+      left join planner.activity_hotel_pickups pickup on pickup.offer_id = o.id
       where v.destination_id = ${destinationId}::uuid
         ${experienceIds ? sql`and e.id in (${sql.join(experienceIds.map((id) => sql`${id}::uuid`), sql`, `)})` : sql``}
         and e.lifecycle_status = 'published'
@@ -261,7 +396,16 @@ export class PlannerRepository {
         isFeatured: Boolean(row.is_featured),
         ratingValue: num(row.rating_value),
         durationMinutes: num(row.duration_minutes),
-        openingWindows: parseOpeningWindows(row.opening_hours),
+        openingWindows: row.pickup_hotel_id
+          ? [{ start: str(row.pickup_start), end: str(row.pickup_end) }]
+          : parseOpeningWindows(row.opening_hours),
+        ...(row.pickup_hotel_id ? { fixedHotelPickup: {
+          hotelPlaceId: str(row.pickup_hotel_id),
+          start: str(row.pickup_start),
+          end: str(row.pickup_end),
+          serviceFrom: str(row.pickup_service_from),
+          serviceUntil: str(row.pickup_service_until),
+        } } : {}),
         dietaryOptions,
         suitableFor,
         accessibilityFacts: facts.accessibilityFacts,

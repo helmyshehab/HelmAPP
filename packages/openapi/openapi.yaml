@@ -942,6 +942,44 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /v1/planner/live-quote-pilot:
+    post:
+      operationId: observePhuketLiveQuotePilot
+      tags: [planner]
+      summary: Observe exact-date flight and hotel prices for the Phuket pilot
+      description: |
+        Authenticated, default-off test path for two adults. Observations are
+        separate from planner estimates and checkout. Transfer references apply
+        to the displayed hotel, pickup date, and time only.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [origin, checkIn, checkOut, placeId, adults]
+              properties:
+                origin: { type: string, pattern: '^[A-Z]{3}$' }
+                checkIn: { type: string, format: date }
+                checkOut: { type: string, format: date }
+                placeId: { type: string, format: uuid }
+                adults: { type: integer, const: 2 }
+      responses:
+        "200":
+          description: Flight and hotel observations with dated transfer references
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhuketLiveQuotePilot"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/planner/selected-hotel-quote:
     post:
       operationId: checkSelectedHotelQuote
@@ -1123,6 +1161,8 @@ paths:
         Returns a validated plan with a complete estimate, a validated plan with a
         clearly incomplete estimate, or no-match with blocking constraints.
         Does not save drafts, submit trip requests, call AI providers, or take payment.
+        Live itinerary mode may return the first complete trip with liveSearch.status
+        comparing while bounded date comparison continues.
       tags: [planner]
       security:
         - bearerAuth: []
@@ -1155,6 +1195,83 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /v1/planner/live-search/{sessionId}:
+    get:
+      operationId: getPlannerLiveSearch
+      summary: Poll progressive live itinerary search status
+      description: |
+        Owner-scoped poll for flexible live search comparison. Continues only while
+        the traveler can see status (poll keeps comparisonVisible). Returns dates
+        checked, alternate complete options, and selectionReason only when finished.
+      tags: [planner]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Live search session snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerLiveSearchPoll"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/planner/live-search/{sessionId}/select:
+    post:
+      operationId: selectPlannerLiveSearchAlternate
+      summary: Select a better live-search alternate with a full validated plan
+      description: |
+        Owner-scoped selection of an alternate complete trip. Returns the full
+        itinerary, itemized EGP estimate, and a new checkout preview credential.
+        Valid stored evidence is reused without provider calls. Expired evidence
+        is refreshed for the selected option only; checkout requires traveler
+        acceptance of a complete current quote. Failed refresh leaves the
+        accepted plan unchanged. Rejects expired sessions, unknown options, and
+        other travelers' sessions.
+      tags: [planner]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [selectionKey]
+              properties:
+                selectionKey: { type: string, minLength: 1, maxLength: 512 }
+                clientRequestKey: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        "200":
+          description: Selected alternate plan with checkout credential
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerLiveSearchSelectResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /v1/planner/personalize:
     post:
       operationId: personalizePlannerItinerary
@@ -6703,8 +6820,217 @@ components:
           description: >
             False until live flights, transfers, and approved FX can verify an
             all-in total. Synthetic mock amounts never claim a real trip fits.
+            Live itinerary mode may set true only when every required cost is covered.
         hotelObservation:
           $ref: "#/components/schemas/PlannerHotelObservationSummary"
+        flightObservation:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [status, requests, quote]
+          properties:
+            status: { type: string }
+            requests: { type: integer, minimum: 0 }
+            quote:
+              type: object
+              nullable: true
+              additionalProperties: true
+              description: Lowest verified seller round-trip observation when present
+        transferReferences:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [direction, pickupLocal, totalMinor, currency, vehicle, source, fitAssumption]
+            properties:
+              direction: { type: string, enum: [airport_to_hotel, hotel_to_airport] }
+              pickupLocal: { type: string, nullable: true }
+              totalMinor: { type: integer }
+              currency: { type: string }
+              vehicle: { type: string }
+              source: { type: string }
+              fitAssumption: { type: string }
+              areaRateId: { type: string, format: uuid }
+              priceBasis: { type: string }
+              driveMinutes: { type: integer, nullable: true }
+        transferFitAssumed:
+          type: boolean
+          description: >
+            True when staff-approved pilot transfer references are treated as
+            fitting the selected flights without revalidating pickup times.
+        previewToken:
+          type: string
+          description: Owner-scoped expiring preview credential issued for live generate
+        previewExpiresAt:
+          type: string
+          format: date-time
+        liveItineraryQuoteVersion:
+          type: string
+          description: Version label for the live itinerary composer when used
+        liveSearch:
+          $ref: "#/components/schemas/PlannerLiveSearchStatus"
+        alternateOptions:
+          type: array
+          description: >
+            Better complete trips found after the traveler started reviewing the
+            primary. Explicit selection is required; the reviewed itinerary stays
+            until chosen.
+          items:
+            $ref: "#/components/schemas/PlannerLiveAlternateOption"
+    PlannerLiveSearchStatus:
+      type: object
+      additionalProperties: false
+      required: [sessionId, status, datesChecked, datesPending, comparisonVisible]
+      properties:
+        sessionId: { type: string, format: uuid }
+        status:
+          type: string
+          enum:
+            [
+              comparing,
+              complete,
+              expired,
+              quota_exhausted,
+              deadline_reached,
+              cancelled,
+            ]
+        datesChecked:
+          type: array
+          items: { type: string, format: date }
+        datesPending:
+          type: array
+          items: { type: string, format: date }
+        comparisonVisible: { type: boolean }
+    PlannerLiveAlternateOption:
+      type: object
+      additionalProperties: false
+      required: [selectedCheckIn, selectedCheckOut, totalMinor, currency, selectionKey]
+      properties:
+        selectedCheckIn: { type: string, format: date }
+        selectedCheckOut: { type: string, format: date }
+        totalMinor: { type: integer }
+        currency: { type: string }
+        previewToken: { type: string }
+        selectionKey: { type: string }
+    PlannerLiveSearchPoll:
+      type: object
+      additionalProperties: false
+      required: [liveSearch, alternateOptions]
+      properties:
+        liveSearch:
+          $ref: "#/components/schemas/PlannerLiveSearchStatus"
+        selectionReason: { type: string, nullable: true }
+        alternateOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannerLiveAlternateOption"
+        primarySelectedCheckIn: { type: string, format: date, nullable: true }
+        primaryTotalMinor: { type: integer, nullable: true }
+    PlannerLiveSearchSelectResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - plan
+        - requiresAcceptance
+        - previousSelectedCheckIn
+        - previousTotalMinor
+        - priceDifferenceMinor
+        - refreshed
+      properties:
+        plan:
+          $ref: "#/components/schemas/PlannerGenerateResponse"
+        requiresAcceptance: { type: boolean }
+        previousSelectedCheckIn: { type: string, format: date, nullable: true }
+        previousTotalMinor: { type: integer, nullable: true }
+        priceDifferenceMinor: { type: integer, nullable: true }
+        refreshed: { type: boolean }
+    PhuketLiveQuotePilot:
+      type: object
+      required: [adults, checkIn, checkOut, hotelStatus, hotel, flight, transferReferences, liveBudgetVerified, supplierConfirmationRequired]
+      properties:
+        adults: { type: integer, const: 2 }
+        checkIn: { type: string, format: date }
+        checkOut: { type: string, format: date }
+        hotelStatus:
+          type: string
+          enum: [ok, unsupported_party, no_results, not_configured]
+        hotel:
+          type: [object, "null"]
+          required: [placeId, hotelName, checkIn, checkOut, totalMinor, currency, status, supplierConfirmationRequired]
+          properties:
+            placeId: { type: string, format: uuid }
+            hotelName: { type: string }
+            checkIn: { type: string, format: date }
+            checkOut: { type: string, format: date }
+            totalMinor: { type: integer }
+            currency: { type: string, const: USD }
+            status: { type: string, const: priced }
+            supplierConfirmationRequired: { type: boolean, const: true }
+        flight:
+          type: [object, "null"]
+          required: [status, quote, requests]
+          properties:
+            status:
+              type: string
+              enum: [observed, no_results, baggage_unverified, search_cap_reached, quota_exhausted, provider_unavailable]
+            requests: { type: integer }
+            quote:
+              type: [object, "null"]
+              required:
+                - totalMinor
+                - currency
+                - seller
+                - checkedBagsPerAdult
+                - baggageEvidence
+                - outboundDurationMinutes
+                - inboundDurationMinutes
+                - outboundStops
+                - inboundStops
+                - outbound
+                - inbound
+              properties:
+                totalMinor: { type: integer }
+                currency: { type: string, const: USD }
+                seller: { type: string }
+                checkedBagsPerAdult: { type: integer, const: 1 }
+                baggageEvidence:
+                  type: string
+                  description: Seller wording that shows an included checked bag per adult on the round-trip fare.
+                outboundDurationMinutes: { type: integer, minimum: 1, maximum: 1200 }
+                inboundDurationMinutes: { type: integer, minimum: 1, maximum: 1200 }
+                outboundStops: { type: integer, enum: [0, 1] }
+                inboundStops: { type: integer, enum: [0, 1] }
+                outbound:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/PilotFlightSegment"
+                inbound:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/PilotFlightSegment"
+        transferReferences:
+          type: array
+          items:
+            type: object
+            required: [direction, pickupLocal, totalMinor, currency, vehicle, source]
+            properties:
+              direction: { type: string, enum: [airport_to_hotel, hotel_to_airport] }
+              pickupLocal: { type: string }
+              totalMinor: { type: integer }
+              currency: { type: string }
+              vehicle: { type: string }
+              source: { type: string }
+        liveBudgetVerified: { type: boolean, const: false }
+        supplierConfirmationRequired: { type: boolean, const: true }
+    PilotFlightSegment:
+      type: object
+      required: [from, to, departureLocal, arrivalLocal, flightNumber]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        departureLocal: { type: string }
+        arrivalLocal: { type: string }
+        flightNumber: { type: string }
     PlannerHotelObservation:
       type: object
       required:

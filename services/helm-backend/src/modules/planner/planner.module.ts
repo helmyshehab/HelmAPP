@@ -9,8 +9,14 @@ import { AllInBudgetService } from './application/all-in-budget.service';
 import { HotelLiveQuotesService } from './application/hotel-live-quotes.service';
 import { PlannerGenerateService } from './application/planner-generate.service';
 import { PlannerPersonalizeService } from './application/planner-personalize.service';
+import { LiveItineraryBudgetService } from './application/live-itinerary-budget.service';
+import { LiveItinerarySearchOrchestrator } from './application/live-itinerary-search.orchestrator';
+import { PhuketLiveQuotePilotService } from './application/phuket-live-quote-pilot.service';
+import { PlannerPreviewIssuerService } from './application/planner-preview-issuer.service';
+import { SerpApiRoundTripQuotesService } from './application/serpapi-round-trip-quotes.service';
 import { parsePhuketTransferMatrix } from './domain/transfers/phuket-area-transfer-matrix.v1';
 import { PlannerDraftsRepository } from './infrastructure/planner-drafts.repository';
+import { PlannerLiveQuoteEvidenceRepository } from './infrastructure/planner-live-quote-evidence.repository';
 import { PlannerPreviewRepository } from './infrastructure/planner-preview.repository';
 import { PlannerQuotaRepository } from './infrastructure/planner-quota.repository';
 import { PlannerRepository } from './infrastructure/planner.repository';
@@ -27,9 +33,15 @@ import { PlannerRepository } from './infrastructure/planner.repository';
     PlannerPreviewRepository,
     PlannerQuotaRepository,
     PlannerDraftsRepository,
+    PlannerLiveQuoteEvidenceRepository,
     AllInBudgetService,
+    LiveItineraryBudgetService,
+    LiveItinerarySearchOrchestrator,
+    PlannerPreviewIssuerService,
     PlannerGenerateService,
     HotelLiveQuotesService,
+    PhuketLiveQuotePilotService,
+    SerpApiRoundTripQuotesService,
     PlannerAssemblyService,
     PlannerPersonalizeService,
     PlannerDraftsService,

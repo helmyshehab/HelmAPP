@@ -12,7 +12,13 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from '../src/infrastructure/adapters/drizzle/schema.ts';
 import { AllInBudgetService } from '../src/modules/planner/application/all-in-budget.service.ts';
+import { PlannerAssemblyService } from '../src/modules/planner/application/planner-assembly.service.ts';
 import { HotelLiveQuotesService } from '../src/modules/planner/application/hotel-live-quotes.service.ts';
+import { LiveItineraryBudgetService } from '../src/modules/planner/application/live-itinerary-budget.service.ts';
+import { LiveItinerarySearchOrchestrator } from '../src/modules/planner/application/live-itinerary-search.orchestrator.ts';
+import { PlannerPreviewIssuerService } from '../src/modules/planner/application/planner-preview-issuer.service.ts';
+import { PlannerPreviewRepository } from '../src/modules/planner/infrastructure/planner-preview.repository.ts';
+import { SerpApiRoundTripQuotesService } from '../src/modules/planner/application/serpapi-round-trip-quotes.service.ts';
 import { PlannerGenerateService } from '../src/modules/planner/application/planner-generate.service.ts';
 import { ItineraryScheduleValidator } from '../src/modules/planner/application/itinerary-schedule.validator.ts';
 import { PlannerRepository } from '../src/modules/planner/infrastructure/planner.repository.ts';
@@ -68,13 +74,26 @@ test('Prompt 5 planner integration: generate, filters, serviceDate, stale eligib
     const env = {
       PLANNER_ALL_IN_MOCK_BUDGET_ENABLED: false,
     } as AppEnv;
+    const validator = new ItineraryScheduleValidator(PHUKET_TRANSFER_TEST_FIXTURE);
+    const allInBudget = new AllInBudgetService(pricingRepo);
+    const hotelQuotes = new HotelLiveQuotesService(plannerRepo, env);
+    const liveBudget = new LiveItineraryBudgetService(
+      plannerRepo, pricingRepo, estimates, hotelQuotes, new SerpApiRoundTripQuotesService(env), env,
+    );
+    const assembly = new PlannerAssemblyService(
+      plannerRepo, pricingRepo, estimates, validator, allInBudget, liveBudget,
+    );
     const planner = new PlannerGenerateService(
       plannerRepo,
       pricingRepo,
       estimates,
-      new ItineraryScheduleValidator(PHUKET_TRANSFER_TEST_FIXTURE),
-      new AllInBudgetService(pricingRepo),
-      new HotelLiveQuotesService(plannerRepo, env),
+      validator,
+      allInBudget,
+      liveBudget,
+      hotelQuotes,
+      new PlannerPreviewIssuerService(new PlannerPreviewRepository(db), env),
+      new LiveItinerarySearchOrchestrator(env),
+      assembly,
       env,
     );
 
