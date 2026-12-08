@@ -1,8 +1,17 @@
 import { lookupTransferMinutes, type PlannerTransferMatrix } from '../transfers/phuket-area-transfer-matrix.v1';
+import { checkOutFrom } from '../normalize';
 import { PLANNER_TEMPLATE_VERSION } from '../types';
-import type { ExperienceCandidate, PlannerScheduleStop, StayCandidate } from '../types';
+import type { ExperienceCandidate, FixedHotelPickup, PlannerScheduleStop, StayCandidate } from '../types';
 
 const TRANSFER_BUFFER_MINUTES = 15;
+
+export function fixedHotelPickupFits(
+  pickup: FixedHotelPickup, stayId: string, checkIn: string, nights: number, day: number,
+): boolean {
+  if (pickup.hotelPlaceId !== stayId || day < 2 || day > nights) return false;
+  const serviceDate = checkOutFrom(checkIn, day - 1);
+  return serviceDate >= pickup.serviceFrom && serviceDate < pickup.serviceUntil;
+}
 
 export type FilledPhuketPlan = {
   templateVersion: string;
@@ -28,6 +37,20 @@ export function fillPhuketSingleBaseTemplate(args: {
 }): FilledPhuketPlan {
   const schedule: PlannerScheduleStop[] = [];
   const usedExperiences: ExperienceCandidate[] = [];
+  const regularExperiences = args.experiencePicks.filter((experience) => !experience.fixedHotelPickup);
+  const fixedDays = new Map<number, ExperienceCandidate>();
+  if (!args.experiencePicksByDay) {
+    for (const experience of args.experiencePicks) {
+      const pickup = experience.fixedHotelPickup;
+      if (!pickup) continue;
+      for (let day = 2; day <= args.nights; day++) {
+        if (!fixedDays.has(day) && fixedHotelPickupFits(pickup, args.stay.placeId, args.checkIn, args.nights, day)) {
+          fixedDays.set(day, experience);
+          break;
+        }
+      }
+    }
+  }
   let expIdx = 0;
 
   const checkInTime = args.stay.checkInTime ?? '15:00';
@@ -47,6 +70,31 @@ export function fillPhuketSingleBaseTemplate(args: {
   });
 
   for (let day = 1; day <= args.nights; day++) {
+    const fixed = args.experiencePicksByDay?.get(day)?.find((experience) => experience.fixedHotelPickup)
+      ?? fixedDays.get(day);
+    const pickup = fixed?.fixedHotelPickup;
+    if (fixed && pickup && fixedHotelPickupFits(pickup, args.stay.placeId, args.checkIn, args.nights, day)) {
+      const base = { dayNumber: day, placeId: args.stay.placeId, areaSlug: args.stay.areaSlug ?? undefined };
+      schedule.push({
+        ...base,
+        role: 'rest',
+        startLocal: addMinutes(pickup.start, -60),
+        endLocal: addMinutes(pickup.start, -15),
+        durationMinutes: 45,
+        label: 'Breakfast / rest window',
+      }, {
+        ...base,
+        role: 'experience',
+        startLocal: pickup.start,
+        endLocal: pickup.end,
+        durationMinutes: minutesBetween(pickup.start, pickup.end),
+        experienceId: fixed.experienceId,
+        offerId: fixed.offerId,
+        label: `${fixed.nameEn} · Hotel pickup`,
+      });
+      usedExperiences.push(fixed);
+      continue;
+    }
     const isArrival = day === 1;
     const stopsToday = isArrival ? Math.min(1, args.stopsPerDay) : args.stopsPerDay;
     let cursor = isArrival ? '16:30' : '09:00';
@@ -71,8 +119,8 @@ export function fillPhuketSingleBaseTemplate(args: {
     for (let s = 0; s < stopsToday; s++) {
       const exp = args.experiencePicksByDay
         ? args.experiencePicksByDay.get(day)?.[s]
-        : args.experiencePicks[expIdx++];
-      if (!exp) break;
+        : regularExperiences[expIdx++];
+      if (!exp || exp.fixedHotelPickup) break;
       const duration = exp.durationMinutes && exp.durationMinutes > 0 ? exp.durationMinutes : 180;
       const transferPad = lastPlaceId === exp.placeId ? 0 : transferPadMinutes(lastArea, exp.areaSlug, args.transferMatrix);
       const start = addMinutes(cursor, transferPad);

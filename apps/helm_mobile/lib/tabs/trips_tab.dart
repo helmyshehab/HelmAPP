@@ -135,6 +135,7 @@ class _TripsTabState extends State<TripsTab> {
     final confirmedCount = booking.services
         .where((service) => service.status == 'confirmed')
         .length;
+    final paymentLines = tripBookingPaymentLines(booking);
     return Card(
       key: Key('trips-demo-booking-${booking.id}'),
       child: ListTile(
@@ -144,7 +145,7 @@ class _TripsTabState extends State<TripsTab> {
         subtitle: Text(
           '${bookingPhaseLabel(booking)} · '
           '$confirmedCount of ${booking.services.length} services confirmed\n'
-          '${formatDemoEgp(booking.quote.totalEgp)}',
+          '${paymentLines.isEmpty ? formatDemoEgp(booking.quote.totalEgp) : paymentLines.join('\n')}',
         ),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => _openBookingDetail(context, booking),
@@ -403,6 +404,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
   Widget build(BuildContext context) {
     final snapshot = tryParseTripPreviewDraft(_booking.constraints);
     final brief = buildTripBrief(_booking, snapshot: snapshot);
+    final paymentLines = tripBookingPaymentLines(_booking);
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
 
@@ -445,7 +447,9 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           ),
           const SizedBox(height: HelmSpacing.xs),
           Text(
-            formatDemoEgp(_booking.quote.totalEgp),
+            paymentLines.isEmpty
+                ? formatDemoEgp(_booking.quote.totalEgp)
+                : paymentLines.join('\n'),
             style: textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

@@ -434,6 +434,27 @@ export class PlannerDraftsRepository {
     return mapPlannerDraftRow(rows[0]);
   }
 
+  async getEstimateSnapshotLineItems(estimateSnapshotId: string): Promise<unknown[]> {
+    const rows = await this.db.execute<{ lineItems: unknown[] }>(sql`
+      select line_items as "lineItems"
+      from pricing.estimate_snapshots
+      where id = ${estimateSnapshotId}::uuid
+    `);
+    return rows[0]?.lineItems ?? [];
+  }
+
+  async getEstimateSnapshotSelectedInventory(
+    estimateSnapshotId: string,
+  ): Promise<Record<string, unknown> | null> {
+    const rows = await this.db.execute<{ selectedInventory: Record<string, unknown> | null }>(sql`
+      select selected_inventory as "selectedInventory"
+      from pricing.estimate_snapshots
+      where id = ${estimateSnapshotId}::uuid
+      limit 1
+    `);
+    return rows[0]?.selectedInventory ?? null;
+  }
+
   async applyPlanUpdate(args: {
     userId: string;
     draftId: string;

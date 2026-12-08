@@ -1,0 +1,548 @@
+{
+  "nights": 6,
+  "outcome": "validated_complete",
+  "estimate": {
+    "totals": {
+      "currency": "EGP",
+      "taxMinor": 0,
+      "marginMinor": 0,
+      "perPersonMinor": 5385565,
+      "groupTotalMinor": 10771130,
+      "groupSubtotalMinor": 10771130,
+      "perPersonTotalMinor": 5385565
+    },
+    "lineItems": [
+      {
+        "key": "live-hotel-ae349a0d-78f4-4cf3-9064-e8df67a09903",
+        "kind": "accommodation_night",
+        "label": "Live hotel · Syama Mansion Patong, an Aspira Collection",
+        "notes": "Live hotel observation; supplier confirmation required",
+        "currency": "EGP",
+        "quantity": 6,
+        "amountKind": "sampled_estimate",
+        "totalMinor": 1871621,
+        "pricingBasis": {
+          "live": true,
+          "provider": "serpapi_google_hotels",
+          "quoteVersion": "live-pilot-itinerary.v1"
+        },
+        "sourceAmount": "347.00",
+        "taxInclusion": "unknown",
+        "rateVersionRef": "live-hotel:ae349a0d-78f4-4cf3-9064-e8df67a09903:2027-06-01",
+        "sourceCurrency": "USD",
+        "unitAmountMinor": 311936
+      },
+      {
+        "key": "live-flight-Air Arabia",
+        "kind": "transport",
+        "label": "Live flight · Air Arabia (2 adults)",
+        "notes": "1 free carry-on",
+        "currency": "EGP",
+        "quantity": 1,
+        "amountKind": "sampled_estimate",
+        "totalMinor": 7065773,
+        "pricingBasis": {
+          "live": true,
+          "seller": "Air Arabia",
+          "provider": "serpapi_google_flights",
+          "inboundStops": 1,
+          "quoteVersion": "live-pilot-itinerary.v1",
+          "outboundStops": 1,
+          "baggageEvidence": "1 free carry-on"
+        },
+        "sourceAmount": "1310.00",
+        "taxInclusion": "unknown",
+        "rateVersionRef": "live-flight:Air Arabia:131000",
+        "sourceCurrency": "USD",
+        "unitAmountMinor": 7065773
+      },
+      {
+        "key": "live-transfer-airport_to_hotel",
+        "kind": "transport",
+        "label": "Pilot outbound airport transfer · Klook",
+        "notes": "Airport pickup from 2027-06-01 09:00 (arrival + 60m exit buffer); 75m drive to hotel",
+        "currency": "EGP",
+        "quantity": 1,
+        "amountKind": "sampled_estimate",
+        "totalMinor": 142888,
+        "pricingBasis": {
+          "vehicle": "5-seat SUV",
+          "provider": "Klook",
+          "areaRateId": "75cecec6-17cb-458f-8a3e-4b0e56b15dfc",
+          "fitAssumed": false,
+          "priceBasis": "per_vehicle_one_way",
+          "pickupLocal": "2027-06-01 09:00",
+          "driveMinutes": 75,
+          "quoteVersion": "live-pilot-itinerary.v1",
+          "pilotReference": true,
+          "sourceObservationId": "6f27ee91-51bd-4705-87b3-e390697dd10e",
+          "timingBlocksCheckout": false
+        },
+        "sourceAmount": "900.00",
+        "taxInclusion": "unknown",
+        "rateVersionRef": "pilot-area-transfer:75cecec6-17cb-458f-8a3e-4b0e56b15dfc",
+        "sourceCurrency": "THB",
+        "unitAmountMinor": 142888
+      },
+      {
+        "key": "live-transfer-hotel_to_airport",
+        "kind": "transport",
+        "label": "Pilot return airport transfer · Klook",
+        "notes": "Hotel pickup at 2027-06-07 07:05 so the car reaches HKT by 2027-06-07 08:20 (180m before departure)",
+        "currency": "EGP",
+        "quantity": 1,
+        "amountKind": "sampled_estimate",
+        "totalMinor": 119074,
+        "pricingBasis": {
+          "vehicle": "5-seat SUV",
+          "provider": "Klook",
+          "areaRateId": "17563676-759f-46fe-8130-1eb45c328485",
+          "fitAssumed": false,
+          "priceBasis": "per_vehicle_one_way",
+          "pickupLocal": "2027-06-07 07:05",
+          "driveMinutes": 75,
+          "quoteVersion": "live-pilot-itinerary.v1",
+          "pilotReference": true,
+          "sourceObservationId": "8b6c07b7-74ad-41d0-b6b5-5a822cf71a08",
+          "timingBlocksCheckout": false
+        },
+        "sourceAmount": "750.00",
+        "taxInclusion": "unknown",
+        "rateVersionRef": "pilot-area-transfer:17563676-759f-46fe-8130-1eb45c328485",
+        "sourceCurrency": "THB",
+        "unitAmountMinor": 119074
+      },
+      {
+        "key": "experience.01fa2d3a-2226-4207-b7b5-c078c2a8f222.adult",
+        "kind": "experience",
+        "label": "Phuket: Maya, Phi Phi, and Bamboo Island with Buffet Lunch (adult)",
+        "currency": "EGP",
+        "quantity": 2,
+        "amountKind": "sampled_estimate",
+        "totalMinor": 889084,
+        "pricingBasis": {
+          "quoteVersion": "live-pilot-itinerary.v1",
+          "approvedCatalogRate": false
+        },
+        "sourceAmount": "2800",
+        "taxInclusion": "unknown",
+        "rateVersionRef": "39722b93-827b-42da-940a-56d5a8c56c08",
+        "sourceCurrency": "THB",
+        "unitAmountMinor": 444542
+      },
+      {
+        "key": "experience.386f6ce1-6bbc-4bbb-8330-2d592b0c3b07.adult",
+        "kind": "experience",
+        "label": "James Bond, Phang Nga Bay and Hong Island Tour from Phuket (adult)",
+        "currency": "EGP",
+        "quantity": 2,
+        "amountKind": "sampled_estimate",
+        "totalMinor": 682690,
+        "pricingBasis": {
+          "quoteVersion": "live-pilot-itinerary.v1",
+          "approvedCatalogRate": false
+        },
+        "sourceAmount": "2150",
+        "taxInclusion": "unknown",
+        "rateVersionRef": "1edc086a-3e03-4dd2-8dbd-6db797183edb",
+        "sourceCurrency": "THB",
+        "unitAmountMinor": 341345
+      }
+    ],
+    "availability": {
+      "items": [
+        {
+          "key": "live-hotel-ae349a0d-78f4-4cf3-9064-e8df67a09903",
+          "notes": "Live hotel observation; supplier confirmation required",
+          "status": "available",
+          "supplierConfirmationRequired": true
+        },
+        {
+          "key": "live-flight-Air Arabia",
+          "notes": "1 free carry-on",
+          "status": "available",
+          "supplierConfirmationRequired": true
+        },
+        {
+          "key": "live-transfer-airport_to_hotel",
+          "notes": "Airport pickup from 2027-06-01 09:00 (arrival + 60m exit buffer); 75m drive to hotel",
+          "status": "available",
+          "supplierConfirmationRequired": true
+        },
+        {
+          "key": "live-transfer-hotel_to_airport",
+          "notes": "Hotel pickup at 2027-06-07 07:05 so the car reaches HKT by 2027-06-07 08:20 (180m before departure)",
+          "status": "available",
+          "supplierConfirmationRequired": true
+        },
+        {
+          "key": "experience.01fa2d3a-2226-4207-b7b5-c078c2a8f222.adult",
+          "status": "available",
+          "supplierConfirmationRequired": true
+        },
+        {
+          "key": "experience.386f6ce1-6bbc-4bbb-8330-2d592b0c3b07.adult",
+          "status": "available",
+          "supplierConfirmationRequired": true
+        }
+      ],
+      "overall": "available"
+    },
+    "completeness": {
+      "missing": [],
+      "isComplete": true,
+      "limitations": [
+        {
+          "code": "live_supplier_observation",
+          "message": "Hotel and flight amounts are live seller observations that still require supplier confirmation"
+        }
+      ],
+      "hardBudgetEligible": true
+    },
+    "rateVersions": {
+      "lines": [
+        "live-hotel:ae349a0d-78f4-4cf3-9064-e8df67a09903:2027-06-01",
+        "live-flight:Air Arabia:131000",
+        "pilot-area-transfer:75cecec6-17cb-458f-8a3e-4b0e56b15dfc",
+        "pilot-area-transfer:17563676-759f-46fe-8130-1eb45c328485",
+        "39722b93-827b-42da-940a-56d5a8c56c08",
+        "1edc086a-3e03-4dd2-8dbd-6db797183edb"
+      ],
+      "livePilotQuoteVersion": "live-pilot-itinerary.v1"
+    },
+    "fxReferenceId": "a880db0d-2c50-4724-bfc7-15f494af94a3",
+    "quoteExpiresAt": "2026-12-07T20:09:38.469Z",
+    "displayCurrency": "EGP",
+    "normalizedInputs": {
+      "stay": {
+        "checkIn": "2027-06-01",
+        "placeId": "ae349a0d-78f4-4cf3-9064-e8df67a09903",
+        "checkOut": "2027-06-07",
+        "currency": "THB",
+        "occupancyCode": "2a",
+        "accommodationUnitId": "aa536e16-aa6b-4232-8373-bf83545076b1"
+      },
+      "party": {
+        "adults": 2,
+        "children": 0
+      },
+      "nights": [
+        "2027-06-01",
+        "2027-06-02",
+        "2027-06-03",
+        "2027-06-04",
+        "2027-06-05",
+        "2027-06-06"
+      ],
+      "asOfDate": "2026-12-07",
+      "experiences": []
+    },
+    "selectedInventory": {
+      "livePilot": true,
+      "stayUnitId": "aa536e16-aa6b-4232-8373-bf83545076b1",
+      "stayPlaceId": "ae349a0d-78f4-4cf3-9064-e8df67a09903",
+      "quoteVersion": "live-pilot-itinerary.v1",
+      "providerEvidence": {
+        "hotel": {
+          "checkIn": "2027-06-01",
+          "placeId": "ae349a0d-78f4-4cf3-9064-e8df67a09903",
+          "checkOut": "2027-06-07",
+          "currency": "USD",
+          "fetchedAt": "2026-12-07T19:39:17.834Z",
+          "hotelName": "Syama Mansion Patong, an Aspira Collection",
+          "totalMinor": 34700
+        },
+        "flight": {
+          "seller": "Air Arabia",
+          "inbound": [
+            {
+              "to": "SHJ",
+              "from": "HKT",
+              "arrivalLocal": "2027-06-07 14:45",
+              "flightNumber": "G9 700",
+              "departureLocal": "2027-06-07 11:20"
+            },
+            {
+              "to": "CAI",
+              "from": "SHJ",
+              "arrivalLocal": "2027-06-08 01:30",
+              "flightNumber": "G9 620",
+              "departureLocal": "2027-06-07 22:45"
+            }
+          ],
+          "currency": "USD",
+          "outbound": [
+            {
+              "to": "SHJ",
+              "from": "CAI",
+              "arrivalLocal": "2027-05-31 16:00",
+              "flightNumber": "G9 584",
+              "departureLocal": "2027-05-31 11:35"
+            },
+            {
+              "to": "HKT",
+              "from": "SHJ",
+              "arrivalLocal": "2027-06-01 08:00",
+              "flightNumber": "G9 687",
+              "departureLocal": "2027-05-31 22:15"
+            }
+          ],
+          "fetchedAt": "2026-12-07T19:39:38.469Z",
+          "totalMinor": 131000,
+          "inboundStops": 1,
+          "outboundStops": 1,
+          "baggageEvidence": "1 free carry-on",
+          "inboundDurationMinutes": 1090,
+          "outboundDurationMinutes": 985
+        },
+        "expiresAt": "2026-12-07T20:09:38.469Z",
+        "fetchedAt": "2026-12-07T19:39:38.469Z"
+      },
+      "transferFitAssumed": false
+    },
+    "calculationVersion": "estimate-calc-v1+live-pilot-itinerary.v1",
+    "commercialSettingsId": "da94b4c0-66bc-4742-a018-1201446adc37"
+  },
+  "schedule": [
+    {
+      "role": "accommodation",
+      "label": "Check-in · Syama Mansion Patong, an Aspira Collection",
+      "placeId": "ae349a0d-78f4-4cf3-9064-e8df67a09903",
+      "areaSlug": "patong",
+      "endLocal": "15:00",
+      "dayNumber": 1,
+      "startLocal": "14:00",
+      "durationMinutes": 60,
+      "accommodationUnitId": "aa536e16-aa6b-4232-8373-bf83545076b1"
+    },
+    {
+      "role": "rest",
+      "label": "Breakfast / rest window",
+      "placeId": "ae349a0d-78f4-4cf3-9064-e8df67a09903",
+      "areaSlug": "patong",
+      "endLocal": "06:45",
+      "dayNumber": 2,
+      "startLocal": "06:00",
+      "durationMinutes": 45
+    },
+    {
+      "role": "experience",
+      "label": "Phuket: Maya, Phi Phi, and Bamboo Island with Buffet Lunch · Hotel pickup",
+      "offerId": "20d9e783-26a1-4673-8d0a-eee5a2475a76",
+      "placeId": "ae349a0d-78f4-4cf3-9064-e8df67a09903",
+      "areaSlug": "patong",
+      "endLocal": "15:00",
+      "dayNumber": 2,
+      "startLocal": "07:00",
+      "experienceId": "01fa2d3a-2226-4207-b7b5-c078c2a8f222",
+      "durationMinutes": 480
+    },
+    {
+      "role": "rest",
+      "label": "Breakfast / rest window",
+      "placeId": "ae349a0d-78f4-4cf3-9064-e8df67a09903",
+      "areaSlug": "patong",
+      "endLocal": "08:45",
+      "dayNumber": 3,
+      "startLocal": "08:00",
+      "durationMinutes": 45
+    },
+    {
+      "role": "experience",
+      "label": "James Bond, Phang Nga Bay and Hong Island Tour from Phuket · Hotel pickup",
+      "offerId": "b0334d1a-6a6e-4f3a-90dc-4a1a25991bf3",
+      "placeId": "ae349a0d-78f4-4cf3-9064-e8df67a09903",
+      "areaSlug": "patong",
+      "endLocal": "18:00",
+      "dayNumber": 3,
+      "startLocal": "09:00",
+      "experienceId": "386f6ce1-6bbc-4bbb-8330-2d592b0c3b07",
+      "durationMinutes": 540
+    },
+    {
+      "role": "rest",
+      "label": "Breakfast / rest window",
+      "placeId": "ae349a0d-78f4-4cf3-9064-e8df67a09903",
+      "areaSlug": "patong",
+      "endLocal": "08:45",
+      "dayNumber": 4,
+      "startLocal": "08:00",
+      "durationMinutes": 45
+    },
+    {
+      "role": "rest",
+      "label": "Breakfast / rest window",
+      "placeId": "ae349a0d-78f4-4cf3-9064-e8df67a09903",
+      "areaSlug": "patong",
+      "endLocal": "08:45",
+      "dayNumber": 5,
+      "startLocal": "08:00",
+      "durationMinutes": 45
+    },
+    {
+      "role": "rest",
+      "label": "Breakfast / rest window",
+      "placeId": "ae349a0d-78f4-4cf3-9064-e8df67a09903",
+      "areaSlug": "patong",
+      "endLocal": "08:45",
+      "dayNumber": 6,
+      "startLocal": "08:00",
+      "durationMinutes": 45
+    },
+    {
+      "role": "accommodation",
+      "label": "Check-out · Syama Mansion Patong, an Aspira Collection",
+      "placeId": "ae349a0d-78f4-4cf3-9064-e8df67a09903",
+      "areaSlug": "patong",
+      "endLocal": "12:00",
+      "dayNumber": 7,
+      "startLocal": "08:00",
+      "durationMinutes": 240,
+      "accommodationUnitId": "aa536e16-aa6b-4232-8373-bf83545076b1"
+    }
+  ],
+  "selected": {
+    "placeId": "ae349a0d-78f4-4cf3-9064-e8df67a09903",
+    "experiences": [
+      {
+        "offerId": "20d9e783-26a1-4673-8d0a-eee5a2475a76",
+        "placeId": "3e9bf1da-a357-44f4-ac13-c091edfe345b",
+        "serviceDate": "2027-06-02",
+        "experienceId": "01fa2d3a-2226-4207-b7b5-c078c2a8f222"
+      },
+      {
+        "offerId": "b0334d1a-6a6e-4f3a-90dc-4a1a25991bf3",
+        "placeId": "9dd0424b-e5d1-4977-9b4b-29a23674e006",
+        "serviceDate": "2027-06-03",
+        "experienceId": "386f6ce1-6bbc-4bbb-8330-2d592b0c3b07"
+      }
+    ],
+    "destinationId": "e271b378-d2af-49ff-9afc-1bdf61b31bb8",
+    "accommodationUnitId": "aa536e16-aa6b-4232-8373-bf83545076b1"
+  },
+  "versions": {
+    "scoringVersion": "score-weights-30-25-20-15-10.v1",
+    "templateVersion": "phuket-single-base.v1",
+    "calculationVersion": "estimate-calc-v1+live-pilot-itinerary.v1",
+    "transferMatrixVersion": "phuket-area-transfer-matrix.v1"
+  },
+  "limitations": [
+    {
+      "code": "live_supplier_observation",
+      "message": "Hotel and flight amounts are live seller observations that still require supplier confirmation"
+    },
+    {
+      "code": "supplier_confirmation_required",
+      "message": "One or more selected offers require supplier confirmation (from estimate availability)"
+    }
+  ],
+  "hardBudgetFit": true,
+  "datesEvaluated": [
+    "2027-06-01",
+    "2027-06-12",
+    "2027-06-24"
+  ],
+  "aiProviderCalls": 0,
+  "selectedCheckIn": "2027-06-01",
+  "selectionReason": "Cheapest trip checked.",
+  "destinationScope": "phuket",
+  "hotelObservation": {
+    "status": "ok",
+    "checkIn": "2027-06-01",
+    "placeId": "ae349a0d-78f4-4cf3-9064-e8df67a09903",
+    "checkOut": "2027-06-07",
+    "currency": "USD",
+    "hotelName": "Syama Mansion Patong, an Aspira Collection",
+    "amountMinor": 34700,
+    "datesChecked": [
+      {
+        "checkIn": "2027-06-01",
+        "checkOut": "2027-06-07"
+      }
+    ],
+    "rangeCoverage": 1,
+    "selectionReason": "Cheapest stay checked.",
+    "possibleCheckInDates": 1,
+    "supplierConfirmationRequired": true
+  },
+  "selectedCheckOut": "2027-06-07",
+  "syntheticPricing": false,
+  "flightObservation": {
+    "quote": {
+      "seller": "Air Arabia",
+      "inbound": [
+        {
+          "to": "SHJ",
+          "from": "HKT",
+          "arrivalLocal": "2027-06-07 14:45",
+          "flightNumber": "G9 700",
+          "departureLocal": "2027-06-07 11:20"
+        },
+        {
+          "to": "CAI",
+          "from": "SHJ",
+          "arrivalLocal": "2027-06-08 01:30",
+          "flightNumber": "G9 620",
+          "departureLocal": "2027-06-07 22:45"
+        }
+      ],
+      "currency": "USD",
+      "outbound": [
+        {
+          "to": "SHJ",
+          "from": "CAI",
+          "arrivalLocal": "2027-05-31 16:00",
+          "flightNumber": "G9 584",
+          "departureLocal": "2027-05-31 11:35"
+        },
+        {
+          "to": "HKT",
+          "from": "SHJ",
+          "arrivalLocal": "2027-06-01 08:00",
+          "flightNumber": "G9 687",
+          "departureLocal": "2027-05-31 22:15"
+        }
+      ],
+      "fetchedAt": "2026-12-07T19:39:38.469Z",
+      "totalMinor": 131000,
+      "inboundStops": 1,
+      "outboundStops": 1,
+      "baggageEvidence": "1 free carry-on",
+      "inboundDurationMinutes": 1090,
+      "outboundDurationMinutes": 985
+    },
+    "status": "observed",
+    "requests": 6
+  },
+  "liveBudgetVerified": false,
+  "transferFitAssumed": false,
+  "transferReferences": [
+    {
+      "source": "Klook",
+      "vehicle": "5-seat SUV",
+      "currency": "THB",
+      "direction": "airport_to_hotel",
+      "areaRateId": "75cecec6-17cb-458f-8a3e-4b0e56b15dfc",
+      "priceBasis": "per_vehicle_one_way",
+      "totalMinor": 90000,
+      "pickupLocal": "2027-06-01 09:00",
+      "driveMinutes": 75,
+      "fitAssumption": "Airport pickup from 2027-06-01 09:00 (arrival + 60m exit buffer); 75m drive to hotel"
+    },
+    {
+      "source": "Klook",
+      "vehicle": "5-seat SUV",
+      "currency": "THB",
+      "direction": "hotel_to_airport",
+      "areaRateId": "17563676-759f-46fe-8130-1eb45c328485",
+      "priceBasis": "per_vehicle_one_way",
+      "totalMinor": 75000,
+      "pickupLocal": "2027-06-07 07:05",
+      "driveMinutes": 75,
+      "fitAssumption": "Hotel pickup at 2027-06-07 07:05 so the car reaches HKT by 2027-06-07 08:20 (180m before departure)"
+    }
+  ],
+  "blockingConstraints": [],
+  "liveItineraryQuoteVersion": "live-pilot-itinerary.v1",
+  "supplierConfirmationRequired": true
+}

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { lookupTransferMinutes, type PlannerTransferMatrix } from '../domain/transfers/phuket-area-transfer-matrix.v1';
-import type { PlannerLimitation, PlannerScheduleStop } from '../domain/types';
+import type { ExperienceCandidate, PlannerLimitation, PlannerScheduleStop } from '../domain/types';
+import { fixedHotelPickupFits } from '../domain/templates/phuket-single-base.v1';
 
 export type ScheduleValidationInput = {
   checkIn: string;
@@ -9,6 +10,8 @@ export type ScheduleValidationInput = {
   schedule: PlannerScheduleStop[];
   stayAreaSlug: string | null;
   experienceWindows?: Map<string, Array<{ start: string; end: string }>>;
+  experiences?: readonly ExperienceCandidate[];
+  stayPlaceId?: string;
   /** Minutes reserved between timed stops when a transfer is required. */
   minBufferMinutes?: number;
 };
@@ -56,6 +59,24 @@ export class ItineraryScheduleValidator {
     }
 
     const experienceKeys = new Set<string>();
+    for (const experience of input.experiences ?? []) {
+      const pickup = experience.fixedHotelPickup;
+      if (!pickup) continue;
+      const stop = input.schedule.find((item) => item.role === 'experience' &&
+        item.experienceId === experience.experienceId && item.offerId === experience.offerId);
+      if (!stop || !input.stayPlaceId ||
+          !fixedHotelPickupFits(pickup, input.stayPlaceId, input.checkIn, input.nights, stop.dayNumber) ||
+          stop.placeId !== input.stayPlaceId || stop.areaSlug !== input.stayAreaSlug ||
+          stop.startLocal !== pickup.start || stop.endLocal !== pickup.end ||
+          stop.durationMinutes !== parseHm(pickup.end) - parseHm(pickup.start) ||
+          input.schedule.some((item) => item !== stop && item.dayNumber === stop.dayNumber && item.role === 'experience')) {
+        limitations.push({
+          code: 'fixed_hotel_pickup_conflict',
+          message: `${experience.nameEn} requires its fixed hotel pickup and return on a free day during the stay`,
+          field: 'schedule',
+        });
+      }
+    }
     for (const stop of input.schedule) {
       if (!isValidLocalTime(stop.startLocal) || !isValidLocalTime(stop.endLocal)) {
         limitations.push({

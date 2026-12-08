@@ -8,6 +8,7 @@ function stay(partial: Partial<StayCandidate> & Pick<StayCandidate, 'unitId' | '
     placeSlug: 'kata-hotel',
     placeNameEn: 'Kata Hotel',
     destinationId: '11111111-1111-4111-8111-111111111111',
+    areaId: null,
     areaSlug: 'kata',
     unitSlug: 'deluxe',
     unitKind: 'room',

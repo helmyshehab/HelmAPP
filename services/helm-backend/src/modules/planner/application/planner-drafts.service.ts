@@ -11,6 +11,7 @@ import {
   filterStayCandidates,
 } from '../domain/hard-filters';
 import { checkOutFrom, normalizePlannerRequest } from '../domain/normalize';
+import { plannerEstimateLineSchema } from '../domain/planner-draft-content';
 import {
   cappedExperienceCandidates,
   cappedStayCandidates,
@@ -109,7 +110,11 @@ export class PlannerDraftsService {
       title?: string;
     },
   ): Promise<PlannerDraftView> {
-    if (!this.env.PLANNER_PERSONALIZATION_ENABLED) {
+    const liveItinerary =
+      this.env.PLANNER_DETERMINISTIC_ENABLED &&
+      this.env.PLANNER_LIVE_ITINERARY_ENABLED === 'true' &&
+      this.env.HOTEL_LIVE_QUOTES_ENABLED === 'true';
+    if (!this.env.PLANNER_PERSONALIZATION_ENABLED && !liveItinerary) {
       throw AppException.notFound('Personalized planner is not enabled');
     }
 
@@ -143,6 +148,9 @@ export class PlannerDraftsService {
 
     const normalized = normalizePlannerRequest(request, {
       allInMockBudget: this.env.PLANNER_ALL_IN_MOCK_BUDGET_ENABLED,
+      liveItineraryPilot:
+        this.env.PLANNER_LIVE_ITINERARY_ENABLED === 'true' &&
+        this.env.HOTEL_LIVE_QUOTES_ENABLED === 'true',
     });
     const destinationId = plan.selected.destinationId;
     const stayCandidates = await this.plannerRepo.listEligibleStayCandidates(
@@ -176,6 +184,7 @@ export class PlannerDraftsService {
       experiences.push(match);
     }
 
+    const reuseEvidence = providerEvidenceFromEstimate(plan.estimate);
     const assembled = await this.assembly.assembleWithSchedule({
       destinationId,
       normalized,
@@ -184,6 +193,7 @@ export class PlannerDraftsService {
       schedule: plan.schedule,
       experiences,
       baseLimitations: plan.limitations ?? [],
+      reuseEvidence,
     });
     if (assembled.response.outcome === 'no_match' || !assembled.estimate || !assembled.response.selected) {
       throw AppException.conflict(
@@ -194,6 +204,7 @@ export class PlannerDraftsService {
     const reviewed = plan.estimate as EstimateResult | null | undefined;
     if (
       !reviewed ||
+      !isDeepStrictEqual(jsonValue(stripVolatileEstimate(reviewed)), jsonValue(stripVolatileEstimate(assembled.estimate))) ||
       !isDeepStrictEqual(jsonValue(reviewed.totals), jsonValue(assembled.estimate.totals)) ||
       !isDeepStrictEqual(jsonValue(reviewed.lineItems), jsonValue(assembled.estimate.lineItems)) ||
       !isDeepStrictEqual(jsonValue(reviewed.availability), jsonValue(assembled.estimate.availability))
@@ -488,7 +499,10 @@ export class PlannerDraftsService {
     draftId: string,
     body: { expectedPlanVersion: number },
   ): Promise<PlannerDraftRefreshPreview> {
-    if (!this.env.PLANNER_PERSONALIZATION_ENABLED) {
+    const liveItinerary =
+      this.env.PLANNER_LIVE_ITINERARY_ENABLED === 'true' &&
+      this.env.HOTEL_LIVE_QUOTES_ENABLED === 'true';
+    if (!this.env.PLANNER_PERSONALIZATION_ENABLED && !liveItinerary) {
       throw AppException.notFound('Planner draft edits are not enabled');
     }
 
@@ -577,7 +591,10 @@ export class PlannerDraftsService {
     draftId: string,
     body: { expectedPlanVersion: number; previewToken: string },
   ): Promise<PlannerDraftMutationResponse> {
-    if (!this.env.PLANNER_PERSONALIZATION_ENABLED) {
+    const liveItinerary =
+      this.env.PLANNER_LIVE_ITINERARY_ENABLED === 'true' &&
+      this.env.HOTEL_LIVE_QUOTES_ENABLED === 'true';
+    if (!this.env.PLANNER_PERSONALIZATION_ENABLED && !liveItinerary) {
       throw AppException.notFound('Planner draft edits are not enabled');
     }
     if (!body.previewToken || body.previewToken.length < 32) {
@@ -653,6 +670,7 @@ export class PlannerDraftsService {
     phuket: PhuketPlannerConstraintsV1,
   ): Promise<Awaited<ReturnType<PlannerAssemblyService['assembleWithSchedule']>>> {
     const ctx = await this.buildEditContext(row, phuket);
+    const reuseEvidence = await this.loadProviderEvidence(row.estimateSnapshotId);
     return this.assembly.assembleWithSchedule({
       destinationId: ctx.destinationId,
       normalized: ctx.normalized,
@@ -661,7 +679,18 @@ export class PlannerDraftsService {
       schedule: phuket.schedule,
       experiences: ctx.selectedExperiences,
       baseLimitations: ctx.baseLimitations,
+      reuseEvidence,
     });
+  }
+
+  private async loadProviderEvidence(
+    estimateSnapshotId: string | null,
+  ): Promise<import('../domain/quotes/compose-live-pilot-estimate').LivePilotProviderEvidence | null> {
+    if (!estimateSnapshotId) return null;
+    const snap = await this.drafts.getEstimateSnapshotSelectedInventory(estimateSnapshotId);
+    return providerEvidenceFromEstimate(
+      snap ? ({ selectedInventory: snap } as EstimateResult) : null,
+    );
   }
 
   private async replaceInventory(
@@ -791,6 +820,9 @@ export class PlannerDraftsService {
   private async buildEditContext(row: PlannerDraftRow, phuket: PhuketPlannerConstraintsV1): Promise<EditContext> {
     const normalized = normalizePlannerRequest(phuket.request, {
       allInMockBudget: this.env.PLANNER_ALL_IN_MOCK_BUDGET_ENABLED,
+      liveItineraryPilot:
+        this.env.PLANNER_LIVE_ITINERARY_ENABLED === 'true' &&
+        this.env.HOTEL_LIVE_QUOTES_ENABLED === 'true',
     });
     const destinationId = row.destinationId ?? phuket.selected.destinationId;
     const stayRaw = await this.plannerRepo.listEligibleStayCandidates(destinationId);
@@ -858,6 +890,11 @@ export class PlannerDraftsService {
     const itinerary = await this.drafts.getItineraryForOwner(principal.userId, draftId);
     const phuket = readPhuketConstraints(draft.constraints);
     const refreshNeeded = await this.computeRefreshNeeded(draft, phuket);
+    let estimateSummary = phuket?.estimateSummary ?? null;
+    if (estimateSummary && !Array.isArray(estimateSummary.lineItems) && draft.estimateSnapshotId) {
+      const savedLines = await this.drafts.getEstimateSnapshotLineItems(draft.estimateSnapshotId);
+      estimateSummary = { ...estimateSummary, lineItems: publicEstimateLines(savedLines) };
+    }
     const content = phuket
       ? ({
           kind: phuket.kind,
@@ -868,7 +905,7 @@ export class PlannerDraftsService {
           nights: phuket.nights,
           schedule: phuket.schedule,
           selected: phuket.selected,
-          estimateSummary: phuket.estimateSummary,
+          estimateSummary,
           limitations: phuket.limitations,
           plannerVersions: phuket.plannerVersions,
           answers: phuket.answers,
@@ -878,7 +915,7 @@ export class PlannerDraftsService {
       draft,
       content,
       itinerary,
-      estimateSummary: phuket?.estimateSummary ?? null,
+      estimateSummary,
       refreshNeeded,
       planVersion: draft.planVersion,
       schedule: phuket?.schedule,
@@ -1029,6 +1066,7 @@ export function publicEstimateSummary(
     supplierConfirmationRequired,
     missingCodes: (estimate.completeness.missing ?? []).map((m) => m.code),
     inclusionNotes: [],
+    lineItems: publicEstimateLines(estimate.lineItems),
     ...(honesty.syntheticPricing === true ? { syntheticPricing: true } : {}),
     ...(honesty.liveBudgetVerified !== undefined
       ? { liveBudgetVerified: honesty.liveBudgetVerified }
@@ -1037,6 +1075,13 @@ export function publicEstimateSummary(
       ? { allInQuoteVersion: honesty.allInQuoteVersion }
       : {}),
   };
+}
+
+function publicEstimateLines(lines: readonly unknown[]) {
+  return lines.flatMap((line) => {
+    const parsed = plannerEstimateLineSchema.safeParse(line);
+    return parsed.success ? [parsed.data] : [];
+  });
 }
 
 function travelerContentFromAssembled(args: {
@@ -1069,4 +1114,30 @@ function travelerContentFromAssembled(args: {
 }
 function jsonValue(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value)) as unknown;
+}
+
+function providerEvidenceFromEstimate(
+  estimate: EstimateResult | Record<string, unknown> | null | undefined,
+): import('../domain/quotes/compose-live-pilot-estimate').LivePilotProviderEvidence | null {
+  if (!estimate || typeof estimate !== 'object') return null;
+  const inventory = (estimate as EstimateResult).selectedInventory as
+    | { providerEvidence?: import('../domain/quotes/compose-live-pilot-estimate').LivePilotProviderEvidence }
+    | undefined;
+  return inventory?.providerEvidence ?? null;
+}
+
+/** Quote expiry / evidence timestamps renew on reprice — ignore when comparing accepted totals. */
+function stripVolatileEstimate(estimate: EstimateResult): Omit<EstimateResult, 'quoteExpiresAt'> & {
+  quoteExpiresAt?: undefined;
+  selectedInventory: Record<string, unknown>;
+} {
+  const { quoteExpiresAt: _expires, selectedInventory, ...rest } = estimate;
+  const inventory = { ...(selectedInventory as Record<string, unknown>) };
+  if (inventory.providerEvidence && typeof inventory.providerEvidence === 'object') {
+    const evidence = { ...(inventory.providerEvidence as Record<string, unknown>) };
+    delete evidence.fetchedAt;
+    delete evidence.expiresAt;
+    inventory.providerEvidence = evidence;
+  }
+  return { ...rest, selectedInventory: inventory };
 }

@@ -177,7 +177,29 @@ void main() {
     expect(brief.statusLabel, 'Confirmed · Balance due');
   });
 
-  test('deposit-paid Phuket booking explains Operations confirmation count', () {
+  test(
+      'Phuket payment recap shows the exact remaining balance before Ops confirmation',
+      () {
+    final booking = _booking(
+      status: 'pending_confirmation',
+      bookingKind: 'phuket_planner',
+      paymentStatus: 'deposit_paid',
+      currency: 'EGP',
+      totalMinor: 9935103,
+      amountPaidMinor: 4967551,
+      balanceMinor: 4967552,
+      balanceDueDate: '2027-02-16',
+    );
+    expect(tripBookingPaymentLines(booking), [
+      contains('Trip total · EGP 99351.03'),
+      contains('Deposit paid · EGP 49675.51'),
+      contains('Remaining balance · EGP 49675.52 · due by 2027-02-16'),
+    ]);
+    expect(buildTripBrief(booking).primaryAction, isNull);
+  });
+
+  test('deposit-paid Phuket booking explains Operations confirmation count',
+      () {
     final brief = buildTripBrief(
       _booking(
         status: 'pending_confirmation',

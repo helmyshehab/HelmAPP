@@ -396,6 +396,7 @@ class TripPreviewDetailsView {
     this.surpriseText,
     this.uncertainties = const [],
     this.catalogNote,
+    this.priceBreakdown,
     this.coverage,
     this.requestStatusLabel,
   });
@@ -406,6 +407,7 @@ class TripPreviewDetailsView {
   final VoidCallback? onEditPreferences;
   final List<String> uncertainties;
   final String? catalogNote;
+  final Widget? priceBreakdown;
   final Widget? coverage;
   final String? requestStatusLabel;
   final bool showEditAnswers;

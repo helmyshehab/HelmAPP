@@ -8,7 +8,7 @@ import type {
 /** Inclusions the Prompt 2 estimate can price today (flag-off path). */
 export const PRICED_INCLUSIONS: readonly PlannerBudgetInclusion[] = ['stays', 'activities'];
 
-/** Inclusions priced by the mock all-in budget composer. */
+/** Inclusions priced by the mock all-in or live itinerary composers. */
 export const ALL_IN_PRICED_INCLUSIONS: readonly PlannerBudgetInclusion[] = [
   'stays',
   'activities',
@@ -17,17 +17,17 @@ export const ALL_IN_PRICED_INCLUSIONS: readonly PlannerBudgetInclusion[] = [
 ];
 
 export function pricedInclusionsFor(
-  allInMockBudget: boolean,
+  pricesFlightsAndTransfers: boolean,
 ): readonly PlannerBudgetInclusion[] {
-  return allInMockBudget ? ALL_IN_PRICED_INCLUSIONS : PRICED_INCLUSIONS;
+  return pricesFlightsAndTransfers ? ALL_IN_PRICED_INCLUSIONS : PRICED_INCLUSIONS;
 }
 
 /** Inclusions that require priced coverage but are not yet on the estimate. */
 export function unpricedRequiredInclusions(
   inclusions: readonly PlannerBudgetInclusion[],
-  allInMockBudget = false,
+  pricesFlightsAndTransfers = false,
 ): PlannerBudgetInclusion[] {
-  const priced = pricedInclusionsFor(allInMockBudget);
+  const priced = pricedInclusionsFor(pricesFlightsAndTransfers);
   return inclusions.filter((i) => !priced.includes(i));
 }
 
@@ -50,9 +50,11 @@ export function evaluateBudgetFit(args: {
 }): BudgetFitResult {
   const { normalized, estimate } = args;
   const limitations: PlannerLimitation[] = [];
+  const pricesFlightsAndTransfers =
+    normalized.allInMockBudget || normalized.liveItineraryPilot;
   const unpriced = unpricedRequiredInclusions(
     normalized.budgetInclusions,
-    normalized.allInMockBudget,
+    pricesFlightsAndTransfers,
   );
 
   for (const inc of unpriced) {
@@ -101,8 +103,10 @@ export function evaluateBudgetFit(args: {
     }
   }
 
-  if (normalized.allInMockBudget && normalized.budgetInclusions.includes('flights')) {
-    const hasFlight = estimate.lineItems.some((l) => l.key.startsWith('allin-flight'));
+  if (pricesFlightsAndTransfers && normalized.budgetInclusions.includes('flights')) {
+    const hasFlight = estimate.lineItems.some(
+      (l) => l.key.startsWith('allin-flight') || l.key.startsWith('live-flight'),
+    );
     if (!hasFlight) {
       limitations.push({
         code: 'missing_priced_inclusion',
@@ -112,8 +116,10 @@ export function evaluateBudgetFit(args: {
     }
   }
 
-  if (normalized.allInMockBudget && normalized.budgetInclusions.includes('transfers')) {
-    const hasTransfer = estimate.lineItems.some((l) => l.key.startsWith('allin-transfer'));
+  if (pricesFlightsAndTransfers && normalized.budgetInclusions.includes('transfers')) {
+    const hasTransfer = estimate.lineItems.some(
+      (l) => l.key.startsWith('allin-transfer') || l.key.startsWith('live-transfer'),
+    );
     if (!hasTransfer) {
       limitations.push({
         code: 'missing_priced_inclusion',

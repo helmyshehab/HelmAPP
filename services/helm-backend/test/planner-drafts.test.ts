@@ -216,6 +216,25 @@ test('planner drafts: save preview, version conflict, cross-user isolation', asy
       assert.equal(conflictKey.status, 409, JSON.stringify(conflictKey.json));
     });
 
+    await t.test('reopen restores traveler price lines from an older immutable snapshot', async () => {
+      const path = `/v1/planner/drafts/${draftId}`;
+      const saved = await httpJson(baseUrl, 'GET', path, tokenA);
+      assert.equal(saved.status, 200);
+      const summary = saved.json.estimateSummary as { lineItems: Record<string, unknown>[] };
+      assert.ok(summary.lineItems.length > 0);
+      for (const line of summary.lineItems) {
+        assert.deepEqual(Object.keys(line).sort(), ['currency', 'key', 'label', 'totalMinor']);
+      }
+      await fixtureSql!`
+        update trips.trip_drafts
+        set constraints_json = constraints_json #- '{phuket,estimateSummary,lineItems}'
+        where id = ${draftId}::uuid
+      `;
+      const reopened = await httpJson(baseUrl, 'GET', path, tokenA);
+      assert.equal(reopened.status, 200);
+      assert.deepEqual(reopened.json.estimateSummary, summary);
+    });
+
     await t.test('optimistic version conflict returns prior draft without bump', async () => {
       const conflict = await httpJson(
         baseUrl,

@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { Inject, Injectable } from '@nestjs/common';
 import { AppException } from '../../../common/errors/app.exception';
 import { APP_ENV, type AppEnv } from '../../../infrastructure/config/env';
+import type { AuthPrincipal } from '../../../infrastructure/ports/auth.port';
 import { EstimateService } from '../../pricing/application/estimate.service';
 import {
   ESTIMATE_CALCULATION_VERSION,
@@ -24,7 +25,8 @@ import {
   rankExperienceCandidates,
   rankStayCandidates,
 } from '../domain/ranking';
-import { fillPhuketSingleBaseTemplate } from '../domain/templates/phuket-single-base.v1';
+import { fingerprintNormalizedRequest } from '../domain/request-fingerprint';
+import { fillPhuketSingleBaseTemplate, fixedHotelPickupFits } from '../domain/templates/phuket-single-base.v1';
 import type {
   ExperienceCandidate,
   PlannerGenerateRequest,
@@ -37,6 +39,7 @@ import {
   PLANNER_TEMPLATE_VERSION,
   PLANNER_TRANSFER_MATRIX_VERSION,
 } from '../domain/types';
+import { LIVE_PILOT_ITINERARY_VERSION } from '../domain/quotes/compose-live-pilot-estimate';
 import { PlannerRepository } from '../infrastructure/planner.repository';
 import { AllInBudgetService } from './all-in-budget.service';
 import {
@@ -44,10 +47,20 @@ import {
   type HotelLiveSearchResult,
 } from './hotel-live-quotes.service';
 import { ItineraryScheduleValidator } from './itinerary-schedule.validator';
+import { LiveItineraryBudgetService } from './live-itinerary-budget.service';
+import {
+  LiveItinerarySearchOrchestrator,
+  type LiveAlternateRefreshResult,
+  type LiveDateAttempt,
+  type LiveSearchSelectResult,
+} from './live-itinerary-search.orchestrator';
+import { PlannerAssemblyService } from './planner-assembly.service';
+import { PlannerPreviewIssuerService } from './planner-preview-issuer.service';
 
 const MAX_DATE_ATTEMPTS = 8;
 const MAX_STAY_ALTS = 6;
 const MAX_EXP_ALTS = 8;
+const MAX_LIVE_HOTELS_PER_DATE = 2;
 
 export type PlannerGenerateHooks = {
   /** Test seam: mutate catalog after shortlist retrieval, before scheduling/pricing. */
@@ -77,14 +90,171 @@ export class PlannerGenerateService {
     @Inject(ItineraryScheduleValidator)
     private readonly scheduleValidator: ItineraryScheduleValidator,
     @Inject(AllInBudgetService) private readonly allInBudget: AllInBudgetService,
+    @Inject(LiveItineraryBudgetService) private readonly liveItineraryBudget: LiveItineraryBudgetService,
     @Inject(HotelLiveQuotesService) private readonly hotelQuotes: HotelLiveQuotesService,
+    @Inject(PlannerPreviewIssuerService) private readonly previewIssuer: PlannerPreviewIssuerService,
+    @Inject(LiveItinerarySearchOrchestrator)
+    private readonly liveSearchOrchestrator: LiveItinerarySearchOrchestrator,
+    @Inject(PlannerAssemblyService) private readonly assembly: PlannerAssemblyService,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
+
+  /** Test/ops seam: last live search metrics (no credentials or traveler PII). */
+  lastLiveSearchMetrics: import('../domain/quotes/live-search-metrics').LiveSearchMetrics | null =
+    null;
+
+  private liveItineraryEnabled(): boolean {
+    return (
+      this.env.PLANNER_LIVE_ITINERARY_ENABLED === 'true' &&
+      this.env.HOTEL_LIVE_QUOTES_ENABLED === 'true'
+    );
+  }
 
   normalize(raw: PlannerGenerateRequest) {
     return normalizePlannerRequest(raw, {
       allInMockBudget: this.env.PLANNER_ALL_IN_MOCK_BUDGET_ENABLED,
+      liveItineraryPilot: this.liveItineraryEnabled(),
     });
+  }
+
+  /**
+   * Owner-scoped live-search alternate select with refresh-on-expired evidence.
+   */
+  async selectLiveSearchAlternate(args: {
+    sessionId: string;
+    userId: string;
+    selectionKey: string;
+    principal: AuthPrincipal;
+    clientRequestKey?: string;
+  }): Promise<LiveSearchSelectResult> {
+    return this.liveSearchOrchestrator.selectAlternate({
+      ...args,
+      refreshSelected: (refreshArgs) => this.refreshLiveAlternatePlan(refreshArgs),
+    });
+  }
+
+  /**
+   * Reprice a single selected alternate within the live-search deadline.
+   * Does not reuse expired provider evidence.
+   */
+  async refreshLiveAlternatePlan(args: {
+    plan: PlannerGenerateResponse;
+    request: PlannerGenerateRequest;
+    deadlineAt: number;
+    signal: AbortSignal;
+  }): Promise<LiveAlternateRefreshResult> {
+    const plan = args.plan;
+    if (!plan.selected || !plan.schedule || !plan.selectedCheckIn) {
+      return {
+        plan,
+        complete: false,
+        missingRequiredPrice: true,
+        providerCalls: { hotel: 0, flight: 0 },
+      };
+    }
+    if (args.signal.aborted || Date.now() >= args.deadlineAt) {
+      return {
+        plan,
+        complete: false,
+        missingRequiredPrice: true,
+        providerCalls: { hotel: 0, flight: 0 },
+      };
+    }
+
+    const normalized = normalizePlannerRequest(args.request, {
+      allInMockBudget: false,
+      liveItineraryPilot: true,
+    });
+    const destinationId = plan.selected.destinationId;
+    const stayCandidates = await this.plannerRepo.listEligibleStayCandidates(
+      destinationId,
+      plan.selected.accommodationUnitId,
+    );
+    const stay = filterStayCandidates(stayCandidates, normalized).accepted.find(
+      (candidate) => candidate.offerId === (plan.selected!.stayOfferId ?? null),
+    );
+    if (!stay) {
+      return {
+        plan,
+        complete: false,
+        missingRequiredPrice: true,
+        providerCalls: { hotel: 0, flight: 0 },
+      };
+    }
+    const expIds = plan.selected.experiences.map((e) => e.experienceId);
+    const expCandidates = await this.plannerRepo.listEligibleExperienceCandidates(
+      destinationId,
+      expIds,
+    );
+    const eligibleExperiences = filterExperienceCandidates(expCandidates, normalized).accepted;
+    const experiences: ExperienceCandidate[] = [];
+    for (const selected of plan.selected.experiences) {
+      const match = eligibleExperiences.find(
+        (c) => c.experienceId === selected.experienceId && c.offerId === selected.offerId,
+      );
+      if (!match) {
+        return {
+          plan,
+          complete: false,
+          missingRequiredPrice: true,
+          providerCalls: { hotel: 0, flight: 0 },
+        };
+      }
+      experiences.push(match);
+    }
+
+    // Force a fresh provider lookup for the selected option only.
+    const assembled = await this.assembly.assembleWithSchedule({
+      destinationId,
+      normalized,
+      checkIn: plan.selectedCheckIn,
+      stay,
+      schedule: plan.schedule,
+      experiences,
+      baseLimitations: plan.limitations ?? [],
+      reuseEvidence: null,
+      deadlineAt: args.deadlineAt,
+      signal: args.signal,
+    });
+    const estimate = assembled.estimate;
+    const complete =
+      assembled.response.outcome === 'validated_complete' &&
+      estimate?.completeness?.isComplete === true &&
+      typeof estimate.totals?.groupTotalMinor === 'number';
+    const missingRequiredPrice =
+      !complete ||
+      (estimate?.lineItems ?? []).some(
+        (line) =>
+          (line.key.startsWith('live-hotel') ||
+            line.key.startsWith('live-flight') ||
+            line.key.startsWith('live-transfer')) &&
+          line.totalMinor == null,
+      );
+
+    const evidence = (
+      estimate as { selectedInventory?: { providerEvidence?: unknown } } | null | undefined
+    )?.selectedInventory?.providerEvidence;
+    const reused =
+      evidence &&
+      typeof evidence === 'object' &&
+      (evidence as { hotel?: unknown; flight?: unknown }).hotel != null;
+    // assembleWithSchedule always refetches when reuseEvidence is null; count as 1+1 when priced.
+    const providerCalls = {
+      hotel: complete ? 1 : reused ? 0 : 1,
+      flight: complete ? 1 : 0,
+    };
+
+    return {
+      plan: {
+        ...assembled.response,
+        alternateOptions: plan.alternateOptions,
+        liveSearch: plan.liveSearch,
+        datesEvaluated: plan.datesEvaluated,
+      },
+      complete,
+      missingRequiredPrice,
+      providerCalls,
+    };
   }
 
   validateSchedule(input: Parameters<ItineraryScheduleValidator['validate']>[0]) {
@@ -94,11 +264,28 @@ export class PlannerGenerateService {
   async generate(
     raw: PlannerGenerateRequest,
     hooks: PlannerGenerateHooks = {},
+    opts: {
+      principal?: AuthPrincipal;
+      clientRequestKey?: string;
+      /** When true, live orchestrator waits for all dates (baseline / tests). */
+      awaitFullComparison?: boolean;
+    } = {},
   ): Promise<PlannerGenerateResponse> {
     const aiProviderCalls = 0;
-    const allIn = this.env.PLANNER_ALL_IN_MOCK_BUDGET_ENABLED;
-    const normalized = normalizePlannerRequest(raw, { allInMockBudget: allIn });
+    const liveItinerary = this.liveItineraryEnabled();
+    const allIn = this.env.PLANNER_ALL_IN_MOCK_BUDGET_ENABLED && !liveItinerary;
+    const rankedBudgetMode = allIn || liveItinerary;
+    const normalized = normalizePlannerRequest(raw, {
+      allInMockBudget: allIn,
+      liveItineraryPilot: liveItinerary,
+    });
     const baseLimitations: PlannerLimitation[] = [...normalized.limitations];
+    const finish = (response: PlannerGenerateResponse) =>
+      this.finalizeResponse(response, normalized, allIn, liveItinerary, {
+        principal: opts.principal,
+        clientRequestKey: opts.clientRequestKey,
+        request: raw,
+      });
 
     const hardBudgetBlockedByUnsupported =
       normalized.budgetKind === 'hard_cap' &&
@@ -106,22 +293,19 @@ export class PlannerGenerateService {
       normalized.budgetAmountMinor != null;
 
     if (hardBudgetBlockedByUnsupported) {
-      return this.finalizeResponse(
+      return finish(
         noMatch({
           datesEvaluated: [],
           limitations: baseLimitations,
           blocking: baseLimitations.filter((l) => l.code === 'hard_budget_unsupported_inclusions'),
           aiProviderCalls,
         }),
-        normalized,
-        allIn,
       );
     }
 
     const destinationId = await this.plannerRepo.resolvePhuketDestinationId();
     if (!destinationId) {
-      return this.finalizeResponse(
-        noMatch({
+      return finish(noMatch({
           datesEvaluated: [],
           limitations: baseLimitations,
           blocking: [
@@ -131,10 +315,7 @@ export class PlannerGenerateService {
             },
           ],
           aiProviderCalls,
-        }),
-        normalized,
-        allIn,
-      );
+        }));
     }
 
     const stayRaw = await this.plannerRepo.listEligibleStayCandidates(destinationId);
@@ -160,8 +341,7 @@ export class PlannerGenerateService {
           l.code,
         ),
       );
-      return this.finalizeResponse(
-        noMatch({
+      return finish(noMatch({
           datesEvaluated: [],
           limitations: baseLimitations,
           blocking:
@@ -174,13 +354,12 @@ export class PlannerGenerateService {
                   },
                 ],
           aiProviderCalls,
-        }),
-        normalized,
-        allIn,
-      );
+        }));
     }
 
-    const dateLimit = allIn
+    const mappedLiveHotels = liveItinerary ? this.hotelQuotes.mappedPlaceIds() : new Set<string>();
+    const hasEligibleMappedStay = stayAccepted.some((stay) => mappedLiveHotels.has(stay.placeId));
+    const dateLimit = rankedBudgetMode
       ? normalized.candidateCheckIns.length
       : Math.min(MAX_DATE_ATTEMPTS, normalized.candidateCheckIns.length);
     const datesTried: string[] = [];
@@ -189,21 +368,93 @@ export class PlannerGenerateService {
     const completeFits: RankedCandidate[] = [];
     const targetComplete: RankedCandidate[] = [];
 
-    for (const checkIn of normalized.candidateCheckIns.slice(0, dateLimit)) {
+    const useOrchestrator =
+      liveItinerary && this.env.PLANNER_LIVE_SEARCH_ORCHESTRATOR_ENABLED !== 'false';
+    if (useOrchestrator) {
+      const result = await this.liveSearchOrchestrator.search({
+        normalized,
+        request: raw,
+        principal: opts.principal,
+        clientRequestKey: opts.clientRequestKey,
+        candidateCheckIns: normalized.candidateCheckIns.slice(0, dateLimit),
+        baseLimitations,
+        awaitFullComparison: opts.awaitFullComparison === true,
+        finalize: (response) =>
+          this.finalizeResponse(response, normalized, allIn, liveItinerary, {
+            principal: opts.principal,
+            clientRequestKey: opts.clientRequestKey,
+            request: raw,
+          }),
+        evaluateDate: async (checkIn, ctx) => {
+          if (ctx.signal.aborted || Date.now() >= ctx.deadlineAt) {
+            return { attempts: [], lastBlocking: [] };
+          }
+          const evaluated = await this.evaluateLiveDate({
+            checkIn,
+            destinationId,
+            normalized,
+            stayAccepted,
+            expFilteredAccepted: expFiltered.accepted,
+            mappedLiveHotels,
+            hasEligibleMappedStay,
+            baseLimitations,
+            datesTriedSoFar: [],
+            signal: ctx.signal,
+            deadlineAt: ctx.deadlineAt,
+          });
+          return {
+            attempts: evaluated.attempts,
+            lastBlocking: evaluated.lastBlocking,
+          };
+        },
+      });
+      this.lastLiveSearchMetrics = result.metrics;
+      return result.response;
+    }
+
+    dates: for (const checkIn of normalized.candidateCheckIns.slice(0, dateLimit)) {
       datesTried.push(checkIn);
       const checkOut = checkOutFrom(checkIn, normalized.nights);
-      const rankedStays = cappedStayCandidates(
-        rankStayCandidates(stayAccepted, normalized.interestTags),
-      );
-
-      for (const stay of rankedStays.slice(0, MAX_STAY_ALTS)) {
-        const rankedExps = cappedExperienceCandidates(
-          rankExperienceCandidates(expFiltered.accepted, normalized.interestTags, stay.areaSlug),
+      let covered: ReadonlySet<string> = new Set();
+      if (liveItinerary && normalized.departureAirportCode) {
+        const arrival = await this.plannerRepo.findFlightSearchRoute(
+          destinationId,
+          normalized.departureAirportCode,
         );
+        if (arrival) {
+          covered = await this.plannerRepo.listPlacesWithTransferCoverage(
+            arrival,
+            checkIn,
+            checkOut,
+          );
+        }
+      }
+      const stayRanking = rankStayCandidates(stayAccepted, normalized.interestTags);
+      stayRanking.sort((a, b) =>
+        Number(mappedLiveHotels.has(b.placeId)) - Number(mappedLiveHotels.has(a.placeId)) ||
+        Number(covered.has(b.placeId)) - Number(covered.has(a.placeId)),
+      );
+      const rankedStays = cappedStayCandidates(stayRanking);
+      const attemptedLiveHotels = new Set<string>();
+
+      stays: for (const stay of rankedStays.slice(0, MAX_STAY_ALTS)) {
+        if (liveItinerary && (attemptedLiveHotels.has(stay.placeId) ||
+            (hasEligibleMappedStay && !mappedLiveHotels.has(stay.placeId)))) continue;
+        if (liveItinerary && attemptedLiveHotels.size >= MAX_LIVE_HOTELS_PER_DATE) break;
+        const eligibleForStay = expFiltered.accepted.filter(({ fixedHotelPickup }) =>
+          !fixedHotelPickup || Array.from({ length: normalized.nights - 1 }, (_, index) => index + 2)
+            .some((day) => fixedHotelPickupFits(fixedHotelPickup, stay.placeId, checkIn, normalized.nights, day)),
+        );
+        const rankedExps = cappedExperienceCandidates(
+          rankExperienceCandidates(eligibleForStay, normalized.interestTags, stay.areaSlug),
+        );
+        const maxStops = Math.max(1, normalized.stopsPerDay * Math.min(normalized.nights, 3));
 
         const experienceCombos = buildExperienceOfferCombos(
           rankedExps,
-          Math.max(1, normalized.stopsPerDay * Math.min(normalized.nights, 3)),
+          rankedExps.every((experience) => experience.fixedHotelPickup)
+            ? Math.min(maxStops, normalized.nights - 1)
+            : maxStops,
           MAX_EXP_ALTS,
         );
 
@@ -227,6 +478,8 @@ export class PlannerGenerateService {
             schedule: filled.schedule,
             stayAreaSlug: stay.areaSlug,
             experienceWindows: windows,
+            experiences: combo,
+            stayPlaceId: stay.placeId,
           });
           if (!validated.ok) {
             lastBlocking = validated.limitations;
@@ -288,8 +541,72 @@ export class PlannerGenerateService {
 
           let estimate: EstimateResult;
           let allInQuoteVersion: string | undefined;
+          let liveExtras: Partial<PlannerGenerateResponse> = {};
 
-          if (allIn) {
+          if (liveItinerary) {
+            attemptedLiveHotels.add(stay.placeId);
+            const composed = await this.liveItineraryBudget.compose({
+              normalized,
+              checkIn,
+              checkOut,
+              stay,
+              experiences: filled.experiences,
+              experienceSelections,
+            });
+            if (composed.flight && filled.experiences.some((experience) => experience.fixedHotelPickup)) {
+              const arrival = composed.flight.outbound.at(-1)?.arrivalLocal.replace('T', ' ');
+              const departure = composed.flight.inbound[0]?.departureLocal.replace('T', ' ');
+              const conflict = filled.schedule.some((stop) => {
+                if (!filled.experiences.some((experience) =>
+                  experience.fixedHotelPickup && experience.offerId === stop.offerId)) return false;
+                const date = addDays(checkIn, stop.dayNumber - 1);
+                // Reserve flight days for airport travel while transfer timings remain unverified.
+                return !arrival || !departure || date <= arrival.slice(0, 10) || date >= departure.slice(0, 10);
+              });
+              if (conflict) {
+                lastBlocking = [{
+                  code: 'fixed_pickup_flight_conflict',
+                  message: 'A fixed hotel pickup overlaps the selected flight arrival or departure day',
+                  field: 'schedule',
+                }];
+                continue;
+              }
+            }
+            estimate = composed.estimate;
+            liveExtras = {
+              liveItineraryQuoteVersion: composed.quoteVersion ?? LIVE_PILOT_ITINERARY_VERSION,
+              transferFitAssumed: composed.transferFitAssumed,
+              transferReferences: composed.transferReferences,
+              flightObservation: composed.flightSearch
+                ? {
+                    status: composed.flightSearch.status,
+                    requests: composed.flightSearch.requests,
+                    quote: composed.flight
+                      ? (composed.flight as unknown as Record<string, unknown>)
+                      : null,
+                  }
+                : {
+                    status: composed.flightStatus,
+                    requests: 0,
+                    quote: null,
+                  },
+              hotelObservation: {
+                status: composed.hotelStatus,
+                hotelName: composed.hotel?.hotelName ?? null,
+                placeId: composed.hotel?.placeId ?? stay.placeId,
+                checkIn: composed.hotel?.checkIn ?? checkIn,
+                checkOut: composed.hotel?.checkOut ?? checkOut,
+                amountMinor: composed.hotel?.totalMinor ?? null,
+                currency: 'USD',
+                supplierConfirmationRequired: true,
+                datesChecked: [{ checkIn, checkOut }],
+                possibleCheckInDates: 1,
+                rangeCoverage: 1,
+                selectionReason: composed.hotel ? 'Cheapest stay checked.' : null,
+              },
+              supplierConfirmationRequired: true,
+            };
+          } else if (allIn) {
             const composed = await this.allInBudget.compose({
               normalized,
               checkIn,
@@ -383,8 +700,18 @@ export class PlannerGenerateService {
           if (budget.blocksHardBudget) {
             lastBlocking = [
               ...(budget.blocking ? [budget.blocking] : budget.limitations),
-              ...(allIn ? estimate.completeness.missing : []),
+              ...(rankedBudgetMode ? estimate.completeness.missing : []),
             ];
+            if (liveItinerary) {
+              if (liveExtras.hotelObservation?.status === 'no_results') continue stays;
+              if (normalized.dateMode !== 'exact') continue dates;
+              return finish(noMatch({
+                datesEvaluated: datesTried,
+                limitations,
+                blocking: lastBlocking,
+                aiProviderCalls,
+              }));
+            }
             continue;
           }
 
@@ -419,7 +746,6 @@ export class PlannerGenerateService {
             },
             estimate: responseEstimate as unknown as Record<string, unknown>,
             hardBudgetFit: budget.hardBudgetFit,
-            supplierConfirmationRequired: confirmation,
             limitations,
             blockingConstraints: [],
             versions: {
@@ -435,6 +761,9 @@ export class PlannerGenerateService {
                   syntheticPricing: true,
                 }
               : {}),
+            ...liveExtras,
+            supplierConfirmationRequired:
+              liveExtras.supplierConfirmationRequired === true || confirmation,
           };
 
           const totalMinor =
@@ -461,7 +790,7 @@ export class PlannerGenerateService {
             complete: isComplete,
           };
 
-          if (allIn) {
+          if (rankedBudgetMode) {
             if (isComplete) {
               if (
                 normalized.budgetKind === 'hard_cap' &&
@@ -475,27 +804,39 @@ export class PlannerGenerateService {
             } else {
               firstIncomplete ??= ranked;
             }
+            if (liveItinerary) {
+              if (liveExtras.hotelObservation?.status === 'no_results') continue stays;
+              if (normalized.dateMode !== 'exact') continue dates;
+              if (!(await this.selectionIsCurrent(destinationId, stay, filled.experiences))) {
+                return finish(noMatch({
+                  datesEvaluated: datesTried,
+                  limitations: baseLimitations,
+                  blocking: [{ code: 'stale_eligibility', message: 'Selected inventory changed during generation' }],
+                  aiProviderCalls,
+                }));
+              }
+              return finish(ranked.response);
+            }
             continue;
           }
 
           // Legacy first-fit path.
           if (isComplete) {
-            return this.finalizeResponse(response, normalized, allIn);
+            return finish(response);
           }
           firstIncomplete ??= ranked;
         }
       }
     }
 
-    if (allIn) {
+    if (rankedBudgetMode) {
       const pool =
         normalized.budgetKind === 'hard_cap' ? completeFits : targetComplete;
       if (pool.length > 0) {
         pool.sort(compareRankedCandidates);
         const winner = pool[0]!;
         if (!(await this.selectionIsCurrent(destinationId, winner.stay, winner.experiences))) {
-          return this.finalizeResponse(
-            noMatch({
+          return finish(noMatch({
               datesEvaluated: datesTried,
               limitations: baseLimitations.concat([
                 { code: 'stale_eligibility', message: 'Selected inventory changed during generation' },
@@ -504,10 +845,7 @@ export class PlannerGenerateService {
                 { code: 'stale_eligibility', message: 'Selected inventory changed during generation' },
               ],
               aiProviderCalls,
-            }),
-            normalized,
-            allIn,
-          );
+            }));
         }
         const cheapestTotal = Math.min(...pool.map((c) => c.totalMinor));
         const response: PlannerGenerateResponse = {
@@ -516,7 +854,7 @@ export class PlannerGenerateService {
           selectionReason:
             winner.totalMinor === cheapestTotal ? 'Cheapest trip checked.' : undefined,
         };
-        return this.finalizeResponse(response, normalized, allIn);
+        return finish(response);
       }
 
       if (
@@ -524,15 +862,10 @@ export class PlannerGenerateService {
         firstIncomplete &&
         (await this.selectionIsCurrent(destinationId, firstIncomplete.stay, firstIncomplete.experiences))
       ) {
-        return this.finalizeResponse(
-          { ...firstIncomplete.response, datesEvaluated: datesTried },
-          normalized,
-          allIn,
-        );
+        return finish({ ...firstIncomplete.response, datesEvaluated: datesTried });
       }
 
-      return this.finalizeResponse(
-        noMatch({
+      return finish(noMatch({
           datesEvaluated: datesTried,
           limitations: baseLimitations.concat(lastBlocking),
           blocking:
@@ -548,26 +881,18 @@ export class PlannerGenerateService {
                   },
                 ],
           aiProviderCalls,
-        }),
-        normalized,
-        allIn,
-      );
+        }));
     }
 
     if (firstIncomplete) {
       const { response, stay, experiences } = firstIncomplete;
       if (await this.selectionIsCurrent(destinationId, stay, experiences)) {
-        return this.finalizeResponse(
-          { ...response, datesEvaluated: datesTried },
-          normalized,
-          allIn,
-        );
+        return finish({ ...response, datesEvaluated: datesTried });
       }
       lastBlocking = [{ code: 'stale_eligibility', message: 'Selected inventory changed during generation' }];
     }
 
-    return this.finalizeResponse(
-      noMatch({
+    return finish(noMatch({
         datesEvaluated: datesTried,
         limitations: baseLimitations.concat(lastBlocking),
         blocking:
@@ -581,32 +906,442 @@ export class PlannerGenerateService {
                 },
               ],
         aiProviderCalls,
-      }),
-      normalized,
-      allIn,
+      }));
+  }
+
+  /**
+   * Evaluate stay/experience combos for one live check-in date.
+   * Used by the concurrent live search orchestrator.
+   */
+  private async evaluateLiveDate(args: {
+    checkIn: string;
+    destinationId: string;
+    normalized: import('../domain/types').NormalizedPlannerRequest;
+    stayAccepted: StayCandidate[];
+    expFilteredAccepted: ExperienceCandidate[];
+    mappedLiveHotels: ReadonlySet<string>;
+    hasEligibleMappedStay: boolean;
+    baseLimitations: PlannerLimitation[];
+    datesTriedSoFar: string[];
+    signal?: AbortSignal;
+    deadlineAt?: number;
+  }): Promise<{ attempts: LiveDateAttempt[]; lastBlocking: PlannerLimitation[] }> {
+    if (args.signal?.aborted || (args.deadlineAt != null && Date.now() >= args.deadlineAt)) {
+      return { attempts: [], lastBlocking: [] };
+    }
+    const { checkIn, destinationId, normalized } = args;
+    const checkOut = checkOutFrom(checkIn, normalized.nights);
+    const attempts: LiveDateAttempt[] = [];
+    let lastBlocking: PlannerLimitation[] = [];
+    let covered: ReadonlySet<string> = new Set();
+    if (normalized.departureAirportCode) {
+      const arrival = await this.plannerRepo.findFlightSearchRoute(
+        destinationId,
+        normalized.departureAirportCode,
+      );
+      if (arrival) {
+        covered = await this.plannerRepo.listPlacesWithTransferCoverage(
+          arrival,
+          checkIn,
+          checkOut,
+        );
+      }
+    }
+    const stayRanking = rankStayCandidates(args.stayAccepted, normalized.interestTags);
+    stayRanking.sort(
+      (a, b) =>
+        Number(args.mappedLiveHotels.has(b.placeId)) - Number(args.mappedLiveHotels.has(a.placeId)) ||
+        Number(covered.has(b.placeId)) - Number(covered.has(a.placeId)),
     );
+    const rankedStays = cappedStayCandidates(stayRanking);
+    const attemptedLiveHotels = new Set<string>();
+
+    for (const stay of rankedStays.slice(0, MAX_STAY_ALTS)) {
+      if (
+        attemptedLiveHotels.has(stay.placeId) ||
+        (args.hasEligibleMappedStay && !args.mappedLiveHotels.has(stay.placeId))
+      ) {
+        continue;
+      }
+      if (attemptedLiveHotels.size >= MAX_LIVE_HOTELS_PER_DATE) break;
+
+      const eligibleForStay = args.expFilteredAccepted.filter(
+        ({ fixedHotelPickup }) =>
+          !fixedHotelPickup ||
+          Array.from({ length: normalized.nights - 1 }, (_, index) => index + 2).some((day) =>
+            fixedHotelPickupFits(
+              fixedHotelPickup,
+              stay.placeId,
+              checkIn,
+              normalized.nights,
+              day,
+            ),
+          ),
+      );
+      const rankedExps = cappedExperienceCandidates(
+        rankExperienceCandidates(eligibleForStay, normalized.interestTags, stay.areaSlug),
+      );
+      const maxStops = Math.max(1, normalized.stopsPerDay * Math.min(normalized.nights, 3));
+      const experienceCombos = buildExperienceOfferCombos(
+        rankedExps,
+        rankedExps.every((experience) => experience.fixedHotelPickup)
+          ? Math.min(maxStops, normalized.nights - 1)
+          : maxStops,
+        MAX_EXP_ALTS,
+      );
+
+      for (const combo of experienceCombos) {
+        const filled = fillPhuketSingleBaseTemplate({
+          checkIn,
+          nights: normalized.nights,
+          stay,
+          experiencePicks: combo,
+          stopsPerDay: normalized.stopsPerDay,
+          transferMatrix: this.scheduleValidator.transferMatrix,
+        });
+        const windows = new Map(combo.map((e) => [e.experienceId, e.openingWindows] as const));
+        const validated = this.scheduleValidator.validate({
+          checkIn,
+          checkOut,
+          nights: normalized.nights,
+          schedule: filled.schedule,
+          stayAreaSlug: stay.areaSlug,
+          experienceWindows: windows,
+          experiences: combo,
+          stayPlaceId: stay.placeId,
+        });
+        if (!validated.ok) {
+          lastBlocking = validated.limitations;
+          continue;
+        }
+
+        const stillStayOk = await this.pricing.isUnitMarketEligible(stay.unitId);
+        if (!stillStayOk) {
+          lastBlocking = [
+            {
+              code: 'stale_eligibility',
+              message: 'Selected stay lost publication eligibility before return',
+            },
+          ];
+          continue;
+        }
+        if (stay.offerId) {
+          const offerOk = await this.pricing.isOfferMarketEligible(stay.offerId);
+          if (!offerOk) {
+            lastBlocking = [
+              {
+                code: 'stale_eligibility',
+                message: 'Selected stay offer lost eligibility before return',
+              },
+            ];
+            continue;
+          }
+        }
+
+        const experienceSelections = filled.experiences.map((e) => {
+          const stop = filled.schedule.find(
+            (s) => s.role === 'experience' && s.experienceId === e.experienceId,
+          );
+          const dayOffset = stop ? stop.dayNumber - 1 : 0;
+          return {
+            experienceId: e.experienceId,
+            offerId: e.offerId,
+            serviceDate: addDays(checkIn, dayOffset),
+            placeId: e.placeId,
+          };
+        });
+
+        let experienceStale = false;
+        for (const sel of experienceSelections) {
+          const expOk = await this.pricing.isExperienceMarketEligible(sel.experienceId);
+          const offerOk = await this.pricing.isOfferMarketEligible(sel.offerId);
+          if (!expOk || !offerOk) {
+            experienceStale = true;
+            lastBlocking = [
+              {
+                code: 'stale_eligibility',
+                message: 'Selected experience lost eligibility before return',
+              },
+            ];
+            break;
+          }
+        }
+        if (experienceStale) continue;
+
+        if (args.signal?.aborted || (args.deadlineAt != null && Date.now() >= args.deadlineAt)) {
+          return { attempts, lastBlocking };
+        }
+        attemptedLiveHotels.add(stay.placeId);
+        const hotelStarted = Date.now();
+        const composed = await this.liveItineraryBudget.compose({
+          normalized,
+          checkIn,
+          checkOut,
+          stay,
+          experiences: filled.experiences,
+          experienceSelections,
+          signal: args.signal,
+          deadlineAt: args.deadlineAt,
+        });
+        const hotelLookupMs = Date.now() - hotelStarted;
+        const flightDiscoveryMs = 0;
+        const sellerPricingMs = 0;
+        const hotelCalls = composed.reusedProviderEvidence ? 0 : 1;
+        const flightCalls =
+          composed.flightSearch?.requests ?? (composed.reusedProviderEvidence ? 0 : 0);
+
+        if (composed.flight && filled.experiences.some((experience) => experience.fixedHotelPickup)) {
+          const arrival = composed.flight.outbound.at(-1)?.arrivalLocal.replace('T', ' ');
+          const departure = composed.flight.inbound[0]?.departureLocal.replace('T', ' ');
+          const conflict = filled.schedule.some((stop) => {
+            if (
+              !filled.experiences.some(
+                (experience) =>
+                  experience.fixedHotelPickup && experience.offerId === stop.offerId,
+              )
+            ) {
+              return false;
+            }
+            const date = addDays(checkIn, stop.dayNumber - 1);
+            return (
+              !arrival ||
+              !departure ||
+              date <= arrival.slice(0, 10) ||
+              date >= departure.slice(0, 10)
+            );
+          });
+          if (conflict) {
+            lastBlocking = [
+              {
+                code: 'fixed_pickup_flight_conflict',
+                message:
+                  'A fixed hotel pickup overlaps the selected flight arrival or departure day',
+                field: 'schedule',
+              },
+            ];
+            continue;
+          }
+        }
+
+        const estimate = composed.estimate;
+        const liveExtras: Partial<PlannerGenerateResponse> = {
+          liveItineraryQuoteVersion: composed.quoteVersion ?? LIVE_PILOT_ITINERARY_VERSION,
+          transferFitAssumed: composed.transferFitAssumed,
+          transferReferences: composed.transferReferences,
+          flightObservation: composed.flightSearch
+            ? {
+                status: composed.flightSearch.status,
+                requests: composed.flightSearch.requests,
+                quote: composed.flight
+                  ? (composed.flight as unknown as Record<string, unknown>)
+                  : null,
+              }
+            : {
+                status: composed.flightStatus,
+                requests: 0,
+                quote: null,
+              },
+          hotelObservation: {
+            status: composed.hotelStatus,
+            hotelName: composed.hotel?.hotelName ?? null,
+            placeId: composed.hotel?.placeId ?? stay.placeId,
+            checkIn: composed.hotel?.checkIn ?? checkIn,
+            checkOut: composed.hotel?.checkOut ?? checkOut,
+            amountMinor: composed.hotel?.totalMinor ?? null,
+            currency: 'USD',
+            supplierConfirmationRequired: true,
+            datesChecked: [{ checkIn, checkOut }],
+            possibleCheckInDates: 1,
+            rangeCoverage: 1,
+            selectionReason: composed.hotel ? 'Cheapest stay checked.' : null,
+          },
+          supplierConfirmationRequired: true,
+        };
+
+        if (!(await this.selectionIsCurrent(destinationId, stay, filled.experiences))) {
+          lastBlocking = [
+            {
+              code: 'stale_eligibility',
+              message: 'Selected inventory changed during generation',
+            },
+          ];
+          continue;
+        }
+
+        if (!estimate.completeness.isComplete) {
+          lastBlocking = estimate.completeness.missing.map((m) => ({
+            code: m.code,
+            message: m.message,
+            field: m.field,
+          }));
+        }
+
+        const budget = evaluateBudgetFit({ normalized, estimate });
+        const limitations: PlannerLimitation[] = [...args.baseLimitations, ...budget.limitations];
+        for (const miss of estimate.completeness.missing) {
+          limitations.push({ code: miss.code, message: miss.message, field: miss.field });
+        }
+        for (const lim of estimate.completeness.limitations) {
+          limitations.push({ code: lim.code, message: lim.message, field: lim.field });
+        }
+        const confirmation = supplierConfirmationFromEstimate(estimate);
+        if (confirmation) {
+          limitations.push({
+            code: 'supplier_confirmation_required',
+            message:
+              'One or more selected offers require supplier confirmation (from estimate availability)',
+          });
+        }
+
+        if (budget.blocksHardBudget) {
+          lastBlocking = [
+            ...(budget.blocking ? [budget.blocking] : budget.limitations),
+            ...estimate.completeness.missing,
+          ];
+          if (liveExtras.hotelObservation?.status === 'no_results') break;
+          continue;
+        }
+
+        const missingInclusions = budget.limitations.filter((limitation) =>
+          ['unpriced_budget_inclusion', 'missing_priced_inclusion'].includes(limitation.code),
+        );
+        const isComplete = estimate.completeness.isComplete && missingInclusions.length === 0;
+        const responseEstimate =
+          missingInclusions.length > 0
+            ? {
+                ...estimate,
+                completeness: {
+                  ...estimate.completeness,
+                  isComplete: false,
+                  hardBudgetEligible: false,
+                  missing: [...estimate.completeness.missing, ...missingInclusions],
+                },
+              }
+            : estimate;
+
+        const response: PlannerGenerateResponse = {
+          outcome: isComplete ? 'validated_complete' : 'validated_incomplete_estimate',
+          destinationScope: 'phuket',
+          datesEvaluated: [...args.datesTriedSoFar, checkIn],
+          selectedCheckIn: checkIn,
+          selectedCheckOut: checkOut,
+          nights: normalized.nights,
+          schedule: filled.schedule,
+          selected: {
+            destinationId,
+            placeId: stay.placeId,
+            accommodationUnitId: stay.unitId,
+            stayOfferId: stay.offerId ?? undefined,
+            experiences: experienceSelections,
+          },
+          estimate: responseEstimate as unknown as Record<string, unknown>,
+          hardBudgetFit: budget.hardBudgetFit,
+          limitations,
+          blockingConstraints: [],
+          versions: {
+            templateVersion: PLANNER_TEMPLATE_VERSION,
+            transferMatrixVersion: PLANNER_TRANSFER_MATRIX_VERSION,
+            scoringVersion: PLANNER_SCORING_VERSION,
+            calculationVersion: estimate.calculationVersion ?? ESTIMATE_CALCULATION_VERSION,
+          },
+          aiProviderCalls: 0,
+          ...liveExtras,
+          supplierConfirmationRequired:
+            liveExtras.supplierConfirmationRequired === true || confirmation,
+        };
+
+        const totalMinor =
+          responseEstimate.totals.groupTotalMinor ??
+          responseEstimate.totals.groupSubtotalMinor ??
+          Number.MAX_SAFE_INTEGER;
+
+        attempts.push({
+          checkIn,
+          checkOut,
+          response,
+          preferenceScore: preferenceScoreForTrip(
+            stay,
+            filled.experiences,
+            normalized.interestTags,
+          ),
+          totalMinor,
+          stableKey: [
+            checkIn,
+            stay.placeId,
+            stay.unitId,
+            stay.offerId ?? '',
+            ...filled.experiences.map((e) => `${e.experienceId}:${e.offerId}`),
+          ].join('|'),
+          complete: isComplete,
+          hotelStatus: composed.hotelStatus,
+          providerCalls: { hotel: hotelCalls, flight: flightCalls },
+          phaseMs: { hotelLookupMs, flightDiscoveryMs, sellerPricingMs },
+        });
+
+        // One priced attempt per hotel is enough for this date; move on.
+        if (liveExtras.hotelObservation?.status === 'no_results') break;
+        break;
+      }
+    }
+
+    return { attempts, lastBlocking };
   }
 
   /**
    * Attach honesty flags + optional automatic hotel observation.
-   * Live stay totals stay outside authoritative estimate line items.
+   * Live stay totals stay outside authoritative estimate line items unless the
+   * live itinerary composer already embedded them in the estimate.
    */
   private async finalizeResponse(
     response: PlannerGenerateResponse,
     normalized: import('../domain/types').NormalizedPlannerRequest,
     allIn: boolean,
+    liveItinerary = false,
+    preview?: {
+      principal?: AuthPrincipal;
+      clientRequestKey?: string;
+      request: PlannerGenerateRequest;
+    },
   ): Promise<PlannerGenerateResponse> {
     const synthetic = response.syntheticPricing === true || allIn;
-    // Mock flights/transfers (or missing live stack) must never claim a verified live fit.
-    const liveBudgetVerified = false;
+    const estimateComplete =
+      response.estimate != null &&
+      typeof response.estimate === 'object' &&
+      (response.estimate as { completeness?: { isComplete?: boolean } }).completeness
+        ?.isComplete === true;
+    // Synthetic mock amounts must never claim a verified live fit.
+    const liveBudgetVerified = liveItinerary
+      ? estimateComplete && response.outcome === 'validated_complete' && !response.supplierConfirmationRequired
+      : false;
     let next: PlannerGenerateResponse = {
       ...response,
-      ...(synthetic || response.outcome !== 'no_match'
+      ...(synthetic || liveItinerary || response.outcome !== 'no_match'
         ? { liveBudgetVerified }
         : { liveBudgetVerified: null }),
     };
     if (synthetic) {
       next = { ...next, syntheticPricing: true };
+    }
+    if (liveItinerary) {
+      next = { ...next, syntheticPricing: false };
+      if (preview?.principal && next.selected && next.outcome !== 'no_match') {
+        const issued = await this.previewIssuer.attachReadyPreview({
+          principal: preview.principal,
+          clientRequestKey: preview.clientRequestKey,
+          plan: next,
+          request: preview.request,
+          inputFingerprint: fingerprintNormalizedRequest(normalized),
+          mode: 'deterministic',
+        });
+        if (issued) {
+          next = {
+            ...next,
+            previewToken: issued.previewToken,
+            previewExpiresAt: issued.previewExpiresAt,
+          };
+        }
+      }
+      return next;
     }
 
     if (this.env.HOTEL_LIVE_QUOTES_ENABLED !== 'true' ||
@@ -614,7 +1349,6 @@ export class PlannerGenerateService {
       return next;
     }
     if (next.outcome === 'no_match' && !next.selected?.placeId) {
-      // Still report catalog coverage for flexible/fixed requests when party is supported.
       const observation = await this.hotelQuotes.observeForPlanner({ normalized });
       return { ...next, hotelObservation: toHotelObservation(observation) };
     }

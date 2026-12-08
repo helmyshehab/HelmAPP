@@ -24,9 +24,13 @@ import {
   PLANNER_TEMPLATE_VERSION,
   PLANNER_TRANSFER_MATRIX_VERSION,
 } from '../domain/types';
+import {
+  type LivePilotProviderEvidence,
+} from '../domain/quotes/compose-live-pilot-estimate';
 import { PlannerRepository } from '../infrastructure/planner.repository';
 import { AllInBudgetService } from './all-in-budget.service';
 import { ItineraryScheduleValidator } from './itinerary-schedule.validator';
+import { LiveItineraryBudgetService } from './live-itinerary-budget.service';
 
 export type AssembledPlan = {
   response: PlannerGenerateResponse;
@@ -50,6 +54,7 @@ export class PlannerAssemblyService {
     @Inject(ItineraryScheduleValidator)
     private readonly scheduleValidator: ItineraryScheduleValidator,
     @Inject(AllInBudgetService) private readonly allInBudget: AllInBudgetService,
+    @Inject(LiveItineraryBudgetService) private readonly liveItineraryBudget: LiveItineraryBudgetService,
   ) {}
 
   async assemble(args: {
@@ -61,6 +66,7 @@ export class PlannerAssemblyService {
     baseLimitations?: PlannerLimitation[];
     aiProviderCalls?: number;
     generationMode?: 'deterministic' | 'personalized' | 'deterministic_fallback';
+    reuseEvidence?: LivePilotProviderEvidence | null;
   }): Promise<AssembledPlan> {
     const filled = fillPhuketSingleBaseTemplate({
       checkIn: args.checkIn,
@@ -76,9 +82,14 @@ export class PlannerAssemblyService {
       checkIn: args.checkIn,
       stay: args.stay,
       schedule: filled.schedule,
-      experiences: filled.experiences,
+      experiences: [
+        ...filled.experiences,
+        ...args.experiences.filter((experience) =>
+          experience.fixedHotelPickup && !filled.experiences.includes(experience)),
+      ],
       baseLimitations: args.baseLimitations ?? [],
       aiProviderCalls: args.aiProviderCalls ?? 0,
+      reuseEvidence: args.reuseEvidence,
     });
   }
 
@@ -95,6 +106,9 @@ export class PlannerAssemblyService {
     experiences: ExperienceCandidate[];
     baseLimitations?: PlannerLimitation[];
     aiProviderCalls?: number;
+    reuseEvidence?: LivePilotProviderEvidence | null;
+    deadlineAt?: number;
+    signal?: AbortSignal;
   }): Promise<AssembledPlan> {
     return this.finalizeSchedule({
       destinationId: args.destinationId,
@@ -105,6 +119,9 @@ export class PlannerAssemblyService {
       experiences: args.experiences,
       baseLimitations: args.baseLimitations ?? [],
       aiProviderCalls: args.aiProviderCalls ?? 0,
+      reuseEvidence: args.reuseEvidence,
+      deadlineAt: args.deadlineAt,
+      signal: args.signal,
     });
   }
 
@@ -117,6 +134,9 @@ export class PlannerAssemblyService {
     experiences: ExperienceCandidate[];
     baseLimitations: PlannerLimitation[];
     aiProviderCalls: number;
+    reuseEvidence?: LivePilotProviderEvidence | null;
+    deadlineAt?: number;
+    signal?: AbortSignal;
   }): Promise<AssembledPlan> {
     const {
       destinationId,
@@ -127,6 +147,7 @@ export class PlannerAssemblyService {
       experiences,
       baseLimitations,
       aiProviderCalls,
+      reuseEvidence,
     } = args;
     const checkOut = checkOutFrom(checkIn, normalized.nights);
 
@@ -138,6 +159,8 @@ export class PlannerAssemblyService {
       schedule,
       stayAreaSlug: stay.areaSlug,
       experienceWindows: windows,
+      experiences,
+      stayPlaceId: stay.placeId,
     });
     if (!validated.ok) {
       return {
@@ -216,7 +239,57 @@ export class PlannerAssemblyService {
 
     let estimate: EstimateResult;
     let allInQuoteVersion: string | undefined;
-    if (normalized.allInMockBudget) {
+    let liveExtras: Partial<PlannerGenerateResponse> = {};
+    if (normalized.liveItineraryPilot) {
+      const composed = await this.liveItineraryBudget.compose({
+        normalized,
+        checkIn,
+        checkOut,
+        stay,
+        experiences,
+        experienceSelections,
+        reuseEvidence: reuseEvidence ?? null,
+        deadlineAt: args.deadlineAt,
+        signal: args.signal,
+      });
+      estimate = composed.estimate;
+      liveExtras = {
+        liveItineraryQuoteVersion: composed.quoteVersion,
+        transferFitAssumed: composed.transferFitAssumed,
+        transferReferences: composed.transferReferences,
+        flightObservation: composed.flightSearch
+          ? {
+              status: composed.flightSearch.status,
+              requests: composed.flightSearch.requests,
+              quote: composed.flight
+                ? (composed.flight as unknown as Record<string, unknown>)
+                : null,
+            }
+          : {
+              status: composed.flightStatus,
+              requests: 0,
+              quote: composed.flight
+                ? (composed.flight as unknown as Record<string, unknown>)
+                : null,
+            },
+        hotelObservation: {
+          status: composed.hotelStatus,
+          hotelName: composed.hotel?.hotelName ?? null,
+          placeId: composed.hotel?.placeId ?? stay.placeId,
+          checkIn: composed.hotel?.checkIn ?? checkIn,
+          checkOut: composed.hotel?.checkOut ?? checkOut,
+          amountMinor: composed.hotel?.totalMinor ?? null,
+          currency: 'USD',
+          supplierConfirmationRequired: true,
+          datesChecked: [{ checkIn, checkOut }],
+          possibleCheckInDates: 1,
+          rangeCoverage: 1,
+          selectionReason: composed.hotel ? 'Cheapest stay checked.' : null,
+        },
+        supplierConfirmationRequired: true,
+        syntheticPricing: false,
+      };
+    } else if (normalized.allInMockBudget) {
       const composed = await this.allInBudget.compose({
         normalized,
         checkIn,
@@ -366,7 +439,7 @@ export class PlannerAssemblyService {
         },
         estimate: responseEstimate as unknown as Record<string, unknown>,
         hardBudgetFit: budget.hardBudgetFit,
-        supplierConfirmationRequired: confirmation,
+        supplierConfirmationRequired: Boolean(confirmation || liveExtras.supplierConfirmationRequired),
         limitations,
         blockingConstraints: [],
         versions: {
@@ -376,10 +449,11 @@ export class PlannerAssemblyService {
           calculationVersion: estimate.calculationVersion ?? ESTIMATE_CALCULATION_VERSION,
         },
         aiProviderCalls,
-        liveBudgetVerified: false,
+        liveBudgetVerified: normalized.liveItineraryPilot ? isComplete : false,
         ...(allInQuoteVersion
           ? { allInQuoteVersion, syntheticPricing: true as const }
           : {}),
+        ...liveExtras,
       },
       stay,
       experiences,

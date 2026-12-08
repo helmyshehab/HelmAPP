@@ -208,12 +208,12 @@ void main() {
       expect(find.byKey(const Key('trip-preview')), findsOneWidget);
       expect(find.textContaining('Cheapest trip checked'), findsWidgets);
       expect(find.textContaining('synthetic test quotes'), findsWidgets);
-      expect(find.textContaining('MOCK CAI'), findsWidgets);
-      expect(find.textContaining('airport transfers'), findsWidgets);
       expect(find.textContaining('EGP'), findsWidgets);
 
       await tester.tap(find.text('Details'));
       await tester.pumpAndSettle();
+      expect(find.textContaining('MOCK CAI'), findsWidgets);
+      expect(find.textContaining('airport transfers'), findsWidgets);
       expect(find.byKey(const Key('trip-preview-all-in-itemized')), findsOneWidget);
       expect(find.byKey(const Key('trip-preview-synthetic-pricing')), findsWidgets);
       expect(find.byKey(const Key('trip-preview-selection-reason')), findsOneWidget);
