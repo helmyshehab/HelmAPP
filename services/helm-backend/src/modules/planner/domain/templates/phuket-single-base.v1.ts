@@ -23,7 +23,7 @@ export type FilledPhuketPlan = {
 /**
  * One versioned single-base Phuket itinerary template.
  * Day 1: check-in + light evening stop.
- * Middle days: up to stopsPerDay experiences with meal/rest windows.
+ * Middle days: up to stopsPerDay experiences, then free time at the same place.
  * Final morning: checkout buffer only.
  */
 export function fillPhuketSingleBaseTemplate(args: {
@@ -140,20 +140,21 @@ export function fillPhuketSingleBaseTemplate(args: {
       usedExperiences.push({ ...exp });
       lastArea = exp.areaSlug;
       lastPlaceId = exp.placeId;
-      // The next stop starts from the meal location.
-      const mealStart = end;
-      const mealEnd = addMinutes(mealStart, 60);
+      // Free time stays at this place. A curated cafe is not invented here,
+      // and this window is not a charge HELM collects.
+      const freeStart = end;
+      const freeEnd = addMinutes(freeStart, 60);
       schedule.push({
         dayNumber: day,
-        role: 'meal',
-        startLocal: mealStart,
-        endLocal: mealEnd,
+        role: 'rest',
+        startLocal: freeStart,
+        endLocal: freeEnd,
         placeId: exp.placeId,
         areaSlug: exp.areaSlug ?? args.stay.areaSlug ?? undefined,
         durationMinutes: 60,
-        label: 'Meal / rest window',
+        label: 'Free time',
       });
-      cursor = addMinutes(mealEnd, 30);
+      cursor = addMinutes(freeEnd, 30);
     }
   }
 

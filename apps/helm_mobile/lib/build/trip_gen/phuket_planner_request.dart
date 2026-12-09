@@ -155,7 +155,7 @@ List<String> _plannerBudgetInclusions(TripAnswers answers) {
       case TripBudgetCategory.flights:
         out.add('flights');
       case TripBudgetCategory.meals:
-        out.add('meals');
+        break;
       case TripBudgetCategory.localTransport:
         out.add('transfers');
     }

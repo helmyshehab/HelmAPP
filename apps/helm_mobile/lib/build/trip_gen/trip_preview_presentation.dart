@@ -201,6 +201,7 @@ class TripPreviewFooterView {
     this.quoteError,
     this.continueLabel,
     this.continuingLabel,
+    this.estimateNote,
   });
 
   final bool showCheckout;
@@ -211,6 +212,8 @@ class TripPreviewFooterView {
   final String? quoteError;
   final String? continueLabel;
   final String? continuingLabel;
+  /// Replaces the demo-estimate line when this quote is a HELM charge.
+  final String? estimateNote;
 }
 
 class TripPreviewStopActionView {

@@ -94,6 +94,7 @@ class TripQuestionnaireBudgetStep extends StatelessWidget {
     final perTraveler = budget == null ? null : budget ~/ travelers;
     final showDeparture = tripAnswersNeedDepartureCity(answers);
     final surfaceError = budgetError ?? stepError;
+    final helmQuote = answers.destination == TripDestinationChoice.thailand;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -210,7 +211,12 @@ class TripQuestionnaireBudgetStep extends StatelessWidget {
         const SizedBox(height: HelmSpacing.sm),
         _CoverageGrid(
           selected: answers.budgetCategories,
+          hidden: helmQuote ? const {TripBudgetCategory.meals} : const {},
           onToggle: _toggleCategory,
+          labelFor: (category) => helmQuote &&
+                  category == TripBudgetCategory.localTransport
+              ? 'Airport transfer'
+              : budgetCategoryLabel(category),
         ),
         if (showDeparture) ...[
           const SizedBox(height: HelmSpacing.md),
@@ -251,8 +257,12 @@ class TripQuestionnaireBudgetStep extends StatelessWidget {
         ),
         const SizedBox(height: HelmSpacing.md),
         Text(
-          'Meals and most local transport aren’t priced in this demo; '
-          'airport-transfer examples are the only transport estimate.',
+          helmQuote
+              ? 'HELM prices flights, the stay, activities, and the airport '
+                  'transfer. Cafes and restaurants stay in your plan for '
+                  'information and are paid locally.'
+              : 'Meals and most local transport aren’t priced in this demo; '
+                  'airport-transfer examples are the only transport estimate.',
           key: estimateLimitsKey,
           style: TextStyle(
             color: scheme.onSurfaceVariant,
@@ -270,10 +280,14 @@ class _CoverageGrid extends StatelessWidget {
   const _CoverageGrid({
     required this.selected,
     required this.onToggle,
+    required this.labelFor,
+    this.hidden = const {},
   });
 
   final Set<TripBudgetCategory> selected;
+  final Set<TripBudgetCategory> hidden;
   final void Function(TripBudgetCategory category, bool selected) onToggle;
+  final String Function(TripBudgetCategory category) labelFor;
 
   @override
   Widget build(BuildContext context) {
@@ -288,15 +302,17 @@ class _CoverageGrid extends StatelessWidget {
           runSpacing: gap,
           children: [
             for (final category in TripBudgetCategory.values)
-              SizedBox(
-                width: tileWidth,
-                height: 88,
-                child: _CoverageCard(
-                  category: category,
-                  selected: selected.contains(category),
-                  onTap: () => onToggle(category, !selected.contains(category)),
+              if (!hidden.contains(category))
+                SizedBox(
+                  width: tileWidth,
+                  height: 88,
+                  child: _CoverageCard(
+                    category: category,
+                    label: labelFor(category),
+                    selected: selected.contains(category),
+                    onTap: () => onToggle(category, !selected.contains(category)),
+                  ),
                 ),
-              ),
           ],
         );
       },
@@ -307,18 +323,19 @@ class _CoverageGrid extends StatelessWidget {
 class _CoverageCard extends StatelessWidget {
   const _CoverageCard({
     required this.category,
+    required this.label,
     required this.selected,
     required this.onTap,
   });
 
   final TripBudgetCategory category;
+  final String label;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final label = budgetCategoryLabel(category);
     return Material(
       key: Key('trip-budget-category-${category.name}'),
       color: selected ? scheme.primaryContainer : scheme.surfaceContainer,
