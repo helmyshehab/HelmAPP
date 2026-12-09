@@ -28,6 +28,11 @@ test('hotel quote keys isolate property, stay dates, occupancy, and currency', (
   assert.notEqual(a, d);
   assert.notEqual(a, e);
   assert.equal(hotelQuoteEvidenceKey(base), a);
+  assert.notEqual(a, hotelQuoteEvidenceKey({ ...base, propertyToken: 'room-a' }));
+  assert.notEqual(
+    hotelQuoteEvidenceKey({ ...base, propertyToken: 'room-a' }),
+    hotelQuoteEvidenceKey({ ...base, propertyToken: 'room-b' }),
+  );
 });
 
 test('flight quote keys isolate route, dates, party, cabin, currency, filter version', () => {

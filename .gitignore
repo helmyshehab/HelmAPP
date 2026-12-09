@@ -39,6 +39,9 @@ supabase/.branches/
 supabase/.temp/
 docker/volumes/
 
+# Local fixture measurement dumps
+outputs/
+
 # Logs
 *.log
 npm-debug.log*

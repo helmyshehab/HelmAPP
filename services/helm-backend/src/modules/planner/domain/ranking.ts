@@ -102,6 +102,64 @@ export function preferenceScoreForTrip(
   return (stayScore + expTotal / experiences.length) / 2;
 }
 
+/**
+ * Bounded live-quote shortlist.
+ * Published stays already passed destination, occupancy, and verified-restriction filters.
+ * Transfer coverage is required when the trip prices transfers and at least one mapped
+ * stay can be transferred. Known round-trip transfer cost is ranked before preference
+ * so a cheap room with an expensive transfer does not take a live-request slot.
+ */
+export function selectLiveQuoteStays(args: {
+  candidates: StayCandidate[];
+  interestTags: string[];
+  mappedPlaceIds: ReadonlySet<string>;
+  coveredPlaceIds: ReadonlySet<string>;
+  transferRoundTripMinor: ReadonlyMap<string, number>;
+  requireTransferCoverage: boolean;
+  limit: number;
+}): StayCandidate[] {
+  const hasCoveredMapped = args.candidates.some(
+    (stay) => args.mappedPlaceIds.has(stay.placeId) && args.coveredPlaceIds.has(stay.placeId),
+  );
+  const pool = args.candidates.filter((stay) => {
+    if (
+      args.requireTransferCoverage &&
+      hasCoveredMapped &&
+      args.mappedPlaceIds.has(stay.placeId) &&
+      !args.coveredPlaceIds.has(stay.placeId)
+    ) {
+      return false;
+    }
+    return true;
+  });
+  const ranked = [...pool].sort((a, b) => {
+    const mapped =
+      Number(args.mappedPlaceIds.has(b.placeId)) - Number(args.mappedPlaceIds.has(a.placeId));
+    if (mapped !== 0) return mapped;
+    const costA = args.transferRoundTripMinor.get(a.placeId) ?? Number.POSITIVE_INFINITY;
+    const costB = args.transferRoundTripMinor.get(b.placeId) ?? Number.POSITIVE_INFINITY;
+    if (costA !== costB) return costA - costB;
+    const preference =
+      preferenceScoreForStay(b, args.interestTags) - preferenceScoreForStay(a, args.interestTags);
+    if (preference !== 0) return preference;
+    const offerRank = (stay: StayCandidate) => (stay.offerId ? 1 : 0);
+    const offerDelta = offerRank(b) - offerRank(a);
+    if (offerDelta !== 0) return offerDelta;
+    return a.unitId.localeCompare(b.unitId);
+  });
+  const chosen: StayCandidate[] = [];
+  const seen = new Set<string>();
+  const hasMapped = ranked.some((stay) => args.mappedPlaceIds.has(stay.placeId));
+  for (const stay of ranked) {
+    if (seen.has(stay.placeId)) continue;
+    if (hasMapped && !args.mappedPlaceIds.has(stay.placeId)) continue;
+    seen.add(stay.placeId);
+    chosen.push(stay);
+    if (chosen.length >= args.limit) break;
+  }
+  return chosen;
+}
+
 export function rankStayCandidates(
   candidates: StayCandidate[],
   interestTags: string[],

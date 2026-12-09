@@ -52,7 +52,6 @@ function attempt(checkIn: string, totalMinor: number): LiveDateAttempt {
     stableKey: checkIn,
     complete: true,
     hotelStatus: 'ok',
-    providerCalls: { hotel: 1, flight: 2 },
     phaseMs: { hotelLookupMs: 10, flightDiscoveryMs: 10, sellerPricingMs: 10 },
   };
 }
@@ -88,6 +87,249 @@ function norm(candidates: string[]): NormalizedPlannerRequest {
     departureAirportCode: 'CAI',
   } as NormalizedPlannerRequest;
 }
+
+test('a three-date search uses one affordable date when 9 of 30 flight calls remain', async () => {
+  const candidates = ['2027-03-16', '2027-03-20', '2027-03-24'];
+  const flightReservations: number[] = [];
+  const reconciled = new Map<string, number>();
+  const evidence = {
+    async reserveCapacity({ provider, units, monthlyLimit }: {
+      provider: string; units: number; monthlyLimit: number;
+    }) {
+      if (provider === 'google_flights') {
+        flightReservations.push(units);
+        if (21 + units > monthlyLimit) return null;
+      }
+      return { reservationId: provider };
+    },
+    async consumeReservation({ reservationId, usedUnits }: {
+      reservationId: string; usedUnits: number;
+    }) {
+      reconciled.set(reservationId, usedUnits);
+    },
+  };
+  const orchestrator = new LiveItinerarySearchOrchestrator({
+    PLANNER_FLIGHT_QUOTE_MAX_CALLS_PER_MONTH: 30,
+    PLANNER_FLIGHT_QUOTE_MAX_REQUESTS_PER_SEARCH: 6,
+  } as AppEnv, evidence as never);
+  const result = await orchestrator.search({
+    normalized: norm(candidates),
+    request: { destination: 'phuket', dateMode: 'flexible_range', adults: 2, nights: 4 },
+    candidateCheckIns: candidates,
+    baseLimitations: [],
+    finalize: async (response) => response,
+    evaluateDate: async (checkIn, ctx) => {
+      ctx.onProviderCall('hotel');
+      ctx.onProviderCall('hotel');
+      ctx.onProviderCall('flight');
+      const chosen = attempt(checkIn, 1_000_000);
+      return { attempts: [chosen, { ...chosen, stableKey: 'second-hotel' }], lastBlocking: [] };
+    },
+  });
+  assert.deepEqual(flightReservations, [18, 12, 6]);
+  assert.deepEqual(result.response.datesEvaluated, [candidates[0]]);
+  assert.equal(result.response.outcome, 'validated_complete');
+  assert.equal(result.response.selectionReason, undefined);
+  assert.match(result.response.limitations[0]!.message, /1 of 3 sampled dates/);
+  assert.equal(reconciled.get('google_flights'), 1);
+  assert.equal(reconciled.get('google_hotels'), 2);
+});
+
+test('a fully cached search succeeds when no provider quota remains', async () => {
+  const candidates = ['2027-03-16'];
+  let reserved = 0;
+  const evidence = {
+    async listFreshQuoteKeys(keys: string[]) {
+      return new Set(keys);
+    },
+    async reserveCapacity() {
+      reserved += 1;
+      return null;
+    },
+    async consumeReservation() {},
+    async refundReservation() {},
+  };
+  const orchestrator = new LiveItinerarySearchOrchestrator({
+    PLANNER_FLIGHT_QUOTE_MAX_CALLS_PER_MONTH: 0,
+    HOTEL_LIVE_QUOTE_MAX_CALLS_PER_MONTH: 0,
+    PLANNER_FLIGHT_QUOTE_MAX_REQUESTS_PER_SEARCH: 6,
+    HOTEL_LIVE_QUOTE_MAX_RETRIES: 0,
+  } as AppEnv, evidence as never);
+  const result = await orchestrator.search({
+    normalized: norm(candidates),
+    request: { destination: 'phuket', dateMode: 'exact', adults: 2, nights: 4 },
+    candidateCheckIns: candidates,
+    plannedLookups: [{
+      checkIn: candidates[0]!,
+      hotelKeys: ['hotel|cached'],
+      flightKey: 'flight|cached',
+      placeIds: ['hotel-1'],
+    }],
+    baseLimitations: [],
+    finalize: async (response) => response,
+    evaluateDate: async (checkIn) => ({
+      attempts: [attempt(checkIn, 900_000)],
+      lastBlocking: [],
+    }),
+  });
+  assert.equal(reserved, 0);
+  assert.equal(result.response.outcome, 'validated_complete');
+  assert.deepEqual(result.metrics.providerCalls, { hotel: 0, flight: 0, total: 0 });
+  assert.deepEqual(result.metrics.cacheHits, { hotel: 1, flight: 1, total: 2 });
+  assert.equal(result.metrics.datesChecked[0], candidates[0]);
+});
+
+test('a legacy hotel quote still covers the lookup before quota is reserved', async () => {
+  const candidates = ['2027-03-16'];
+  let reserved = 0;
+  const evidence = {
+    async listFreshQuoteKeys(keys: string[]) {
+      return new Set(keys.filter((key) => key === 'hotel|legacy'));
+    },
+    async reserveCapacity() {
+      reserved += 1;
+      return null;
+    },
+    async consumeReservation() {},
+    async refundReservation() {},
+  };
+  const orchestrator = new LiveItinerarySearchOrchestrator({
+    PLANNER_FLIGHT_QUOTE_MAX_CALLS_PER_MONTH: 0,
+    HOTEL_LIVE_QUOTE_MAX_CALLS_PER_MONTH: 0,
+    PLANNER_FLIGHT_QUOTE_MAX_REQUESTS_PER_SEARCH: 6,
+    HOTEL_LIVE_QUOTE_MAX_RETRIES: 0,
+  } as AppEnv, evidence as never);
+  const result = await orchestrator.search({
+    normalized: norm(candidates),
+    request: { destination: 'phuket', dateMode: 'exact', adults: 2, nights: 4 },
+    candidateCheckIns: candidates,
+    plannedLookups: [{
+      checkIn: candidates[0]!,
+      hotelKeys: ['hotel|current-token'],
+      hotelLegacyKeys: ['hotel|legacy'],
+      flightKey: null,
+      placeIds: ['hotel-1'],
+    }],
+    baseLimitations: [],
+    finalize: async (response) => response,
+    evaluateDate: async (checkIn) => ({
+      attempts: [attempt(checkIn, 900_000)],
+      lastBlocking: [],
+    }),
+  });
+  assert.equal(reserved, 0);
+  assert.equal(result.metrics.cacheHits.hotel, 1);
+  assert.equal(result.response.outcome, 'validated_complete');
+});
+
+test('partial cache reserves quota only for the missing flight lookup', async () => {
+  const candidates = ['2027-03-16'];
+  const reserved: Array<{ provider: string; units: number }> = [];
+  const evidence = {
+    async listFreshQuoteKeys() {
+      return new Set(['hotel|fresh']);
+    },
+    async reserveCapacity({ provider, units }: { provider: string; units: number }) {
+      reserved.push({ provider, units });
+      return { reservationId: provider };
+    },
+    async consumeReservation() {},
+    async refundReservation() {},
+  };
+  const orchestrator = new LiveItinerarySearchOrchestrator({
+    PLANNER_FLIGHT_QUOTE_MAX_CALLS_PER_MONTH: 30,
+    HOTEL_LIVE_QUOTE_MAX_CALLS_PER_MONTH: 200,
+    PLANNER_FLIGHT_QUOTE_MAX_REQUESTS_PER_SEARCH: 6,
+    HOTEL_LIVE_QUOTE_MAX_RETRIES: 0,
+  } as AppEnv, evidence as never);
+  const result = await orchestrator.search({
+    normalized: norm(candidates),
+    request: { destination: 'phuket', dateMode: 'flexible_range', adults: 2, nights: 4 },
+    candidateCheckIns: candidates,
+    plannedLookups: [{
+      checkIn: candidates[0]!,
+      hotelKeys: ['hotel|fresh', 'hotel|missing'],
+      flightKey: 'flight|missing',
+      placeIds: ['a', 'b'],
+    }],
+    baseLimitations: [],
+    finalize: async (response) => response,
+    evaluateDate: async (checkIn, ctx) => {
+      ctx.onProviderCall('hotel');
+      ctx.onProviderCall('flight');
+      return { attempts: [attempt(checkIn, 900_000)], lastBlocking: [] };
+    },
+  });
+  assert.deepEqual(reserved, [
+    { provider: 'google_flights', units: 6 },
+    { provider: 'google_hotels', units: 1 },
+  ]);
+  assert.equal(result.metrics.cacheHits.hotel, 1);
+  assert.equal(result.metrics.cacheHits.flight, 0);
+  assert.deepEqual(result.metrics.providerCalls, { hotel: 1, flight: 1, total: 2 });
+});
+
+test('the lower complete trip total wins over a higher preference score', async () => {
+  const env = {
+    PLANNER_LIVE_SEARCH_MAX_CONCURRENT_DATES: 1,
+    PLANNER_LIVE_SEARCH_DEADLINE_MS: 30_000,
+    HOTEL_LIVE_QUOTE_MAX_CALLS_PER_MONTH: 200,
+    PLANNER_FLIGHT_QUOTE_MAX_CALLS_PER_MONTH: 30,
+    PLANNER_FLIGHT_QUOTE_MAX_REQUESTS_PER_SEARCH: 8,
+    HOTEL_LIVE_QUOTE_MAX_RETRIES: 0,
+  } as AppEnv;
+  const orchestrator = new LiveItinerarySearchOrchestrator(env);
+  const checkIn = '2027-03-16';
+  const result = await orchestrator.search({
+    normalized: norm([checkIn]),
+    request: { destination: 'phuket', dateMode: 'exact', nights: 4, adults: 2 },
+    candidateCheckIns: [checkIn],
+    baseLimitations: [],
+    awaitFullComparison: true,
+    finalize: async (response) => response,
+    evaluateDate: async () => ({
+      attempts: [
+        { ...attempt(checkIn, 1_200_000), preferenceScore: 99, stableKey: 'cheap-room-costly-transfer' },
+        { ...attempt(checkIn, 900_000), preferenceScore: 1, stableKey: 'complete-trip' },
+      ],
+      lastBlocking: [],
+    }),
+  });
+  assert.equal(result.response.selectedCheckIn, checkIn);
+  assert.equal(
+    (result.response.estimate as { totals: { groupTotalMinor: number } }).totals.groupTotalMinor,
+    900_000,
+  );
+});
+
+test('reconciles actual calls for a date that produced no usable itinerary', async () => {
+  const candidates = ['2027-03-16'];
+  const reconciled = new Map<string, number>();
+  const evidence = {
+    reserveCapacity: async ({ provider }: { provider: string }) => ({ reservationId: provider }),
+    consumeReservation: async ({ reservationId, usedUnits }: {
+      reservationId: string; usedUnits: number;
+    }) => { reconciled.set(reservationId, usedUnits); },
+  };
+  const orchestrator = new LiveItinerarySearchOrchestrator({} as AppEnv, evidence as never);
+  const result = await orchestrator.search({
+    normalized: norm(candidates),
+    request: { destination: 'phuket', dateMode: 'flexible_range', adults: 2, nights: 4 },
+    candidateCheckIns: candidates,
+    baseLimitations: [],
+    finalize: async (response) => response,
+    evaluateDate: async (_, ctx) => {
+      ctx.onProviderCall('hotel');
+      ctx.onProviderCall('hotel');
+      ctx.onProviderCall('flight');
+      return { attempts: [], lastBlocking: [] };
+    },
+  });
+  assert.equal(result.response.outcome, 'no_match');
+  assert.deepEqual(result.metrics.providerCalls, { hotel: 2, flight: 1, total: 3 });
+  assert.equal(reconciled.get('google_hotels'), 2);
+  assert.equal(reconciled.get('google_flights'), 1);
+});
 
 test('caps concurrent date evaluations at two', async () => {
   let peak = 0;
@@ -822,6 +1064,10 @@ test('selectAlternate refreshes expired alternate with changed price before toke
   assert.equal(refreshCalls, 1);
   assert.equal(selected.refreshed, true);
   assert.equal(selected.requiresAcceptance, true);
+  assert.equal(
+    (evidence.sessions.get(sessionId)!.metrics as { checkoutPriceChanges?: number }).checkoutPriceChanges,
+    1,
+  );
   assert.equal(
     (selected.plan.estimate as { totals: { groupTotalMinor: number } }).totals.groupTotalMinor,
     780_000,

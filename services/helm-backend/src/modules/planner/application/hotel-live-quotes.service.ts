@@ -4,6 +4,7 @@ import { AppException } from '../../../common/errors/app.exception';
 import { APP_ENV, type AppEnv } from '../../../infrastructure/config/env';
 import { assertCalendarDate, checkOutFrom } from '../domain/normalize';
 import { hotelQuoteEvidenceKey } from '../domain/quotes/live-quote-keys';
+import type { ProviderSearchOptions } from '../domain/quotes/live-search-metrics';
 import { LIVE_PILOT_EVIDENCE_TTL_MINUTES } from '../domain/quotes/compose-live-pilot-estimate';
 import type { NormalizedPlannerRequest } from '../domain/types';
 import { PlannerLiveQuoteEvidenceRepository } from '../infrastructure/planner-live-quote-evidence.repository';
@@ -191,6 +192,11 @@ export class HotelLiveQuotesService {
     return new Set(Object.keys(this.readMapping() ?? {}));
   }
 
+  /** Supplier property token for a mapped place, when the pilot mapping is configured. */
+  mappedPropertyToken(placeId: string): string | null {
+    return this.readMapping()?.[placeId]?.token ?? null;
+  }
+
   private readMapping() {
     const configured = this.env.HOTEL_LIVE_QUOTE_MAPPINGS_JSON;
     if (!this.env.HOTEL_LIVE_QUOTE_SERPAPI_KEY || !configured) return null;
@@ -209,7 +215,7 @@ export class HotelLiveQuotesService {
     input: HotelQuoteDates,
     selectedPlaceId?: string,
     party: HotelQuoteParty = HOTEL_QUOTE_SUPPORTED_PARTY,
-    opts?: { signal?: AbortSignal; deadlineAt?: number },
+    opts?: ProviderSearchOptions,
   ): Promise<HotelLiveSearchResult> {
     if (opts?.signal?.aborted || (opts?.deadlineAt != null && Date.now() >= opts.deadlineAt)) {
       return emptyResult(party, 'no_results');
@@ -280,6 +286,7 @@ export class HotelLiveQuotesService {
       now,
       signal: opts?.signal,
       deadlineAt: opts?.deadlineAt,
+      onProviderCall: opts?.onProviderCall,
     }).finally(() => {
       this.inFlight.delete(dedupeKey);
     });
@@ -329,6 +336,7 @@ export class HotelLiveQuotesService {
     now: Date;
     signal?: AbortSignal;
     deadlineAt?: number;
+    onProviderCall?: () => void;
   }): Promise<HotelLiveSearchResult> {
     const attemptsPerSlot = 1 + this.maxRetries;
     const plannedAttempts = args.ids.length * args.dates.length * attemptsPerSlot;
@@ -356,8 +364,7 @@ export class HotelLiveQuotesService {
         date,
         args.key,
         args.party,
-        args.signal,
-        args.deadlineAt,
+        args,
       );
       return { ...quote, hotelName, currency: 'USD' as const, supplierConfirmationRequired: true as const };
     })));
@@ -413,28 +420,28 @@ export class HotelLiveQuotesService {
     dates: { checkIn: string; checkOut: string },
     key: string,
     party: HotelQuoteParty,
-    signal?: AbortSignal,
-    deadlineAt?: number,
+    opts: ProviderSearchOptions,
   ): Promise<Omit<HotelLiveQuote, 'hotelName' | 'currency' | 'supplierConfirmationRequired'>> {
     const maxAttempts = 1 + this.maxRetries;
     let last: Omit<HotelLiveQuote, 'hotelName' | 'currency' | 'supplierConfirmationRequired'> | null = null;
-    let attempts = 0;
-    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-      if (signal?.aborted || (deadlineAt != null && Date.now() >= deadlineAt)) {
-        this.refund(maxAttempts - attempts);
-        return { placeId, ...dates, status: 'timeout', totalMinor: null };
+    let calls = 0;
+    const onProviderCall = () => {
+      calls++;
+      opts.onProviderCall?.();
+    };
+    try {
+      for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+        last = await this.quoteOnce(placeId, hotel, dates, key, party, { ...opts, onProviderCall });
+        // Only retry a transient failure while time and allowance remain.
+        if (opts.signal?.aborted || (opts.deadlineAt != null && Date.now() >= opts.deadlineAt) ||
+            (last.status !== 'provider_error' && last.status !== 'timeout')) {
+          break;
+        }
       }
-      attempts += 1;
-      last = await this.quoteOnce(placeId, hotel, dates, key, party, signal, deadlineAt);
-      if (last.status === 'priced' || last.status === 'missing_total' || last.status === 'unverified_quote') {
-        break;
-      }
-      // Retry only transient provider failures / timeouts.
-      if (last.status !== 'provider_error' && last.status !== 'timeout') break;
+      return last!;
+    } finally {
+      this.refund(maxAttempts - calls);
     }
-    // We reserved worst-case attemptsPerSlot; refund unused attempts for this slot.
-    this.refund(maxAttempts - attempts);
-    return last!;
   }
 
   private async quoteOnce(
@@ -443,8 +450,7 @@ export class HotelLiveQuotesService {
     dates: { checkIn: string; checkOut: string },
     key: string,
     party: HotelQuoteParty,
-    signal?: AbortSignal,
-    deadlineAt?: number,
+    { signal, deadlineAt, onProviderCall }: ProviderSearchOptions,
   ): Promise<Omit<HotelLiveQuote, 'hotelName' | 'currency' | 'supplierConfirmationRequired'>> {
     const unavailable = (
       status: HotelQuoteStatus,
@@ -458,10 +464,33 @@ export class HotelLiveQuotesService {
       adults: party.adults,
       children: party.children,
       currency: 'USD',
+      propertyToken: hotel.token,
+    });
+    const legacyKey = hotelQuoteEvidenceKey({
+      placeId,
+      checkIn: dates.checkIn,
+      checkOut: dates.checkOut,
+      adults: party.adults,
+      children: party.children,
+      currency: 'USD',
     });
     if (this.evidence) {
-      const cached = await this.evidence.getFreshEvidence(quoteKey);
-      if (cached && typeof cached.totalMinor === 'number' && cached.status === 'priced') {
+      const cached =
+        (await this.evidence.getFreshEvidence(quoteKey)) ??
+        (await this.evidence.getFreshEvidence(legacyKey));
+      const sameRoom =
+        cached?.propertyToken == null || cached.propertyToken === hotel.token;
+      const sameStay =
+        (cached?.placeId == null || cached.placeId === placeId) &&
+        (cached?.checkIn == null || cached.checkIn === dates.checkIn) &&
+        (cached?.checkOut == null || cached.checkOut === dates.checkOut);
+      if (
+        cached &&
+        sameRoom &&
+        sameStay &&
+        typeof cached.totalMinor === 'number' &&
+        cached.status === 'priced'
+      ) {
         return {
           placeId,
           ...dates,
@@ -495,6 +524,7 @@ export class HotelLiveQuotesService {
         signal && typeof AbortSignal.any === 'function'
           ? AbortSignal.any([timeout, signal])
           : timeout;
+      onProviderCall?.();
       const response = await fetch(url, { signal: fetchSignal, redirect: 'error' });
       if (!response.ok) return unavailable('provider_error');
       const json = await response.json();
@@ -530,7 +560,7 @@ export class HotelLiveQuotesService {
         await this.evidence.putEvidence({
           quoteKey,
           provider: 'google_hotels',
-          payload: { ...priced, hotelName: hotel.name },
+          payload: { ...priced, hotelName: hotel.name, propertyToken: hotel.token },
           ttlMinutes,
         });
       }

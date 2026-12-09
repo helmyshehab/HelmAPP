@@ -173,11 +173,42 @@ export class PlannerRepository {
     });
   }
 
-  /** Places covered by area rates (both directions) or legacy dated observations. */
+  /**
+   * Round-trip airport transfer total for each published place whose area has both
+   * directions at this party size. The first vehicle per direction is the one charged.
+   */
+  async listTransferRoundTripMinorByPlace(
+    airport: string,
+    quotedAdults: number,
+  ): Promise<Map<string, number>> {
+    const rows = await this.db.execute(sql`
+      select p.id::text as place_id, sum(chosen.total_minor)::int as round_trip_minor
+      from catalog.places p
+      join (
+        select distinct on (area_id, direction)
+          area_id, direction, total_minor
+        from planner.airport_area_transfer_rates
+        where airport = ${airport}
+          and quoted_adults = ${quotedAdults}
+        order by area_id, direction, vehicle, id
+      ) chosen on chosen.area_id = p.area_id
+      where p.lifecycle_status = 'published'
+      group by p.id
+      having count(distinct chosen.direction) >= 2
+    `);
+    const totals = new Map<string, number>();
+    for (const value of rows as unknown[]) {
+      const row = asRecord(value);
+      totals.set(str(row.place_id), Number(row.round_trip_minor));
+    }
+    return totals;
+  }
+
   async listPlacesWithTransferCoverage(
     airport: string,
     checkIn: string,
     checkOut: string,
+    quotedAdults = 2,
   ): Promise<Set<string>> {
     const rows = await this.db.execute(sql`
       select place_id::text as place_id from (
@@ -186,14 +217,14 @@ export class PlannerRepository {
         where p.area_id in (
           select area_id
           from planner.airport_area_transfer_rates
-          where airport = ${airport} and quoted_adults = 2
+          where airport = ${airport} and quoted_adults = ${quotedAdults}
           group by area_id
           having count(distinct direction) >= 2
         )
         union
         select place_id
         from planner.airport_transfer_observations
-        where airport = ${airport} and quoted_adults = 2
+        where airport = ${airport} and quoted_adults = ${quotedAdults}
           and (
             (direction = 'airport_to_hotel' and (pickup_at at time zone 'Asia/Bangkok')::date = ${checkIn}::date)
             or

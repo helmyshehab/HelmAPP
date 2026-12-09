@@ -3,11 +3,9 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { APP_ENV, type AppEnv } from '../../../infrastructure/config/env';
 import { assertCalendarDate, checkOutFrom } from '../domain/normalize';
-import {
-  flightQuoteEvidenceKey,
-  LIVE_FLIGHT_FILTER_VERSION,
-} from '../domain/quotes/live-quote-keys';
+import { pilotFlightEvidenceKey } from '../domain/quotes/live-quote-keys';
 import { LIVE_PILOT_EVIDENCE_TTL_MINUTES } from '../domain/quotes/compose-live-pilot-estimate';
+import type { ProviderSearchOptions } from '../domain/quotes/live-search-metrics';
 import { PlannerLiveQuoteEvidenceRepository } from '../infrastructure/planner-live-quote-evidence.repository';
 
 /** Pilot ceiling: 20 hours including layovers, validated in HELM after SerpApi discovery. */
@@ -247,7 +245,7 @@ export class SerpApiRoundTripQuotesService {
 
   search(
     input: RoundTripSearch,
-    opts?: { signal?: AbortSignal; deadlineAt?: number },
+    opts?: ProviderSearchOptions,
   ): Promise<RoundTripSearchResult> {
     if (opts?.signal?.aborted || (opts?.deadlineAt != null && Date.now() >= opts.deadlineAt)) {
       return Promise.resolve({ status: 'provider_unavailable', quote: null, requests: 0 });
@@ -261,28 +259,19 @@ export class SerpApiRoundTripQuotesService {
   }
 
   private flightEvidenceKey(input: RoundTripSearch): string {
-    const preferred = this.env.PLANNER_PREFERRED_AIRLINES_ENABLED === 'true';
-    const pilot = input.allowPilotAirArabia === true;
-    return flightQuoteEvidenceKey({
+    return pilotFlightEvidenceKey({
       origin: input.origin,
       destination: input.destination,
       checkIn: input.checkIn,
       checkOut: input.checkOut,
-      adults: 2,
-      children: 0,
-      cabin: 'economy',
-      currency: 'USD',
-      filterVersion: LIVE_FLIGHT_FILTER_VERSION,
-      searchVariant: [
-        preferred ? 'preferred' : 'open',
-        pilot ? 'pilot' : 'no_pilot',
-      ].join('+'),
+      preferredAirlines: this.env.PLANNER_PREFERRED_AIRLINES_ENABLED === 'true',
+      allowPilotAirArabia: input.allowPilotAirArabia === true,
     });
   }
 
   private async searchOnce(
     input: RoundTripSearch,
-    opts?: { signal?: AbortSignal; deadlineAt?: number },
+    opts?: ProviderSearchOptions,
   ): Promise<RoundTripSearchResult> {
     const evidenceKey = this.flightEvidenceKey(input);
     if (this.evidence) {
@@ -345,6 +334,7 @@ export class SerpApiRoundTripQuotesService {
           opts?.signal && typeof AbortSignal.any === 'function'
             ? AbortSignal.any([timeout, opts.signal])
             : timeout;
+        opts?.onProviderCall?.();
         const fetched = await fetch(url, { signal: fetchSignal, redirect: 'error' });
         if (fetched.ok) return await fetched.json();
       } catch {
