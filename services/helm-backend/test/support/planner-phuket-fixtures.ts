@@ -119,6 +119,14 @@ export async function seedPlannerPhuketFixtures(
       (${ids.tagHeritageId}::uuid, 'heritage', 'Heritage', 'تراث', 'attraction', true)
     on conflict (slug) do update set is_active = excluded.is_active
   `;
+  // Dining migrations may already own slug=heritage with a different id.
+  const tagRows = await client`
+    select slug, id::text as id from catalog.tags where slug in ('beach', 'heritage')
+  `;
+  for (const row of tagRows as Array<{ slug: string; id: string }>) {
+    if (row.slug === 'beach') ids.tagBeachId = row.id;
+    if (row.slug === 'heritage') ids.tagHeritageId = row.id;
+  }
 
   await client`
     insert into catalog.places (

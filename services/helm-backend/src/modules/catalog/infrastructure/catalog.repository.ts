@@ -395,12 +395,44 @@ export class CatalogRepository {
       const rows = await db.execute(sql`
         select
           'dining' as type,
-          cuisine_types as "cuisineTypes",
-          meal_types as "mealTypes",
-          dietary_options as "dietaryOptions",
-          opening_hours as "openingHours"
-        from catalog.place_dining_details
-        where place_id = ${placeId}::uuid
+          d.cuisine_types as "cuisineTypes",
+          d.meal_types as "mealTypes",
+          d.dietary_options as "dietaryOptions",
+          d.opening_hours as "openingHours",
+          d.venue_kind as "venueKind",
+          d.best_visit_time as "bestVisitTime",
+          d.menu_url as "menuUrl",
+          d.google_maps_url as "googleMapsUrl",
+          d.instagram_url as "instagramUrl",
+          d.light_meal_minor as "lightMealMinor",
+          d.standard_meal_minor as "standardMealMinor",
+          d.premium_meal_minor as "premiumMealMinor",
+          d.meal_currency as "mealCurrency",
+          d.reservation_recommended as "reservationRecommended",
+          case
+            when d.halal_status in ('halal', 'not_halal') then d.halal_status
+            else null
+          end as "halalStatus",
+          d.recommended_order as "recommendedOrder",
+          d.image_urls as "imageUrls",
+          coalesce((
+            select json_agg(c.category order by c.category)
+            from catalog.place_dining_categories c
+            where c.place_id = d.place_id
+          ), '[]'::json) as "curationCategories",
+          coalesce((
+            select json_agg(json_build_object(
+              'name', i.name,
+              'kind', i.kind,
+              'priceMinMinor', i.price_min_minor,
+              'priceMaxMinor', i.price_max_minor,
+              'currency', i.currency
+            ) order by i.sort_order)
+            from catalog.place_dining_items i
+            where i.place_id = d.place_id
+          ), '[]'::json) as items
+        from catalog.place_dining_details d
+        where d.place_id = ${placeId}::uuid
         limit 1
       `);
       return (rows as unknown as Record<string, unknown>[])[0] ?? null;
@@ -528,6 +560,50 @@ export class CatalogRepository {
       from catalog.places where id = ${id}::uuid
     `);
     return (rows as unknown as Record<string, unknown>[])[0] ?? null;
+  }
+
+  /** Snapshot used by diningPublishReadiness before publishing restaurant/cafe places. */
+  async getDiningPublishSnapshot(placeId: string): Promise<{
+    latitude: number | null;
+    longitude: number | null;
+    openingHours: unknown;
+    sourceUrls: string[];
+    googleRating: number | null;
+    ratingSourced: boolean;
+  } | null> {
+    const db = this.requireDb();
+    const rows = await db.execute(sql`
+      select
+        p.latitude,
+        p.longitude,
+        d.opening_hours as "openingHours",
+        p.rating_value as "ratingValue",
+        (
+          select coalesce(array_agg(distinct s.url) filter (where s.url is not null and length(trim(s.url)) > 0), '{}')
+          from catalog.entity_sources es
+          join catalog.sources s on s.id = es.source_id
+          where es.entity_type = 'place' and es.entity_id = p.id
+        ) as "sourceUrls"
+      from catalog.places p
+      left join catalog.place_dining_details d on d.place_id = p.id
+      where p.id = ${placeId}::uuid
+      limit 1
+    `);
+    const row = (rows as unknown as Array<Record<string, unknown>>)[0];
+    if (!row) return null;
+    const sourceUrls = Array.isArray(row.sourceUrls)
+      ? row.sourceUrls.map(String).filter((url) => url.length > 0)
+      : [];
+    const rating =
+      row.ratingValue === null || row.ratingValue === undefined ? null : Number(row.ratingValue);
+    return {
+      latitude: row.latitude == null ? null : Number(row.latitude),
+      longitude: row.longitude == null ? null : Number(row.longitude),
+      openingHours: row.openingHours ?? null,
+      sourceUrls,
+      googleRating: Number.isFinite(rating as number) ? (rating as number) : null,
+      ratingSourced: Number.isFinite(rating as number) && sourceUrls.length > 0,
+    };
   }
 
   /** Snapshot used by nightlifePublishReadiness before publishing nightlife places. */

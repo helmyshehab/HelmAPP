@@ -1,0 +1,75 @@
+{
+  "formatVersion": "helm.dining.seed.v1",
+  "sourceLabel": "Phuket curated dining, verified public sources only",
+  "venues": [
+    {
+      "externalKey": "manual:phuket:cafe-phuket-viewpoint",
+      "googlePlaceId": null,
+      "destinationSlug": "phuket",
+      "countryCode": "TH",
+      "citySlug": "phuket",
+      "areaSlug": "patong",
+      "category": "cafe",
+      "venueKind": "cafe",
+      "curationCategories": ["instagrammable_best_views"],
+      "slug": "cafe-phuket-viewpoint",
+      "nameEn": "Cafe Phuket Viewpoint",
+      "nameAr": "كافيه فوكيت فيوبوينت",
+      "shortDescriptionEn": "Hillside cafe at 255 Phrabaramee Road, Patong, looking over Patong Bay.",
+      "shortDescriptionAr": "مقهى على التلة في طريق فرابارامي بباتونغ، مطل على خليج باتونغ.",
+      "descriptionEn": "Open 10:30–19:30. Thai and cafe food, with vegetarian and vegan options. A second published phone is +66 80 529 1946. The venue asks for a minimum order before sitting. Dish prices are not stored.",
+      "descriptionAr": "مفتوح من 10:30 إلى 19:30. طعام تايلاندي ومقهي، مع خيارات نباتية ونباتية صرف. رقم آخر منشور هو ‎+66 80 529 1946. يطلب المكان حداً أدنى للطلب قبل الجلوس. أسعار الأطباق غير مخزنة.",
+      "latitude": 7.920069,
+      "longitude": 98.280521,
+      "addressText": "255 Phrabaramee Rd, Tambon Patong, Amphoe Kathu, Phuket 83150, Thailand",
+      "contactPhone": "+66946634124",
+      "websiteUrl": "https://www.instagram.com/cafephuket_viewpoint/",
+      "instagramUrl": "https://www.instagram.com/cafephuket_viewpoint/",
+      "googleMapsUrl": null,
+      "priceLevel": null,
+      "priceMinMinor": null,
+      "priceMaxMinor": null,
+      "priceCurrency": null,
+      "cuisineTypes": ["thai", "cafe"],
+      "mealTypes": ["breakfast", "lunch"],
+      "dietaryOptions": ["vegetarian", "vegan"],
+      "openingHours": { "daily": { "start": "10:30", "end": "19:30" } },
+      "recommendedVisitWindows": null,
+      "tags": ["ocean_view", "sunset"],
+      "isFeatured": false,
+      "rating": {
+        "value": 4.6,
+        "scale": 5,
+        "reviewCount": null,
+        "platform": "Google",
+        "observedAt": "2026-12-10"
+      },
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place record",
+          "url": "https://exa.ai/library/place/5q3x2pp3ytk",
+          "notes": "Address, coordinates, hours, phone, and 4.6 rating. Review count omitted because published counts disagreed.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Phuket 101",
+          "url": "https://www.phuket101.net/cafe-phuket-viewpoint/",
+          "notes": "Minimum of one food and one drink, vegetarian and vegan options, second phone. Price ranges were not copied.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Visit Thailand Today",
+          "url": "https://www.visitthailandtoday.com/restaurants/phuket/cafe-phuket-viewpoint",
+          "notes": "Hours 10:30–19:30 and phone 094 663 4124.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ]
+    }
+  ]
+}
