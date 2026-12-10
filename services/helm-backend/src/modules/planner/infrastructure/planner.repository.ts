@@ -91,6 +91,149 @@ export class PlannerRepository {
     return row.id ? str(row.id) : null;
   }
 
+  async getCuratedItineraryBySlug(args: {
+    destinationSlug: string;
+    slug: string;
+  }): Promise<{
+    id: string;
+    destinationId: string;
+    slug: string;
+    titleEn: string;
+    isDemo: boolean;
+    payload: unknown;
+  } | null> {
+    const rows = await this.db.execute(sql`
+      select
+        ci.id,
+        ci.destination_id as "destinationId",
+        ci.slug,
+        ci.title_en as "titleEn",
+        ci.is_demo as "isDemo",
+        ci.payload
+      from planner.curated_itineraries ci
+      join catalog.destinations d on d.id = ci.destination_id
+      where d.slug = ${args.destinationSlug}
+        and ci.slug = ${args.slug}
+      limit 1
+    `);
+    const row = asRecord((rows as unknown[])[0]);
+    if (!row.id) return null;
+    return {
+      id: str(row.id),
+      destinationId: str(row.destinationId),
+      slug: str(row.slug),
+      titleEn: str(row.titleEn),
+      isDemo: row.isDemo === true,
+      payload: row.payload,
+    };
+  }
+
+  async listCuratedItineraries(destinationSlug: string): Promise<Array<{
+    id: string;
+    slug: string;
+    titleEn: string;
+    isDemo: boolean;
+  }>> {
+    const rows = await this.db.execute(sql`
+      select
+        ci.id,
+        ci.slug,
+        ci.title_en as "titleEn",
+        ci.is_demo as "isDemo"
+      from planner.curated_itineraries ci
+      join catalog.destinations d on d.id = ci.destination_id
+      where d.slug = ${destinationSlug}
+      order by ci.is_demo desc, ci.slug asc
+    `);
+    return (rows as unknown[]).map((value) => {
+      const row = asRecord(value);
+      return {
+        id: str(row.id),
+        slug: str(row.slug),
+        titleEn: str(row.titleEn),
+        isDemo: row.isDemo === true,
+      };
+    });
+  }
+
+  async resolveCuratedCatalogLink(link: {
+    linkKind: string;
+    experienceSlug?: string;
+    placeSlug?: string;
+    externalKey?: string;
+    intakeSourceRef?: string;
+  }): Promise<{
+    placeId: string | null;
+    experienceId: string | null;
+    offerId: string | null;
+    resolved: boolean;
+  }> {
+    if (link.linkKind === 'dining' || link.linkKind === 'place') {
+      const rows = await this.db.execute(sql`
+        select p.id as place_id
+        from catalog.places p
+        where p.lifecycle_status = 'published'
+          and (
+            (${link.externalKey ?? null}::text is not null and p.external_key = ${link.externalKey ?? null})
+            or (${link.placeSlug ?? null}::text is not null and p.slug = ${link.placeSlug ?? null})
+          )
+        order by case when p.external_key = ${link.externalKey ?? null} then 0 else 1 end
+        limit 1
+      `);
+      const row = asRecord((rows as unknown[])[0]);
+      return {
+        placeId: row.place_id ? str(row.place_id) : null,
+        experienceId: null,
+        offerId: null,
+        resolved: Boolean(row.place_id),
+      };
+    }
+    if (link.linkKind === 'experience') {
+      const rows = await this.db.execute(sql`
+        select e.id as experience_id, e.venue_place_id as place_id
+        from catalog.experiences e
+        where e.lifecycle_status = 'published'
+          and e.slug = ${link.experienceSlug ?? ''}
+        limit 1
+      `);
+      const row = asRecord((rows as unknown[])[0]);
+      return {
+        placeId: row.place_id ? str(row.place_id) : null,
+        experienceId: row.experience_id ? str(row.experience_id) : null,
+        offerId: null,
+        resolved: Boolean(row.experience_id),
+      };
+    }
+    if (link.linkKind === 'intake_offer') {
+      const rows = await this.db.execute(sql`
+        select o.id as offer_id, e.id as experience_id, e.venue_place_id as place_id
+        from pricing.offers o
+        join catalog.experiences e on e.id = o.experience_id
+        join pricing.offer_rate_versions rv on rv.offer_id = o.id
+        where o.is_active = true
+          and e.lifecycle_status = 'published'
+          and (
+            rv.source_ref = ${link.intakeSourceRef ?? ''}
+            or exists (
+              select 1 from catalog.places p
+              where p.id = e.venue_place_id
+                and p.external_key = ${link.intakeSourceRef ?? ''}
+            )
+          )
+        order by rv.version_no desc
+        limit 1
+      `);
+      const row = asRecord((rows as unknown[])[0]);
+      return {
+        placeId: row.place_id ? str(row.place_id) : null,
+        experienceId: row.experience_id ? str(row.experience_id) : null,
+        offerId: row.offer_id ? str(row.offer_id) : null,
+        resolved: Boolean(row.offer_id),
+      };
+    }
+    return { placeId: null, experienceId: null, offerId: null, resolved: false };
+  }
+
   async findFlightSearchRoute(destinationId: string, origin: string): Promise<string | null> {
     const rows = await this.db.execute(sql`
       select arrival_airport from planner.flight_search_routes

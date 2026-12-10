@@ -37,12 +37,17 @@ import { PlannerQuotaRepository } from '../infrastructure/planner-quota.reposito
 import { PlannerRepository } from '../infrastructure/planner.repository';
 import { PlannerPreviewRepository } from '../infrastructure/planner-preview.repository';
 import { PlannerAssemblyService } from './planner-assembly.service';
+import {
+  PlannerCuratedItineraryService,
+  type CuratedItineraryView,
+} from './planner-curated-itinerary.service';
 import { PlannerGenerateService } from './planner-generate.service';
 
 export type PlannerPersonalizeResponse = PlannerGenerateResponse & {
   mode: 'personalized' | 'deterministic_fallback';
   previewToken?: string;
   previewExpiresAt?: string;
+  curatedItinerary?: CuratedItineraryView | null;
   planning?: {
     contractVersion: string;
     reasonCodes: string[];
@@ -60,6 +65,8 @@ export class PlannerPersonalizeService {
     @Inject(PlannerRepository) private readonly plannerRepo: PlannerRepository,
     @Inject(PlannerGenerateService) private readonly deterministic: PlannerGenerateService,
     @Inject(PlannerAssemblyService) private readonly assembly: PlannerAssemblyService,
+    @Inject(PlannerCuratedItineraryService)
+    private readonly curatedItineraries: PlannerCuratedItineraryService,
     @Inject(PlannerQuotaRepository) private readonly quotas: PlannerQuotaRepository,
     @Inject(PlannerPreviewRepository) private readonly previews: PlannerPreviewRepository,
     @Inject(AI_PORT) private readonly ai: AiPort,
@@ -475,6 +482,17 @@ export class PlannerPersonalizeService {
     };
   }
 
+  private async withCuratedDemo(
+    response: PlannerPersonalizeResponse,
+  ): Promise<PlannerPersonalizeResponse> {
+    try {
+      const curated = await this.curatedItineraries.getDefaultDemo(response.destinationScope);
+      return { ...response, curatedItinerary: curated };
+    } catch {
+      return { ...response, curatedItinerary: null };
+    }
+  }
+
   private async attachPreview(
     response: PlannerPersonalizeResponse,
     principal: AuthPrincipal,
@@ -490,7 +508,7 @@ export class PlannerPersonalizeService {
           clientRequestKey,
         });
       }
-      return response;
+      return this.withCuratedDemo(response);
     }
     const token = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
     const tokenHash = createHash('sha256').update(token).digest('hex');
@@ -518,7 +536,7 @@ export class PlannerPersonalizeService {
           previewSessionId: result.row.id,
         });
       }
-      return this.replayPreview(result.row, principal);
+      return this.withCuratedDemo(await this.replayPreview(result.row, principal));
     }
     if (clientRequestKey) {
       await this.previews.completeClaim({
@@ -527,11 +545,11 @@ export class PlannerPersonalizeService {
         previewSessionId: result.id,
       });
     }
-    return {
+    return this.withCuratedDemo({
       ...response,
       previewToken: token,
       previewExpiresAt: expiresAt,
-    };
+    });
   }
 }
 
