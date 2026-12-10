@@ -132,6 +132,7 @@ Map<String, dynamic> buildPhuketPlannerRequestBody(
       throw StateError(gate);
     }
     // Locked product rule: Bangkok nights always precede Phuket nights.
+    // Night split matches backend recommendThailandMultiCity (ceil Bangkok).
     final totalNights = answers.nights;
     if (totalNights == null || totalNights < 2) {
       throw StateError('Bangkok → Phuket trips need at least 2 nights.');

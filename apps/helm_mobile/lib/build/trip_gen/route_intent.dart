@@ -34,8 +34,8 @@ String routeIntentDescription(TripRouteIntent intent) {
     case TripRouteIntent.chooseAreas:
       return 'Pick the cities and areas you want to include.';
     case TripRouteIntent.helpMeChoose:
-      return 'We’ll suggest a route from your answers and what’s live '
-          'in the catalog.';
+      return 'We’ll suggest Bangkok then Phuket for first-time Thailand trips '
+          '(or a Bali route from what’s live in the catalog).';
   }
 }
 
@@ -100,7 +100,11 @@ List<String> normalizeSelectedAreaSlugs({
       }
       return picked;
     case TripRouteIntent.helpMeChoose:
-      // Keep selection open — planner fills overnight bases later.
+      // Thailand flagship: recommend Bangkok → Phuket when both are eligible.
+      if (eligible.contains('bangkok') && eligible.contains('phuket')) {
+        return const ['bangkok', 'phuket'];
+      }
+      // Bali / other groups: keep selection open for planner overnight fill.
       return const [];
   }
 }

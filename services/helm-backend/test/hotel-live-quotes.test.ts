@@ -53,6 +53,7 @@ test('only mapped eligible hotels are queried and only verified after-tax totals
   const ids = ['a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000002'];
   const planner = {
     resolvePhuketDestinationId: async () => 'phuket',
+    resolveDestinationIdBySlug: async (slug: string) => (slug === 'phuket' ? 'phuket' : null),
     listEligibleStayCandidates: async () => [
       ...ids.map((placeId) => ({
         placeId,
@@ -106,9 +107,56 @@ test('only mapped eligible hotels are queried and only verified after-tax totals
   assert.equal(adapter.mock.callCount(), 3);
 });
 
+test('bangkok destinationSlug queries bangkok mapped stays', async (t) => {
+  const bangkokId = 'b0000000-0000-4000-8000-000000000001';
+  const planner = {
+    resolvePhuketDestinationId: async () => 'phuket',
+    resolveDestinationIdBySlug: async (slug: string) => (slug === 'bangkok' ? 'bangkok-dest' : null),
+    listEligibleStayCandidates: async (destinationId: string) => {
+      assert.equal(destinationId, 'bangkok-dest');
+      return [
+        {
+          placeId: bangkokId,
+          placeNameEn: 'Sukhumvit Planner Stay',
+          maxOccupancy: 2,
+          maxAdults: 2,
+          offerAvailability: 'available',
+        },
+      ];
+    },
+  } as unknown as PlannerRepository;
+  const environment = baseEnv({
+    HOTEL_LIVE_QUOTE_MAPPINGS_JSON: JSON.stringify({
+      [bangkokId]: { name: 'Sukhumvit Planner Stay', token: 'bkk-token' },
+    }),
+  });
+  const adapter = t.mock.method(globalThis, 'fetch', async (input: URL) => {
+    assert.equal(input.searchParams.get('property_token'), 'bkk-token');
+    return Response.json({
+      name: 'Sukhumvit Planner Stay',
+      property_token: 'bkk-token',
+      search_parameters: Object.fromEntries(input.searchParams),
+      total_rate: { extracted_after_taxes_fees: 210 },
+    });
+  });
+  const year = new Date().getUTCFullYear() + 1;
+  const service = new HotelLiveQuotesService(planner, environment);
+  const result = await service.search(
+    { mode: 'fixed', checkIn: `${year}-09-10`, checkOut: `${year}-09-13` },
+    undefined,
+    undefined,
+    { destinationSlug: 'bangkok' },
+  );
+  assert.equal(adapter.mock.callCount(), 1);
+  assert.equal(result.cheapestChecked?.placeId, bangkokId);
+  assert.equal(result.cheapestChecked?.totalMinor, 21000);
+  assert.equal(result.supplierConfirmationRequired, true);
+});
+
 test('unsupported parties spend no provider quota', async (t) => {
   const planner = {
     resolvePhuketDestinationId: async () => 'phuket',
+    resolveDestinationIdBySlug: async () => 'phuket',
     listEligibleStayCandidates: async () => [],
   } as unknown as PlannerRepository;
   const environment = baseEnv({
@@ -135,6 +183,7 @@ test('retries count toward the configurable call cap', async (t) => {
   const id = 'a0000000-0000-4000-8000-000000000001';
   const planner = {
     resolvePhuketDestinationId: async () => 'phuket',
+    resolveDestinationIdBySlug: async (slug: string) => (slug === 'phuket' ? 'phuket' : null),
     listEligibleStayCandidates: async () => [{
       placeId: id, placeNameEn: 'Hotel One', maxOccupancy: 2, maxAdults: 2, offerAvailability: 'available',
     }],
@@ -172,6 +221,7 @@ test('duplicate in-flight searches share one provider spend', async (t) => {
   const id = 'a0000000-0000-4000-8000-000000000001';
   const planner = {
     resolvePhuketDestinationId: async () => 'phuket',
+    resolveDestinationIdBySlug: async (slug: string) => (slug === 'phuket' ? 'phuket' : null),
     listEligibleStayCandidates: async () => [{
       placeId: id, placeNameEn: 'Hotel One', maxOccupancy: 2, maxAdults: 2, offerAvailability: 'available',
     }],
@@ -216,6 +266,7 @@ test('timeouts are distinct from generic provider errors', async (t) => {
   const id = 'a0000000-0000-4000-8000-000000000001';
   const planner = {
     resolvePhuketDestinationId: async () => 'phuket',
+    resolveDestinationIdBySlug: async (slug: string) => (slug === 'phuket' ? 'phuket' : null),
     listEligibleStayCandidates: async () => [{
       placeId: id, placeNameEn: 'Hotel One', maxOccupancy: 2, maxAdults: 2, offerAvailability: 'available',
     }],

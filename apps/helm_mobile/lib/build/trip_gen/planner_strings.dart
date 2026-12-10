@@ -93,5 +93,13 @@ abstract final class PlannerStrings {
   static const String noMatchAr =
       'لم تُوجد رحلة مكتملة ضمن ميزانيتك الصارمة للتواريخ والبنود المحددة.';
 
+  static const String removeExperienceEn = 'Remove experience';
+  static const String removeExperienceAr = 'إزالة التجربة';
+
+  static const String removeExperienceErrorEn =
+      'Could not remove this experience. Try again.';
+  static const String removeExperienceErrorAr =
+      'تعذّر إزالة هذه التجربة. حاول مرة أخرى.';
+
   static String bilingual(String en, String ar) => '$en\n$ar';
 }
