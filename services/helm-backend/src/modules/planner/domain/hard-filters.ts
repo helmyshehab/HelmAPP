@@ -1,3 +1,8 @@
+import {
+  filterNightlifeByVerifiedAge,
+  isNightlifeTagged,
+  nightlifeInterestActive,
+} from './nightlife-preferences';
 import type {
   ExperienceCandidate,
   NormalizedPlannerRequest,
@@ -195,8 +200,14 @@ export function filterExperienceCandidates(
     req.childrenAges.length > 0 ? Math.min(...req.childrenAges) : 18;
   /** Keep a bounded set of offer alternatives per experience through pricing. */
   const offersByExperience = new Map<string, ExperienceCandidate[]>();
+  const nightlifeAge = filterNightlifeByVerifiedAge(candidates, req);
+  limitations.push(...nightlifeAge.limitations);
+  const agePassed = new Set(nightlifeAge.accepted.map((c) => c.offerId));
 
   for (const c of candidates) {
+    if (!agePassed.has(c.offerId)) {
+      continue;
+    }
     if (req.restrictions.excludedExperienceIds.includes(c.experienceId)) {
       limitations.push({
         code: 'explicit_exclusion',
@@ -215,6 +226,17 @@ export function filterExperienceCandidates(
       limitations.push({
         code: 'confirmed_unavailable',
         message: `Experience offer for ${c.experienceSlug} is confirmed unavailable`,
+      });
+      continue;
+    }
+    if (
+      nightlifeInterestActive(req) &&
+      isNightlifeTagged(c) &&
+      c.eventDependentHours === true
+    ) {
+      limitations.push({
+        code: 'verification_required',
+        message: `Nightlife ${c.placeSlug}: hours are event-dependent and not confirmed availability`,
       });
       continue;
     }

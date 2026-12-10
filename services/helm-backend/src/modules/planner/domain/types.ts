@@ -274,6 +274,9 @@ export type ExperienceCandidate = {
   accessibilityFactKnown: boolean;
   dietaryFactKnown: boolean;
   safetyFactKnown: boolean;
+  /** True when nightlife hours are event-dependent and must not be treated as confirmed. */
+  eventDependentHours?: boolean;
+  curationCategories?: string[];
 };
 
 export type NormalizedPlannerRequest = {

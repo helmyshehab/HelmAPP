@@ -44,6 +44,9 @@ import {
 } from '../domain/import-run-status';
 import { CatalogRepository } from '../infrastructure/catalog.repository';
 import { CatalogImportWriter } from '../infrastructure/catalog-import.writer';
+import { NightlifeSeedWriter } from '../infrastructure/nightlife-seed.writer';
+import { nightlifeSeedSchema } from '../domain/nightlife-seed';
+import { nightlifePublishReadiness } from '../domain/nightlife-publish-bar';
 
 export type DestinationCoverUploadFile = {
   buffer: Buffer | Uint8Array;
@@ -71,11 +74,15 @@ export class CatalogAdminService {
     return this.storage;
   }
 
-  private importWriter(): CatalogImportWriter {
+  private requireDb(): DrizzleClient {
     if (!this.db) {
       throw AppException.validation('Catalog database is not configured (DATABASE_URL)');
     }
-    return new CatalogImportWriter(this.db);
+    return this.db;
+  }
+
+  private importWriter(): CatalogImportWriter {
+    return new CatalogImportWriter(this.requireDb());
   }
 
   async createPlace(
@@ -145,6 +152,20 @@ export class CatalogAdminService {
     }
     if (to === 'rejected' && !rejectionReason?.trim()) {
       throw AppException.validation('rejectionReason is required when rejecting');
+    }
+
+    if (to === 'published') {
+      const category = String(current.category ?? '');
+      if (category === 'nightlife') {
+        const snapshot = await this.repo.getNightlifePublishSnapshot(placeId);
+        if (!snapshot) throw AppException.notFound('Place not found');
+        const readiness = nightlifePublishReadiness(snapshot);
+        if (!readiness.ok) {
+          throw AppException.validation(
+            `Nightlife publish bar failed: ${readiness.reasons.join(', ')}`,
+          );
+        }
+      }
     }
 
     const updated = await this.repo.transitionPlace({
@@ -1179,6 +1200,28 @@ export class CatalogAdminService {
         throw AppException.validation('Parent destination would create a hierarchy cycle');
       }
     }
+  }
+
+  async importNightlifeSeed(actor: AuthPrincipal, payload: unknown, options: { dryRun: boolean }) {
+    this.assertAdmin(actor);
+    const validated = nightlifeSeedSchema.safeParse(payload);
+    if (!validated.success) {
+      throw AppException.validation(
+        `Nightlife seed validation failed: ${validated.error.issues
+          .slice(0, 8)
+          .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+          .join('; ')}`,
+      );
+    }
+    const writer = new NightlifeSeedWriter(this.requireDb());
+    const result = await writer.apply(validated.data, options.dryRun);
+    await this.audit.record({
+      actorUserId: actor.userId,
+      action: options.dryRun ? 'catalog.nightlife_seed.dry_run' : 'catalog.nightlife_seed.apply',
+      entityType: 'import_run',
+      after: { ...result, sourceLabel: validated.data.sourceLabel ?? null },
+    });
+    return { dryRun: options.dryRun, ...result };
   }
 
   async importCatalog(

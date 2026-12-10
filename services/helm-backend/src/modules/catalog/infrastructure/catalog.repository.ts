@@ -524,10 +524,57 @@ export class CatalogRepository {
   async getPlaceLifecycle(id: string) {
     const db = this.requireDb();
     const rows = await db.execute(sql`
-      select id, lifecycle_status as "lifecycleStatus", slug, name_en as "nameEn"
+      select id, lifecycle_status as "lifecycleStatus", slug, name_en as "nameEn", category
       from catalog.places where id = ${id}::uuid
     `);
     return (rows as unknown as Record<string, unknown>[])[0] ?? null;
+  }
+
+  /** Snapshot used by nightlifePublishReadiness before publishing nightlife places. */
+  async getNightlifePublishSnapshot(placeId: string): Promise<{
+    latitude: number | null;
+    longitude: number | null;
+    openingHours: unknown;
+    eventDependentHours: boolean;
+    sourceUrls: string[];
+    googleRating: number | null;
+    ratingSourced: boolean;
+  } | null> {
+    const db = this.requireDb();
+    const rows = await db.execute(sql`
+      select
+        p.latitude,
+        p.longitude,
+        n.opening_hours as "openingHours",
+        coalesce(n.event_dependent_hours, false) as "eventDependentHours",
+        p.rating_value as "ratingValue",
+        (
+          select coalesce(array_agg(distinct s.url) filter (where s.url is not null and length(trim(s.url)) > 0), '{}')
+          from catalog.entity_sources es
+          join catalog.sources s on s.id = es.source_id
+          where es.entity_type = 'place' and es.entity_id = p.id
+        ) as "sourceUrls"
+      from catalog.places p
+      left join catalog.place_nightlife_details n on n.place_id = p.id
+      where p.id = ${placeId}::uuid
+      limit 1
+    `);
+    const row = (rows as unknown as Array<Record<string, unknown>>)[0];
+    if (!row) return null;
+    const sourceUrls = Array.isArray(row.sourceUrls)
+      ? row.sourceUrls.map(String).filter((url) => url.length > 0)
+      : [];
+    const rating =
+      row.ratingValue === null || row.ratingValue === undefined ? null : Number(row.ratingValue);
+    return {
+      latitude: row.latitude == null ? null : Number(row.latitude),
+      longitude: row.longitude == null ? null : Number(row.longitude),
+      openingHours: row.openingHours ?? null,
+      eventDependentHours: Boolean(row.eventDependentHours),
+      sourceUrls,
+      googleRating: Number.isFinite(rating as number) ? (rating as number) : null,
+      ratingSourced: Number.isFinite(rating as number) && sourceUrls.length > 0,
+    };
   }
 
   async getPlaceById(id: string) {

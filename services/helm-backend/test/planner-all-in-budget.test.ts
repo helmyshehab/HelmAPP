@@ -215,6 +215,72 @@ test('composeAllInEstimate marks missing FX incomplete', () => {
   );
 });
 
+test('composeAllInEstimate never HELM-charges nightlife or dining spend', () => {
+  const normalized = normalizePlannerRequest(
+    {
+      destination: 'phuket',
+      dateMode: 'exact',
+      checkIn: '2026-08-10',
+      checkOut: '2026-08-12',
+      adults: 2,
+      budgetCurrency: 'THB',
+      budgetInclusions: ['stays', 'activities', 'transfers', 'flights', 'meals'],
+      departureAirportCode: 'CAI',
+      interests: ['nightlife', 'food'],
+    },
+    { allInMockBudget: true },
+  );
+  const composed = composeAllInEstimate({
+    normalized,
+    checkIn: '2026-08-10',
+    checkOut: '2026-08-12',
+    stay: {
+      placeId: 'p1',
+      placeSlug: 'patong-hotel-test',
+      placeNameEn: 'Patong Hotel',
+      destinationId: 'd1',
+      areaId: null,
+      areaSlug: 'patong',
+      unitId: 'u1',
+      unitSlug: 'deluxe',
+      unitKind: 'room',
+      maxOccupancy: 3,
+      maxAdults: 2,
+      maxChildren: 1,
+      offerId: 'o1',
+      offerAvailability: 'available',
+      tags: ['beach'],
+      isFeatured: true,
+      ratingValue: 4.5,
+      checkInTime: '15:00',
+      checkOutTime: '11:00',
+      dietaryOptions: [],
+      suitableFor: [],
+      accessibilityFacts: [],
+      safetyFacts: [],
+      minAgeYears: null,
+      ageFactKnown: false,
+      accessibilityFactKnown: false,
+      dietaryFactKnown: false,
+      safetyFactKnown: false,
+    },
+    experiences: [],
+    fxByCurrency: new Map(),
+    commercialSettingsId: '11111111-1111-4111-8111-111111111111',
+  });
+  for (const line of composed.estimate.lineItems ?? []) {
+    assert.ok(
+      line.kind === 'accommodation_night' ||
+        line.kind === 'experience' ||
+        line.kind === 'transport' ||
+        line.kind === 'margin' ||
+        line.kind === 'tax' ||
+        line.kind === 'cleaning_fee',
+    );
+    assert.ok(!/nightlife|dining|\bmeal\b|beach.?club/i.test(`${line.key} ${line.label}`));
+  }
+});
+
 test('Prompt all-in budget integration', async (t) => {
   if (!databaseUrl) {
     t.skip('DATABASE_URL not set');

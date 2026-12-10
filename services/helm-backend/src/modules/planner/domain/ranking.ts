@@ -1,3 +1,7 @@
+import {
+  isNightlifeTagged,
+  nightlifeAreaProximityScore,
+} from './nightlife-preferences';
 import type { ExperienceCandidate, StayCandidate } from './types';
 
 export const RANK_WEIGHTS = {
@@ -78,11 +82,14 @@ export function preferenceScoreForExperience(
   interestTags: string[],
   preferredArea: string | null = null,
 ): number {
+  const geography = isNightlifeTagged(experience)
+    ? nightlifeAreaProximityScore(preferredArea, experience.areaSlug)
+    : geographyScore(experience.areaSlug, preferredArea);
   return weighted({
     interest: interestScore(experience.tags, interestTags),
     budget: budgetFitScore('experience'),
     editorial: editorialScore(experience.isFeatured, experience.ratingValue),
-    geography: geographyScore(experience.areaSlug, preferredArea),
+    geography,
     season: seasonScore(experience),
   });
 }
