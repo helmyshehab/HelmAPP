@@ -1,12 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppException } from '../../../common/errors/app.exception';
 import type { AuthPrincipal } from '../../../infrastructure/ports/auth.port';
+import { activityPublishReadiness } from '../domain/activity-publish-bar';
 import {
   ADMIN_ONLY_TARGETS,
   assertTransition,
   isCreatableStatus,
   type LifecycleStatus,
 } from '../domain/lifecycle';
+import { CatalogRepository } from '../infrastructure/catalog.repository';
 import {
   CatalogProvenanceRepository,
 } from '../infrastructure/catalog-provenance.repository';
@@ -16,6 +18,7 @@ import type { CatalogContentEntity } from '../infrastructure/content-write.helpe
 export class CatalogProvenanceService {
   constructor(
     @Inject(CatalogProvenanceRepository) private readonly repo: CatalogProvenanceRepository,
+    @Inject(CatalogRepository) private readonly catalogRepo: CatalogRepository,
   ) {}
 
   async createRevision(
@@ -172,6 +175,17 @@ export class CatalogProvenanceService {
     }
     if (to === 'rejected' && !rejectionReason?.trim()) {
       throw AppException.validation('rejectionReason is required when rejecting');
+    }
+
+    if (to === 'published') {
+      const snapshot = await this.catalogRepo.getActivityPublishSnapshot(id);
+      if (!snapshot) throw AppException.notFound('Experience venue not found');
+      const readiness = activityPublishReadiness(snapshot);
+      if (!readiness.ok) {
+        throw AppException.validation(
+          `Activity publish bar failed: ${readiness.reasons.join(', ')}`,
+        );
+      }
     }
 
     const updated = await this.repo.transitionExperience({

@@ -11,6 +11,7 @@ import { validateFlightWindows } from '../domain/flight-windows';
 import { supplierConfirmationFromEstimate } from '../domain/hard-filters';
 import { checkOutFrom } from '../domain/normalize';
 import { fillPhuketSingleBaseTemplate } from '../domain/templates/phuket-single-base.v1';
+import { applyFreeAttractionVisit } from '../domain/templates/place-free-attraction';
 import { applyDailyDiningVisits, diningInterestTags } from '../domain/templates/place-nearest-cafe';
 import type {
   ExperienceCandidate,
@@ -155,6 +156,7 @@ export class PlannerAssemblyService {
       stay.placeId,
       ...experiences.map((experience) => experience.placeId),
     ]);
+    const freeAttractions = await this.plannerRepo.listFreeAttractionVisits(destinationId);
     const stayPoint = cafeContext.places.find((place) => place.placeId === stay.placeId);
     const stayPlace = {
       placeId: stay.placeId,
@@ -162,7 +164,7 @@ export class PlannerAssemblyService {
       latitude: stayPoint?.latitude ?? null,
       longitude: stayPoint?.longitude ?? null,
     };
-    const scheduled = applyDailyDiningVisits({
+    const withCafe = applyDailyDiningVisits({
       schedule,
       checkIn,
       nights: normalized.nights,
@@ -173,6 +175,15 @@ export class PlannerAssemblyService {
       matrix: this.scheduleValidator.transferMatrix,
       interestTags: diningInterestTags(normalized),
       budgetKind: normalized.budgetKind,
+    });
+    const scheduled = applyFreeAttractionVisit({
+      schedule: withCafe,
+      nights: normalized.nights,
+      stay: stayPlace,
+      experiences,
+      attractions: freeAttractions,
+      places: cafeContext.places,
+      matrix: this.scheduleValidator.transferMatrix,
     });
 
     const windows = new Map(experiences.map((e) => [e.experienceId, e.openingWindows] as const));

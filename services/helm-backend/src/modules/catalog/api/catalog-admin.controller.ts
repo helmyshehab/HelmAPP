@@ -437,6 +437,15 @@ export class CatalogAdminController {
     return this.admin.getImportRun(user, id);
   }
 
+  @Post('activities/seed')
+  @Roles('administrator', 'super-administrator')
+  importActivitySeed(
+    @CurrentUser() user: AuthPrincipal,
+    @Body(new ZodValidationPipe(importBody)) body: z.infer<typeof importBody>,
+  ) {
+    return this.admin.importActivitySeed(user, body.payload, { dryRun: body.dryRun });
+  }
+
   @Post('dining/seed')
   @Roles('administrator', 'super-administrator')
   importDiningSeed(

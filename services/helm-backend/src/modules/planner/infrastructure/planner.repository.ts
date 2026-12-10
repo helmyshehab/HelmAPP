@@ -4,6 +4,7 @@ import {
   DRIZZLE,
   type DrizzleClient,
 } from '../../../infrastructure/adapters/drizzle/drizzle.client';
+import type { FreeAttraction } from '../domain/templates/place-free-attraction';
 import type { NearbyCafe, PlacePoint } from '../domain/templates/place-nearest-cafe';
 import { listingHoursSpan } from '../domain/opening-hours';
 import { nightlifeDurationMinutes } from '../domain/nightlife-preferences';
@@ -26,6 +27,12 @@ function num(v: unknown): number | null {
 function strArr(v: unknown): string[] {
   if (Array.isArray(v)) return v.map(String);
   return [];
+}
+
+function numberList(v: unknown): number[] | null {
+  if (!Array.isArray(v)) return null;
+  const numbers = v.map((item) => Number(item)).filter((item) => Number.isFinite(item));
+  return numbers.length > 0 ? numbers : null;
 }
 
 function tokensFromAmenities(raw: unknown): string[] {
@@ -371,12 +378,23 @@ export class PlannerRepository {
         v.is_featured,
         v.rating_value,
         coalesce(
+          prof.duration_minutes,
           pact.typical_duration_minutes,
           patr.typical_duration_minutes,
           pnd.recommended_duration_minutes
         ) as duration_minutes,
-        coalesce(pdd.opening_hours, pnd.opening_hours, '{}'::jsonb) as opening_hours,
+        coalesce(prof.opening_hours, pdd.opening_hours, pnd.opening_hours, '{}'::jsonb) as opening_hours,
         coalesce(pnd.event_dependent_hours, false) as event_dependent_hours,
+        prof.editorial_score,
+        prof.season_months,
+        prof.suitable_parties,
+        prof.is_closed,
+        prof.is_unsafe,
+        coalesce((
+          select array_agg(c.category order by c.category)
+          from catalog.experience_curation_categories c
+          where c.experience_id = e.id
+        ), '{}') as curation_categories,
         pickup.hotel_place_id as pickup_hotel_id,
         to_char(pickup.pickup_time, 'HH24:MI') as pickup_start,
         to_char(pickup.return_time, 'HH24:MI') as pickup_end,
@@ -384,8 +402,11 @@ export class PlannerRepository {
         pickup.service_until::text as pickup_service_until,
         coalesce(pdd.dietary_options, '{}'::text[]) as dietary_options,
         coalesce(pact.suitable_for, coalesce(patr.suitable_for, '{}'::text[])) as suitable_for,
-        pnd.age_restriction,
-        coalesce(pnd.age_restriction_verified, false) as age_restriction_verified
+        coalesce(prof.min_age_years, pnd.age_restriction) as age_restriction,
+        case
+          when prof.min_age_years is not null then true
+          else coalesce(pnd.age_restriction_verified, false)
+        end as age_restriction_verified
       from catalog.experiences e
       join catalog.places v on v.id = e.venue_place_id
       left join geo.areas a on a.id = v.area_id
@@ -393,6 +414,7 @@ export class PlannerRepository {
       left join catalog.place_attraction_details patr on patr.place_id = v.id
       left join catalog.place_dining_details pdd on pdd.place_id = v.id
       left join catalog.place_nightlife_details pnd on pnd.place_id = v.id
+      left join catalog.experience_profiles prof on prof.experience_id = e.id
       join pricing.offers o
         on o.experience_id = e.id
        and o.is_active = true
@@ -402,6 +424,8 @@ export class PlannerRepository {
         ${experienceIds ? sql`and e.id in (${sql.join(experienceIds.map((id) => sql`${id}::uuid`), sql`, `)})` : sql``}
         and e.lifecycle_status = 'published'
         and v.lifecycle_status = 'published'
+        and prof.is_closed is distinct from true
+        and prof.is_unsafe is distinct from true
         and catalog.destination_ancestry_is_public(v.destination_id)
         and (
           e.offering_place_id is null
@@ -458,7 +482,13 @@ export class PlannerRepository {
         accessibilityFactKnown: facts.accessibilityFactKnown,
         dietaryFactKnown: dietaryOptions.length > 0,
         safetyFactKnown: facts.safetyFactKnown,
+        editorialScore: num(row.editorial_score),
+        curationCategories: strArr(row.curation_categories),
+        suitableParties: strArr(row.suitable_parties),
         eventDependentHours: Boolean(row.event_dependent_hours),
+        seasonMonths: numberList(row.season_months),
+        isClosed: row.is_closed === true,
+        isUnsafe: row.is_unsafe === true,
       };
     });
   }
@@ -481,6 +511,58 @@ export class PlannerRepository {
         return String(rec['QUERY PLAN'] ?? Object.values(rec)[0] ?? '');
       })
       .join('\n');
+  }
+
+  async listFreeAttractionVisits(destinationId: string): Promise<FreeAttraction[]> {
+    const rows = await this.db.execute(sql`
+      select
+        e.id as experience_id,
+        e.name_en,
+        v.id as place_id,
+        a.slug as area_slug,
+        v.latitude,
+        v.longitude,
+        prof.opening_hours,
+        prof.duration_minutes
+      from catalog.experiences e
+      join catalog.places v on v.id = e.venue_place_id
+      join geo.areas a on a.id = v.area_id
+      join catalog.experience_profiles prof on prof.experience_id = e.id
+      where v.destination_id = ${destinationId}::uuid
+        and e.lifecycle_status = 'published'
+        and v.lifecycle_status = 'published'
+        and catalog.destination_ancestry_is_public(v.destination_id)
+        and prof.activity_kind = 'free_attraction'
+        and prof.is_closed is distinct from true
+        and prof.is_unsafe is distinct from true
+        and v.latitude is not null
+        and v.longitude is not null
+        and not exists (
+          select 1 from pricing.offers o
+          where o.experience_id = e.id and o.is_active = true
+        )
+    `);
+    const attractions: FreeAttraction[] = [];
+    for (const raw of rows as unknown[]) {
+      const row = asRecord(raw);
+      const hours = dailyHours(row.opening_hours);
+      const duration = num(row.duration_minutes);
+      const latitude = num(row.latitude);
+      const longitude = num(row.longitude);
+      if (!hours || duration == null || latitude == null || longitude == null || !row.area_slug) continue;
+      attractions.push({
+        experienceId: str(row.experience_id),
+        placeId: str(row.place_id),
+        nameEn: str(row.name_en),
+        areaSlug: str(row.area_slug),
+        latitude,
+        longitude,
+        opens: hours.opens,
+        closes: hours.closes,
+        durationMinutes: duration,
+      });
+    }
+    return attractions;
   }
 
   async listCafeVisitContext(

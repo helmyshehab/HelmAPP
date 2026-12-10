@@ -3,6 +3,7 @@ import {
   nightlifeAreaProximityScore,
 } from './nightlife-preferences';
 import type { ExperienceCandidate, StayCandidate } from './types';
+import { partyFit } from './travel-party';
 
 export const RANK_WEIGHTS = {
   interest: 30,
@@ -31,7 +32,12 @@ function interestScore(tags: string[], interestTags: string[]): number {
   return Math.min(1, hits / Math.max(1, Math.min(3, interestTags.length)));
 }
 
-function editorialScore(isFeatured: boolean, ratingValue: number | null): number {
+function editorialScore(
+  isFeatured: boolean,
+  ratingValue: number | null,
+  storedScore?: number | null,
+): number {
+  if (storedScore != null) return Math.min(1, Math.max(0, storedScore / 100));
   const rating = ratingValue == null ? 0.5 : Math.min(1, Math.max(0, ratingValue / 5));
   return (isFeatured ? 0.6 : 0.3) * 0.5 + rating * 0.5;
 }
@@ -51,15 +57,24 @@ function budgetFitScore(kind: 'stay' | 'experience'): number {
   return kind === 'stay' ? 0.6 : 0.55;
 }
 
+export type EditorialRankWeights = {
+  interest: number;
+  budget: number;
+  editorial: number;
+  geography: number;
+  season: number;
+};
+
 function weighted(
   parts: { interest: number; budget: number; editorial: number; geography: number; season: number },
+  weights: EditorialRankWeights = RANK_WEIGHTS,
 ): number {
   return (
-    parts.interest * RANK_WEIGHTS.interest +
-    parts.budget * RANK_WEIGHTS.budget +
-    parts.editorial * RANK_WEIGHTS.editorial +
-    parts.geography * RANK_WEIGHTS.geography +
-    parts.season * RANK_WEIGHTS.season
+    parts.interest * weights.interest +
+    parts.budget * weights.budget +
+    parts.editorial * weights.editorial +
+    parts.geography * weights.geography +
+    parts.season * weights.season
   );
 }
 
@@ -81,17 +96,21 @@ export function preferenceScoreForExperience(
   experience: ExperienceCandidate,
   interestTags: string[],
   preferredArea: string | null = null,
+  weights: EditorialRankWeights = RANK_WEIGHTS,
 ): number {
   const geography = isNightlifeTagged(experience)
     ? nightlifeAreaProximityScore(preferredArea, experience.areaSlug)
     : geographyScore(experience.areaSlug, preferredArea);
   return weighted({
-    interest: interestScore(experience.tags, interestTags),
+    interest: interestScore(
+      [...experience.tags, ...(experience.curationCategories ?? [])],
+      interestTags,
+    ),
     budget: budgetFitScore('experience'),
-    editorial: editorialScore(experience.isFeatured, experience.ratingValue),
+    editorial: editorialScore(experience.isFeatured, experience.ratingValue, experience.editorialScore),
     geography,
     season: seasonScore(experience),
-  });
+  }, weights);
 }
 
 /** Combined preference score for a stay + experience set (mean of parts). */
@@ -188,11 +207,16 @@ export function rankExperienceCandidates(
   candidates: ExperienceCandidate[],
   interestTags: string[],
   preferredArea: string | null = null,
+  options?: { weights?: EditorialRankWeights; parties?: readonly string[] },
 ): ExperienceCandidate[] {
+  const weights = options?.weights ?? RANK_WEIGHTS;
+  const parties = options?.parties ?? [];
   return [...candidates].sort((a, b) => {
-    const sa = preferenceScoreForExperience(a, interestTags, preferredArea);
-    const sb = preferenceScoreForExperience(b, interestTags, preferredArea);
+    const sa = preferenceScoreForExperience(a, interestTags, preferredArea, weights);
+    const sb = preferenceScoreForExperience(b, interestTags, preferredArea, weights);
     if (sb !== sa) return sb - sa;
+    const party = partyFit(b.suitableParties, parties) - partyFit(a.suitableParties, parties);
+    if (party !== 0) return party;
     return a.experienceId.localeCompare(b.experienceId);
   });
 }

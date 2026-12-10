@@ -46,6 +46,8 @@ import { CatalogRepository } from '../infrastructure/catalog.repository';
 import { CatalogImportWriter } from '../infrastructure/catalog-import.writer';
 import { DiningSeedWriter } from '../infrastructure/dining-seed.writer';
 import { diningSeedSchema } from '../domain/dining-seed';
+import { ActivitySeedWriter } from '../infrastructure/activity-seed.writer';
+import { activitySeedSchema } from '../domain/activity-seed';
 import { NightlifeSeedWriter } from '../infrastructure/nightlife-seed.writer';
 import { nightlifeSeedSchema } from '../domain/nightlife-seed';
 import { diningPublishReadiness } from '../domain/dining-publish-bar';
@@ -1213,6 +1215,28 @@ export class CatalogAdminService {
         throw AppException.validation('Parent destination would create a hierarchy cycle');
       }
     }
+  }
+
+  async importActivitySeed(actor: AuthPrincipal, payload: unknown, options: { dryRun: boolean }) {
+    this.assertAdmin(actor);
+    const validated = activitySeedSchema.safeParse(payload);
+    if (!validated.success) {
+      throw AppException.validation(
+        `Activity seed validation failed: ${validated.error.issues
+          .slice(0, 8)
+          .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+          .join('; ')}`,
+      );
+    }
+    const writer = new ActivitySeedWriter(this.requireDb());
+    const result = await writer.apply(validated.data, options.dryRun);
+    await this.audit.record({
+      actorUserId: actor.userId,
+      action: options.dryRun ? 'catalog.activity_seed.dry_run' : 'catalog.activity_seed.apply',
+      entityType: 'import_run',
+      after: { ...result, sourceLabel: validated.data.sourceLabel ?? null },
+    });
+    return { dryRun: options.dryRun, ...result };
   }
 
   async importDiningSeed(actor: AuthPrincipal, payload: unknown, options: { dryRun: boolean }) {
