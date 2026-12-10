@@ -19,6 +19,8 @@ import '../discover/discover_search.dart';
 import '../discover/explore_filter_sheet.dart';
 import '../discover/explore_search.dart';
 import '../discover/explore_search_loader.dart';
+import '../discover/place_detail.dart';
+import '../discover/place_detail_screen.dart';
 import '../discover/place_list_item.dart';
 import '../geo/country_media.dart';
 import '../geo/country_names.dart';
@@ -880,7 +882,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
   }
 
   Widget _placeResult(PlaceListItem place) {
-    final slug = place.destinationSlug;
+    final destinationSlug = place.destinationSlug;
     return HelmEditorialRow(
       rowKey: Key('discover-place-${place.slug}'),
       meta: exploreCategoryLabel(place.category),
@@ -890,11 +892,20 @@ class _DiscoverTabState extends State<DiscoverTab> {
       imageUrl: place.coverImageUrl,
       imageAlt: place.availableCoverAlt,
       onTap: () {
-        if (slug == null || slug.isEmpty) return;
+        if (isDiningPlaceCategory(place.category)) {
+          openPlaceDetail(
+            context,
+            apiClient: _client,
+            slug: place.slug,
+            seed: place,
+          );
+          return;
+        }
+        if (destinationSlug == null || destinationSlug.isEmpty) return;
         _openDestination(
           DestinationListItem(
             id: place.id,
-            slug: slug,
+            slug: destinationSlug,
             nameEn: place.nameEn,
           ),
         );

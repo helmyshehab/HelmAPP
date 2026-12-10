@@ -11,6 +11,8 @@ import '../theme/helm_wrapping_text.dart';
 import '../widgets/helm_editorial_row.dart';
 import 'destination_story_model.dart';
 import 'explore_search.dart';
+import 'place_detail.dart';
+import 'place_detail_screen.dart';
 import 'place_list_item.dart';
 
 /// Editorial places browse for any destination storytelling entry.
@@ -437,6 +439,14 @@ class _DestinationPlacesBrowseScreenState
               showBottomDivider: i < visible.length - 1 &&
                   !helmResolvableMediaUrl(visible[i].coverImageUrl) &&
                   !helmResolvableMediaUrl(visible[i + 1].coverImageUrl),
+              onTap: isDiningPlaceCategory(visible[i].category)
+                  ? () => openPlaceDetail(
+                        context,
+                        apiClient: widget.apiClient,
+                        slug: visible[i].slug,
+                        seed: visible[i],
+                      )
+                  : null,
             ),
             if (i < visible.length - 1 &&
                 (helmResolvableMediaUrl(visible[i].coverImageUrl) ||
@@ -528,10 +538,12 @@ class _PlaceEditorialCard extends StatelessWidget {
   const _PlaceEditorialCard({
     required this.place,
     this.showBottomDivider = false,
+    this.onTap,
   });
 
   final PlaceListItem place;
   final bool showBottomDivider;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -602,8 +614,9 @@ class _PlaceEditorialCard extends StatelessWidget {
       ],
     );
 
+    late final Widget body;
     if (!showImage) {
-      return Column(
+      body = Column(
         key: Key('destination-place-${place.slug}'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -620,23 +633,35 @@ class _PlaceEditorialCard extends StatelessWidget {
             ),
         ],
       );
+    } else {
+      body = Column(
+        key: Key('destination-place-${place.slug}'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(HelmRadius.lg),
+            child: HelmPreviewMediaFrame(
+              imageUrl: place.coverImageUrl!.trim(),
+              semanticLabel:
+                  (alt != null && alt.isNotEmpty) ? alt : place.nameEn,
+              borderRadius: BorderRadius.zero,
+            ),
+          ),
+          const SizedBox(height: HelmSpacing.md),
+          copy,
+        ],
+      );
     }
 
-    return Column(
-      key: Key('destination-place-${place.slug}'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(HelmRadius.lg),
-          child: HelmPreviewMediaFrame(
-            imageUrl: place.coverImageUrl!.trim(),
-            semanticLabel: (alt != null && alt.isNotEmpty) ? alt : place.nameEn,
-            borderRadius: BorderRadius.zero,
-          ),
-        ),
-        const SizedBox(height: HelmSpacing.md),
-        copy,
-      ],
+    if (onTap == null) return body;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: Key('destination-place-tap-${place.slug}'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(HelmRadius.lg),
+        child: body,
+      ),
     );
   }
 }
