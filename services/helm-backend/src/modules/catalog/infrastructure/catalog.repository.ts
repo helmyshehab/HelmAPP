@@ -195,7 +195,20 @@ export class CatalogRepository {
         p.lifecycle_status as "lifecycleStatus",
         p.updated_at as "updatedAt",
         d.slug as "destinationSlug",
-        d.country_code as "countryCode"
+        d.country_code as "countryCode",
+        coalesce((
+          select json_agg(distinct cat.category order by cat.category)
+          from (
+            select c.category from catalog.place_dining_categories c where c.place_id = p.id
+            union all
+            select nc.category from catalog.place_nightlife_categories nc where nc.place_id = p.id
+            union all
+            select ec.category
+            from catalog.experiences e
+            join catalog.experience_curation_categories ec on ec.experience_id = e.id
+            where e.venue_place_id = p.id
+          ) cat
+        ), '[]'::json) as "curationCategories"
       from catalog.places p
       join catalog.destinations d on d.id = p.destination_id
       left join geo.cities c on c.id = p.city_id

@@ -1,0 +1,177 @@
+{
+  "formatVersion": "helm.curated-itinerary.v1",
+  "destinationSlug": "bangkok",
+  "slug": "bangkok-balanced-first-timer-3d",
+  "titleEn": "Balanced first-timer — 3 days from Sukhumvit",
+  "persona": "balanced_first_timer",
+  "isDemo": true,
+  "planningBudgetPerPerson": {
+    "currency": "THB",
+    "minMinor": 800000,
+    "maxMinor": 1500000
+  },
+  "excludedFromPlanning": ["accommodation", "international_flights"],
+  "pricingDisclaimerEn": "Figures are planning estimates per person, not HELM checkout offers. HELM charges only flights, accommodation, activities with real offers, and airport transfers when Bangkok rates exist. Dining, park walks, and ticketed temples without a HELM offer are paid locally.",
+  "helmBillableKinds": ["flights", "accommodation", "activities_with_offer", "airport_transfers"],
+  "paidLocallyKinds": ["dining", "temple_tickets", "nightlife", "ferry"],
+  "maxMealsPerDay": 3,
+  "segments": [
+    {
+      "destinationSlug": "bangkok",
+      "nights": 3,
+      "checkIn": "2026-03-10",
+      "stayAreaSlug": "sukhumvit",
+      "stayAreaAlternatives": ["silom"]
+    }
+  ],
+  "transportNotes": [
+    {
+      "fromAreaSlug": "sukhumvit",
+      "toLabel": "Grand Palace",
+      "minutesMin": 20,
+      "minutesMax": 45,
+      "editorialNote": "Planning estimate for itinerary copy only. Trip scheduling uses the committed OSRM Bangkok area drive matrix, not these ranges. Airport transfer pricing may soft-limit until Bangkok rates exist."
+    },
+    {
+      "fromAreaSlug": "sukhumvit",
+      "toLabel": "Wat Arun",
+      "minutesMin": 25,
+      "minutesMax": 50,
+      "editorialNote": "Planning estimate for itinerary copy only. Trip scheduling uses the committed OSRM area drive matrix."
+    }
+  ],
+  "dayPlanningEstimates": [
+    { "dayNumber": 1, "planningEstimatePerPerson": { "currency": "THB", "minMinor": 200000, "maxMinor": 400000 } },
+    { "dayNumber": 2, "planningEstimatePerPerson": { "currency": "THB", "minMinor": 250000, "maxMinor": 450000 } },
+    { "dayNumber": 3, "planningEstimatePerPerson": { "currency": "THB", "minMinor": 180000, "maxMinor": 350000 } }
+  ],
+  "stops": [
+    {
+      "stopId": "d1-breakfast",
+      "dayNumber": 1,
+      "role": "meal",
+      "mealSlot": "breakfast",
+      "labelEn": "Breakfast near Sukhumvit stay",
+      "demoOnly": true,
+      "areaSlug": "sukhumvit",
+      "editorialNote": "Paid locally. Prefer published curated dining near the stay when pin and hours fit."
+    },
+    {
+      "stopId": "d1-lumphini",
+      "dayNumber": 1,
+      "role": "free_visit",
+      "labelEn": "Lumphini Park",
+      "catalogLink": { "linkKind": "experience", "experienceSlug": "lumphini-park", "placeSlug": "lumphini-park" },
+      "demoOnly": false,
+      "areaSlug": "silom",
+      "durationMinutesMin": 60,
+      "durationMinutesMax": 90,
+      "timeHint": "04:30–22:00",
+      "editorialNote": "Free public park; Greener Bangkok hours on the catalog record."
+    },
+    {
+      "stopId": "d1-lunch-silom",
+      "dayNumber": 1,
+      "role": "meal",
+      "mealSlot": "lunch",
+      "labelEn": "Lunch — Silom / Surawong",
+      "catalogLink": { "linkKind": "dining", "externalKey": "manual:bangkok:somboon-seafood-surawong" },
+      "demoOnly": false,
+      "areaSlug": "silom",
+      "editorialNote": "Somboon Seafood Surawong (published curated dining). Paid locally."
+    },
+    {
+      "stopId": "d1-dessert",
+      "dayNumber": 1,
+      "role": "meal",
+      "mealSlot": "dinner",
+      "labelEn": "Dessert cafe — Terminal 21 Asok",
+      "catalogLink": { "linkKind": "dining", "externalKey": "manual:bangkok:after-you-terminal-21" },
+      "demoOnly": false,
+      "areaSlug": "sukhumvit",
+      "editorialNote": "After You Terminal 21 (published). Paid locally."
+    },
+    {
+      "stopId": "d2-grand-palace",
+      "dayNumber": 2,
+      "role": "free_visit",
+      "labelEn": "Grand Palace",
+      "catalogLink": { "linkKind": "experience", "experienceSlug": "grand-palace", "placeSlug": "grand-palace" },
+      "demoOnly": false,
+      "areaSlug": "rattanakosin",
+      "durationMinutesMin": 90,
+      "durationMinutesMax": 150,
+      "timeHint": "08:30–15:30",
+      "editorialNote": "Ticketed for foreign visitors (500 THB on official pages). Paid locally / official channels — not a free park walk."
+    },
+    {
+      "stopId": "d2-lunch-thipsamai",
+      "dayNumber": 2,
+      "role": "meal",
+      "mealSlot": "lunch",
+      "labelEn": "Lunch — Thipsamai Pratoopee",
+      "catalogLink": { "linkKind": "dining", "externalKey": "manual:bangkok:thipsamai-pratoopee" },
+      "demoOnly": false,
+      "areaSlug": "rattanakosin",
+      "editorialNote": "Closed Tuesdays per official site. Paid locally."
+    },
+    {
+      "stopId": "d2-wat-arun",
+      "dayNumber": 2,
+      "role": "free_visit",
+      "labelEn": "Wat Arun",
+      "catalogLink": { "linkKind": "experience", "experienceSlug": "wat-arun", "placeSlug": "wat-arun" },
+      "demoOnly": false,
+      "areaSlug": "riverside",
+      "durationMinutesMin": 60,
+      "durationMinutesMax": 90,
+      "timeHint": "08:00–18:00",
+      "editorialNote": "Foreigner admission applies (100 THB on TAT/AM2026 listing). Paid locally."
+    },
+    {
+      "stopId": "d2-dinner-iconsiam",
+      "dayNumber": 2,
+      "role": "meal",
+      "mealSlot": "dinner",
+      "labelEn": "Dinner — Thipsamai ICONSIAM",
+      "catalogLink": { "linkKind": "dining", "externalKey": "manual:bangkok:thipsamai-iconsiam" },
+      "demoOnly": false,
+      "areaSlug": "riverside",
+      "editorialNote": "ICONSIAM riverside branch. Paid locally."
+    },
+    {
+      "stopId": "d3-breakfast",
+      "dayNumber": 3,
+      "role": "meal",
+      "mealSlot": "breakfast",
+      "labelEn": "Breakfast near hotel",
+      "demoOnly": true,
+      "areaSlug": "sukhumvit",
+      "editorialNote": "Paid locally."
+    },
+    {
+      "stopId": "d3-lumphini-return",
+      "dayNumber": 3,
+      "role": "free_visit",
+      "labelEn": "Lumphini Park (optional second walk)",
+      "catalogLink": { "linkKind": "experience", "experienceSlug": "lumphini-park", "placeSlug": "lumphini-park" },
+      "demoOnly": false,
+      "areaSlug": "silom",
+      "durationMinutesMin": 45,
+      "durationMinutesMax": 90,
+      "editorialNote": "Free park time before departure."
+    },
+    {
+      "stopId": "d3-lunch",
+      "dayNumber": 3,
+      "role": "meal",
+      "mealSlot": "lunch",
+      "labelEn": "Lunch near Sukhumvit",
+      "catalogLink": { "linkKind": "dining", "externalKey": "manual:bangkok:after-you-terminal-21" },
+      "demoOnly": false,
+      "areaSlug": "sukhumvit",
+      "editorialNote": "Soft dining near stay. Paid locally."
+    }
+  ],
+  "alternativesCatalog": []
+}

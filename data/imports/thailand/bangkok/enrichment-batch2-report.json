@@ -1,0 +1,291 @@
+{
+  "diningOverlay": 26,
+  "nightlifeOverlay": 18,
+  "activityOverlay": 3,
+  "published": 47,
+  "blocked": 0,
+  "report": [
+    {
+      "kind": "dining",
+      "slug": "krua-apsorn-dinso",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "thipsamai-pratu-phi",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "jay-fai",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "polo-fried-chicken",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "here-hai-original",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "wattana-panich",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "nai-mong-hoi-thod",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "go-ang-pratunam-chicken-rice",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "somboon-seafood-original",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "jeh-o-chula",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "pe-aor-tom-yum-goong",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "k--panich",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "saneh-jaan",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "nahm",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "aksorn",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "taan",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "nana-coffee-roasters-ari",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "sunset-coffee-roaster-talat-noi",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "recordoffee",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "the-summer-coffee-talat-noi",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "timo-and-tintin",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "mother-roaster-talat-noi",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "la-cabra-bangkok",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "factory-coffee",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "hong-sieng-kong",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "dining",
+      "slug": "aribica-specialty-coffee",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "nightlife",
+      "slug": "subwerk",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "nightlife",
+      "slug": "baccarat",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "nightlife",
+      "slug": "elsewhere",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "nightlife",
+      "slug": "spaceplus-bangkok",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "nightlife",
+      "slug": "venti-bangkok",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "nightlife",
+      "slug": "route66",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "nightlife",
+      "slug": "onyx-bangkok",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "nightlife",
+      "slug": "mustache-bangkok",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "nightlife",
+      "slug": "above-eleven",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "nightlife",
+      "slug": "bar-yard",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "nightlife",
+      "slug": "the-speakeasy-rooftop-bar",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "nightlife",
+      "slug": "octave-rooftop-lounge",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "nightlife",
+      "slug": "bangkok-heightz",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "nightlife",
+      "slug": "sin-rooftop-bar",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "nightlife",
+      "slug": "view-rooftop-bangkok",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "nightlife",
+      "slug": "ojo-bangkok",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "nightlife",
+      "slug": "mezzaluna",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "nightlife",
+      "slug": "tichuca",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "activity",
+      "slug": "yaowarat-road",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "activity",
+      "slug": "moca-bangkok",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "kind": "activity",
+      "slug": "rajadamnern-stadium",
+      "lifecycle": "published",
+      "readiness": "ok"
+    }
+  ]
+}

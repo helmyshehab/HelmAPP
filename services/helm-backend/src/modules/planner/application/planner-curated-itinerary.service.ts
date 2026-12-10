@@ -11,7 +11,8 @@ import {
   parseCuratedItinerarySeed,
   type CuratedItinerarySeed,
 } from '../domain/curated-itinerary';
-import { parsePhuketTransferMatrix } from '../domain/transfers/phuket-area-transfer-matrix.v1';
+import type { PlannerDestinationScope } from '../domain/types';
+import { transferMatrixForDestination } from '../domain/transfers/destination-transfer-matrix';
 import { PlannerRepository } from '../infrastructure/planner.repository';
 
 export type ResolvedCuratedStop = CuratedItinerarySeed['stops'][number] & {
@@ -91,7 +92,9 @@ export class PlannerCuratedItineraryService {
     destinationSlug: string,
     itinerary: CuratedItinerarySeed,
   ): Promise<CuratedItineraryView> {
-    const matrix = parsePhuketTransferMatrix(this.env.PLANNER_PHUKET_TRANSFER_MINUTES_JSON);
+    const scope: PlannerDestinationScope =
+      destinationSlug === 'bangkok' ? 'bangkok' : 'phuket';
+    const matrix = transferMatrixForDestination(scope, this.env);
     const stops: ResolvedCuratedStop[] = [];
     for (const stop of itinerary.stops) {
       if (!stop.catalogLink || stop.demoOnly) {

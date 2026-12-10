@@ -1,0 +1,3934 @@
+{
+  "formatVersion": "helm.dining.seed.v1",
+  "sourceLabel": "Bangkok curated research seed (2026-12-10); pending staff verification; estimates not supplier quotes",
+  "venues": [
+    {
+      "externalKey": "seed:bkk-krua-apsorn-dinso",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "category": "restaurant",
+      "venueKind": "restaurant",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "slug": "krua-apsorn-dinso",
+      "nameEn": "Krua Apsorn Dinso",
+      "nameAr": "Krua Apsorn Dinso",
+      "shortDescriptionEn": "Traditional Thai seafood and family-style dishes",
+      "shortDescriptionAr": "Traditional Thai seafood and family-style dishes",
+      "descriptionEn": "Traditional Thai seafood and family-style dishes. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Traditional Thai seafood and family-style dishes",
+      "latitude": 13.755215,
+      "longitude": 100.501655,
+      "addressText": "169 Dinso Rd, Wat Bowon Niwet, Phra Nakhon, Bangkok 10200",
+      "websiteUrl": "https://www.krua-apsorn.com/locations",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Krua%20Apsorn%20Dinso%20Old%20Town%20Bangkok%20Thailand",
+      "priceMinMinor": 25000,
+      "priceMaxMinor": 70000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "weekly": {
+          "mon": {
+            "windows": [
+              {
+                "start": "10:30",
+                "end": "19:30"
+              }
+            ]
+          },
+          "tue": {
+            "windows": [
+              {
+                "start": "10:30",
+                "end": "19:30"
+              }
+            ]
+          },
+          "wed": {
+            "windows": [
+              {
+                "start": "10:30",
+                "end": "19:30"
+              }
+            ]
+          },
+          "thu": {
+            "windows": [
+              {
+                "start": "10:30",
+                "end": "19:30"
+              }
+            ]
+          },
+          "fri": {
+            "windows": [
+              {
+                "start": "10:30",
+                "end": "19:30"
+              }
+            ]
+          },
+          "sat": {
+            "windows": [
+              {
+                "start": "10:30",
+                "end": "19:30"
+              }
+            ]
+          },
+          "sun": {
+            "closed": true
+          }
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "local_food"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 25000,
+      "standardMealMinor": 47500,
+      "premiumMealMinor": 70000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Crab omelette",
+        "Yellow chilli crab",
+        "Green curry fish balls"
+      ],
+      "dishes": [
+        {
+          "name": "Crab omelette",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        },
+        {
+          "name": "Yellow chilli crab",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        },
+        {
+          "name": "Green curry fish balls",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": {
+        "value": 4.3,
+        "scale": 5,
+        "reviewCount": 345,
+        "platform": "retrieved business listing; provider unspecified",
+        "observedAt": "2026-12-10"
+      },
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Krua%20Apsorn%20Dinso%20Old%20Town%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/food/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Krua Apsorn locations — Dinso Road",
+          "url": "https://www.krua-apsorn.com/locations",
+          "notes": "Mon–Sat 10:30–19:30; closed Sundays. Pin from public place record 13.755215,100.501655.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Krua Apsorn locations — Dinso Road",
+          "url": "https://www.krua-apsorn.com/locations",
+          "notes": "Mon–Sat 10:30–19:30; closed Sundays. Pin from public place record 13.755215,100.501655.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Krua Apsorn locations — Dinso Road",
+          "url": "https://www.krua-apsorn.com/locations",
+          "notes": "Mon–Sat 10:30–19:30; closed Sundays. Pin from public place record 13.755215,100.501655.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Krua Apsorn locations — Dinso Road",
+          "url": "https://www.krua-apsorn.com/locations",
+          "notes": "Mon–Sat 10:30–19:30; closed Sundays. Pin from public place record 13.755215,100.501655.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Krua Apsorn locations — Dinso Road",
+          "url": "https://www.krua-apsorn.com/locations",
+          "notes": "Mon–Sat 10:30–19:30; closed Sundays. Pin from public place record 13.755215,100.501655.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://www.krua-apsorn.com/locations"
+    },
+    {
+      "externalKey": "seed:bkk-thipsamai-pratu-phi",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "category": "restaurant",
+      "venueKind": "restaurant",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "slug": "thipsamai-pratu-phi",
+      "nameEn": "Thipsamai Pratu Phi",
+      "nameAr": "Thipsamai Pratu Phi",
+      "shortDescriptionEn": "Historic pad Thai specialist; queues and sweeter sauce",
+      "shortDescriptionAr": "Historic pad Thai specialist; queues and sweeter sauce",
+      "descriptionEn": "Historic pad Thai specialist; queues and sweeter sauce. review_gate=below_threshold; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Historic pad Thai specialist; queues and sweeter sauce",
+      "latitude": 13.752798,
+      "longitude": 100.504823,
+      "addressText": "313-315 Maha Chai Rd, Samran Rat, Phra Nakhon, Bangkok 10200",
+      "websiteUrl": "https://thipsamai.com/contact-us/",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Thipsamai%20Pratu%20Phi%20Old%20Town%20Bangkok%20Thailand",
+      "priceMinMinor": 10000,
+      "priceMaxMinor": 55000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "weekly": {
+          "mon": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "23:59"
+              }
+            ]
+          },
+          "tue": {
+            "closed": true
+          },
+          "wed": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "23:59"
+              }
+            ]
+          },
+          "thu": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "23:59"
+              }
+            ]
+          },
+          "fri": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "23:59"
+              }
+            ]
+          },
+          "sat": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "23:59"
+              }
+            ]
+          },
+          "sun": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "23:59"
+              }
+            ]
+          }
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "local_food"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 10000,
+      "standardMealMinor": 32500,
+      "premiumMealMinor": 55000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Egg-wrapped pad Thai",
+        "Fresh orange juice"
+      ],
+      "dishes": [
+        {
+          "name": "Egg-wrapped pad Thai",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        },
+        {
+          "name": "Fresh orange juice",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": {
+        "value": 4.1,
+        "scale": 5,
+        "reviewCount": 2254,
+        "platform": "retrieved business listing; provider unspecified",
+        "observedAt": "2026-12-10"
+      },
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Thipsamai%20Pratu%20Phi%20Old%20Town%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/food/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Thipsamai contact — Pratoopee",
+          "url": "https://thipsamai.com/contact-us/",
+          "notes": "09:00–midnight; closed Tuesday. Same Maha Chai original as Pratoopee.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Thipsamai contact — Pratoopee",
+          "url": "https://thipsamai.com/contact-us/",
+          "notes": "09:00–midnight; closed Tuesday. Same Maha Chai original as Pratoopee.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Thipsamai contact — Pratoopee",
+          "url": "https://thipsamai.com/contact-us/",
+          "notes": "09:00–midnight; closed Tuesday. Same Maha Chai original as Pratoopee.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Thipsamai contact — Pratoopee",
+          "url": "https://thipsamai.com/contact-us/",
+          "notes": "09:00–midnight; closed Tuesday. Same Maha Chai original as Pratoopee.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Thipsamai contact — Pratoopee",
+          "url": "https://thipsamai.com/contact-us/",
+          "notes": "09:00–midnight; closed Tuesday. Same Maha Chai original as Pratoopee.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://thipsamai.com/contact-us/"
+    },
+    {
+      "externalKey": "seed:bkk-jay-fai",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "category": "restaurant",
+      "venueKind": "restaurant",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "slug": "jay-fai",
+      "nameEn": "Jay Fai",
+      "nameAr": "Jay Fai",
+      "shortDescriptionEn": "Iconic wok cooking but mixed value and service reviews; confirm omelette version",
+      "shortDescriptionAr": "Iconic wok cooking but mixed value and service reviews; confirm omelette version",
+      "descriptionEn": "Iconic wok cooking but mixed value and service reviews; confirm omelette version. review_gate=below_threshold; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Iconic wok cooking but mixed value and service reviews; confirm omelette version",
+      "latitude": 13.752583,
+      "longitude": 100.504802,
+      "addressText": "327 Maha Chai Road, Samran Rat, Phra Nakhon, Bangkok 10200",
+      "websiteUrl": "https://guide.michelin.com/us/en/bangkok-region/bangkok/restaurant/jay-fai",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Jay%20Fai%20Old%20Town%20Bangkok%20Thailand",
+      "priceMinMinor": 100000,
+      "priceMaxMinor": 250000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "weekly": {
+          "mon": {
+            "closed": true
+          },
+          "tue": {
+            "closed": true
+          },
+          "wed": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "19:30"
+              }
+            ]
+          },
+          "thu": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "19:30"
+              }
+            ]
+          },
+          "fri": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "19:30"
+              }
+            ]
+          },
+          "sat": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "19:30"
+              }
+            ]
+          },
+          "sun": {
+            "closed": true
+          }
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "local_food"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 100000,
+      "standardMealMinor": 175000,
+      "premiumMealMinor": 250000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Crab omelette",
+        "Seafood drunken noodles"
+      ],
+      "dishes": [
+        {
+          "name": "Crab omelette",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        },
+        {
+          "name": "Seafood drunken noodles",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": {
+        "value": 3.5,
+        "scale": 5,
+        "reviewCount": 906,
+        "platform": "retrieved business listing; provider unspecified",
+        "observedAt": "2026-12-10"
+      },
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Jay%20Fai%20Old%20Town%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/food/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://thailandlifetools.com/bangkok/michelin/jay-fai/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "other",
+          "name": "MICHELIN Guide — Jay Fai hours/address",
+          "url": "https://guide.michelin.com/us/en/bangkok-region/bangkok/restaurant/jay-fai",
+          "notes": "Wed–Sat 09:00–19:30; closed Mon/Tue/Sun. Pin OSM/Exa 13.752583,100.504802.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "MICHELIN Guide — Jay Fai hours/address",
+          "url": "https://guide.michelin.com/us/en/bangkok-region/bangkok/restaurant/jay-fai",
+          "notes": "Wed–Sat 09:00–19:30; closed Mon/Tue/Sun. Pin OSM/Exa 13.752583,100.504802.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "MICHELIN Guide — Jay Fai hours/address",
+          "url": "https://guide.michelin.com/us/en/bangkok-region/bangkok/restaurant/jay-fai",
+          "notes": "Wed–Sat 09:00–19:30; closed Mon/Tue/Sun. Pin OSM/Exa 13.752583,100.504802.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "MICHELIN Guide — Jay Fai hours/address",
+          "url": "https://guide.michelin.com/us/en/bangkok-region/bangkok/restaurant/jay-fai",
+          "notes": "Wed–Sat 09:00–19:30; closed Mon/Tue/Sun. Pin OSM/Exa 13.752583,100.504802.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "MICHELIN Guide — Jay Fai hours/address",
+          "url": "https://guide.michelin.com/us/en/bangkok-region/bangkok/restaurant/jay-fai",
+          "notes": "Wed–Sat 09:00–19:30; closed Mon/Tue/Sun. Pin OSM/Exa 13.752583,100.504802.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://guide.michelin.com/us/en/bangkok-region/bangkok/restaurant/jay-fai"
+    },
+    {
+      "externalKey": "seed:bkk-polo-fried-chicken",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "silom",
+      "category": "restaurant",
+      "venueKind": "restaurant",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "slug": "polo-fried-chicken",
+      "nameEn": "Polo Fried Chicken",
+      "nameAr": "Polo Fried Chicken",
+      "shortDescriptionEn": "Garlic fried chicken and Isan sides",
+      "shortDescriptionAr": "Garlic fried chicken and Isan sides",
+      "descriptionEn": "Garlic fried chicken and Isan sides. review_gate=below_threshold; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Garlic fried chicken and Isan sides",
+      "latitude": 13.732227,
+      "longitude": 100.545961,
+      "addressText": "137/1-3 Sanam Khli Alley, Lumphini, Pathum Wan, Bangkok 10330",
+      "websiteUrl": "https://guide.michelin.com/th/en/bangkok-region/bangkok/restaurant/polo-fried-chicken-soi-polo",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Polo%20Fried%20Chicken%20Lumphini%20Bangkok%20Thailand",
+      "priceMinMinor": 15000,
+      "priceMaxMinor": 35000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "daily": {
+          "start": "07:00",
+          "end": "21:00"
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "local_food"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 15000,
+      "standardMealMinor": 25000,
+      "premiumMealMinor": 35000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Fried chicken",
+        "Som tam",
+        "Sticky rice"
+      ],
+      "dishes": [
+        {
+          "name": "Fried chicken",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        },
+        {
+          "name": "Som tam",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        },
+        {
+          "name": "Sticky rice",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": {
+        "value": 4.2,
+        "scale": 5,
+        "reviewCount": 324,
+        "platform": "retrieved business listing; provider unspecified",
+        "observedAt": "2026-12-10"
+      },
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Polo%20Fried%20Chicken%20Lumphini%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/food/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://j-catalyst.com/atlas-public/bangkok-food/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "other",
+          "name": "MICHELIN / Time Out — Polo Fried Chicken",
+          "url": "https://guide.michelin.com/th/en/bangkok-region/bangkok/restaurant/polo-fried-chicken-soi-polo",
+          "notes": "Daily 07:00–21:00. Pin 13.732227,100.545961.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "MICHELIN / Time Out — Polo Fried Chicken",
+          "url": "https://guide.michelin.com/th/en/bangkok-region/bangkok/restaurant/polo-fried-chicken-soi-polo",
+          "notes": "Daily 07:00–21:00. Pin 13.732227,100.545961.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "MICHELIN / Time Out — Polo Fried Chicken",
+          "url": "https://guide.michelin.com/th/en/bangkok-region/bangkok/restaurant/polo-fried-chicken-soi-polo",
+          "notes": "Daily 07:00–21:00. Pin 13.732227,100.545961.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "MICHELIN / Time Out — Polo Fried Chicken",
+          "url": "https://guide.michelin.com/th/en/bangkok-region/bangkok/restaurant/polo-fried-chicken-soi-polo",
+          "notes": "Daily 07:00–21:00. Pin 13.732227,100.545961.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "MICHELIN / Time Out — Polo Fried Chicken",
+          "url": "https://guide.michelin.com/th/en/bangkok-region/bangkok/restaurant/polo-fried-chicken-soi-polo",
+          "notes": "Daily 07:00–21:00. Pin 13.732227,100.545961.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://guide.michelin.com/th/en/bangkok-region/bangkok/restaurant/polo-fried-chicken-soi-polo"
+    },
+    {
+      "externalKey": "seed:bkk-here-hai-original",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "category": "restaurant",
+      "venueKind": "restaurant",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "slug": "here-hai-original",
+      "nameEn": "Here Hai original",
+      "nameAr": "Here Hai original",
+      "shortDescriptionEn": "Crab-heavy seafood specialist; queues",
+      "shortDescriptionAr": "Crab-heavy seafood specialist; queues",
+      "descriptionEn": "Crab-heavy seafood specialist; queues. review_gate=below_threshold; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Crab-heavy seafood specialist; queues",
+      "latitude": 13.730265,
+      "longitude": 100.586342,
+      "addressText": "112/1 Ekkamai Rd, Khlong Tan Nuea, Watthana, Bangkok 10110",
+      "websiteUrl": null,
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Here%20Hai%20original%20Ekkamai%20Bangkok%20Thailand",
+      "priceMinMinor": 40000,
+      "priceMaxMinor": 100000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "weekly": {
+          "mon": {
+            "closed": true
+          },
+          "tue": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "15:00"
+              }
+            ]
+          },
+          "wed": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "15:00"
+              }
+            ]
+          },
+          "thu": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "15:00"
+              }
+            ]
+          },
+          "fri": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "15:00"
+              }
+            ]
+          },
+          "sat": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "15:00"
+              }
+            ]
+          },
+          "sun": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "15:00"
+              }
+            ]
+          }
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "local_food"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 40000,
+      "standardMealMinor": 70000,
+      "premiumMealMinor": 100000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Crab fried rice",
+        "Crab with chilli"
+      ],
+      "dishes": [
+        {
+          "name": "Crab fried rice",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        },
+        {
+          "name": "Crab with chilli",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": {
+        "value": 4.2,
+        "scale": 5,
+        "reviewCount": 86,
+        "platform": "retrieved business listing; provider unspecified",
+        "observedAt": "2026-12-10"
+      },
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Here%20Hai%20original%20Ekkamai%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/food/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "other",
+          "name": "MICHELIN / Time Out — Here Hai",
+          "url": "https://thailandaddict.com/en/michelin-here-hai",
+          "notes": "Tue–Sun lunch window; closed Monday. Representable span 10:00–15:00 (afternoon slot also reported 16:00–17:30). Pin 13.730265,100.586342.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "MICHELIN / Time Out — Here Hai",
+          "url": "https://thailandaddict.com/en/michelin-here-hai",
+          "notes": "Tue–Sun lunch window; closed Monday. Representable span 10:00–15:00 (afternoon slot also reported 16:00–17:30). Pin 13.730265,100.586342.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "MICHELIN / Time Out — Here Hai",
+          "url": "https://thailandaddict.com/en/michelin-here-hai",
+          "notes": "Tue–Sun lunch window; closed Monday. Representable span 10:00–15:00 (afternoon slot also reported 16:00–17:30). Pin 13.730265,100.586342.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "MICHELIN / Time Out — Here Hai",
+          "url": "https://thailandaddict.com/en/michelin-here-hai",
+          "notes": "Tue–Sun lunch window; closed Monday. Representable span 10:00–15:00 (afternoon slot also reported 16:00–17:30). Pin 13.730265,100.586342.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "MICHELIN / Time Out — Here Hai",
+          "url": "https://thailandaddict.com/en/michelin-here-hai",
+          "notes": "Tue–Sun lunch window; closed Monday. Representable span 10:00–15:00 (afternoon slot also reported 16:00–17:30). Pin 13.730265,100.586342.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ]
+    },
+    {
+      "externalKey": "seed:bkk-wattana-panich",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "category": "restaurant",
+      "venueKind": "restaurant",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "slug": "wattana-panich",
+      "nameEn": "Wattana Panich",
+      "nameAr": "Wattana Panich",
+      "shortDescriptionEn": "Long-running beef broth specialist",
+      "shortDescriptionAr": "Long-running beef broth specialist",
+      "descriptionEn": "Long-running beef broth specialist. review_gate=rating_missing; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Long-running beef broth specialist",
+      "latitude": 13.734182,
+      "longitude": 100.587647,
+      "addressText": "336-338 Ekkamai Rd, Khlong Tan Nuea, Watthana, Bangkok 10110",
+      "websiteUrl": null,
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Wattana%20Panich%20Ekkamai%20Bangkok%20Thailand",
+      "priceMinMinor": 10000,
+      "priceMaxMinor": 25000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "daily": {
+          "start": "10:00",
+          "end": "19:00"
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "local_food"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 10000,
+      "standardMealMinor": 17500,
+      "premiumMealMinor": 25000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Beef noodle soup",
+        "Braised beef"
+      ],
+      "dishes": [
+        {
+          "name": "Beef noodle soup",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        },
+        {
+          "name": "Braised beef",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Wattana%20Panich%20Ekkamai%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/food/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place / Apple Maps — Wattana Panich",
+          "url": "https://maps.apple.com/place?address=336-338+Ekkamai+Rd%2C+Khlong+Tan+Nuea%2C+Vadhana%2C+Bangkok+10110%2C+Thailand&coordinate=13.734164%2C100.58771&name=Wattana+Panich",
+          "notes": "Daily 10:00–19:00. Pin 13.734182,100.587647.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place / Apple Maps — Wattana Panich",
+          "url": "https://maps.apple.com/place?address=336-338+Ekkamai+Rd%2C+Khlong+Tan+Nuea%2C+Vadhana%2C+Bangkok+10110%2C+Thailand&coordinate=13.734164%2C100.58771&name=Wattana+Panich",
+          "notes": "Daily 10:00–19:00. Pin 13.734182,100.587647.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place / Apple Maps — Wattana Panich",
+          "url": "https://maps.apple.com/place?address=336-338+Ekkamai+Rd%2C+Khlong+Tan+Nuea%2C+Vadhana%2C+Bangkok+10110%2C+Thailand&coordinate=13.734164%2C100.58771&name=Wattana+Panich",
+          "notes": "Daily 10:00–19:00. Pin 13.734182,100.587647.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place / Apple Maps — Wattana Panich",
+          "url": "https://maps.apple.com/place?address=336-338+Ekkamai+Rd%2C+Khlong+Tan+Nuea%2C+Vadhana%2C+Bangkok+10110%2C+Thailand&coordinate=13.734164%2C100.58771&name=Wattana+Panich",
+          "notes": "Daily 10:00–19:00. Pin 13.734182,100.587647.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place / Apple Maps — Wattana Panich",
+          "url": "https://maps.apple.com/place?address=336-338+Ekkamai+Rd%2C+Khlong+Tan+Nuea%2C+Vadhana%2C+Bangkok+10110%2C+Thailand&coordinate=13.734164%2C100.58771&name=Wattana+Panich",
+          "notes": "Daily 10:00–19:00. Pin 13.734182,100.587647.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ]
+    },
+    {
+      "externalKey": "seed:bkk-nai-mong-hoi-thod",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "category": "restaurant",
+      "venueKind": "restaurant",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "slug": "nai-mong-hoi-thod",
+      "nameEn": "Nai Mong Hoi Thod",
+      "nameAr": "Nai Mong Hoi Thod",
+      "shortDescriptionEn": "Oyster omelette specialist",
+      "shortDescriptionAr": "Oyster omelette specialist",
+      "descriptionEn": "Oyster omelette specialist. review_gate=rating_missing; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Oyster omelette specialist",
+      "latitude": 13.742195,
+      "longitude": 100.510739,
+      "addressText": "539 Phlap Phla Chai Rd, Pom Prap, Bangkok 10100",
+      "websiteUrl": "https://www.facebook.com/hoithod539",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Nai%20Mong%20Hoi%20Thod%20Chinatown%20Bangkok%20Thailand",
+      "priceMinMinor": 10000,
+      "priceMaxMinor": 25000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "weekly": {
+          "mon": {
+            "closed": true
+          },
+          "tue": {
+            "closed": true
+          },
+          "wed": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "16:00"
+              }
+            ]
+          },
+          "thu": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "16:00"
+              }
+            ]
+          },
+          "fri": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "16:00"
+              }
+            ]
+          },
+          "sat": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "19:00"
+              }
+            ]
+          },
+          "sun": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "18:30"
+              }
+            ]
+          }
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "local_food"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 10000,
+      "standardMealMinor": 17500,
+      "premiumMealMinor": 25000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Crispy oyster omelette"
+      ],
+      "dishes": [
+        {
+          "name": "Crispy oyster omelette",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Nai%20Mong%20Hoi%20Thod%20Chinatown%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/food/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place — Nai Mong Fry Oyster",
+          "url": "https://exa.ai/library/place/wtpj6srwq3d",
+          "notes": "Wed–Fri 10:00–16:00; Sat 10:00–19:00; Sun 10:00–18:30; closed Mon/Tue. Pin 13.742195,100.510739.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place — Nai Mong Fry Oyster",
+          "url": "https://exa.ai/library/place/wtpj6srwq3d",
+          "notes": "Wed–Fri 10:00–16:00; Sat 10:00–19:00; Sun 10:00–18:30; closed Mon/Tue. Pin 13.742195,100.510739.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place — Nai Mong Fry Oyster",
+          "url": "https://exa.ai/library/place/wtpj6srwq3d",
+          "notes": "Wed–Fri 10:00–16:00; Sat 10:00–19:00; Sun 10:00–18:30; closed Mon/Tue. Pin 13.742195,100.510739.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place — Nai Mong Fry Oyster",
+          "url": "https://exa.ai/library/place/wtpj6srwq3d",
+          "notes": "Wed–Fri 10:00–16:00; Sat 10:00–19:00; Sun 10:00–18:30; closed Mon/Tue. Pin 13.742195,100.510739.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place — Nai Mong Fry Oyster",
+          "url": "https://exa.ai/library/place/wtpj6srwq3d",
+          "notes": "Wed–Fri 10:00–16:00; Sat 10:00–19:00; Sun 10:00–18:30; closed Mon/Tue. Pin 13.742195,100.510739.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://www.facebook.com/hoithod539"
+    },
+    {
+      "externalKey": "seed:bkk-go-ang-pratunam-chicken-rice",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "category": "restaurant",
+      "venueKind": "restaurant",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "slug": "go-ang-pratunam-chicken-rice",
+      "nameEn": "Go-Ang Pratunam Chicken Rice",
+      "nameAr": "Go-Ang Pratunam Chicken Rice",
+      "shortDescriptionEn": "Classic chicken rice shop",
+      "shortDescriptionAr": "Classic chicken rice shop",
+      "descriptionEn": "Classic chicken rice shop. review_gate=rating_missing; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Classic chicken rice shop",
+      "latitude": 13.749586,
+      "longitude": 100.542089,
+      "addressText": "962 Phetchaburi Rd, Makkasan, Ratchathewi, Bangkok 10400",
+      "websiteUrl": null,
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Go-Ang%20Pratunam%20Chicken%20Rice%20Pratunam%20Bangkok%20Thailand",
+      "priceMinMinor": 6000,
+      "priceMaxMinor": 15000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "daily": {
+          "start": "06:00",
+          "end": "14:00"
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "local_food"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 6000,
+      "standardMealMinor": 10500,
+      "premiumMealMinor": 15000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Chicken rice",
+        "Soup"
+      ],
+      "dishes": [
+        {
+          "name": "Chicken rice",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        },
+        {
+          "name": "Soup",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Go-Ang%20Pratunam%20Chicken%20Rice%20Pratunam%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/food/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place / Time Out — Go-Ang Pratunam",
+          "url": "https://exa.ai/library/place/8td0q87jqmv",
+          "notes": "Morning/lunch service listed 06:00–14:00 (second seating also reported 15:00–22:00). Pin 13.749586,100.542089.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place / Time Out — Go-Ang Pratunam",
+          "url": "https://exa.ai/library/place/8td0q87jqmv",
+          "notes": "Morning/lunch service listed 06:00–14:00 (second seating also reported 15:00–22:00). Pin 13.749586,100.542089.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place / Time Out — Go-Ang Pratunam",
+          "url": "https://exa.ai/library/place/8td0q87jqmv",
+          "notes": "Morning/lunch service listed 06:00–14:00 (second seating also reported 15:00–22:00). Pin 13.749586,100.542089.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place / Time Out — Go-Ang Pratunam",
+          "url": "https://exa.ai/library/place/8td0q87jqmv",
+          "notes": "Morning/lunch service listed 06:00–14:00 (second seating also reported 15:00–22:00). Pin 13.749586,100.542089.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place / Time Out — Go-Ang Pratunam",
+          "url": "https://exa.ai/library/place/8td0q87jqmv",
+          "notes": "Morning/lunch service listed 06:00–14:00 (second seating also reported 15:00–22:00). Pin 13.749586,100.542089.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ]
+    },
+    {
+      "externalKey": "seed:bkk-somboon-seafood-original",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "category": "restaurant",
+      "venueKind": "restaurant",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "slug": "somboon-seafood-original",
+      "nameEn": "Somboon Seafood original",
+      "nameAr": "Somboon Seafood original",
+      "shortDescriptionEn": "Famous curry crab for sharing",
+      "shortDescriptionAr": "Famous curry crab for sharing",
+      "descriptionEn": "Famous curry crab for sharing. review_gate=rating_missing; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Famous curry crab for sharing",
+      "latitude": 13.728241,
+      "longitude": 100.526632,
+      "addressText": "169, 169/7-12 Surawong Road, Suriyawong, Bang Rak, Bangkok 10500",
+      "websiteUrl": "https://www.somboonseafood.com/en/location",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Somboon%20Seafood%20original%20Bantadthong%20Bangkok%20Thailand",
+      "priceMinMinor": 70000,
+      "priceMaxMinor": 150000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "daily": {
+          "start": "11:00",
+          "end": "22:00"
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "local_food"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 70000,
+      "standardMealMinor": 110000,
+      "premiumMealMinor": 150000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Curry crab",
+        "Seafood"
+      ],
+      "dishes": [
+        {
+          "name": "Curry crab",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        },
+        {
+          "name": "Seafood",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Somboon%20Seafood%20original%20Bantadthong%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/food/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Somboon Seafood locations — Surawong/Bang Rak",
+          "url": "https://www.somboonseafood.com/en/location",
+          "notes": "Daily open 11:00, last order 21:30, close 22:00. Seed label said Bantadthong; Surawong/Bang Rak is the documented Bang Rak branch with verified pin.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Somboon Seafood locations — Surawong/Bang Rak",
+          "url": "https://www.somboonseafood.com/en/location",
+          "notes": "Daily open 11:00, last order 21:30, close 22:00. Seed label said Bantadthong; Surawong/Bang Rak is the documented Bang Rak branch with verified pin.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://www.somboonseafood.com/en/location"
+    },
+    {
+      "externalKey": "seed:bkk-jeh-o-chula",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "silom",
+      "category": "restaurant",
+      "venueKind": "restaurant",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "slug": "jeh-o-chula",
+      "nameEn": "Jeh O Chula",
+      "nameAr": "Jeh O Chula",
+      "shortDescriptionEn": "Popular noodle hotpot; queues",
+      "shortDescriptionAr": "Popular noodle hotpot; queues",
+      "descriptionEn": "Popular noodle hotpot; queues. review_gate=rating_missing; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Popular noodle hotpot; queues",
+      "latitude": 13.7425,
+      "longitude": 100.522518,
+      "addressText": "113 Charat Mueang Alley, Rong Mueang, Pathum Wan, Bangkok 10330",
+      "websiteUrl": null,
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Jeh%20O%20Chula%20Sam%20Yan%20Bangkok%20Thailand",
+      "priceMinMinor": 20000,
+      "priceMaxMinor": 50000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "daily": {
+          "start": "16:30",
+          "end": "23:59"
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "local_food"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 20000,
+      "standardMealMinor": 35000,
+      "premiumMealMinor": 50000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Tom yum instant noodle pot"
+      ],
+      "dishes": [
+        {
+          "name": "Tom yum instant noodle pot",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Jeh%20O%20Chula%20Sam%20Yan%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/food/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Time Out / public place — Jeh O Chula",
+          "url": "https://www.timeout.com/bangkok/restaurants/jeh-o-chula",
+          "notes": "Daily ~16:30–00:00. Pin 13.7425,100.522518.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Time Out / public place — Jeh O Chula",
+          "url": "https://www.timeout.com/bangkok/restaurants/jeh-o-chula",
+          "notes": "Daily ~16:30–00:00. Pin 13.7425,100.522518.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Time Out / public place — Jeh O Chula",
+          "url": "https://www.timeout.com/bangkok/restaurants/jeh-o-chula",
+          "notes": "Daily ~16:30–00:00. Pin 13.7425,100.522518.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Time Out / public place — Jeh O Chula",
+          "url": "https://www.timeout.com/bangkok/restaurants/jeh-o-chula",
+          "notes": "Daily ~16:30–00:00. Pin 13.7425,100.522518.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Time Out / public place — Jeh O Chula",
+          "url": "https://www.timeout.com/bangkok/restaurants/jeh-o-chula",
+          "notes": "Daily ~16:30–00:00. Pin 13.7425,100.522518.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ]
+    },
+    {
+      "externalKey": "seed:bkk-pe-aor-tom-yum-goong",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "category": "restaurant",
+      "venueKind": "restaurant",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "slug": "pe-aor-tom-yum-goong",
+      "nameEn": "Pe Aor Tom Yum Goong",
+      "nameAr": "Pe Aor Tom Yum Goong",
+      "shortDescriptionEn": "Rich prawn noodle soup",
+      "shortDescriptionAr": "Rich prawn noodle soup",
+      "descriptionEn": "Rich prawn noodle soup. review_gate=rating_missing; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Rich prawn noodle soup",
+      "latitude": 13.755884,
+      "longitude": 100.529435,
+      "addressText": "68/51 Phetchaburi Soi 5, Thung Phaya Thai, Ratchathewi, Bangkok 10400",
+      "websiteUrl": null,
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Pe%20Aor%20Tom%20Yum%20Goong%20Ratchathewi%20Bangkok%20Thailand",
+      "priceMinMinor": 15000,
+      "priceMaxMinor": 70000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "weekly": {
+          "mon": {
+            "closed": true
+          },
+          "tue": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "20:00"
+              }
+            ]
+          },
+          "wed": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "20:00"
+              }
+            ]
+          },
+          "thu": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "20:00"
+              }
+            ]
+          },
+          "fri": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "20:00"
+              }
+            ]
+          },
+          "sat": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "20:00"
+              }
+            ]
+          },
+          "sun": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "20:00"
+              }
+            ]
+          }
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "local_food"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 15000,
+      "standardMealMinor": 42500,
+      "premiumMealMinor": 70000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Tom yum prawn noodles"
+      ],
+      "dishes": [
+        {
+          "name": "Tom yum prawn noodles",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Pe%20Aor%20Tom%20Yum%20Goong%20Ratchathewi%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/food/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Venue Facebook hours via BangkokVacay",
+          "url": "https://www.bangkokvacay.com/listings/pe-aor-tom-yum-kung-noodle",
+          "notes": "Tue–Sun 10:00–20:00; closed Monday. Pin 13.755884,100.529435.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Venue Facebook hours via BangkokVacay",
+          "url": "https://www.bangkokvacay.com/listings/pe-aor-tom-yum-kung-noodle",
+          "notes": "Tue–Sun 10:00–20:00; closed Monday. Pin 13.755884,100.529435.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Venue Facebook hours via BangkokVacay",
+          "url": "https://www.bangkokvacay.com/listings/pe-aor-tom-yum-kung-noodle",
+          "notes": "Tue–Sun 10:00–20:00; closed Monday. Pin 13.755884,100.529435.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Venue Facebook hours via BangkokVacay",
+          "url": "https://www.bangkokvacay.com/listings/pe-aor-tom-yum-kung-noodle",
+          "notes": "Tue–Sun 10:00–20:00; closed Monday. Pin 13.755884,100.529435.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Venue Facebook hours via BangkokVacay",
+          "url": "https://www.bangkokvacay.com/listings/pe-aor-tom-yum-kung-noodle",
+          "notes": "Tue–Sun 10:00–20:00; closed Monday. Pin 13.755884,100.529435.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ]
+    },
+    {
+      "externalKey": "seed:bkk-k--panich",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "category": "restaurant",
+      "venueKind": "restaurant",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "slug": "k--panich",
+      "nameEn": "K. Panich",
+      "nameAr": "K. Panich",
+      "shortDescriptionEn": "Historic Thai dessert shop",
+      "shortDescriptionAr": "Historic Thai dessert shop",
+      "descriptionEn": "Historic Thai dessert shop. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Historic Thai dessert shop",
+      "latitude": 13.752096,
+      "longitude": 100.498361,
+      "addressText": "431-433 Tanao Road, Sao Chingcha, Phra Nakhon, Bangkok 10200",
+      "websiteUrl": "https://guide.michelin.com/en/bangkok-region/bangkok/restaurant/k-panich",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=K.%20Panich%20Old%20Town%20Bangkok%20Thailand",
+      "priceMinMinor": 13000,
+      "priceMaxMinor": 20000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "weekly": {
+          "mon": {
+            "windows": [
+              {
+                "start": "07:00",
+                "end": "17:00"
+              }
+            ]
+          },
+          "tue": {
+            "windows": [
+              {
+                "start": "07:00",
+                "end": "17:00"
+              }
+            ]
+          },
+          "wed": {
+            "windows": [
+              {
+                "start": "07:00",
+                "end": "17:00"
+              }
+            ]
+          },
+          "thu": {
+            "windows": [
+              {
+                "start": "07:00",
+                "end": "17:00"
+              }
+            ]
+          },
+          "fri": {
+            "windows": [
+              {
+                "start": "07:00",
+                "end": "17:00"
+              }
+            ]
+          },
+          "sat": {
+            "windows": [
+              {
+                "start": "07:00",
+                "end": "17:00"
+              }
+            ]
+          },
+          "sun": {
+            "closed": true
+          }
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "local_food"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 13000,
+      "standardMealMinor": 16500,
+      "premiumMealMinor": 20000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Mango sticky rice"
+      ],
+      "dishes": [
+        {
+          "name": "Mango sticky rice",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": {
+        "value": 4.4,
+        "scale": 5,
+        "reviewCount": 3129,
+        "platform": "third-party editorial report of Google rating",
+        "observedAt": "2026-12-10"
+      },
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=K.%20Panich%20Old%20Town%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.visitthailandtoday.com/guides/michelin-restaurants-bangkok",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "other",
+          "name": "MICHELIN Guide — K. Panich",
+          "url": "https://guide.michelin.com/en/bangkok-region/bangkok/restaurant/k-panich",
+          "notes": "Mon–Sat 07:00–17:00; closed Sunday. Pin 13.752096,100.498361.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "MICHELIN Guide — K. Panich",
+          "url": "https://guide.michelin.com/en/bangkok-region/bangkok/restaurant/k-panich",
+          "notes": "Mon–Sat 07:00–17:00; closed Sunday. Pin 13.752096,100.498361.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://guide.michelin.com/en/bangkok-region/bangkok/restaurant/k-panich"
+    },
+    {
+      "externalKey": "seed:bkk-saneh-jaan",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "silom",
+      "category": "restaurant",
+      "venueKind": "restaurant",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "slug": "saneh-jaan",
+      "nameEn": "Saneh Jaan",
+      "nameAr": "Saneh Jaan",
+      "shortDescriptionEn": "Refined heritage Thai set menus; plus fees",
+      "shortDescriptionAr": "Refined heritage Thai set menus; plus fees",
+      "descriptionEn": "Refined heritage Thai set menus; plus fees. review_gate=rating_missing; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Refined heritage Thai set menus; plus fees",
+      "latitude": 13.735554,
+      "longitude": 100.545786,
+      "addressText": "130-132 Wireless Road, Lumphini, Pathum Wan, Bangkok 10330",
+      "websiteUrl": "https://sanehjaan.com/contact",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Saneh%20Jaan%20Wireless%20Road%20Bangkok%20Thailand",
+      "priceMinMinor": 320000,
+      "priceMaxMinor": 360000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "weekly": {
+          "mon": {
+            "windows": [
+              {
+                "start": "11:30",
+                "end": "14:00"
+              },
+              {
+                "start": "18:00",
+                "end": "22:00"
+              }
+            ]
+          },
+          "tue": {
+            "windows": [
+              {
+                "start": "11:30",
+                "end": "14:00"
+              },
+              {
+                "start": "18:00",
+                "end": "22:00"
+              }
+            ]
+          },
+          "wed": {
+            "windows": [
+              {
+                "start": "11:30",
+                "end": "14:00"
+              },
+              {
+                "start": "18:00",
+                "end": "22:00"
+              }
+            ]
+          },
+          "thu": {
+            "windows": [
+              {
+                "start": "11:30",
+                "end": "14:00"
+              },
+              {
+                "start": "18:00",
+                "end": "22:00"
+              }
+            ]
+          },
+          "fri": {
+            "windows": [
+              {
+                "start": "11:30",
+                "end": "14:00"
+              },
+              {
+                "start": "18:00",
+                "end": "22:00"
+              }
+            ]
+          },
+          "sat": {
+            "windows": [
+              {
+                "start": "11:30",
+                "end": "14:00"
+              },
+              {
+                "start": "18:00",
+                "end": "22:00"
+              }
+            ]
+          },
+          "sun": {
+            "windows": [
+              {
+                "start": "11:30",
+                "end": "14:00"
+              },
+              {
+                "start": "18:00",
+                "end": "22:00"
+              }
+            ]
+          }
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "local_food"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 320000,
+      "standardMealMinor": 340000,
+      "premiumMealMinor": 360000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Five-course or seven-course menu"
+      ],
+      "dishes": [
+        {
+          "name": "Five-course or seven-course menu",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Saneh%20Jaan%20Wireless%20Road%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://guide.michelin.com/th/en/article/dining-out/michelin-fine-dining-bangkok-under-5000-baht",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Saneh Jaan contact — hours",
+          "url": "https://sanehjaan.com/contact",
+          "notes": "Lunch 11:30–14:00; dinner 18:00–22:00 daily. Pin 13.735554,100.545786.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Saneh Jaan contact — hours",
+          "url": "https://sanehjaan.com/contact",
+          "notes": "Lunch 11:30–14:00; dinner 18:00–22:00 daily. Pin 13.735554,100.545786.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Saneh Jaan contact — hours",
+          "url": "https://sanehjaan.com/contact",
+          "notes": "Lunch 11:30–14:00; dinner 18:00–22:00 daily. Pin 13.735554,100.545786.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Saneh Jaan contact — hours",
+          "url": "https://sanehjaan.com/contact",
+          "notes": "Lunch 11:30–14:00; dinner 18:00–22:00 daily. Pin 13.735554,100.545786.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Saneh Jaan contact — hours",
+          "url": "https://sanehjaan.com/contact",
+          "notes": "Lunch 11:30–14:00; dinner 18:00–22:00 daily. Pin 13.735554,100.545786.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://sanehjaan.com/contact"
+    },
+    {
+      "externalKey": "seed:bkk-nahm",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "silom",
+      "category": "restaurant",
+      "venueKind": "restaurant",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "slug": "nahm",
+      "nameEn": "Nahm",
+      "nameAr": "Nahm",
+      "shortDescriptionEn": "Fine dining with traditional Thai flavors; plus fees",
+      "shortDescriptionAr": "Fine dining with traditional Thai flavors; plus fees",
+      "descriptionEn": "Fine dining with traditional Thai flavors; plus fees. review_gate=rating_missing; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Fine dining with traditional Thai flavors; plus fees",
+      "latitude": 13.723574,
+      "longitude": 100.539186,
+      "addressText": "27 South Sathon Road, Tungmahamek, Sathorn, Bangkok 10120",
+      "websiteUrl": "https://www.comohotels.com/thailand/como-metropolitan-bangkok/nahm-bangkok",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Nahm%20Sathorn%20Bangkok%20Thailand",
+      "priceMinMinor": 390000,
+      "priceMaxMinor": 460000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "daily": {
+          "start": "18:00",
+          "end": "22:00"
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "local_food"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 390000,
+      "standardMealMinor": 425000,
+      "premiumMealMinor": 460000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Heritage tasting menu"
+      ],
+      "dishes": [
+        {
+          "name": "Heritage tasting menu",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Nahm%20Sathorn%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://guide.michelin.com/th/en/article/dining-out/michelin-fine-dining-bangkok-under-5000-baht",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "COMO — nahm opening hours",
+          "url": "https://www.comohotels.com/thailand/como-metropolitan-bangkok/nahm-bangkok",
+          "notes": "Daily dinner 18:00–22:00. Pin 13.723574,100.539186.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "COMO — nahm opening hours",
+          "url": "https://www.comohotels.com/thailand/como-metropolitan-bangkok/nahm-bangkok",
+          "notes": "Daily dinner 18:00–22:00. Pin 13.723574,100.539186.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "COMO — nahm opening hours",
+          "url": "https://www.comohotels.com/thailand/como-metropolitan-bangkok/nahm-bangkok",
+          "notes": "Daily dinner 18:00–22:00. Pin 13.723574,100.539186.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "COMO — nahm opening hours",
+          "url": "https://www.comohotels.com/thailand/como-metropolitan-bangkok/nahm-bangkok",
+          "notes": "Daily dinner 18:00–22:00. Pin 13.723574,100.539186.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "COMO — nahm opening hours",
+          "url": "https://www.comohotels.com/thailand/como-metropolitan-bangkok/nahm-bangkok",
+          "notes": "Daily dinner 18:00–22:00. Pin 13.723574,100.539186.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://www.comohotels.com/thailand/como-metropolitan-bangkok/nahm-bangkok"
+    },
+    {
+      "externalKey": "seed:bkk-aksorn",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "silom",
+      "category": "restaurant",
+      "venueKind": "restaurant",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "slug": "aksorn",
+      "nameEn": "Aksorn",
+      "nameAr": "Aksorn",
+      "shortDescriptionEn": "Historic Thai recipes in tasting-menu format; plus fees",
+      "shortDescriptionAr": "Historic Thai recipes in tasting-menu format; plus fees",
+      "descriptionEn": "Historic Thai recipes in tasting-menu format; plus fees. review_gate=rating_missing; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Historic Thai recipes in tasting-menu format; plus fees",
+      "latitude": 13.724501,
+      "longitude": 100.516239,
+      "addressText": "5F, Central: The Original Store, 1266 Charoenkrung Road, Bang Rak, Bangkok 10500",
+      "websiteUrl": "https://www.aksornbkk.com/",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Aksorn%20Bang%20Rak%20Bangkok%20Thailand",
+      "priceMinMinor": 415000,
+      "priceMaxMinor": 490000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "daily": {
+          "start": "18:00",
+          "end": "22:00"
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "local_food"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 415000,
+      "standardMealMinor": 452500,
+      "premiumMealMinor": 490000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Seasonal set menu"
+      ],
+      "dishes": [
+        {
+          "name": "Seasonal set menu",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Aksorn%20Bang%20Rak%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://guide.michelin.com/th/en/article/dining-out/michelin-fine-dining-bangkok-under-5000-baht",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Aksorn official — hours",
+          "url": "https://www.aksornbkk.com/",
+          "notes": "Mon–Sun 18:00–22:00. Pin 13.724501,100.516239.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Aksorn official — hours",
+          "url": "https://www.aksornbkk.com/",
+          "notes": "Mon–Sun 18:00–22:00. Pin 13.724501,100.516239.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Aksorn official — hours",
+          "url": "https://www.aksornbkk.com/",
+          "notes": "Mon–Sun 18:00–22:00. Pin 13.724501,100.516239.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Aksorn official — hours",
+          "url": "https://www.aksornbkk.com/",
+          "notes": "Mon–Sun 18:00–22:00. Pin 13.724501,100.516239.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Aksorn official — hours",
+          "url": "https://www.aksornbkk.com/",
+          "notes": "Mon–Sun 18:00–22:00. Pin 13.724501,100.516239.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://www.aksornbkk.com/"
+    },
+    {
+      "externalKey": "seed:bkk-taan",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "category": "restaurant",
+      "venueKind": "restaurant",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "slug": "taan",
+      "nameEn": "TAAN",
+      "nameAr": "TAAN",
+      "shortDescriptionEn": "Modern Thai seasonal tasting menus; plus fees",
+      "shortDescriptionAr": "Modern Thai seasonal tasting menus; plus fees",
+      "descriptionEn": "Modern Thai seasonal tasting menus; plus fees. review_gate=rating_missing; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Modern Thai seasonal tasting menus; plus fees",
+      "latitude": 13.74734,
+      "longitude": 100.526984,
+      "addressText": "25th Fl, Siam@Siam Design Hotel, 865 Rama I Road, Wang Mai, Bangkok 10330",
+      "websiteUrl": "https://www.taanbangkok.com/main/contact/",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=TAAN%20Siam%20Bangkok%20Thailand",
+      "priceMinMinor": 269000,
+      "priceMaxMinor": 399000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "daily": {
+          "start": "18:00",
+          "end": "23:00"
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "local_food"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 269000,
+      "standardMealMinor": 334000,
+      "premiumMealMinor": 399000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Five-course or nine-course menu"
+      ],
+      "dishes": [
+        {
+          "name": "Five-course or nine-course menu",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=TAAN%20Siam%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://guide.michelin.com/th/en/article/dining-out/michelin-fine-dining-bangkok-under-5000-baht",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "TAAN contact — hours",
+          "url": "https://www.taanbangkok.com/main/contact/",
+          "notes": "Daily 18:00–23:00. Pin 13.74734,100.526984.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "TAAN contact — hours",
+          "url": "https://www.taanbangkok.com/main/contact/",
+          "notes": "Daily 18:00–23:00. Pin 13.74734,100.526984.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "TAAN contact — hours",
+          "url": "https://www.taanbangkok.com/main/contact/",
+          "notes": "Daily 18:00–23:00. Pin 13.74734,100.526984.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "TAAN contact — hours",
+          "url": "https://www.taanbangkok.com/main/contact/",
+          "notes": "Daily 18:00–23:00. Pin 13.74734,100.526984.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "TAAN contact — hours",
+          "url": "https://www.taanbangkok.com/main/contact/",
+          "notes": "Daily 18:00–23:00. Pin 13.74734,100.526984.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://www.taanbangkok.com/main/contact/"
+    },
+    {
+      "externalKey": "seed:bkk-nana-coffee-roasters-ari",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "category": "cafe",
+      "venueKind": "cafe",
+      "curationCategories": [],
+      "slug": "nana-coffee-roasters-ari",
+      "nameEn": "NANA Coffee Roasters Ari",
+      "nameAr": "NANA Coffee Roasters Ari",
+      "shortDescriptionEn": "Garden setting and specialty coffee; peak queues",
+      "shortDescriptionAr": "Garden setting and specialty coffee; peak queues",
+      "descriptionEn": "Garden setting and specialty coffee; peak queues. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Garden setting and specialty coffee; peak queues",
+      "latitude": 13.782635,
+      "longitude": 100.54198,
+      "addressText": "24/2 Ari 4 Alley, Samsen Nai, Phaya Thai, Bangkok 10400",
+      "websiteUrl": null,
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=NANA%20Coffee%20Roasters%20Ari%20Ari%20Bangkok%20Thailand",
+      "priceMinMinor": 10000,
+      "priceMaxMinor": 35000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "weekly": {
+          "mon": {
+            "windows": [
+              {
+                "start": "07:00",
+                "end": "18:00"
+              }
+            ]
+          },
+          "tue": {
+            "windows": [
+              {
+                "start": "07:00",
+                "end": "18:00"
+              }
+            ]
+          },
+          "wed": {
+            "windows": [
+              {
+                "start": "07:00",
+                "end": "18:00"
+              }
+            ]
+          },
+          "thu": {
+            "windows": [
+              {
+                "start": "07:00",
+                "end": "18:00"
+              }
+            ]
+          },
+          "fri": {
+            "windows": [
+              {
+                "start": "07:00",
+                "end": "18:00"
+              }
+            ]
+          },
+          "sat": {
+            "windows": [
+              {
+                "start": "08:00",
+                "end": "18:00"
+              }
+            ]
+          },
+          "sun": {
+            "windows": [
+              {
+                "start": "08:00",
+                "end": "18:00"
+              }
+            ]
+          }
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "coffee"
+      ],
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 10000,
+      "standardMealMinor": 22500,
+      "premiumMealMinor": 35000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Pour-over",
+        "Espresso"
+      ],
+      "dishes": [
+        {
+          "name": "Pour-over",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        },
+        {
+          "name": "Espresso",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": {
+        "value": 4.4,
+        "scale": 5,
+        "reviewCount": 3198,
+        "platform": "retrieved business listing; provider unspecified",
+        "observedAt": "2026-12-10"
+      },
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=NANA%20Coffee%20Roasters%20Ari%20Ari%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.rentthaifriend.com/blog/bangkok-cafes",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place — NANA Coffee Roasters Ari",
+          "url": "https://exa.ai/library/place/pw7m14jy27z",
+          "notes": "Weekdays 07:00–18:00; weekends 08:00–18:00. Pin 13.782635,100.54198.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place — NANA Coffee Roasters Ari",
+          "url": "https://exa.ai/library/place/pw7m14jy27z",
+          "notes": "Weekdays 07:00–18:00; weekends 08:00–18:00. Pin 13.782635,100.54198.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place — NANA Coffee Roasters Ari",
+          "url": "https://exa.ai/library/place/pw7m14jy27z",
+          "notes": "Weekdays 07:00–18:00; weekends 08:00–18:00. Pin 13.782635,100.54198.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place — NANA Coffee Roasters Ari",
+          "url": "https://exa.ai/library/place/pw7m14jy27z",
+          "notes": "Weekdays 07:00–18:00; weekends 08:00–18:00. Pin 13.782635,100.54198.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place — NANA Coffee Roasters Ari",
+          "url": "https://exa.ai/library/place/pw7m14jy27z",
+          "notes": "Weekdays 07:00–18:00; weekends 08:00–18:00. Pin 13.782635,100.54198.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ]
+    },
+    {
+      "externalKey": "seed:bkk-sunset-coffee-roaster-talat-noi",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "category": "cafe",
+      "venueKind": "cafe",
+      "curationCategories": [],
+      "slug": "sunset-coffee-roaster-talat-noi",
+      "nameEn": "Sunset Coffee Roaster Talat Noi",
+      "nameAr": "Sunset Coffee Roaster Talat Noi",
+      "shortDescriptionEn": "Specialty coffee and music-oriented decor",
+      "shortDescriptionAr": "Specialty coffee and music-oriented decor",
+      "descriptionEn": "Specialty coffee and music-oriented decor. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Specialty coffee and music-oriented decor",
+      "latitude": 13.736123,
+      "longitude": 100.51368,
+      "addressText": "741 Charoen Krung Road, Talat Noi, Samphanthawong, Bangkok 10100",
+      "websiteUrl": null,
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Sunset%20Coffee%20Roaster%20Talat%20Noi%20Talat%20Noi%20Bangkok%20Thailand",
+      "priceMinMinor": 12000,
+      "priceMaxMinor": 30000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "daily": {
+          "start": "07:30",
+          "end": "17:30"
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "coffee"
+      ],
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 12000,
+      "standardMealMinor": 21000,
+      "premiumMealMinor": 30000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Espresso",
+        "Filter coffee"
+      ],
+      "dishes": [
+        {
+          "name": "Espresso",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        },
+        {
+          "name": "Filter coffee",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": {
+        "value": 4.8,
+        "scale": 5,
+        "reviewCount": 1591,
+        "platform": "retrieved business listing; provider unspecified",
+        "observedAt": "2026-12-10"
+      },
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Sunset%20Coffee%20Roaster%20Talat%20Noi%20Talat%20Noi%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.rentthaifriend.com/blog/bangkok-cafes",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place — Sunset Coffee Roaster Talat Noi",
+          "url": "https://exa.ai/library/place/3ny6824zpx0",
+          "notes": "Weekdays 07:30–17:30; weekends to 18:00. Pin 13.736123,100.51368.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ]
+    },
+    {
+      "externalKey": "seed:bkk-recordoffee",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "category": "cafe",
+      "venueKind": "cafe",
+      "curationCategories": [],
+      "slug": "recordoffee",
+      "nameEn": "recordoffee",
+      "nameAr": "recordoffee",
+      "shortDescriptionEn": "Vinyl listening cafe",
+      "shortDescriptionAr": "Vinyl listening cafe",
+      "descriptionEn": "Vinyl listening cafe. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Vinyl listening cafe",
+      "latitude": 13.734832,
+      "longitude": 100.515598,
+      "addressText": "95/14-15 Charoen Krung Road, Talat Noi, Samphanthawong, Bangkok 10100",
+      "websiteUrl": null,
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=recordoffee%20Talat%20Noi%20Bangkok%20Thailand",
+      "priceMinMinor": 12000,
+      "priceMaxMinor": 30000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "weekly": {
+          "mon": {
+            "windows": [
+              {
+                "start": "08:00",
+                "end": "20:00"
+              }
+            ]
+          },
+          "tue": {
+            "closed": true
+          },
+          "wed": {
+            "windows": [
+              {
+                "start": "08:00",
+                "end": "20:00"
+              }
+            ]
+          },
+          "thu": {
+            "windows": [
+              {
+                "start": "08:00",
+                "end": "20:00"
+              }
+            ]
+          },
+          "fri": {
+            "windows": [
+              {
+                "start": "08:00",
+                "end": "20:00"
+              }
+            ]
+          },
+          "sat": {
+            "windows": [
+              {
+                "start": "08:00",
+                "end": "20:00"
+              }
+            ]
+          },
+          "sun": {
+            "windows": [
+              {
+                "start": "08:00",
+                "end": "20:00"
+              }
+            ]
+          }
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "coffee"
+      ],
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 12000,
+      "standardMealMinor": 21000,
+      "premiumMealMinor": 30000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Specialty coffee"
+      ],
+      "dishes": [
+        {
+          "name": "Specialty coffee",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": {
+        "value": 4.9,
+        "scale": 5,
+        "reviewCount": 314,
+        "platform": "retrieved business listing; provider unspecified",
+        "observedAt": "2026-12-10"
+      },
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=recordoffee%20Talat%20Noi%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.rentthaifriend.com/blog/bangkok-cafes",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Time Out — Recordoffee",
+          "url": "https://www.timeout.com/bangkok/th/music/recordoffee",
+          "notes": "Daily 08:00–20:00; closed Tuesday. Pin 13.734832,100.515598.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ]
+    },
+    {
+      "externalKey": "seed:bkk-the-summer-coffee-talat-noi",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "category": "cafe",
+      "venueKind": "cafe",
+      "curationCategories": [],
+      "slug": "the-summer-coffee-talat-noi",
+      "nameEn": "The Summer Coffee Talat Noi",
+      "nameAr": "The Summer Coffee Talat Noi",
+      "shortDescriptionEn": "Bright design and fruit-forward coffee",
+      "shortDescriptionAr": "Bright design and fruit-forward coffee",
+      "descriptionEn": "Bright design and fruit-forward coffee. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Bright design and fruit-forward coffee",
+      "latitude": 13.733788,
+      "longitude": 100.514462,
+      "addressText": "Warehouse project, Charoen Krung Road, Talat Noi, Bangkok 10100",
+      "websiteUrl": "https://thesummercoffee.com/",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=The%20Summer%20Coffee%20Talat%20Noi%20Talat%20Noi%20Bangkok%20Thailand",
+      "priceMinMinor": 12000,
+      "priceMaxMinor": 30000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "daily": {
+          "start": "07:00",
+          "end": "20:00"
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "coffee"
+      ],
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 12000,
+      "standardMealMinor": 21000,
+      "premiumMealMinor": 30000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Espresso",
+        "Fruit coffee"
+      ],
+      "dishes": [
+        {
+          "name": "Espresso",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        },
+        {
+          "name": "Fruit coffee",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": {
+        "value": 4.8,
+        "scale": 5,
+        "reviewCount": 478,
+        "platform": "retrieved business listing; provider unspecified",
+        "observedAt": "2026-12-10"
+      },
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=The%20Summer%20Coffee%20Talat%20Noi%20Talat%20Noi%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.rentthaifriend.com/blog/bangkok-cafes",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "The Summer Coffee Company — Talat Noi",
+          "url": "https://thesummercoffee.com/",
+          "notes": "Everyday 07:00–20:00. Pin 13.733788,100.514462.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://thesummercoffee.com/"
+    },
+    {
+      "externalKey": "seed:bkk-timo-and-tintin",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "category": "cafe",
+      "venueKind": "cafe",
+      "curationCategories": [],
+      "slug": "timo-and-tintin",
+      "nameEn": "Timo and Tintin",
+      "nameAr": "Timo and Tintin",
+      "shortDescriptionEn": "Art cafe in a multilevel shophouse",
+      "shortDescriptionAr": "Art cafe in a multilevel shophouse",
+      "descriptionEn": "Art cafe in a multilevel shophouse. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Art cafe in a multilevel shophouse",
+      "latitude": 13.73517,
+      "longitude": 100.51148,
+      "addressText": "674 Soi Wanit 2, Talat Noi, Samphanthawong, Bangkok 10100",
+      "websiteUrl": null,
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Timo%20and%20Tintin%20Talat%20Noi%20Bangkok%20Thailand",
+      "priceMinMinor": 12000,
+      "priceMaxMinor": 35000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "weekly": {
+          "mon": {
+            "closed": true
+          },
+          "tue": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "17:00"
+              }
+            ]
+          },
+          "wed": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "17:00"
+              }
+            ]
+          },
+          "thu": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "17:00"
+              }
+            ]
+          },
+          "fri": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "17:00"
+              }
+            ]
+          },
+          "sat": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "18:00"
+              }
+            ]
+          },
+          "sun": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "18:00"
+              }
+            ]
+          }
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "coffee"
+      ],
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 12000,
+      "standardMealMinor": 23500,
+      "premiumMealMinor": 35000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Dirty coffee",
+        "Matcha"
+      ],
+      "dishes": [
+        {
+          "name": "Dirty coffee",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        },
+        {
+          "name": "Matcha",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": {
+        "value": 4.7,
+        "scale": 5,
+        "reviewCount": 223,
+        "platform": "retrieved business listing; provider unspecified",
+        "observedAt": "2026-12-10"
+      },
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Timo%20and%20Tintin%20Talat%20Noi%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.rentthaifriend.com/blog/bangkok-cafes",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Tourism Authority / Soi Society — Timo and Tintin",
+          "url": "https://www.tourismthailand.org/Articles/1-day-in-talat-noi",
+          "notes": "Tue–Fri 09:00–17:00; Sat–Sun 09:00–18:00; closed Monday. Pin 13.73517,100.51148.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ]
+    },
+    {
+      "externalKey": "seed:bkk-mother-roaster-talat-noi",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "category": "cafe",
+      "venueKind": "cafe",
+      "curationCategories": [],
+      "slug": "mother-roaster-talat-noi",
+      "nameEn": "Mother Roaster Talat Noi",
+      "nameAr": "Mother Roaster Talat Noi",
+      "shortDescriptionEn": "Atmospheric old shophouse coffee stop",
+      "shortDescriptionAr": "Atmospheric old shophouse coffee stop",
+      "descriptionEn": "Atmospheric old shophouse coffee stop. review_gate=low_sample; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Atmospheric old shophouse coffee stop",
+      "latitude": 13.732991,
+      "longitude": 100.512322,
+      "addressText": "1172 Soi Chareonkrung 22, Talat Noi, Samphanthawong, Bangkok 10100",
+      "websiteUrl": null,
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Mother%20Roaster%20Talat%20Noi%20Talat%20Noi%20Bangkok%20Thailand",
+      "priceMinMinor": 10000,
+      "priceMaxMinor": 25000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "daily": {
+          "start": "10:00",
+          "end": "17:00"
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "coffee"
+      ],
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 10000,
+      "standardMealMinor": 17500,
+      "premiumMealMinor": 25000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Pour-over",
+        "Espresso"
+      ],
+      "dishes": [
+        {
+          "name": "Pour-over",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        },
+        {
+          "name": "Espresso",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": {
+        "value": 4.5,
+        "scale": 5,
+        "reviewCount": 18,
+        "platform": "retrieved business listing; provider unspecified",
+        "observedAt": "2026-12-10"
+      },
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Mother%20Roaster%20Talat%20Noi%20Talat%20Noi%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.rentthaifriend.com/blog/bangkok-cafes",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place — Mother Roaster Talat Noi",
+          "url": "https://exa.ai/library/place/p50dvxj2pvw",
+          "notes": "Daily ~10:00–17:00. Pin 13.732991,100.512322.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place — Mother Roaster Talat Noi",
+          "url": "https://exa.ai/library/place/p50dvxj2pvw",
+          "notes": "Daily ~10:00–17:00. Pin 13.732991,100.512322.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ]
+    },
+    {
+      "externalKey": "seed:bkk-la-cabra-bangkok",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "category": "cafe",
+      "venueKind": "cafe",
+      "curationCategories": [],
+      "slug": "la-cabra-bangkok",
+      "nameEn": "La Cabra Bangkok",
+      "nameAr": "La Cabra Bangkok",
+      "shortDescriptionEn": "Light-roast coffee and Scandinavian pastries",
+      "shortDescriptionAr": "Light-roast coffee and Scandinavian pastries",
+      "descriptionEn": "Light-roast coffee and Scandinavian pastries. review_gate=low_sample; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Light-roast coffee and Scandinavian pastries",
+      "latitude": 13.734847,
+      "longitude": 100.514148,
+      "addressText": "813 Charoen Krung Rd, Talat Noi, Samphanthawong, Bangkok 10100",
+      "websiteUrl": "https://lacabra.com/pages/talad-noi",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=La%20Cabra%20Bangkok%20Talat%20Noi%20Bangkok%20Thailand",
+      "priceMinMinor": 15000,
+      "priceMaxMinor": 40000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "daily": {
+          "start": "08:00",
+          "end": "17:00"
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "coffee"
+      ],
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 15000,
+      "standardMealMinor": 27500,
+      "premiumMealMinor": 40000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Filter coffee",
+        "Pastry"
+      ],
+      "dishes": [
+        {
+          "name": "Filter coffee",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        },
+        {
+          "name": "Pastry",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": {
+        "value": 5,
+        "scale": 5,
+        "reviewCount": 2,
+        "platform": "retrieved business listing; provider unspecified",
+        "observedAt": "2026-12-10"
+      },
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=La%20Cabra%20Bangkok%20Talat%20Noi%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.rentthaifriend.com/blog/bangkok-cafes",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "La Cabra Talad Noi",
+          "url": "https://lacabra.com/pages/talad-noi",
+          "notes": "Daily 08:00–17:00. Pin 13.734847,100.514148.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "La Cabra Talad Noi",
+          "url": "https://lacabra.com/pages/talad-noi",
+          "notes": "Daily 08:00–17:00. Pin 13.734847,100.514148.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "La Cabra Talad Noi",
+          "url": "https://lacabra.com/pages/talad-noi",
+          "notes": "Daily 08:00–17:00. Pin 13.734847,100.514148.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "La Cabra Talad Noi",
+          "url": "https://lacabra.com/pages/talad-noi",
+          "notes": "Daily 08:00–17:00. Pin 13.734847,100.514148.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "La Cabra Talad Noi",
+          "url": "https://lacabra.com/pages/talad-noi",
+          "notes": "Daily 08:00–17:00. Pin 13.734847,100.514148.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://lacabra.com/pages/talad-noi"
+    },
+    {
+      "externalKey": "seed:bkk-factory-coffee",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "category": "cafe",
+      "venueKind": "cafe",
+      "curationCategories": [],
+      "slug": "factory-coffee",
+      "nameEn": "Factory Coffee",
+      "nameAr": "Factory Coffee",
+      "shortDescriptionEn": "Creative signature coffee and queues",
+      "shortDescriptionAr": "Creative signature coffee and queues",
+      "descriptionEn": "Creative signature coffee and queues. review_gate=rating_missing; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Creative signature coffee and queues",
+      "latitude": 13.75693,
+      "longitude": 100.534614,
+      "addressText": "49 Phaya Thai Rd, Thanon Phaya Thai, Ratchathewi, Bangkok 10400",
+      "websiteUrl": "https://factorybkk.com/blogs/news/location",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Factory%20Coffee%20Phaya%20Thai%20Bangkok%20Thailand",
+      "priceMinMinor": 15000,
+      "priceMaxMinor": 35000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "daily": {
+          "start": "08:00",
+          "end": "16:00"
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "coffee"
+      ],
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 15000,
+      "standardMealMinor": 25000,
+      "premiumMealMinor": 35000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Signature coffee"
+      ],
+      "dishes": [
+        {
+          "name": "Signature coffee",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Factory%20Coffee%20Phaya%20Thai%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.rentthaifriend.com/blog/bangkok-cafes",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Factory Coffee locations — Phayathai",
+          "url": "https://factorybkk.com/blogs/news/location",
+          "notes": "Daily 08:00–16:00. Pin 13.75693,100.534614.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Factory Coffee locations — Phayathai",
+          "url": "https://factorybkk.com/blogs/news/location",
+          "notes": "Daily 08:00–16:00. Pin 13.75693,100.534614.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Factory Coffee locations — Phayathai",
+          "url": "https://factorybkk.com/blogs/news/location",
+          "notes": "Daily 08:00–16:00. Pin 13.75693,100.534614.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Factory Coffee locations — Phayathai",
+          "url": "https://factorybkk.com/blogs/news/location",
+          "notes": "Daily 08:00–16:00. Pin 13.75693,100.534614.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Factory Coffee locations — Phayathai",
+          "url": "https://factorybkk.com/blogs/news/location",
+          "notes": "Daily 08:00–16:00. Pin 13.75693,100.534614.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://factorybkk.com/blogs/news/location"
+    },
+    {
+      "externalKey": "seed:bkk-hong-sieng-kong",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "category": "cafe",
+      "venueKind": "cafe",
+      "curationCategories": [],
+      "slug": "hong-sieng-kong",
+      "nameEn": "Hong Sieng Kong",
+      "nameAr": "Hong Sieng Kong",
+      "shortDescriptionEn": "Heritage riverside cafe",
+      "shortDescriptionAr": "Heritage riverside cafe",
+      "descriptionEn": "Heritage riverside cafe. review_gate=rating_missing; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Heritage riverside cafe",
+      "latitude": 13.734795,
+      "longitude": 100.511591,
+      "addressText": "734-736 Soi Wanit 2, Talat Noi, Samphanthawong, Bangkok 10100",
+      "websiteUrl": "https://www.facebook.com/HongSiengKong",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Hong%20Sieng%20Kong%20Talat%20Noi%20Bangkok%20Thailand",
+      "priceMinMinor": 15000,
+      "priceMaxMinor": 40000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "weekly": {
+          "mon": {
+            "closed": true
+          },
+          "tue": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "20:00"
+              }
+            ]
+          },
+          "wed": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "20:00"
+              }
+            ]
+          },
+          "thu": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "20:00"
+              }
+            ]
+          },
+          "fri": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "20:00"
+              }
+            ]
+          },
+          "sat": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "20:00"
+              }
+            ]
+          },
+          "sun": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "20:00"
+              }
+            ]
+          }
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "coffee"
+      ],
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 15000,
+      "standardMealMinor": 27500,
+      "premiumMealMinor": 40000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Coffee",
+        "Cake"
+      ],
+      "dishes": [
+        {
+          "name": "Coffee",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        },
+        {
+          "name": "Cake",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Hong%20Sieng%20Kong%20Talat%20Noi%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.rentthaifriend.com/blog/bangkok-cafes",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Venue Facebook / public place — Hong Sieng Kong",
+          "url": "https://www.facebook.com/HongSiengKong",
+          "notes": "Tue–Sun 10:00–20:00; closed Monday. Pin 13.734795,100.511591.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Venue Facebook / public place — Hong Sieng Kong",
+          "url": "https://www.facebook.com/HongSiengKong",
+          "notes": "Tue–Sun 10:00–20:00; closed Monday. Pin 13.734795,100.511591.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://www.facebook.com/HongSiengKong"
+    },
+    {
+      "externalKey": "seed:bkk-aribica-specialty-coffee",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "category": "cafe",
+      "venueKind": "cafe",
+      "curationCategories": [],
+      "slug": "aribica-specialty-coffee",
+      "nameEn": "Aribica Specialty Coffee",
+      "nameAr": "Aribica Specialty Coffee",
+      "shortDescriptionEn": "Neighborhood specialty coffee",
+      "shortDescriptionAr": "Neighborhood specialty coffee",
+      "descriptionEn": "Neighborhood specialty coffee. review_gate=rating_missing; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "descriptionAr": "Neighborhood specialty coffee",
+      "latitude": 13.780567,
+      "longitude": 100.544046,
+      "addressText": "4/1 Soi Ari 1, Phaya Thai, Bangkok 10400",
+      "websiteUrl": null,
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Aribica%20Specialty%20Coffee%20Ari%20Bangkok%20Thailand",
+      "priceMinMinor": 11000,
+      "priceMaxMinor": 25000,
+      "priceCurrency": "THB",
+      "cuisineTypes": [],
+      "mealTypes": [],
+      "dietaryOptions": [],
+      "openingHours": {
+        "weekly": {
+          "mon": {
+            "windows": [
+              {
+                "start": "07:00",
+                "end": "17:30"
+              }
+            ]
+          },
+          "tue": {
+            "windows": [
+              {
+                "start": "07:00",
+                "end": "17:30"
+              }
+            ]
+          },
+          "wed": {
+            "windows": [
+              {
+                "start": "07:00",
+                "end": "17:30"
+              }
+            ]
+          },
+          "thu": {
+            "windows": [
+              {
+                "start": "07:00",
+                "end": "17:30"
+              }
+            ]
+          },
+          "fri": {
+            "windows": [
+              {
+                "start": "07:00",
+                "end": "17:30"
+              }
+            ]
+          },
+          "sat": {
+            "windows": [
+              {
+                "start": "08:00",
+                "end": "18:30"
+              }
+            ]
+          },
+          "sun": {
+            "windows": [
+              {
+                "start": "08:00",
+                "end": "18:30"
+              }
+            ]
+          }
+        }
+      },
+      "recommendedVisitWindows": null,
+      "tags": [
+        "coffee"
+      ],
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "lightMealMinor": 11000,
+      "standardMealMinor": 18000,
+      "premiumMealMinor": 25000,
+      "mealCurrency": "THB",
+      "priceVerificationStatus": "editorial_estimate",
+      "urlVerificationStatus": "unverified",
+      "bestVisitTime": null,
+      "menuUrl": null,
+      "halalStatus": "unverified",
+      "recommendedOrder": [
+        "Espresso",
+        "Filter coffee"
+      ],
+      "dishes": [
+        {
+          "name": "Espresso",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        },
+        {
+          "name": "Filter coffee",
+          "kind": "dish",
+          "priceMinMinor": null,
+          "priceMaxMinor": null,
+          "currency": null,
+          "verificationStatus": "editorial_estimate",
+          "recommended": true
+        }
+      ],
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Aribica%20Specialty%20Coffee%20Ari%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.rentthaifriend.com/blog/bangkok-cafes",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place — Aribica Specialty Coffee Ari",
+          "url": "https://exa.ai/library/place/dm8jq68r9jz",
+          "notes": "Weekdays 07:00–17:30; weekends 08:00–18:30. Pin 13.780567,100.544046.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ]
+    }
+  ]
+}

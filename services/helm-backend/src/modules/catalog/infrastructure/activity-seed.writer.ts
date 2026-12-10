@@ -13,6 +13,7 @@ import {
   type ActivitySeed,
   type ActivitySeedActivity,
 } from '../domain/activity-seed';
+import { seedPublicationToLifecycle } from '../domain/lifecycle';
 
 export type ActivitySeedResult = {
   created: number;
@@ -53,6 +54,7 @@ export class ActivitySeedWriter {
           placeId,
           experienceId,
           externalKey: activity.externalKey,
+          placeSlug: activity.placeSlug,
           experienceSlug: activity.experienceSlug,
           googlePlaceId: activity.googlePlaceId ?? null,
           destinationId: activity.destinationId,
@@ -117,6 +119,7 @@ function plan(activities: readonly LocatedActivity[], existing: ActivityMatchRow
       placeId: match?.placeId ?? '',
       experienceId: match?.experienceId ?? `new:${activity.experienceSlug}`,
       externalKey: activity.externalKey,
+      placeSlug: activity.placeSlug,
       experienceSlug: activity.experienceSlug,
       googlePlaceId: activity.googlePlaceId ?? null,
       destinationId: activity.destinationId,
@@ -136,6 +139,7 @@ async function loadMatches(tx: ContentWriteTx, destinationIds: string[]): Promis
       p.id as "placeId",
       e.id as "experienceId",
       p.external_key as "externalKey",
+      p.slug as "placeSlug",
       e.slug as "experienceSlug",
       prof.google_place_id as "googlePlaceId",
       p.destination_id as "destinationId",
@@ -151,6 +155,7 @@ async function loadMatches(tx: ContentWriteTx, destinationIds: string[]): Promis
     placeId: String(row.placeId),
     experienceId: row.experienceId ? String(row.experienceId) : null,
     externalKey: row.externalKey ? String(row.externalKey) : null,
+    placeSlug: row.placeSlug ? String(row.placeSlug) : null,
     experienceSlug: row.experienceSlug ? String(row.experienceSlug) : null,
     googlePlaceId: row.googlePlaceId ? String(row.googlePlaceId) : null,
     destinationId: String(row.destinationId),
@@ -160,6 +165,7 @@ async function loadMatches(tx: ContentWriteTx, destinationIds: string[]): Promis
 }
 
 async function insertPlace(tx: ContentWriteTx, activity: LocatedActivity): Promise<string> {
+  const lifecycle = seedPublicationToLifecycle(activity.publicationStatus);
   const inserted = await tx.execute(sql`
     insert into catalog.places (
       destination_id, city_id, area_id, category, subcategory, slug,
@@ -185,7 +191,7 @@ async function insertPlace(tx: ContentWriteTx, activity: LocatedActivity): Promi
       ${activity.officialWebsiteUrl ?? null},
       ${activity.isFeatured ?? false},
       ${activity.externalKey},
-      'draft'
+      ${lifecycle}::catalog.lifecycle_status
     )
     returning id
   `);
@@ -195,22 +201,44 @@ async function insertPlace(tx: ContentWriteTx, activity: LocatedActivity): Promi
 }
 
 async function updatePlace(tx: ContentWriteTx, placeId: string, activity: LocatedActivity): Promise<string> {
+  const statusRows = await tx.execute(sql`
+    select lifecycle_status from catalog.places where id = ${placeId}::uuid
+  `);
+  const published = String((statusRows as unknown as Array<{ lifecycle_status: string }>)[0]?.lifecycle_status) === 'published';
   await tx.execute(sql`
     update catalog.places set
       city_id = ${activity.cityId}::uuid,
       area_id = coalesce(${activity.areaId}::uuid, area_id),
-      category = ${activity.placeCategory}::catalog.place_category,
-      subcategory = ${activity.activityKind ?? activity.placeCategory},
-      name_en = ${activity.nameEn},
-      name_ar = ${activity.nameAr},
-      short_description_en = ${activity.shortDescriptionEn ?? null},
-      short_description_ar = ${activity.shortDescriptionAr ?? null},
-      description_en = ${activity.descriptionEn ?? null},
-      description_ar = ${activity.descriptionAr ?? null},
-      latitude = ${activity.latitude ?? null},
-      longitude = ${activity.longitude ?? null},
-      address_text = ${activity.addressText ?? null},
-      website_url = ${activity.officialWebsiteUrl ?? null},
+      category = case
+        when ${published} then category
+        else ${activity.placeCategory}::catalog.place_category
+      end,
+      subcategory = case
+        when ${published} then subcategory
+        else ${activity.activityKind ?? activity.placeCategory}
+      end,
+      name_en = case when ${published} then name_en else ${activity.nameEn} end,
+      name_ar = case when ${published} then name_ar else ${activity.nameAr} end,
+      short_description_en = case
+        when ${published} then coalesce(short_description_en, ${activity.shortDescriptionEn ?? null})
+        else coalesce(${activity.shortDescriptionEn ?? null}, short_description_en)
+      end,
+      short_description_ar = case
+        when ${published} then coalesce(short_description_ar, ${activity.shortDescriptionAr ?? null})
+        else coalesce(${activity.shortDescriptionAr ?? null}, short_description_ar)
+      end,
+      description_en = case
+        when ${published} then coalesce(description_en, ${activity.descriptionEn ?? null})
+        else coalesce(${activity.descriptionEn ?? null}, description_en)
+      end,
+      description_ar = case
+        when ${published} then coalesce(description_ar, ${activity.descriptionAr ?? null})
+        else coalesce(${activity.descriptionAr ?? null}, description_ar)
+      end,
+      latitude = coalesce(${activity.latitude ?? null}, latitude),
+      longitude = coalesce(${activity.longitude ?? null}, longitude),
+      address_text = coalesce(${activity.addressText ?? null}, address_text),
+      website_url = coalesce(${activity.officialWebsiteUrl ?? null}, website_url),
       is_featured = coalesce(${activity.isFeatured ?? null}::boolean, is_featured),
       external_key = ${activity.externalKey}
     where id = ${placeId}::uuid
@@ -219,6 +247,7 @@ async function updatePlace(tx: ContentWriteTx, placeId: string, activity: Locate
 }
 
 async function insertExperience(tx: ContentWriteTx, placeId: string, activity: LocatedActivity): Promise<string> {
+  const lifecycle = seedPublicationToLifecycle(activity.publicationStatus);
   const inserted = await tx.execute(sql`
     insert into catalog.experiences (venue_place_id, slug, name_en, name_ar, lifecycle_status)
     values (
@@ -226,7 +255,7 @@ async function insertExperience(tx: ContentWriteTx, placeId: string, activity: L
       ${activity.experienceSlug},
       ${activity.experienceNameEn ?? activity.nameEn},
       ${activity.experienceNameAr ?? activity.nameAr},
-      'draft'
+      ${lifecycle}::catalog.lifecycle_status
     )
     returning id
   `);
@@ -255,9 +284,9 @@ async function updateExperience(
 async function writeProfile(tx: ContentWriteTx, experienceId: string, activity: LocatedActivity): Promise<void> {
   const hours = activity.openingHours === undefined
     ? null
-    : activity.openingHours?.daily
-      ? JSON.stringify({ daily: activity.openingHours.daily })
-      : null;
+    : activity.openingHours == null
+      ? null
+      : JSON.stringify(activity.openingHours);
   await tx.execute(sql`
     insert into catalog.experience_profiles (
       experience_id, activity_kind, google_place_id, official_website_url, booking_url,
@@ -292,29 +321,29 @@ async function writeProfile(tx: ContentWriteTx, experienceId: string, activity: 
       ${normalizeVenueName(activity.nameEn)}
     )
     on conflict (experience_id) do update set
-      activity_kind = excluded.activity_kind,
-      google_place_id = excluded.google_place_id,
-      official_website_url = excluded.official_website_url,
-      booking_url = excluded.booking_url,
-      opening_hours = excluded.opening_hours,
-      duration_minutes = excluded.duration_minutes,
-      season_months = excluded.season_months,
-      weather_dependent = excluded.weather_dependent,
-      physical_intensity = excluded.physical_intensity,
-      min_age_years = excluded.min_age_years,
-      max_age_years = excluded.max_age_years,
-      transport_requirement = excluded.transport_requirement,
-      inclusions = excluded.inclusions,
-      exclusions = excluded.exclusions,
-      estimated_price_min_minor = excluded.estimated_price_min_minor,
-      estimated_price_max_minor = excluded.estimated_price_max_minor,
-      estimated_price_currency = excluded.estimated_price_currency,
-      editorial_score = excluded.editorial_score,
-      editorial_notes = excluded.editorial_notes,
-      is_closed = excluded.is_closed,
-      is_unsafe = excluded.is_unsafe,
-      suitable_parties = excluded.suitable_parties,
-      normalized_name = excluded.normalized_name,
+      activity_kind = coalesce(excluded.activity_kind, catalog.experience_profiles.activity_kind),
+      google_place_id = coalesce(excluded.google_place_id, catalog.experience_profiles.google_place_id),
+      official_website_url = coalesce(excluded.official_website_url, catalog.experience_profiles.official_website_url),
+      booking_url = coalesce(excluded.booking_url, catalog.experience_profiles.booking_url),
+      opening_hours = coalesce(excluded.opening_hours, catalog.experience_profiles.opening_hours),
+      duration_minutes = coalesce(excluded.duration_minutes, catalog.experience_profiles.duration_minutes),
+      season_months = coalesce(excluded.season_months, catalog.experience_profiles.season_months),
+      weather_dependent = coalesce(excluded.weather_dependent, catalog.experience_profiles.weather_dependent),
+      physical_intensity = coalesce(excluded.physical_intensity, catalog.experience_profiles.physical_intensity),
+      min_age_years = coalesce(excluded.min_age_years, catalog.experience_profiles.min_age_years),
+      max_age_years = coalesce(excluded.max_age_years, catalog.experience_profiles.max_age_years),
+      transport_requirement = coalesce(excluded.transport_requirement, catalog.experience_profiles.transport_requirement),
+      inclusions = coalesce(excluded.inclusions, catalog.experience_profiles.inclusions),
+      exclusions = coalesce(excluded.exclusions, catalog.experience_profiles.exclusions),
+      estimated_price_min_minor = coalesce(excluded.estimated_price_min_minor, catalog.experience_profiles.estimated_price_min_minor),
+      estimated_price_max_minor = coalesce(excluded.estimated_price_max_minor, catalog.experience_profiles.estimated_price_max_minor),
+      estimated_price_currency = coalesce(excluded.estimated_price_currency, catalog.experience_profiles.estimated_price_currency),
+      editorial_score = coalesce(excluded.editorial_score, catalog.experience_profiles.editorial_score),
+      editorial_notes = coalesce(excluded.editorial_notes, catalog.experience_profiles.editorial_notes),
+      is_closed = coalesce(excluded.is_closed, catalog.experience_profiles.is_closed),
+      is_unsafe = coalesce(excluded.is_unsafe, catalog.experience_profiles.is_unsafe),
+      suitable_parties = coalesce(excluded.suitable_parties, catalog.experience_profiles.suitable_parties),
+      normalized_name = coalesce(excluded.normalized_name, catalog.experience_profiles.normalized_name),
       updated_at = now()
   `);
   await tx.execute(sql`delete from catalog.experience_curation_categories where experience_id = ${experienceId}::uuid`);

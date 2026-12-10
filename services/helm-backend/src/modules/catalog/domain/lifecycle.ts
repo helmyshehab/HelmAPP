@@ -6,6 +6,7 @@
 export const LIFECYCLE_STATUSES = [
   'draft',
   'pending_verification',
+  'quality_hold',
   'verified',
   'approved',
   'published',
@@ -16,8 +17,9 @@ export const LIFECYCLE_STATUSES = [
 export type LifecycleStatus = (typeof LIFECYCLE_STATUSES)[number];
 
 const ALLOWED: Record<LifecycleStatus, readonly LifecycleStatus[]> = {
-  draft: ['pending_verification', 'archived', 'rejected'],
-  pending_verification: ['verified', 'rejected', 'draft'],
+  draft: ['pending_verification', 'quality_hold', 'archived', 'rejected'],
+  pending_verification: ['verified', 'quality_hold', 'rejected', 'draft'],
+  quality_hold: ['pending_verification', 'rejected', 'archived', 'draft'],
   verified: ['approved', 'rejected', 'pending_verification'],
   approved: ['published', 'rejected', 'archived'],
   published: ['archived'],
@@ -52,5 +54,31 @@ export function isPubliclyVisible(status: LifecycleStatus): boolean {
 }
 
 export function isCreatableStatus(status: LifecycleStatus): boolean {
-  return status === 'draft' || status === 'pending_verification' || status === 'rejected';
+  return (
+    status === 'draft'
+    || status === 'pending_verification'
+    || status === 'quality_hold'
+    || status === 'rejected'
+  );
+}
+
+/** Map seed publication labels onto catalog.lifecycle_status. */
+export function seedPublicationToLifecycle(
+  status: string | null | undefined,
+): LifecycleStatus {
+  switch (status) {
+    case 'pending_review':
+    case 'pending_verification':
+      return 'pending_verification';
+    case 'hold_quality_review':
+    case 'quality_hold':
+      return 'quality_hold';
+    case 'published':
+      return 'published';
+    case 'archived':
+      return 'archived';
+    case 'draft':
+    default:
+      return 'draft';
+  }
 }

@@ -4,7 +4,9 @@
  */
 
 export const ALL_IN_QUOTE_VERSION = 'mock-all-in-quotes.v1';
+/** @deprecated Prefer destinationAirportForScope — Phuket default for back-compat. */
 export const ALL_IN_DESTINATION_AIRPORT = 'HKT';
+export const ALL_IN_BANGKOK_AIRPORT = 'BKK';
 
 export type AllInPartyBasis = 'per_person' | 'per_group' | 'per_night';
 
@@ -80,13 +82,95 @@ export const ALL_IN_FLIGHT_QUOTES: readonly AllInFlightQuote[] = [
     transferBufferMinutes: 60,
     notes: 'Synthetic test quote — not a live airfare',
   },
+  {
+    quoteId: 'flight-cai-bkk-roundtrip',
+    label: 'MOCK CAI ↔ BKK round-trip (test data)',
+    provider: 'mock',
+    quoteVersion: ALL_IN_QUOTE_VERSION,
+    originCode: 'CAI',
+    destinationCode: ALL_IN_BANGKOK_AIRPORT,
+    sourceCurrency: 'EGP',
+    amount: '11800.00',
+    partyBasis: 'per_person',
+    arriveLocal: '13:30',
+    departLocal: '17:30',
+    transferBufferMinutes: 60,
+    notes: 'Synthetic test quote — Bangkok single-city mock; not a live airfare',
+  },
+  {
+    quoteId: 'flight-cai-bkk-outbound',
+    label: 'MOCK CAI → BKK outbound (open-jaw test data)',
+    provider: 'mock',
+    quoteVersion: ALL_IN_QUOTE_VERSION,
+    originCode: 'CAI',
+    destinationCode: ALL_IN_BANGKOK_AIRPORT,
+    sourceCurrency: 'EGP',
+    amount: '6200.00',
+    partyBasis: 'per_person',
+    arriveLocal: '13:30',
+    departLocal: '00:00',
+    transferBufferMinutes: 60,
+    notes: 'Synthetic open-jaw outbound — not a live airfare',
+  },
+  {
+    quoteId: 'flight-hkt-cai-return',
+    label: 'MOCK HKT → CAI return (open-jaw test data)',
+    provider: 'mock',
+    quoteVersion: ALL_IN_QUOTE_VERSION,
+    originCode: 'HKT',
+    destinationCode: 'CAI',
+    sourceCurrency: 'EGP',
+    amount: '6400.00',
+    partyBasis: 'per_person',
+    arriveLocal: '00:00',
+    departLocal: '18:00',
+    transferBufferMinutes: 60,
+    notes: 'Synthetic open-jaw return — not a live airfare',
+  },
 ];
+
+/** Prefer dedicated one-way open-jaw legs when both exist; else null. */
+export function lookupOpenJawFlightQuotes(args: {
+  originCode: string;
+  arriveAirport: string;
+  returnAirport: string;
+}): { outbound: AllInFlightQuote; inbound: AllInFlightQuote } | null {
+  const origin = args.originCode.trim().toUpperCase();
+  const arrive = args.arriveAirport.trim().toUpperCase();
+  const ret = args.returnAirport.trim().toUpperCase();
+  const outbound = ALL_IN_FLIGHT_QUOTES.find(
+    (q) =>
+      q.originCode === origin
+      && q.destinationCode === arrive
+      && q.quoteId.includes('outbound'),
+  );
+  const inbound = ALL_IN_FLIGHT_QUOTES.find(
+    (q) =>
+      q.originCode === ret
+      && q.destinationCode === origin
+      && q.quoteId.includes('return'),
+  );
+  if (!outbound || !inbound) return null;
+  return { outbound, inbound };
+}
 
 /**
  * Stay quotes by area. Patong is cheaper per night but pairs with an expensive
  * airport transfer so the cheapest hotel is not the cheapest complete trip.
  */
 export const ALL_IN_STAY_QUOTES: readonly AllInStayQuote[] = [
+  {
+    quoteId: 'stay-sukhumvit-night',
+    label: 'MOCK Sukhumvit stay per night (test data)',
+    provider: 'mock',
+    quoteVersion: ALL_IN_QUOTE_VERSION,
+    areaSlug: 'sukhumvit',
+    placeSlugPrefix: 'sukhumvit',
+    sourceCurrency: 'THB',
+    amount: '3200.00',
+    partyBasis: 'per_night',
+    notes: 'Synthetic test quote — Bangkok planner seed band',
+  },
   {
     quoteId: 'stay-kata-night',
     label: 'MOCK Kata stay per night (test data)',
@@ -130,6 +214,30 @@ export const ALL_IN_ACTIVITY_QUOTES: readonly AllInActivityQuote[] = [
 /** Round-trip airport ↔ hotel group transfer quotes by stay area. */
 export const ALL_IN_TRANSFER_QUOTES: readonly AllInTransferQuote[] = [
   {
+    quoteId: 'transfer-bkk-sukhumvit-rt',
+    label: 'MOCK BKK ↔ Sukhumvit airport transfers (test data)',
+    provider: 'mock',
+    quoteVersion: ALL_IN_QUOTE_VERSION,
+    areaSlug: 'sukhumvit',
+    sourceCurrency: 'THB',
+    amount: '800.00',
+    partyBasis: 'per_group',
+    durationMinutes: 45,
+    notes: 'Synthetic RT from ~400 THB one-way planning midpoint × 2',
+  },
+  {
+    quoteId: 'transfer-bkk-silom-rt',
+    label: 'MOCK BKK ↔ Silom airport transfers (test data)',
+    provider: 'mock',
+    quoteVersion: ALL_IN_QUOTE_VERSION,
+    areaSlug: 'silom',
+    sourceCurrency: 'THB',
+    amount: '840.00',
+    partyBasis: 'per_group',
+    durationMinutes: 50,
+    notes: 'Synthetic RT from Silom planning band',
+  },
+  {
     quoteId: 'transfer-hkt-kata-rt',
     label: 'MOCK HKT ↔ Kata airport transfers (test data)',
     provider: 'mock',
@@ -156,10 +264,30 @@ export const ALL_IN_TRANSFER_QUOTES: readonly AllInTransferQuote[] = [
   },
 ];
 
-export function lookupFlightQuote(originCode: string): AllInFlightQuote | null {
-  const code = originCode.trim().toUpperCase();
-  return ALL_IN_FLIGHT_QUOTES.find((q) => q.originCode === code) ?? null;
+export function lookupFlightQuote(
+  originCode: string,
+  destinationCode: string = ALL_IN_DESTINATION_AIRPORT,
+): AllInFlightQuote | null {
+  const origin = originCode.trim().toUpperCase();
+  const destination = destinationCode.trim().toUpperCase();
+  return (
+    ALL_IN_FLIGHT_QUOTES.find(
+      (q) => q.originCode === origin && q.destinationCode === destination,
+    ) ?? null
+  );
 }
+
+/** Synthetic domestic BKK→HKT group fare for Thailand combo move day. */
+export const ALL_IN_DOMESTIC_BKK_HKT: AllInSyntheticQuote = {
+  quoteId: 'flight-bkk-hkt-domestic',
+  label: 'MOCK BKK → HKT domestic (test data)',
+  provider: 'mock',
+  quoteVersion: ALL_IN_QUOTE_VERSION,
+  sourceCurrency: 'THB',
+  amount: '2200.00',
+  partyBasis: 'per_person',
+  notes: 'Synthetic domestic leg for Bangkok→Phuket combo — not a live airfare',
+};
 
 export function lookupStayQuote(args: {
   areaSlug: string | null;

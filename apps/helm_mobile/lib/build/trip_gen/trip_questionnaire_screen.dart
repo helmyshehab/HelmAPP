@@ -523,10 +523,19 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
     // Rules-based route calculation stays separate from UI so a future AI
     // planner can replace buildSuggestedRoute without changing this handoff.
     if (isPhuketPlannerBuild(answers)) {
+      final comboGate = thailandComboExactDatesGateMessage(answers);
+      if (comboGate != null) {
+        setState(() {
+          _stepError = comboGate;
+        });
+        return;
+      }
       final session = widget.auth.session;
       if (session == null) {
         setState(() {
-          _stepError = 'Sign in to plan Phuket with HELM.';
+          _stepError = isThailandComboBuild(answers)
+              ? 'Sign in to plan Bangkok → Phuket with HELM.'
+              : 'Sign in to plan Thailand with HELM.';
         });
         return;
       }

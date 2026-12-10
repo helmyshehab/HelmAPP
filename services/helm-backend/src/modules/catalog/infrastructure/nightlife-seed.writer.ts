@@ -13,6 +13,7 @@ import {
   type NightlifeSeed,
   type NightlifeSeedVenue,
 } from '../domain/nightlife-seed';
+import { seedPublicationToLifecycle } from '../domain/lifecycle';
 
 export type NightlifeSeedResult = {
   created: number;
@@ -211,7 +212,7 @@ async function insertVenue(tx: ContentWriteTx, venue: LocatedVenue): Promise<str
       ${venue.websiteUrl ?? null},
       ${venue.isFeatured ?? false},
       ${venue.externalKey},
-      ${venue.publicationStatus === 'pending_review' ? 'pending_verification' : 'draft'}
+      ${seedPublicationToLifecycle(venue.publicationStatus)}::catalog.lifecycle_status
     )
     returning id
   `);

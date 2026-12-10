@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { lookupTransferMinutes, type PlannerTransferMatrix } from '../domain/transfers/phuket-area-transfer-matrix.v1';
-import type { ExperienceCandidate, PlannerLimitation, PlannerScheduleStop } from '../domain/types';
+import type {
+  ExperienceCandidate,
+  PlannerDestinationScope,
+  PlannerLimitation,
+  PlannerScheduleStop,
+} from '../domain/types';
 import { fixedHotelPickupFits } from '../domain/templates/phuket-single-base.v1';
 
 export type ScheduleValidationInput = {
@@ -14,6 +19,8 @@ export type ScheduleValidationInput = {
   stayPlaceId?: string;
   /** Minutes reserved between timed stops when a transfer is required. */
   minBufferMinutes?: number;
+  /** Destination-keyed matrix override for this validation. */
+  transferMatrix?: PlannerTransferMatrix;
 };
 
 export type ScheduleValidationResult = {
@@ -24,17 +31,46 @@ export type ScheduleValidationResult = {
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 /**
- * Independent Phuket schedule validator — reusable by Prompt 6.
+ * Independent schedule validator — reusable by Prompt 6.
  * Uses local dates/times and staff-approved area transfer durations.
  * Missing transfer edges are never treated as zero.
  */
 @Injectable()
 export class ItineraryScheduleValidator {
-  constructor(readonly transferMatrix: PlannerTransferMatrix = {}) {}
+  private readonly matricesByScope: Readonly<
+    Partial<Record<PlannerDestinationScope, PlannerTransferMatrix>>
+  >;
+
+  /**
+   * Accepts either a destination-keyed map (`{ phuket, bangkok }`) or a legacy
+   * single Phuket-area matrix (test fixtures / older call sites).
+   */
+  constructor(
+    input:
+      | PlannerTransferMatrix
+      | Readonly<Partial<Record<PlannerDestinationScope, PlannerTransferMatrix>>> = {},
+  ) {
+    const keys = Object.keys(input);
+    const looksLikeScopeMap =
+      keys.length > 0 && keys.every((key) => key === 'phuket' || key === 'bangkok');
+    this.matricesByScope = looksLikeScopeMap
+      ? (input as Partial<Record<PlannerDestinationScope, PlannerTransferMatrix>>)
+      : { phuket: input as PlannerTransferMatrix };
+  }
+
+  matrixFor(scope: PlannerDestinationScope): PlannerTransferMatrix {
+    return this.matricesByScope[scope] ?? {};
+  }
+
+  /** Phuket default — prefer {@link matrixFor} when destination is known. */
+  get transferMatrix(): PlannerTransferMatrix {
+    return this.matrixFor('phuket');
+  }
 
   validate(input: ScheduleValidationInput): ScheduleValidationResult {
     const limitations: PlannerLimitation[] = [];
     const minBuffer = input.minBufferMinutes ?? 15;
+    const transferMatrix = input.transferMatrix ?? this.transferMatrix;
 
     if (input.schedule.length === 0) {
       return {
@@ -177,7 +213,7 @@ export class ItineraryScheduleValidator {
             limitations,
             prev,
             cur,
-            this.transferMatrix,
+            transferMatrix,
             minBuffer,
           );
         }
@@ -196,10 +232,10 @@ export class ItineraryScheduleValidator {
           label: 'Stay base',
         });
         if (first.areaSlug !== input.stayAreaSlug) {
-          pushTransferCheck(limitations, atBase('08:00'), first, this.transferMatrix, minBuffer);
+          pushTransferCheck(limitations, atBase('08:00'), first, transferMatrix, minBuffer);
         }
         if (last.areaSlug !== input.stayAreaSlug) {
-          pushTransferCheck(limitations, last, atBase('23:59'), this.transferMatrix, minBuffer);
+          pushTransferCheck(limitations, last, atBase('23:59'), transferMatrix, minBuffer);
         }
       }
 

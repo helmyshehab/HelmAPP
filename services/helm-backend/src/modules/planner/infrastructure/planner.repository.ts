@@ -73,22 +73,31 @@ export class PlannerRepository {
   constructor(@Inject(DRIZZLE) private readonly db: DrizzleClient) {}
 
   /**
-   * Resolve the Phuket pilot destination id (published ancestry required).
-   * Prefer exact slug "phuket"; fall back to any published TH destination
-   * whose slug starts with "phuket".
+   * Resolve a Thailand planner destination id (published ancestry required).
+   * Prefer exact slug; fall back to any published TH destination whose slug
+   * starts with `${slug}-` (Phuket sub-destinations).
    */
-  async resolvePhuketDestinationId(): Promise<string | null> {
+  async resolveDestinationIdBySlug(slug: string): Promise<string | null> {
     const rows = await this.db.execute(sql`
       select d.id
       from catalog.destinations d
       where d.country_code = 'TH'
         and catalog.destination_ancestry_is_public(d.id)
-        and (d.slug = 'phuket' or d.slug like 'phuket-%')
-      order by case when d.slug = 'phuket' then 0 else 1 end, d.slug
+        and (d.slug = ${slug} or d.slug like ${`${slug}-%`})
+      order by case when d.slug = ${slug} then 0 else 1 end, d.slug
       limit 1
     `);
     const row = asRecord((rows as unknown[])[0]);
     return row.id ? str(row.id) : null;
+  }
+
+  /**
+   * Resolve the Phuket pilot destination id (published ancestry required).
+   * Prefer exact slug "phuket"; fall back to any published TH destination
+   * whose slug starts with "phuket".
+   */
+  async resolvePhuketDestinationId(): Promise<string | null> {
+    return this.resolveDestinationIdBySlug('phuket');
   }
 
   async getCuratedItineraryBySlug(args: {
@@ -234,12 +243,33 @@ export class PlannerRepository {
     return { placeId: null, experienceId: null, offerId: null, resolved: false };
   }
 
-  async findFlightSearchRoute(destinationId: string, origin: string): Promise<string | null> {
-    const rows = await this.db.execute(sql`
-      select arrival_airport from planner.flight_search_routes
-      where destination_id = ${destinationId}::uuid and departure_airport = ${origin}
-        and arrival_airport = 'HKT'
-    `);
+  /**
+   * Resolve the staff-configured arrival airport for an origin → destination search.
+   * Phuket routes use HKT; Bangkok routes use BKK. Prefer an explicit preferredArrival
+   * when the caller already knows the destination scope airport.
+   */
+  async findFlightSearchRoute(
+    destinationId: string,
+    origin: string,
+    preferredArrival?: string | null,
+  ): Promise<string | null> {
+    const preferred = preferredArrival?.trim().toUpperCase() || null;
+    const rows = preferred
+      ? await this.db.execute(sql`
+          select arrival_airport from planner.flight_search_routes
+          where destination_id = ${destinationId}::uuid
+            and departure_airport = ${origin}
+            and arrival_airport = ${preferred}
+          limit 1
+        `)
+      : await this.db.execute(sql`
+          select arrival_airport from planner.flight_search_routes
+          where destination_id = ${destinationId}::uuid
+            and departure_airport = ${origin}
+          order by case when arrival_airport = 'HKT' then 0 when arrival_airport = 'BKK' then 1 else 2 end,
+            arrival_airport
+          limit 1
+        `);
     const row = asRecord((rows as unknown[])[0]);
     return row.arrival_airport ? str(row.arrival_airport) : null;
   }

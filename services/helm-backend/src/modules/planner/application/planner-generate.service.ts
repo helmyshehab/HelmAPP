@@ -46,8 +46,10 @@ import type {
 import {
   PLANNER_SCORING_VERSION,
   PLANNER_TEMPLATE_VERSION,
-  PLANNER_TRANSFER_MATRIX_VERSION,
+  type PlannerDestinationScope,
 } from '../domain/types';
+import { destinationAirportForScope } from '../domain/destination-airports';
+import { transferMatrixVersionFor } from '../domain/transfers/destination-transfer-matrix';
 import { LIVE_PILOT_ITINERARY_VERSION } from '../domain/quotes/compose-live-pilot-estimate';
 import {
   hotelQuoteEvidenceKey,
@@ -318,15 +320,18 @@ export class PlannerGenerateService {
       );
     }
 
-    const destinationId = await this.plannerRepo.resolvePhuketDestinationId();
+    const destinationId = await this.plannerRepo.resolveDestinationIdBySlug(
+      normalized.destinationScope,
+    );
     if (!destinationId) {
       return finish(noMatch({
+          destinationScope: normalized.destinationScope,
           datesEvaluated: [],
           limitations: baseLimitations,
           blocking: [
             {
-              code: 'no_published_phuket_destination',
-              message: 'No published Phuket destination with public ancestry is available',
+              code: `no_published_${normalized.destinationScope}_destination`,
+              message: `No published ${normalized.destinationScope} destination with public ancestry is available`,
             },
           ],
           aiProviderCalls,
@@ -456,6 +461,7 @@ export class PlannerGenerateService {
         const arrival = await this.plannerRepo.findFlightSearchRoute(
           destinationId,
           normalized.departureAirportCode,
+          destinationAirportForScope(normalized.destinationScope),
         );
         if (arrival) {
           covered = await this.plannerRepo.listPlacesWithTransferCoverage(
@@ -511,7 +517,7 @@ export class PlannerGenerateService {
             stay,
             experiencePicks: combo,
             stopsPerDay: normalized.stopsPerDay,
-            transferMatrix: this.scheduleValidator.transferMatrix,
+            transferMatrix: this.scheduleValidator.matrixFor(normalized.destinationScope),
           });
           filled.schedule = this.withCafeVisit(
             filled.schedule,
@@ -522,6 +528,7 @@ export class PlannerGenerateService {
             cafeContext,
             diningInterestTags(normalized),
             normalized.budgetKind,
+            normalized.destinationScope,
           );
 
           const windows = new Map(
@@ -536,6 +543,7 @@ export class PlannerGenerateService {
             experienceWindows: windows,
             experiences: combo,
             stayPlaceId: stay.placeId,
+            transferMatrix: this.scheduleValidator.matrixFor(normalized.destinationScope),
           });
           if (!validated.ok) {
             lastBlocking = validated.limitations;
@@ -787,7 +795,7 @@ export class PlannerGenerateService {
 
           const response: PlannerGenerateResponse = {
             outcome: isComplete ? 'validated_complete' : 'validated_incomplete_estimate',
-            destinationScope: 'phuket',
+            destinationScope: normalized.destinationScope,
             datesEvaluated: [...datesTried],
             selectedCheckIn: checkIn,
             selectedCheckOut: checkOut,
@@ -806,7 +814,7 @@ export class PlannerGenerateService {
             blockingConstraints: [],
             versions: {
               templateVersion: PLANNER_TEMPLATE_VERSION,
-              transferMatrixVersion: PLANNER_TRANSFER_MATRIX_VERSION,
+              transferMatrixVersion: transferMatrixVersionFor(normalized.destinationScope),
               scoringVersion: PLANNER_SCORING_VERSION,
               calculationVersion: estimate.calculationVersion ?? ESTIMATE_CALCULATION_VERSION,
             },
@@ -981,7 +989,11 @@ export class PlannerGenerateService {
       args.normalized.childCount === HOTEL_QUOTE_SUPPORTED_PARTY.children;
     const origin = args.normalized.departureAirportCode;
     const arrival = origin
-      ? await this.plannerRepo.findFlightSearchRoute(args.destinationId, origin)
+      ? await this.plannerRepo.findFlightSearchRoute(
+          args.destinationId,
+          origin,
+          destinationAirportForScope(args.normalized.destinationScope),
+        )
       : null;
     const transferRoundTripMinor = arrival
       ? await this.plannerRepo.listTransferRoundTripMinorByPlace(arrival, args.normalized.adults)
@@ -1057,6 +1069,7 @@ export class PlannerGenerateService {
     context: { cafes: NearbyCafe[]; places: PlacePoint[]; freeAttractions?: readonly FreeAttraction[] },
     interestTags: readonly string[],
     budgetKind: 'hard_cap' | 'target' | null,
+    destinationScope: PlannerDestinationScope,
   ): PlannerScheduleStop[] {
     const stayPoint = context.places.find((place) => place.placeId === stay.placeId);
     const stayPlace = {
@@ -1065,6 +1078,7 @@ export class PlannerGenerateService {
       latitude: stayPoint?.latitude ?? null,
       longitude: stayPoint?.longitude ?? null,
     };
+    const transferMatrix = this.scheduleValidator.matrixFor(destinationScope);
     const withCafe = applyDailyDiningVisits({
       schedule,
       checkIn,
@@ -1073,7 +1087,7 @@ export class PlannerGenerateService {
       experiences,
       cafes: context.cafes,
       places: context.places,
-      matrix: this.scheduleValidator.transferMatrix,
+      matrix: transferMatrix,
       interestTags,
       budgetKind,
     });
@@ -1084,7 +1098,7 @@ export class PlannerGenerateService {
       experiences,
       attractions: context.freeAttractions ?? [],
       places: context.places,
-      matrix: this.scheduleValidator.transferMatrix,
+      matrix: transferMatrix,
     });
   }
 
@@ -1128,6 +1142,7 @@ export class PlannerGenerateService {
         const arrival = await this.plannerRepo.findFlightSearchRoute(
           destinationId,
           normalized.departureAirportCode,
+          destinationAirportForScope(normalized.destinationScope),
         );
         if (arrival) {
           covered = await this.plannerRepo.listPlacesWithTransferCoverage(
@@ -1197,7 +1212,7 @@ export class PlannerGenerateService {
           stay,
           experiencePicks: combo,
           stopsPerDay: normalized.stopsPerDay,
-          transferMatrix: this.scheduleValidator.transferMatrix,
+          transferMatrix: this.scheduleValidator.matrixFor(normalized.destinationScope),
         });
         filled.schedule = this.withCafeVisit(
           filled.schedule,
@@ -1208,6 +1223,7 @@ export class PlannerGenerateService {
           args.cafeContext,
           diningInterestTags(normalized),
           normalized.budgetKind,
+          normalized.destinationScope,
         );
         const windows = new Map(combo.map((e) => [e.experienceId, e.openingWindows] as const));
         const validated = this.scheduleValidator.validate({
@@ -1219,6 +1235,7 @@ export class PlannerGenerateService {
           experienceWindows: windows,
           experiences: combo,
           stayPlaceId: stay.placeId,
+          transferMatrix: this.scheduleValidator.matrixFor(normalized.destinationScope),
         });
         if (!validated.ok) {
           lastBlocking = validated.limitations;
@@ -1431,7 +1448,7 @@ export class PlannerGenerateService {
 
         const response: PlannerGenerateResponse = {
           outcome: isComplete ? 'validated_complete' : 'validated_incomplete_estimate',
-          destinationScope: 'phuket',
+          destinationScope: normalized.destinationScope,
           datesEvaluated: [...args.datesTriedSoFar, checkIn],
           selectedCheckIn: checkIn,
           selectedCheckOut: checkOut,
@@ -1450,7 +1467,7 @@ export class PlannerGenerateService {
           blockingConstraints: [],
           versions: {
             templateVersion: PLANNER_TEMPLATE_VERSION,
-            transferMatrixVersion: PLANNER_TRANSFER_MATRIX_VERSION,
+            transferMatrixVersion: transferMatrixVersionFor(normalized.destinationScope),
             scoringVersion: PLANNER_SCORING_VERSION,
             calculationVersion: estimate.calculationVersion ?? ESTIMATE_CALCULATION_VERSION,
           },
@@ -1615,14 +1632,16 @@ function compareRankedCandidates(a: RankedCandidate, b: RankedCandidate): number
 }
 
 function noMatch(args: {
+  destinationScope?: PlannerDestinationScope;
   datesEvaluated: string[];
   limitations: PlannerLimitation[];
   blocking: PlannerLimitation[];
   aiProviderCalls: number;
 }): PlannerGenerateResponse {
+  const destinationScope = args.destinationScope ?? 'phuket';
   return {
     outcome: 'no_match',
-    destinationScope: 'phuket',
+    destinationScope,
     datesEvaluated: args.datesEvaluated,
     estimate: null,
     hardBudgetFit: false,
@@ -1631,7 +1650,7 @@ function noMatch(args: {
     blockingConstraints: args.blocking,
     versions: {
       templateVersion: PLANNER_TEMPLATE_VERSION,
-      transferMatrixVersion: PLANNER_TRANSFER_MATRIX_VERSION,
+      transferMatrixVersion: transferMatrixVersionFor(destinationScope),
       scoringVersion: PLANNER_SCORING_VERSION,
     },
     aiProviderCalls: args.aiProviderCalls,

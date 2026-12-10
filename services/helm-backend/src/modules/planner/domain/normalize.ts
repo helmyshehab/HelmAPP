@@ -97,8 +97,14 @@ export function normalizePlannerRequest(
   const allInMockBudget = Boolean(options.allInMockBudget) && !liveItineraryPilot;
   const pricesFlightsAndTransfers = allInMockBudget || liveItineraryPilot;
 
-  if (raw.destination !== 'phuket' && raw.destination !== 'help_me_choose') {
-    throw AppException.validation('destination must be phuket or help_me_choose for this pilot');
+  if (
+    raw.destination !== 'phuket' &&
+    raw.destination !== 'bangkok' &&
+    raw.destination !== 'help_me_choose'
+  ) {
+    throw AppException.validation(
+      'destination must be phuket, bangkok, or help_me_choose for this pilot',
+    );
   }
   if (!Number.isInteger(raw.adults) || raw.adults < 1 || raw.adults > 20) {
     throw AppException.validation('adults must be an integer between 1 and 20');
@@ -274,7 +280,8 @@ export function normalizePlannerRequest(
 
   const restrictions = raw.restrictions ?? {};
   return {
-    destinationScope: 'phuket',
+    // help_me_choose stays on the Phuket pilot until a chooser exists.
+    destinationScope: raw.destination === 'bangkok' ? 'bangkok' : 'phuket',
     dateMode: raw.dateMode,
     candidateCheckIns,
     nights,

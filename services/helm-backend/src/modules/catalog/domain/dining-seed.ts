@@ -5,9 +5,23 @@ import { z } from 'zod';
  * Publication bar (pin, representable hours, source URL; ratings only when sourced):
  * see dining-publish-bar.ts — enforced on restaurant/cafe publish transitions.
  */
-export const DINING_SEED_STATUSES = ['draft', 'pending_review', 'published', 'archived'] as const;
+export const DINING_SEED_STATUSES = [
+  'draft',
+  'pending_review',
+  'hold_quality_review',
+  'quality_hold',
+  'published',
+  'archived',
+] as const;
 
-export const DINING_CURATION_CATEGORIES = ['must_visit', 'instagrammable_best_views'] as const;
+export const DINING_CURATION_CATEGORIES = [
+  'must_visit',
+  'instagrammable_best_views',
+  'hidden_gem',
+  'local_favorites',
+  'best_value',
+  'luxury_experience',
+] as const;
 
 export const DINING_VENUE_KINDS = ['restaurant', 'cafe', 'hybrid'] as const;
 
@@ -52,7 +66,7 @@ export const diningSeedSchema = z.object({
     areaSlug: z.string().min(1).max(120).nullable().optional(),
     category: z.enum(['restaurant', 'cafe']),
     venueKind: z.enum(DINING_VENUE_KINDS).nullable().optional(),
-    curationCategories: z.array(z.enum(DINING_CURATION_CATEGORIES)).max(2).optional(),
+    curationCategories: z.array(z.enum(DINING_CURATION_CATEGORIES)).max(4).optional(),
     slug: z.string().min(1).max(120),
     nameEn: z.string().min(1).max(200),
     nameAr: z.string().min(1).max(200),
@@ -96,7 +110,7 @@ export const diningSeedSchema = z.object({
     }).nullable().optional(),
     tags: z.array(z.enum(DINING_TAGS)).max(DINING_TAGS.length).optional(),
     isFeatured: z.boolean().optional(),
-    publicationStatus: z.enum(['draft', 'pending_review']).optional(),
+    publicationStatus: z.enum(DINING_SEED_STATUSES).optional(),
     lightMealMinor: z.number().int().nonnegative().nullable().optional(),
     standardMealMinor: z.number().int().nonnegative().nullable().optional(),
     premiumMealMinor: z.number().int().nonnegative().nullable().optional(),
@@ -209,6 +223,7 @@ export type DiningMatchRow = {
   googlePlaceId: string | null;
   destinationId: string;
   cityId: string | null;
+  slug: string | null;
   normalizedName: string | null;
 };
 
@@ -235,6 +250,7 @@ export function findExistingDiningVenue(
     externalKey: string;
     destinationId: string;
     cityId: string;
+    slug?: string;
     nameEn: string;
   },
   existing: readonly DiningMatchRow[],
@@ -245,6 +261,13 @@ export function findExistingDiningVenue(
   }
   const byKey = existing.find((row) => row.externalKey === venue.externalKey);
   if (byKey) return byKey;
+  if (venue.slug) {
+    const bySlug = existing.find((row) =>
+      row.destinationId === venue.destinationId
+      && row.slug === venue.slug,
+    );
+    if (bySlug) return bySlug;
+  }
   const normalized = normalizeVenueName(venue.nameEn);
   if (!normalized) return null;
   return existing.find((row) =>

@@ -24,8 +24,8 @@ import type {
 import {
   PLANNER_SCORING_VERSION,
   PLANNER_TEMPLATE_VERSION,
-  PLANNER_TRANSFER_MATRIX_VERSION,
 } from '../domain/types';
+import { transferMatrixVersionFor } from '../domain/transfers/destination-transfer-matrix';
 import {
   type LivePilotProviderEvidence,
 } from '../domain/quotes/compose-live-pilot-estimate';
@@ -76,7 +76,7 @@ export class PlannerAssemblyService {
       stay: args.stay,
       experiencePicks: args.experiences,
       stopsPerDay: args.normalized.stopsPerDay,
-      transferMatrix: this.scheduleValidator.transferMatrix,
+      transferMatrix: this.scheduleValidator.matrixFor(args.normalized.destinationScope),
     });
     return this.finalizeSchedule({
       destinationId: args.destinationId,
@@ -164,6 +164,7 @@ export class PlannerAssemblyService {
       latitude: stayPoint?.latitude ?? null,
       longitude: stayPoint?.longitude ?? null,
     };
+    const transferMatrix = this.scheduleValidator.matrixFor(normalized.destinationScope);
     const withCafe = applyDailyDiningVisits({
       schedule,
       checkIn,
@@ -172,7 +173,7 @@ export class PlannerAssemblyService {
       experiences,
       cafes: cafeContext.cafes,
       places: cafeContext.places,
-      matrix: this.scheduleValidator.transferMatrix,
+      matrix: transferMatrix,
       interestTags: diningInterestTags(normalized),
       budgetKind: normalized.budgetKind,
     });
@@ -183,7 +184,7 @@ export class PlannerAssemblyService {
       experiences,
       attractions: freeAttractions,
       places: cafeContext.places,
-      matrix: this.scheduleValidator.transferMatrix,
+      matrix: transferMatrix,
     });
 
     const windows = new Map(experiences.map((e) => [e.experienceId, e.openingWindows] as const));
@@ -196,10 +197,12 @@ export class PlannerAssemblyService {
       experienceWindows: windows,
       experiences,
       stayPlaceId: stay.placeId,
+      transferMatrix,
     });
     if (!validated.ok) {
       return {
         response: noMatch({
+          destinationScope: normalized.destinationScope,
           datesEvaluated: [checkIn],
           limitations: [...baseLimitations, ...validated.limitations],
           blocking: validated.limitations,
@@ -459,7 +462,7 @@ export class PlannerAssemblyService {
     return {
       response: {
         outcome: isComplete ? 'validated_complete' : 'validated_incomplete_estimate',
-        destinationScope: 'phuket',
+        destinationScope: normalized.destinationScope,
         datesEvaluated: [checkIn],
         selectedCheckIn: checkIn,
         selectedCheckOut: checkOut,
@@ -479,7 +482,7 @@ export class PlannerAssemblyService {
         blockingConstraints: [],
         versions: {
           templateVersion: PLANNER_TEMPLATE_VERSION,
-          transferMatrixVersion: PLANNER_TRANSFER_MATRIX_VERSION,
+          transferMatrixVersion: transferMatrixVersionFor(normalized.destinationScope),
           scoringVersion: PLANNER_SCORING_VERSION,
           calculationVersion: estimate.calculationVersion ?? ESTIMATE_CALCULATION_VERSION,
         },
@@ -543,6 +546,7 @@ function blocked(
   const blocking = [{ code, message }];
   return {
     response: noMatch({
+      destinationScope: args.normalized.destinationScope,
       datesEvaluated: [args.checkIn],
       limitations: [...args.baseLimitations, ...blocking],
       blocking,
@@ -557,14 +561,16 @@ function blocked(
 }
 
 function noMatch(args: {
+  destinationScope?: NormalizedPlannerRequest['destinationScope'];
   datesEvaluated: string[];
   limitations: PlannerLimitation[];
   blocking: PlannerLimitation[];
   aiProviderCalls: number;
 }): PlannerGenerateResponse {
+  const destinationScope = args.destinationScope ?? 'phuket';
   return {
     outcome: 'no_match',
-    destinationScope: 'phuket',
+    destinationScope,
     datesEvaluated: args.datesEvaluated,
     estimate: null,
     hardBudgetFit: false,
@@ -573,7 +579,7 @@ function noMatch(args: {
     blockingConstraints: args.blocking,
     versions: {
       templateVersion: PLANNER_TEMPLATE_VERSION,
-      transferMatrixVersion: PLANNER_TRANSFER_MATRIX_VERSION,
+      transferMatrixVersion: transferMatrixVersionFor(destinationScope),
       scoringVersion: PLANNER_SCORING_VERSION,
     },
     aiProviderCalls: args.aiProviderCalls,

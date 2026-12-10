@@ -1,0 +1,68 @@
+{
+  "batch": "bangkok-enrichment-batch1",
+  "seeded": 12,
+  "published": 12,
+  "blocked": 0,
+  "report": [
+    {
+      "slug": "lumphini-park",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "slug": "grand-palace",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "slug": "wat-arun",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "slug": "wat-pho",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "slug": "jim-thompson-house",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "slug": "erawan-shrine",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "slug": "golden-mount-wat-saket",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "slug": "iconsiam",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "slug": "chatuchak-weekend-market",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "slug": "mahanakhon-skywalk",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "slug": "museum-siam",
+      "lifecycle": "published",
+      "readiness": "ok"
+    },
+    {
+      "slug": "bangkok-art-and-culture-centre",
+      "lifecycle": "published",
+      "readiness": "ok"
+    }
+  ]
+}

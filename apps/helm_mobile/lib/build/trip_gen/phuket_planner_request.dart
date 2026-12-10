@@ -19,9 +19,15 @@ Map<String, dynamic> buildPhuketPlannerRequestBody(
   String? clientRequestKey,
   DateTime? today,
 }) {
+  final originSlug = answers.originatingAreaSlug?.trim().toLowerCase();
+  final selected = answers.selectedAreaSlugs
+      .map((slug) => slug.trim().toLowerCase())
+      .where((slug) => slug.isNotEmpty)
+      .toSet();
+  final wantsCombo = selected.contains('bangkok') && selected.contains('phuket');
   final destination = surpriseHandoff || isSurprisePhuketPlannerHandoff(answers)
       ? 'help_me_choose'
-      : 'phuket';
+      : (wantsCombo || originSlug == 'bangkok' ? 'bangkok' : 'phuket');
   final adults = answers.resolvedAdultCount;
   final childrenAges = answers.childAges;
   final now = today ?? DateTime.now();
@@ -118,6 +124,35 @@ Map<String, dynamic> buildPhuketPlannerRequestBody(
         'departureAirportCode is required when flights are included in the all-in budget planner',
       );
     }
+  }
+
+  if (wantsCombo) {
+    final gate = thailandComboExactDatesGateMessage(answers);
+    if (gate != null) {
+      throw StateError(gate);
+    }
+    // Locked product rule: Bangkok nights always precede Phuket nights.
+    final totalNights = answers.nights;
+    final bangkokNights = (totalNights / 2).ceil().clamp(1, 13);
+    final phuketNights = (totalNights - bangkokNights).clamp(1, 13);
+    body['destination'] = 'bangkok';
+    body['dateMode'] = 'exact';
+    final start = answers.exactStartDate!;
+    final end = answers.exactEndDate!;
+    body['checkIn'] = _isoDate(start);
+    body['checkOut'] = _isoDate(end);
+    body['segments'] = [
+      {
+        'destination': 'bangkok',
+        'nights': bangkokNights,
+        'stayAreaSlug': 'sukhumvit',
+      },
+      {
+        'destination': 'phuket',
+        'nights': phuketNights,
+        'stayAreaSlug': 'patong',
+      },
+    ];
   }
 
   return body;

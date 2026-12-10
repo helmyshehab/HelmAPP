@@ -31,6 +31,13 @@ test('only published is publicly visible', () => {
   assert.equal(isPubliclyVisible('approved'), false);
   assert.equal(isPubliclyVisible('verified'), false);
   assert.equal(isPubliclyVisible('draft'), false);
+  assert.equal(isPubliclyVisible('quality_hold'), false);
+});
+
+test('quality_hold can return to pending_verification but not publish', () => {
+  assert.equal(canTransition('draft', 'quality_hold'), true);
+  assert.equal(canTransition('quality_hold', 'pending_verification'), true);
+  assert.equal(canTransition('quality_hold', 'published'), false);
 });
 
 test('admin-only targets include verify/approve/publish/archive', () => {
@@ -43,6 +50,7 @@ test('admin-only targets include verify/approve/publish/archive', () => {
 
 test('creatable statuses are curation-safe', () => {
   assert.equal(isCreatableStatus('draft'), true);
+  assert.equal(isCreatableStatus('quality_hold'), true);
   assert.equal(isCreatableStatus('published'), false);
   assert.equal(isCreatableStatus('verified'), false);
 });

@@ -18,7 +18,12 @@ export function normalizeVenueName(name: string): string | null {
   return normalized.length > 0 ? normalized : null;
 }
 
-export const NIGHTLIFE_SEED_STATUSES = ['draft', 'pending_review'] as const;
+export const NIGHTLIFE_SEED_STATUSES = [
+  'draft',
+  'pending_review',
+  'hold_quality_review',
+  'quality_hold',
+] as const;
 
 export const NIGHTLIFE_VENUE_TYPES = [
   'nightclub',

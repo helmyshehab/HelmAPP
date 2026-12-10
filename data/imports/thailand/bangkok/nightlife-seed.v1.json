@@ -1,0 +1,70 @@
+{
+  "formatVersion": "helm.nightlife.seed.v1",
+  "sourceLabel": "Bangkok thin nightlife pilot — verified official hours + public pin only (2026-12-10)",
+  "venues": [
+    {
+      "externalKey": "manual:bangkok:sky-bar-lebua",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "silom",
+      "venueType": "rooftop_bar",
+      "curationCategories": ["rooftop_bars", "must_visit", "signature_experience"],
+      "secondaryCategories": ["Rooftop", "Cocktails"],
+      "slug": "sky-bar-lebua",
+      "nameEn": "Sky Bar by lebua",
+      "nameAr": "سكاي بار ليبوا",
+      "shortDescriptionEn": "Iconic rooftop bar at The Dome at lebua, Silom. Walk-in; one-drink minimum.",
+      "shortDescriptionAr": "بار سطح أيقوني في دوم ليبوا، سيلوم.",
+      "descriptionEn": "Official lebua FAQ/factsheet: open daily 17:00–00:30 (last drink 00:15). Address 1055 Silom Road, Bang Rak. Pin 13.72142, 100.51688 from public place record. Spend estimates omitted — not a supplier quote.",
+      "descriptionAr": "مفتوح يومياً 17:00–00:30 حسب ليبوا.",
+      "whatMakesItSpecialEn": "Rooftop cocktail bar with city views; walk-in only per lebua FAQ.",
+      "latitude": 13.72142,
+      "longitude": 100.51688,
+      "addressText": "64th Floor, The Dome at lebua, 1055 Silom Road, Bang Rak, Bangkok 10500, Thailand",
+      "websiteUrl": "https://lebua.com/restaurants/sky/",
+      "googleMapsUrl": "https://maps.apple.com/place?address=1055+Si+Lom+Rd.%2C+Bang+Rak%2C+Bangkok+10500%2C+Thailand&coordinate=13.721321%2C100.516998&name=Sky+Bar",
+      "bookingUrl": null,
+      "musicGenres": ["Lounge"],
+      "atmosphereTags": ["rooftop", "nightlife", "romantic"],
+      "partyIntensity": 2,
+      "priceCategory": "premium",
+      "helmPriority": "must_visit",
+      "isSignatureExperience": true,
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "openingHours": { "daily": { "start": "17:00", "end": "00:30" } },
+      "recommendedDurationMinutes": 120,
+      "sunsetView": true,
+      "instagrammable": true,
+      "tags": ["nightlife", "rooftop"],
+      "sources": [
+        {
+          "sourceType": "official_website",
+          "name": "lebua FAQ — Sky Bar hours",
+          "url": "https://lebua.com/faq/",
+          "notes": "Opening hours 5.00 pm – 12.30 am; last drink 12.15 am; walk-in; one drink minimum.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "lebua factsheet — Sky Bar",
+          "url": "https://lebua.com/lebua-factsheet/",
+          "notes": "Operation Hours 5.00 pm – 12.30 am; address 1055 Silom Road.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place coordinates — Sky Bar",
+          "url": "https://exa.ai/library/place/09n6589cnjz",
+          "notes": "Coordinates 13.721423, 100.516881.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ]
+    }
+  ]
+}
