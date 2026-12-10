@@ -5,7 +5,8 @@
 --   https://suvarnabhumi.airportthai.co.th/service/airport-guide/detail/Transportation_BKK
 --   https://bangkok-bkk-international-airport.com/en/routes/bkk-to-sukhumvit (330–460 THB typical)
 
-select set_config('catalog.content_write_helper', '1', true);
+-- Session-scoped so catalog writes later in this file keep the helper active under psql -f.
+select set_config('catalog.content_write_helper', '1', false);
 
 insert into pricing.currencies (code, name_en, name_ar, minor_units)
 values ('THB', 'Thai Baht', 'بات تايلاندي', 2)

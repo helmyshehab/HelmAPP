@@ -43,8 +43,6 @@ bool _isThailandPlannerSlug(String? slug) {
   return thailandPlannerDestinationSlugs.contains(normalized);
 }
 
-bool _isPhuketAreaSlug(String? slug) => slug?.trim().toLowerCase() == 'phuket';
-
 /// True when the traveler selected both Bangkok and Phuket (forced BKK→HKT order).
 bool isThailandComboBuild(TripAnswers answers) {
   final areas = answers.selectedAreaSlugs

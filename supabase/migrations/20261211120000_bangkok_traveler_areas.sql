@@ -2,7 +2,9 @@
 -- Centroids are planning pins for area drive times, not venue doors.
 -- Retrieved / documented 10 Dec 2026 alongside the OSRM bangkok-area-drive-minutes.v1 table.
 
-select set_config('catalog.content_write_helper', '1', true);
+-- Session-scoped (false): psql -f applies each statement in autocommit, so
+-- transaction-local (true) would expire before catalog.destinations writes.
+select set_config('catalog.content_write_helper', '1', false);
 
 insert into pricing.currencies (code, name_en, name_ar, minor_units)
 values ('THB', 'Thai Baht', 'بات تايلاندي', 2)

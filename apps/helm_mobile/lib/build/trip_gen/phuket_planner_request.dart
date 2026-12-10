@@ -133,6 +133,9 @@ Map<String, dynamic> buildPhuketPlannerRequestBody(
     }
     // Locked product rule: Bangkok nights always precede Phuket nights.
     final totalNights = answers.nights;
+    if (totalNights == null || totalNights < 2) {
+      throw StateError('Bangkok → Phuket trips need at least 2 nights.');
+    }
     final bangkokNights = (totalNights / 2).ceil().clamp(1, 13);
     final phuketNights = (totalNights - bangkokNights).clamp(1, 13);
     body['destination'] = 'bangkok';
