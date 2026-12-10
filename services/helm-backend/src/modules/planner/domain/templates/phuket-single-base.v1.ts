@@ -51,7 +51,7 @@ export function fillPhuketSingleBaseTemplate(args: {
       }
     }
   }
-  let expIdx = 0;
+  const remainingRegular = [...regularExperiences];
 
   const checkInTime = args.stay.checkInTime ?? '15:00';
   const checkOutTime = args.stay.checkOutTime ?? '11:00';
@@ -117,40 +117,53 @@ export function fillPhuketSingleBaseTemplate(args: {
     }
 
     for (let s = 0; s < stopsToday; s++) {
-      const exp = args.experiencePicksByDay
-        ? args.experiencePicksByDay.get(day)?.[s]
-        : regularExperiences[expIdx++];
-      if (!exp || exp.fixedHotelPickup) break;
-      const duration = exp.durationMinutes && exp.durationMinutes > 0 ? exp.durationMinutes : 180;
-      const transferPad = lastPlaceId === exp.placeId ? 0 : transferPadMinutes(lastArea, exp.areaSlug, args.transferMatrix);
-      const start = addMinutes(cursor, transferPad);
-      const end = addMinutes(start, duration);
+      const placed = args.experiencePicksByDay
+        ? placeDayPick({
+            day,
+            slot: s,
+            picksByDay: args.experiencePicksByDay,
+            cursor,
+            lastArea,
+            lastPlaceId,
+            stayAreaSlug: args.stay.areaSlug,
+            matrix: args.transferMatrix,
+          })
+        : placeNextFitting({
+            remaining: remainingRegular,
+            cursor,
+            lastArea,
+            lastPlaceId,
+            stayAreaSlug: args.stay.areaSlug,
+            matrix: args.transferMatrix,
+          });
+      if (!placed) break;
+
       schedule.push({
         dayNumber: day,
         role: 'experience',
-        startLocal: start,
-        endLocal: end,
-        placeId: exp.placeId,
-        experienceId: exp.experienceId,
-        offerId: exp.offerId,
-        areaSlug: exp.areaSlug ?? undefined,
-        durationMinutes: duration,
-        label: exp.nameEn,
+        startLocal: placed.start,
+        endLocal: placed.end,
+        placeId: placed.experience.placeId,
+        experienceId: placed.experience.experienceId,
+        offerId: placed.experience.offerId,
+        areaSlug: placed.experience.areaSlug ?? undefined,
+        durationMinutes: placed.duration,
+        label: placed.experience.nameEn,
       });
-      usedExperiences.push({ ...exp });
-      lastArea = exp.areaSlug;
-      lastPlaceId = exp.placeId;
+      usedExperiences.push({ ...placed.experience });
+      lastArea = placed.experience.areaSlug;
+      lastPlaceId = placed.experience.placeId;
       // Free time stays at this place. A curated cafe is not invented here,
       // and this window is not a charge HELM collects.
-      const freeStart = end;
+      const freeStart = placed.end;
       const freeEnd = addMinutes(freeStart, 60);
       schedule.push({
         dayNumber: day,
         role: 'rest',
         startLocal: freeStart,
         endLocal: freeEnd,
-        placeId: exp.placeId,
-        areaSlug: exp.areaSlug ?? args.stay.areaSlug ?? undefined,
+        placeId: placed.experience.placeId,
+        areaSlug: placed.experience.areaSlug ?? args.stay.areaSlug ?? undefined,
         durationMinutes: 60,
         label: 'Free time',
       });
@@ -176,6 +189,109 @@ export function fillPhuketSingleBaseTemplate(args: {
     experiences: usedExperiences,
     schedule,
   };
+}
+
+type PlacedExperience = {
+  experience: ExperienceCandidate;
+  start: string;
+  end: string;
+  duration: number;
+};
+
+/**
+ * Clamp an experience into a published opening window after transfer pad.
+ * Returns null when no window can hold the full duration from the current cursor.
+ */
+export function fitExperienceInOpeningWindows(args: {
+  experience: ExperienceCandidate;
+  cursor: string;
+  lastPlaceId: string;
+  lastArea: string | null;
+  matrix: PlannerTransferMatrix;
+}): PlacedExperience | null {
+  const experience = args.experience;
+  if (experience.fixedHotelPickup) return null;
+  const duration =
+    experience.durationMinutes && experience.durationMinutes > 0
+      ? experience.durationMinutes
+      : 180;
+  const windows = experience.openingWindows ?? [];
+  if (windows.length === 0) return null;
+  const transferPad =
+    args.lastPlaceId === experience.placeId
+      ? 0
+      : transferPadMinutes(args.lastArea, experience.areaSlug, args.matrix);
+  const earliest = parseHm(addMinutes(args.cursor, transferPad));
+  for (const window of windows) {
+    if (!isHm(window.start) || !isHm(window.end)) continue;
+    const open = parseHm(window.start);
+    const close = parseHm(window.end);
+    if (close <= open) continue;
+    const startMins = Math.max(earliest, open);
+    if (startMins + duration > close) continue;
+    const start = formatHm(startMins);
+    return {
+      experience,
+      start,
+      end: addMinutes(start, duration),
+      duration,
+    };
+  }
+  return null;
+}
+
+function placeDayPick(args: {
+  day: number;
+  slot: number;
+  picksByDay: ReadonlyMap<number, readonly ExperienceCandidate[]>;
+  cursor: string;
+  lastArea: string | null;
+  lastPlaceId: string;
+  stayAreaSlug: string | null;
+  matrix: PlannerTransferMatrix;
+}): PlacedExperience | null {
+  const experience = args.picksByDay.get(args.day)?.[args.slot];
+  if (!experience || experience.fixedHotelPickup) return null;
+  return fitExperienceInOpeningWindows({
+    experience,
+    cursor: args.cursor,
+    lastPlaceId: args.lastPlaceId,
+    lastArea: args.lastArea,
+    matrix: args.matrix,
+  });
+}
+
+function placeNextFitting(args: {
+  remaining: ExperienceCandidate[];
+  cursor: string;
+  lastArea: string | null;
+  lastPlaceId: string;
+  stayAreaSlug: string | null;
+  matrix: PlannerTransferMatrix;
+}): PlacedExperience | null {
+  const index = args.remaining.findIndex((experience) =>
+    fitExperienceInOpeningWindows({
+      experience,
+      cursor: args.cursor,
+      lastPlaceId: args.lastPlaceId,
+      lastArea: args.lastArea,
+      matrix: args.matrix,
+    }),
+  );
+  if (index < 0) return null;
+  const [experience] = args.remaining.splice(index, 1);
+  if (!experience) return null;
+  return fitExperienceInOpeningWindows({
+    experience,
+    cursor: args.cursor,
+    lastPlaceId: args.lastPlaceId,
+    lastArea: args.lastArea,
+    matrix: args.matrix,
+  });
+}
+
+function isHm(value: string): boolean {
+  return /^\d{2}:\d{2}$/.test(value);
 }
 
 function parseHm(hm: string): number {
