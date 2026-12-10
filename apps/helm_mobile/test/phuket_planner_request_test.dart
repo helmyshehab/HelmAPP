@@ -87,6 +87,26 @@ void main() {
     expect(body.containsKey('childrenAges'), isFalse);
   });
 
+  test('meals stay out of the payable Phuket quote', () {
+    final body = buildPhuketPlannerRequestBody(
+      const TripAnswers(
+        destination: TripDestinationChoice.thailand,
+        budgetCategories: {
+          TripBudgetCategory.flights,
+          TripBudgetCategory.stays,
+          TripBudgetCategory.activities,
+          TripBudgetCategory.meals,
+          TripBudgetCategory.localTransport,
+        },
+        nights: 4,
+        adultCount: 2,
+      ),
+    );
+    final inclusions = (body['budgetInclusions'] as List).cast<String>();
+    expect(inclusions, containsAll(['flights', 'stays', 'activities', 'transfers']));
+    expect(inclusions, isNot(contains('meals')));
+  });
+
   test('surprise handoff uses help_me_choose destination', () {
     final body = buildPhuketPlannerRequestBody(
       const TripAnswers(destination: TripDestinationChoice.surprise),

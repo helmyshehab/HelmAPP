@@ -9,7 +9,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { AppEnv } from '../src/infrastructure/config/env.ts';
 import { LiveItinerarySearchOrchestrator } from '../src/modules/planner/application/live-itinerary-search.orchestrator.ts';
-import type { LiveDateAttempt } from '../src/modules/planner/application/live-itinerary-search.orchestrator.ts';
+import type { LiveDateAttempt, LiveDateEvalContext } from '../src/modules/planner/application/live-itinerary-search.orchestrator.ts';
 import type {
   NormalizedPlannerRequest,
   PlannerGenerateResponse,
@@ -76,7 +76,6 @@ function makeAttempt(
     stableKey: `${checkIn}|hotel`,
     complete: opts.complete,
     hotelStatus: opts.hotelFail ? 'no_results' : 'ok',
-    providerCalls: { hotel: opts.hotelFail ? 1 : 1, flight: opts.complete ? 3 : 0 },
     phaseMs: {
       hotelLookupMs: HOTEL_MS,
       flightDiscoveryMs: opts.complete ? FLIGHT_MS : 0,
@@ -88,7 +87,9 @@ function makeAttempt(
 async function evaluateWithFixtures(
   checkIn: string,
   scenario: 'exact' | 'flexible_range' | 'flexible_month' | 'slow_provider',
+  onProviderCall: LiveDateEvalContext['onProviderCall'],
 ): Promise<{ attempts: LiveDateAttempt[]; lastBlocking: [] }> {
+  onProviderCall('hotel');
   await sleep(HOTEL_MS);
   if (scenario === 'slow_provider' && checkIn === '2027-03-16') {
     await sleep(200);
@@ -106,6 +107,7 @@ async function evaluateWithFixtures(
   }
   await sleep(FLIGHT_MS);
   await sleep(SELLER_MS);
+  for (let i = 0; i < 3; i++) onProviderCall('flight');
   const totals: Record<string, number> = {
     '2027-03-16': 900_000,
     '2027-03-20': 850_000,
@@ -185,7 +187,7 @@ async function runMode(args: {
     baseLimitations: [],
     awaitFullComparison: args.awaitFullComparison ?? true,
     finalize: async (response) => response,
-    evaluateDate: (checkIn) => evaluateWithFixtures(checkIn, scenario),
+    evaluateDate: (checkIn, ctx) => evaluateWithFixtures(checkIn, scenario, ctx.onProviderCall),
   });
   return {
     label: args.label,
@@ -251,10 +253,33 @@ test('live search baseline vs concurrent fixtures (exact, flexible, month, slow)
     scenario: 'slow_provider',
   });
 
-  assert.equal(exactSerial.outcome, 'validated_complete');
-  assert.equal(flexibleConcurrent.outcome, 'validated_complete');
+  const measured = [
+    { run: exactSerial, dates: ['2027-03-16'], hotelCalls: 1, flightCalls: 3, selectedCheckIn: '2027-03-16' },
+    { run: exactConcurrent, dates: ['2027-03-16'], hotelCalls: 1, flightCalls: 3, selectedCheckIn: '2027-03-16' },
+    { run: flexibleSerial, dates: flexibleCandidates, hotelCalls: 3, flightCalls: 6, selectedCheckIn: '2027-03-24' },
+    { run: flexibleConcurrent, dates: flexibleCandidates, hotelCalls: 3, flightCalls: 6, selectedCheckIn: '2027-03-24' },
+    { run: monthSerial, dates: monthCandidates, hotelCalls: 3, flightCalls: 9, selectedCheckIn: '2027-03-31' },
+    { run: monthConcurrent, dates: monthCandidates, hotelCalls: 3, flightCalls: 9, selectedCheckIn: '2027-03-31' },
+    { run: slow, dates: flexibleCandidates, hotelCalls: 3, flightCalls: 6, selectedCheckIn: '2027-03-24' },
+  ];
+  for (const expected of measured) {
+    assert.equal(expected.run.outcome, 'validated_complete', expected.run.label);
+    assert.equal(expected.run.selectedCheckIn, expected.selectedCheckIn, expected.run.label);
+    assert.equal(typeof expected.run.metrics.timeToFirstCompleteMs, 'number', expected.run.label);
+    assert.ok((expected.run.metrics.timeToFirstCompleteMs ?? -1) >= 0, expected.run.label);
+    assert.deepEqual([...expected.run.metrics.datesChecked].sort(), [...expected.dates].sort(), expected.run.label);
+    assert.equal(expected.run.metrics.providerCalls.hotel, expected.hotelCalls, expected.run.label);
+    assert.equal(expected.run.metrics.providerCalls.flight, expected.flightCalls, expected.run.label);
+    assert.equal(
+      expected.run.metrics.providerCalls.total,
+      expected.hotelCalls + expected.flightCalls,
+      expected.run.label,
+    );
+    assert.deepEqual(expected.run.metrics.cacheHits, { hotel: 0, flight: 0, total: 0 }, expected.run.label);
+    assert.equal(expected.run.metrics.checkoutPriceChanges, 0, expected.run.label);
+    assert.equal(expected.run.metrics.quotaExhausted, false, expected.run.label);
+  }
   // Full comparison ranks complete trips; cheapest checked date wins.
-  assert.equal(flexibleConcurrent.selectedCheckIn, '2027-03-24');
   assert.equal(flexibleConcurrent.selectionReason, 'Cheapest trip checked.');
   assert.ok(
     flexibleConcurrent.metrics.totalSearchMs <= flexibleSerial.metrics.totalSearchMs + 50,
@@ -289,6 +314,9 @@ test('live search baseline vs concurrent fixtures (exact, flexible, month, slow)
       timeToFirstCompleteMs: run.metrics.timeToFirstCompleteMs,
       totalSearchMs: run.metrics.totalSearchMs,
       providerCalls: run.metrics.providerCalls,
+      datesChecked: run.metrics.datesChecked,
+      cacheHits: run.metrics.cacheHits,
+      checkoutPriceChanges: run.metrics.checkoutPriceChanges,
       phases: run.metrics.phases,
     })),
     comparison: {

@@ -21,6 +21,8 @@ import { PlannerRepository } from '../infrastructure/planner.repository';
 import { HotelLiveQuotesService } from './hotel-live-quotes.service';
 import { SerpApiRoundTripQuotesService } from './serpapi-round-trip-quotes.service';
 
+type FlightSearch = Awaited<ReturnType<SerpApiRoundTripQuotesService['search']>>;
+
 export type LiveItineraryComposeArgs = {
   normalized: NormalizedPlannerRequest;
   checkIn: string;
@@ -38,6 +40,11 @@ export type LiveItineraryComposeArgs = {
   /** Cancel in-flight provider work when the search deadline is reached. */
   signal?: AbortSignal;
   deadlineAt?: number;
+  onProviderCall?: (provider: 'hotel' | 'flight') => void;
+  /** Hotel quotes can be reused across activity combinations for that stay. */
+  hotelLookup?: { result?: ReturnType<HotelLiveQuotesService['search']> };
+  /** Flight discovery is shared by all stays evaluated for the same dates. */
+  flightLookup?: { result?: Promise<FlightSearch> };
 };
 
 function evidenceStillValid(evidence: LivePilotProviderEvidence | null | undefined): boolean {
@@ -132,15 +139,22 @@ export class LiveItineraryBudgetService {
     }
 
     const areaId = args.stay.areaId;
+    const searchHotel = () => this.hotels.search(
+      { mode: 'fixed', checkIn: args.checkIn, checkOut: args.checkOut },
+      args.stay.placeId,
+      { adults: args.normalized.adults, children: args.normalized.childCount },
+      {
+        signal: args.signal,
+        deadlineAt: args.deadlineAt,
+        onProviderCall: () => args.onProviderCall?.('hotel'),
+      },
+    );
     const [hotelSearch, areaRates, activity] = await Promise.all([
       reusable?.hotel && reusable.hotel.placeId === args.stay.placeId
         ? Promise.resolve(null)
-        : this.hotels.search(
-            { mode: 'fixed', checkIn: args.checkIn, checkOut: args.checkOut },
-            args.stay.placeId,
-            { adults: args.normalized.adults, children: args.normalized.childCount },
-            { signal: args.signal, deadlineAt: args.deadlineAt },
-          ),
+        : args.hotelLookup
+          ? (args.hotelLookup.result ??= searchHotel())
+          : searchHotel(),
       areaId && arrivalAirport
         ? this.plannerRepo.listAirportAreaTransferRates(
             areaId,
@@ -192,7 +206,7 @@ export class LiveItineraryBudgetService {
       if (args.signal?.aborted || (args.deadlineAt != null && Date.now() >= args.deadlineAt)) {
         flightStatus = 'deadline_reached';
       } else {
-        flightSearch = await this.flights.search(
+        const searchFlight = () => this.flights.search(
           {
             origin,
             destination: arrivalAirport,
@@ -200,8 +214,15 @@ export class LiveItineraryBudgetService {
             checkOut: args.checkOut,
             allowPilotAirArabia: true,
           },
-          { signal: args.signal, deadlineAt: args.deadlineAt },
+          {
+            signal: args.signal,
+            deadlineAt: args.deadlineAt,
+            onProviderCall: () => args.onProviderCall?.('flight'),
+          },
         );
+        flightSearch = await (args.flightLookup
+          ? (args.flightLookup.result ??= searchFlight())
+          : searchFlight());
         flight = flightSearch.quote
           ? { ...flightSearch.quote, fetchedAt: new Date().toISOString() }
           : null;

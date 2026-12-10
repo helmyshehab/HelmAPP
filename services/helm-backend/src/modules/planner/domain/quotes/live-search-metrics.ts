@@ -25,6 +25,14 @@ export type LiveSearchMetrics = {
   deadlineReached: boolean;
   quotaExhausted: boolean;
   providerUnavailable: boolean;
+  /** Fresh evidence reused instead of a provider lookup. */
+  cacheHits: {
+    hotel: number;
+    flight: number;
+    total: number;
+  };
+  /** Times the quote accepted for checkout differed from the total already shown. */
+  checkoutPriceChanges: number;
 };
 
 export function emptyLiveSearchMetrics(
@@ -48,5 +56,12 @@ export function emptyLiveSearchMetrics(
     deadlineReached: false,
     quotaExhausted: false,
     providerUnavailable: false,
+    cacheHits: { hotel: 0, flight: 0, total: 0 },
+    checkoutPriceChanges: 0,
   };
 }
+export type ProviderSearchOptions = {
+  signal?: AbortSignal;
+  deadlineAt?: number;
+  onProviderCall?: () => void;
+};

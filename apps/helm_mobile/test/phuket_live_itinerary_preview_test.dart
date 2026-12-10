@@ -604,6 +604,12 @@ void main() {
           if (path == '/v1/planner/generate') {
             return _json({
               ..._liveBody(complete: true),
+              'limitations': [
+                {
+                  'code': 'live_search_quota_limited',
+                  'message': 'The remaining allowance covered 2 of 3 sampled dates.',
+                },
+              ],
               'liveSearch': {
                 'sessionId': '11111111-1111-4111-8111-111111111111',
                 'status': 'comparing',
@@ -716,6 +722,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('trip-preview-live-comparing')), findsOneWidget);
+      expect(find.byKey(const Key('trip-preview-live-quota-coverage')), findsOneWidget);
+      expect(find.textContaining('2 of 3 sampled dates'), findsOneWidget);
       expect(find.textContaining('2027-03-16'), findsWidgets);
 
       await tester.pump(const Duration(seconds: 3));

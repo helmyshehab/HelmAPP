@@ -24,6 +24,7 @@ import {
   preferenceScoreForTrip,
   rankExperienceCandidates,
   rankStayCandidates,
+  selectLiveQuoteStays,
 } from '../domain/ranking';
 import { fingerprintNormalizedRequest } from '../domain/request-fingerprint';
 import { fillPhuketSingleBaseTemplate, fixedHotelPickupFits } from '../domain/templates/phuket-single-base.v1';
@@ -40,19 +41,25 @@ import {
   PLANNER_TRANSFER_MATRIX_VERSION,
 } from '../domain/types';
 import { LIVE_PILOT_ITINERARY_VERSION } from '../domain/quotes/compose-live-pilot-estimate';
+import {
+  hotelQuoteEvidenceKey,
+  pilotFlightEvidenceKey,
+} from '../domain/quotes/live-quote-keys';
 import { PlannerRepository } from '../infrastructure/planner.repository';
 import { AllInBudgetService } from './all-in-budget.service';
 import {
+  HOTEL_QUOTE_SUPPORTED_PARTY,
   HotelLiveQuotesService,
   type HotelLiveSearchResult,
 } from './hotel-live-quotes.service';
 import { ItineraryScheduleValidator } from './itinerary-schedule.validator';
-import { LiveItineraryBudgetService } from './live-itinerary-budget.service';
+import { LiveItineraryBudgetService, type LiveItineraryComposeArgs } from './live-itinerary-budget.service';
 import {
   LiveItinerarySearchOrchestrator,
   type LiveAlternateRefreshResult,
   type LiveDateAttempt,
   type LiveSearchSelectResult,
+  type PlannedDateLookups,
 } from './live-itinerary-search.orchestrator';
 import { PlannerAssemblyService } from './planner-assembly.service';
 import { PlannerPreviewIssuerService } from './planner-preview-issuer.service';
@@ -371,12 +378,21 @@ export class PlannerGenerateService {
     const useOrchestrator =
       liveItinerary && this.env.PLANNER_LIVE_SEARCH_ORCHESTRATOR_ENABLED !== 'false';
     if (useOrchestrator) {
+      const candidateCheckIns = normalized.candidateCheckIns.slice(0, dateLimit);
+      const plannedLookups = await this.planDateLookups({
+        destinationId,
+        normalized,
+        stayAccepted,
+        checkIns: candidateCheckIns,
+        mappedLiveHotels,
+      });
       const result = await this.liveSearchOrchestrator.search({
         normalized,
         request: raw,
         principal: opts.principal,
         clientRequestKey: opts.clientRequestKey,
-        candidateCheckIns: normalized.candidateCheckIns.slice(0, dateLimit),
+        candidateCheckIns,
+        plannedLookups,
         baseLimitations,
         awaitFullComparison: opts.awaitFullComparison === true,
         finalize: (response) =>
@@ -389,6 +405,7 @@ export class PlannerGenerateService {
           if (ctx.signal.aborted || Date.now() >= ctx.deadlineAt) {
             return { attempts: [], lastBlocking: [] };
           }
+          const planned = plannedLookups.find((row) => row.checkIn === checkIn);
           const evaluated = await this.evaluateLiveDate({
             checkIn,
             destinationId,
@@ -401,6 +418,8 @@ export class PlannerGenerateService {
             datesTriedSoFar: [],
             signal: ctx.signal,
             deadlineAt: ctx.deadlineAt,
+            onProviderCall: ctx.onProviderCall,
+            placeIds: planned?.placeIds ?? [],
           });
           return {
             attempts: evaluated.attempts,
@@ -416,6 +435,7 @@ export class PlannerGenerateService {
       datesTried.push(checkIn);
       const checkOut = checkOutFrom(checkIn, normalized.nights);
       let covered: ReadonlySet<string> = new Set();
+      let transferRoundTripMinor = new Map<string, number>();
       if (liveItinerary && normalized.departureAirportCode) {
         const arrival = await this.plannerRepo.findFlightSearchRoute(
           destinationId,
@@ -426,15 +446,25 @@ export class PlannerGenerateService {
             arrival,
             checkIn,
             checkOut,
+            normalized.adults,
+          );
+          transferRoundTripMinor = await this.plannerRepo.listTransferRoundTripMinorByPlace(
+            arrival,
+            normalized.adults,
           );
         }
       }
-      const stayRanking = rankStayCandidates(stayAccepted, normalized.interestTags);
-      stayRanking.sort((a, b) =>
-        Number(mappedLiveHotels.has(b.placeId)) - Number(mappedLiveHotels.has(a.placeId)) ||
-        Number(covered.has(b.placeId)) - Number(covered.has(a.placeId)),
-      );
-      const rankedStays = cappedStayCandidates(stayRanking);
+      const rankedStays = liveItinerary
+        ? selectLiveQuoteStays({
+            candidates: stayAccepted,
+            interestTags: normalized.interestTags,
+            mappedPlaceIds: mappedLiveHotels,
+            coveredPlaceIds: covered,
+            transferRoundTripMinor,
+            requireTransferCoverage: normalized.budgetInclusions.includes('transfers'),
+            limit: MAX_LIVE_HOTELS_PER_DATE,
+          })
+        : cappedStayCandidates(rankStayCandidates(stayAccepted, normalized.interestTags));
       const attemptedLiveHotels = new Set<string>();
 
       stays: for (const stay of rankedStays.slice(0, MAX_STAY_ALTS)) {
@@ -910,6 +940,89 @@ export class PlannerGenerateService {
   }
 
   /**
+   * Rank the bounded live shortlist and name the evidence keys those lookups will use.
+   * Cache checks and quota reservations use this plan before any provider call.
+   */
+  private async planDateLookups(args: {
+    destinationId: string;
+    normalized: import('../domain/types').NormalizedPlannerRequest;
+    stayAccepted: StayCandidate[];
+    checkIns: string[];
+    mappedLiveHotels: ReadonlySet<string>;
+  }): Promise<PlannedDateLookups[]> {
+    const partySupported =
+      args.normalized.adults === HOTEL_QUOTE_SUPPORTED_PARTY.adults &&
+      args.normalized.childCount === HOTEL_QUOTE_SUPPORTED_PARTY.children;
+    const origin = args.normalized.departureAirportCode;
+    const arrival = origin
+      ? await this.plannerRepo.findFlightSearchRoute(args.destinationId, origin)
+      : null;
+    const transferRoundTripMinor = arrival
+      ? await this.plannerRepo.listTransferRoundTripMinorByPlace(arrival, args.normalized.adults)
+      : new Map<string, number>();
+    const plans: PlannedDateLookups[] = [];
+    for (const checkIn of args.checkIns) {
+      const checkOut = checkOutFrom(checkIn, args.normalized.nights);
+      const covered = arrival
+        ? await this.plannerRepo.listPlacesWithTransferCoverage(
+            arrival,
+            checkIn,
+            checkOut,
+            args.normalized.adults,
+          )
+        : new Set<string>();
+      const stays = partySupported
+        ? selectLiveQuoteStays({
+            candidates: args.stayAccepted,
+            interestTags: args.normalized.interestTags,
+            mappedPlaceIds: args.mappedLiveHotels,
+            coveredPlaceIds: covered,
+            transferRoundTripMinor,
+            requireTransferCoverage: args.normalized.budgetInclusions.includes('transfers'),
+            limit: MAX_LIVE_HOTELS_PER_DATE,
+          })
+        : [];
+      const hotelPlans = stays.flatMap((stay) => {
+        const propertyToken = this.hotelQuotes.mappedPropertyToken(stay.placeId);
+        if (!propertyToken) return [];
+        const identity = {
+          placeId: stay.placeId,
+          checkIn,
+          checkOut,
+          adults: args.normalized.adults,
+          children: args.normalized.childCount,
+          currency: 'USD',
+        };
+        return [{
+          key: hotelQuoteEvidenceKey({ ...identity, propertyToken }),
+          legacyKey: hotelQuoteEvidenceKey(identity),
+        }];
+      });
+      const hotelKeys = hotelPlans.map((plan) => plan.key);
+      const hotelLegacyKeys = hotelPlans.map((plan) => plan.legacyKey);
+      const flightKey =
+        partySupported && origin && arrival && hotelKeys.length > 0
+          ? pilotFlightEvidenceKey({
+              origin,
+              destination: arrival,
+              checkIn,
+              checkOut,
+              preferredAirlines: this.env.PLANNER_PREFERRED_AIRLINES_ENABLED === 'true',
+              allowPilotAirArabia: true,
+            })
+          : null;
+      plans.push({
+        checkIn,
+        hotelKeys,
+        hotelLegacyKeys,
+        flightKey,
+        placeIds: stays.map((stay) => stay.placeId),
+      });
+    }
+    return plans;
+  }
+
+  /**
    * Evaluate stay/experience combos for one live check-in date.
    * Used by the concurrent live search orchestrator.
    */
@@ -925,6 +1038,9 @@ export class PlannerGenerateService {
     datesTriedSoFar: string[];
     signal?: AbortSignal;
     deadlineAt?: number;
+    onProviderCall: (provider: 'hotel' | 'flight') => void;
+    /** Ranked place ids reserved for this date. When set, no other stay is quoted. */
+    placeIds?: string[];
   }): Promise<{ attempts: LiveDateAttempt[]; lastBlocking: PlannerLimitation[] }> {
     if (args.signal?.aborted || (args.deadlineAt != null && Date.now() >= args.deadlineAt)) {
       return { attempts: [], lastBlocking: [] };
@@ -933,30 +1049,46 @@ export class PlannerGenerateService {
     const checkOut = checkOutFrom(checkIn, normalized.nights);
     const attempts: LiveDateAttempt[] = [];
     let lastBlocking: PlannerLimitation[] = [];
-    let covered: ReadonlySet<string> = new Set();
-    if (normalized.departureAirportCode) {
-      const arrival = await this.plannerRepo.findFlightSearchRoute(
-        destinationId,
-        normalized.departureAirportCode,
-      );
-      if (arrival) {
-        covered = await this.plannerRepo.listPlacesWithTransferCoverage(
-          arrival,
-          checkIn,
-          checkOut,
+    let rankedStays: StayCandidate[];
+    if (args.placeIds) {
+      rankedStays = args.placeIds
+        .map((placeId) => args.stayAccepted.find((stay) => stay.placeId === placeId))
+        .filter((stay): stay is StayCandidate => stay != null);
+    } else {
+      let covered: ReadonlySet<string> = new Set();
+      let transferRoundTripMinor = new Map<string, number>();
+      if (normalized.departureAirportCode) {
+        const arrival = await this.plannerRepo.findFlightSearchRoute(
+          destinationId,
+          normalized.departureAirportCode,
         );
+        if (arrival) {
+          covered = await this.plannerRepo.listPlacesWithTransferCoverage(
+            arrival,
+            checkIn,
+            checkOut,
+            normalized.adults,
+          );
+          transferRoundTripMinor = await this.plannerRepo.listTransferRoundTripMinorByPlace(
+            arrival,
+            normalized.adults,
+          );
+        }
       }
+      rankedStays = selectLiveQuoteStays({
+        candidates: args.stayAccepted,
+        interestTags: normalized.interestTags,
+        mappedPlaceIds: args.mappedLiveHotels,
+        coveredPlaceIds: covered,
+        transferRoundTripMinor,
+        requireTransferCoverage: normalized.budgetInclusions.includes('transfers'),
+        limit: MAX_LIVE_HOTELS_PER_DATE,
+      });
     }
-    const stayRanking = rankStayCandidates(args.stayAccepted, normalized.interestTags);
-    stayRanking.sort(
-      (a, b) =>
-        Number(args.mappedLiveHotels.has(b.placeId)) - Number(args.mappedLiveHotels.has(a.placeId)) ||
-        Number(covered.has(b.placeId)) - Number(covered.has(a.placeId)),
-    );
-    const rankedStays = cappedStayCandidates(stayRanking);
     const attemptedLiveHotels = new Set<string>();
+    const flightLookup: NonNullable<LiveItineraryComposeArgs['flightLookup']> = {};
 
-    for (const stay of rankedStays.slice(0, MAX_STAY_ALTS)) {
+    for (const stay of rankedStays) {
       if (
         attemptedLiveHotels.has(stay.placeId) ||
         (args.hasEligibleMappedStay && !args.mappedLiveHotels.has(stay.placeId))
@@ -964,6 +1096,7 @@ export class PlannerGenerateService {
         continue;
       }
       if (attemptedLiveHotels.size >= MAX_LIVE_HOTELS_PER_DATE) break;
+      const hotelLookup: NonNullable<LiveItineraryComposeArgs['hotelLookup']> = {};
 
       const eligibleForStay = args.expFilteredAccepted.filter(
         ({ fixedHotelPickup }) =>
@@ -1082,13 +1215,13 @@ export class PlannerGenerateService {
           experienceSelections,
           signal: args.signal,
           deadlineAt: args.deadlineAt,
+          onProviderCall: args.onProviderCall,
+          hotelLookup,
+          flightLookup,
         });
         const hotelLookupMs = Date.now() - hotelStarted;
         const flightDiscoveryMs = 0;
         const sellerPricingMs = 0;
-        const hotelCalls = composed.reusedProviderEvidence ? 0 : 1;
-        const flightCalls =
-          composed.flightSearch?.requests ?? (composed.reusedProviderEvidence ? 0 : 0);
 
         if (composed.flight && filled.experiences.some((experience) => experience.fixedHotelPickup)) {
           const arrival = composed.flight.outbound.at(-1)?.arrivalLocal.replace('T', ' ');
@@ -1274,7 +1407,6 @@ export class PlannerGenerateService {
           ].join('|'),
           complete: isComplete,
           hotelStatus: composed.hotelStatus,
-          providerCalls: { hotel: hotelCalls, flight: flightCalls },
           phaseMs: { hotelLookupMs, flightDiscoveryMs, sellerPricingMs },
         });
 

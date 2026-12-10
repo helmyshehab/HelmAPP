@@ -9,6 +9,8 @@ export type HotelQuoteKeyParts = {
   adults: number;
   children: number;
   currency: string;
+  /** Supplier property identity. Different room mappings must not share a quote. */
+  propertyToken?: string;
 };
 
 export type FlightQuoteKeyParts = {
@@ -34,7 +36,34 @@ export function hotelQuoteEvidenceKey(parts: HotelQuoteKeyParts): string {
     `a${parts.adults}`,
     `c${parts.children}`,
     parts.currency.toUpperCase(),
+    ...(parts.propertyToken ? [parts.propertyToken] : []),
   ].join('|');
+}
+
+/** Flight evidence key for the pilot party and fare rules actually sent to the provider. */
+export function pilotFlightEvidenceKey(args: {
+  origin: string;
+  destination: string;
+  checkIn: string;
+  checkOut: string;
+  preferredAirlines: boolean;
+  allowPilotAirArabia: boolean;
+}): string {
+  return flightQuoteEvidenceKey({
+    origin: args.origin,
+    destination: args.destination,
+    checkIn: args.checkIn,
+    checkOut: args.checkOut,
+    adults: 2,
+    children: 0,
+    cabin: 'economy',
+    currency: 'USD',
+    filterVersion: LIVE_FLIGHT_FILTER_VERSION,
+    searchVariant: [
+      args.preferredAirlines ? 'preferred' : 'open',
+      args.allowPilotAirArabia ? 'pilot' : 'no_pilot',
+    ].join('+'),
+  });
 }
 
 export function flightQuoteEvidenceKey(parts: FlightQuoteKeyParts): string {

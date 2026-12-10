@@ -196,6 +196,8 @@ test('live walkthrough: generate preview → mock checkout → deposit → Admin
     process.env.HOTEL_LIVE_QUOTES_ENABLED = 'true';
     process.env.HOTEL_LIVE_QUOTE_SERPAPI_KEY = 'fixture-key';
     process.env.PLANNER_PREFERRED_AIRLINES_ENABLED = 'false';
+    process.env.PLANNER_FLIGHT_QUOTE_MAX_CALLS_PER_MONTH = '30';
+    process.env.PLANNER_FLIGHT_QUOTE_MAX_REQUESTS_PER_SEARCH = '6';
     process.env.PHUKET_BOOKING_CHECKOUT_ENABLED = 'true';
     process.env.PLANNER_PHUKET_TRANSFER_MINUTES_JSON = JSON.stringify(PHUKET_TRANSFER_TEST_FIXTURE);
     process.env.HOTEL_LIVE_QUOTE_MAPPINGS_JSON = JSON.stringify({
@@ -414,6 +416,40 @@ test('live walkthrough: generate preview → mock checkout → deposit → Admin
       (staffAfterPay.json.items as Array<{ totalMinor: number }>)[0]!.totalMinor,
       acceptedTotal,
     );
+
+    await fixtureSql`
+      update planner.provider_call_counters
+      set used_count = 21, reserved_count = 21
+      where provider = 'google_flights'
+    `;
+    await fixtureSql`
+      update planner.provider_quote_evidence
+      set fetched_at = now() - interval '2 minutes',
+          expires_at = now() - interval '1 minute'
+      where provider = 'google_flights'
+    `;
+    const narrowSearch = await httpJson(baseUrl, 'POST', '/v1/planner/generate', customerToken, {
+      ...BASE_REQUEST,
+      dateMode: 'flexible_range',
+      checkIn: undefined,
+      checkOut: undefined,
+      flexibleFrom: '2027-03-16',
+      flexibleTo: '2027-03-28',
+      clientRequestKey: 'live-walk-low-quota',
+      restrictions: { excludedPlaceIds: [fixtures.hotelId, fixtures.smallHotelId, secondPatong] },
+    });
+    assert.equal(narrowSearch.status, 200, JSON.stringify(narrowSearch.json));
+    assert.equal(narrowSearch.json.outcome, 'validated_complete');
+    assert.deepEqual(narrowSearch.json.datesEvaluated, ['2027-03-16']);
+    assert.ok((narrowSearch.json.limitations as Array<{ message: string }>)
+      .some(({ message }) => message.includes('1 of 3 sampled dates')));
+    assert.equal(narrowSearch.json.selectionReason ?? null, null);
+    const [flightUsage] = await fixtureSql`
+      select used_count, reserved_count from planner.provider_call_counters
+      where provider = 'google_flights'
+    `;
+    assert.ok(Number(flightUsage?.used_count) > 21 && Number(flightUsage?.used_count) <= 27);
+    assert.equal(flightUsage?.reserved_count, flightUsage?.used_count);
   } finally {
     fetchMock?.mock?.restore?.();
     if (app) await app.close();

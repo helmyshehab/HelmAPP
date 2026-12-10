@@ -191,6 +191,19 @@ export class PlannerLiveQuoteEvidenceRepository {
     });
   }
 
+  /** Fresh evidence keys among the supplied quote identities. Expired rows are omitted. */
+  async listFreshQuoteKeys(quoteKeys: string[]): Promise<Set<string>> {
+    const unique = [...new Set(quoteKeys.filter((key) => key.length > 0))];
+    if (unique.length === 0) return new Set();
+    const rows = await this.db.execute<{ quote_key: string }>(sql`
+      select quote_key
+      from planner.provider_quote_evidence
+      where expires_at > now()
+        and quote_key in (${sql.join(unique.map((key) => sql`${key}`), sql`, `)})
+    `);
+    return new Set(rows.map((row) => String(row.quote_key)));
+  }
+
   async getFreshEvidence(quoteKey: string): Promise<Record<string, unknown> | null> {
     const rows = await this.db.execute<{ payload: Record<string, unknown> }>(sql`
       select payload

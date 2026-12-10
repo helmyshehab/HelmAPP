@@ -1,4 +1,4 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { AppException } from '../../../common/errors/app.exception';
 import { APP_ENV, type AppEnv } from '../../../infrastructure/config/env';
 import type { AuthPrincipal } from '../../../infrastructure/ports/auth.port';
@@ -29,7 +29,6 @@ export type LiveDateAttempt = {
   stableKey: string;
   complete: boolean;
   hotelStatus: string | null;
-  providerCalls: { hotel: number; flight: number };
   phaseMs: {
     hotelLookupMs: number;
     flightDiscoveryMs: number;
@@ -40,6 +39,7 @@ export type LiveDateAttempt = {
 export type LiveDateEvalContext = {
   signal: AbortSignal;
   deadlineAt: number;
+  onProviderCall: (provider: 'hotel' | 'flight') => void;
 };
 
 export type LiveDateEvaluator = (
@@ -49,6 +49,21 @@ export type LiveDateEvaluator = (
   attempts: LiveDateAttempt[];
   lastBlocking: PlannerLimitation[];
 }>;
+
+/** Lookups one sampled date would make after the shortlist is ranked. */
+export type PlannedDateLookups = {
+  checkIn: string;
+  /** Hotel evidence keys, in the order they will be requested. */
+  hotelKeys: string[];
+  /**
+   * Older hotel keys for the same stay and party, aligned with hotelKeys.
+   * A fresh legacy row still covers that lookup when it does not name another property.
+   */
+  hotelLegacyKeys?: Array<string | null>;
+  /** Null when this date will not call the flight provider. */
+  flightKey: string | null;
+  placeIds: string[];
+};
 
 export type LiveSearchOrchestratorArgs = {
   normalized: NormalizedPlannerRequest;
@@ -61,6 +76,11 @@ export type LiveSearchOrchestratorArgs = {
   baseLimitations: PlannerLimitation[];
   /** When true, wait for full comparison before returning (tests / serial baseline). */
   awaitFullComparison?: boolean;
+  /**
+   * When set, quota is reserved only for keys that are not already fresh.
+   * A fully cached prefix proceeds with zero new capacity.
+   */
+  plannedLookups?: PlannedDateLookups[];
 };
 
 export type LiveSearchOrchestratorResult = {
@@ -94,6 +114,7 @@ export type LiveAlternateRefreshFn = (args: {
 
 @Injectable()
 export class LiveItinerarySearchOrchestrator {
+  private readonly logger = new Logger(LiveItinerarySearchOrchestrator.name);
   private readonly activeContinuations = new Map<string, AbortController>();
 
   constructor(
@@ -121,10 +142,9 @@ export class LiveItinerarySearchOrchestrator {
       `live-${dateMode}`,
       dateMode === 'exact' ? 'exact' : dateMode,
     );
-    metrics.concurrentDates = Math.min(this.maxConcurrentDates, args.candidateCheckIns.length);
-
     const deadlineAt = started + this.deadlineMs;
-    const datesPending = [...args.candidateCheckIns];
+    const requestedCount = args.candidateCheckIns.length;
+    let dateCount = requestedCount;
     const datesChecked: string[] = [];
     const completeAttempts: LiveDateAttempt[] = [];
     const alternatePlans: Record<string, PlannerGenerateResponse> = {};
@@ -133,8 +153,6 @@ export class LiveItinerarySearchOrchestrator {
     let primary: LiveDateAttempt | undefined;
     let hotelReservationId: string | null = null;
     let flightReservationId: string | null = null;
-    let hotelUsed = 0;
-    let flightUsed = 0;
     let earlyReturnTriggered = false;
 
     const hotelCap = this.env.HOTEL_LIVE_QUOTE_MAX_CALLS_PER_MONTH ?? 200;
@@ -142,39 +160,73 @@ export class LiveItinerarySearchOrchestrator {
     const hotelsPerDate = 2;
     const hotelAttemptsPer = 1 + (this.env.HOTEL_LIVE_QUOTE_MAX_RETRIES ?? 1);
     const flightPerSearch = this.env.PLANNER_FLIGHT_QUOTE_MAX_REQUESTS_PER_SEARCH ?? 8;
-    const plannedHotel = datesPending.length * hotelsPerDate * hotelAttemptsPer;
-    const plannedFlight = datesPending.length * flightPerSearch;
-
+    const freshKeys = new Set<string>();
+    if (this.evidence && args.plannedLookups?.length) {
+      const plannedKeys = args.plannedLookups.flatMap((plan) => [
+        ...plan.hotelKeys,
+        ...(plan.hotelLegacyKeys ?? []).filter((key): key is string => Boolean(key)),
+        ...(plan.flightKey ? [plan.flightKey] : []),
+      ]);
+      for (const key of await this.evidence.listFreshQuoteKeys(plannedKeys)) freshKeys.add(key);
+    }
     if (this.evidence) {
-      const hotelRes = await this.evidence.reserveCapacity({
-        provider: 'google_hotels',
-        units: plannedHotel,
-        monthlyLimit: hotelCap,
-        metadata: { phase: 'live_search_predispatch' },
-      });
-      const flightRes = await this.evidence.reserveCapacity({
-        provider: 'google_flights',
-        units: plannedFlight,
-        monthlyLimit: flightCap,
-        metadata: { phase: 'live_search_predispatch' },
-      });
-      if (!hotelRes || !flightRes) {
+      // The pilot supplies at most three sampled dates. Try smaller prefixes when
+      // another search or earlier usage has consumed part of the monthly budget.
+      // Fresh evidence is excluded before any capacity is reserved.
+      for (; dateCount > 0; dateCount--) {
+        const demand = lookupDemand({
+          checkIns: args.candidateCheckIns.slice(0, dateCount),
+          plannedLookups: args.plannedLookups,
+          freshKeys,
+          hotelsPerDate,
+          hotelAttemptsPer,
+          flightPerSearch,
+        });
+        if (demand.hotelUnits < 1 && demand.flightUnits < 1) break;
+        const flightRes =
+          demand.flightUnits < 1
+            ? { reservationId: 'noop' }
+            : await this.evidence.reserveCapacity({
+                provider: 'google_flights',
+                units: demand.flightUnits,
+                monthlyLimit: flightCap,
+                metadata: { phase: 'live_search_predispatch' },
+              });
+        if (!flightRes) continue;
+        try {
+          const hotelRes =
+            demand.hotelUnits < 1
+              ? { reservationId: 'noop' }
+              : await this.evidence.reserveCapacity({
+                  provider: 'google_hotels',
+                  units: demand.hotelUnits,
+                  monthlyLimit: hotelCap,
+                  metadata: { phase: 'live_search_predispatch' },
+                });
+          if (hotelRes) {
+            hotelReservationId = hotelRes.reservationId;
+            flightReservationId = flightRes.reservationId;
+            break;
+          }
+        } finally {
+          if (!hotelReservationId) await this.evidence.refundReservation(flightRes.reservationId);
+        }
+      }
+      if (dateCount === 0) {
         metrics.quotaExhausted = true;
-        if (hotelRes) await this.evidence.refundReservation(hotelRes.reservationId);
-        if (flightRes) await this.evidence.refundReservation(flightRes.reservationId);
         const response = await args.finalize(
           noMatch({
             datesEvaluated: [],
             limitations: args.baseLimitations.concat([
               {
                 code: 'provider_quota_exhausted',
-                message: 'Live quote provider quota reached before search dispatch',
+                message: 'HELM has insufficient live quote allowance to check one date',
               },
             ]),
             blocking: [
               {
                 code: 'provider_quota_exhausted',
-                message: 'Live quote provider quota reached before search dispatch',
+                message: 'HELM has insufficient live quote allowance to check one date',
               },
             ],
           }),
@@ -182,21 +234,57 @@ export class LiveItinerarySearchOrchestrator {
         metrics.totalSearchMs = Date.now() - started;
         return { response, metrics, sessionId: null };
       }
-      hotelReservationId = hotelRes.reservationId;
-      flightReservationId = flightRes.reservationId;
     }
+
+    const datesPending = args.candidateCheckIns.slice(0, dateCount);
+    if (args.plannedLookups) {
+      for (const checkIn of datesPending) {
+        const plan = args.plannedLookups.find((row) => row.checkIn === checkIn);
+        if (!plan) continue;
+        metrics.cacheHits.hotel += plan.hotelKeys.filter((key, index) =>
+          hotelLookupFresh(key, plan.hotelLegacyKeys?.[index], freshKeys),
+        ).length;
+        if (plan.flightKey && freshKeys.has(plan.flightKey)) metrics.cacheHits.flight += 1;
+      }
+      metrics.cacheHits.total = metrics.cacheHits.hotel + metrics.cacheHits.flight;
+    }
+    metrics.concurrentDates = Math.min(this.maxConcurrentDates, dateCount);
+    const quotaLimitation: PlannerLimitation | null = dateCount < requestedCount ? {
+      code: 'live_search_quota_limited',
+      message: `HELM’s remaining live quote allowance covered ${dateCount} of ${requestedCount} sampled dates.`,
+      field: 'dates',
+    } : null;
+    const baseLimitations = quotaLimitation ? [...args.baseLimitations, quotaLimitation] : args.baseLimitations;
+    const evaluateDate: LiveDateEvaluator = async (checkIn, ctx) => {
+      const evaluation = await args.evaluateDate(checkIn, ctx);
+      if (quotaLimitation) {
+        for (const attempt of evaluation.attempts) {
+          attempt.response.limitations = [...attempt.response.limitations, quotaLimitation];
+        }
+      }
+      return evaluation;
+    };
 
     let sessionId: string | null = null;
     if (this.evidence && args.principal?.userId) {
       const ttlSec = this.env.PLANNER_PREVIEW_TTL_SECONDS ?? 1800;
-      sessionId = await this.evidence.createLiveSearchSession({
-        userId: args.principal.userId,
-        datesPending,
-        expiresAt: new Date(Date.now() + ttlSec * 1000),
-        metrics,
-        requestPayload: args.request as unknown as Record<string, unknown>,
-        inputFingerprint: fingerprintNormalizedRequest(args.normalized),
-      });
+      try {
+        sessionId = await this.evidence.createLiveSearchSession({
+          userId: args.principal.userId,
+          datesPending,
+          expiresAt: new Date(Date.now() + ttlSec * 1000),
+          metrics,
+          requestPayload: args.request as unknown as Record<string, unknown>,
+          inputFingerprint: fingerprintNormalizedRequest(args.normalized),
+        });
+      } catch (error) {
+        await Promise.all(
+          [hotelReservationId, flightReservationId]
+            .filter((id): id is string => id != null)
+            .map((id) => this.evidence!.refundReservation(id)),
+        );
+        throw error;
+      }
     }
 
     const queue = [...datesPending];
@@ -204,7 +292,14 @@ export class LiveItinerarySearchOrchestrator {
     let stopLaunching = false;
     const abort = new AbortController();
     if (sessionId) this.activeContinuations.set(sessionId, abort);
-    const evalCtx: LiveDateEvalContext = { signal: abort.signal, deadlineAt };
+    const evalCtx: LiveDateEvalContext = {
+      signal: abort.signal,
+      deadlineAt,
+      onProviderCall: (provider) => {
+        metrics.providerCalls[provider]++;
+        metrics.providerCalls.total++;
+      },
+    };
 
     const persistSession = async () => {
       if (!sessionId || !this.evidence) return;
@@ -227,15 +322,11 @@ export class LiveItinerarySearchOrchestrator {
         metrics.deadlineReached = Date.now() >= deadlineAt;
         return;
       }
-      const { attempts, lastBlocking: blocking } = await args.evaluateDate(checkIn, evalCtx);
+      const { attempts, lastBlocking: blocking } = await evaluateDate(checkIn, evalCtx);
       if (abort.signal.aborted) return;
       datesChecked.push(checkIn);
       lastBlocking = blocking.length > 0 ? blocking : lastBlocking;
       for (const attempt of attempts) {
-        hotelUsed += attempt.providerCalls.hotel;
-        flightUsed += attempt.providerCalls.flight;
-        metrics.providerCalls.hotel += attempt.providerCalls.hotel;
-        metrics.providerCalls.flight += attempt.providerCalls.flight;
         metrics.phases.hotelLookupMs += attempt.phaseMs.hotelLookupMs;
         metrics.phases.flightDiscoveryMs += attempt.phaseMs.flightDiscoveryMs;
         metrics.phases.sellerPricingMs += attempt.phaseMs.sellerPricingMs;
@@ -351,7 +442,9 @@ export class LiveItinerarySearchOrchestrator {
       void this.continueComparison({
         sessionId,
         remaining,
-        evaluateDate: args.evaluateDate,
+        evaluateDate,
+        onProviderCall: evalCtx.onProviderCall,
+        quotaLimited: quotaLimitation != null,
         deadlineAt,
         abort,
         primary,
@@ -363,7 +456,7 @@ export class LiveItinerarySearchOrchestrator {
         flightReservationId,
         datesChecked,
         waitForInFlight: () => inFlight,
-      });
+      }).catch(() => this.logger.warn('Live comparison could not finish'));
 
       const response = await args.finalize({
         ...primary.response,
@@ -411,13 +504,13 @@ export class LiveItinerarySearchOrchestrator {
       if (hotelReservationId) {
         await this.evidence.consumeReservation({
           reservationId: hotelReservationId,
-          usedUnits: hotelUsed,
+          usedUnits: metrics.providerCalls.hotel,
         });
       }
       if (flightReservationId) {
         await this.evidence.consumeReservation({
           reservationId: flightReservationId,
-          usedUnits: flightUsed,
+          usedUnits: metrics.providerCalls.flight,
         });
       }
     }
@@ -433,6 +526,7 @@ export class LiveItinerarySearchOrchestrator {
         : null;
     const selectionReason =
       comparisonFinished &&
+      !quotaLimitation &&
       winner?.complete &&
       cheapest != null &&
       winner.totalMinor === cheapest
@@ -449,7 +543,7 @@ export class LiveItinerarySearchOrchestrator {
       const response = await args.finalize(
         noMatch({
           datesEvaluated: datesChecked,
-          limitations: args.baseLimitations.concat(lastBlocking),
+          limitations: baseLimitations.concat(lastBlocking),
           blocking:
             lastBlocking.length > 0
               ? lastBlocking
@@ -694,12 +788,21 @@ export class LiveItinerarySearchOrchestrator {
 
     const remainingPlans = { ...latest.alternatePlans };
     delete remainingPlans[args.selectionKey];
+    const priorChanges = Number(
+      (latest.metrics as { checkoutPriceChanges?: number } | undefined)?.checkoutPriceChanges ?? 0,
+    );
+    const checkoutPriceChanges =
+      priorChanges + (priceDifferenceMinor != null && priceDifferenceMinor !== 0 ? 1 : 0);
     const promoted = await this.evidence.updateLiveSearchSession({
       sessionId: args.sessionId,
       expectedPrimaryToken: previousPrimaryToken,
       primaryPlan: nextPlan,
       alternateOptions: latest.alternateOptions.filter((o) => o.selectionKey !== args.selectionKey),
       alternatePlans: remainingPlans,
+      metrics: {
+        ...(latest.metrics ?? {}),
+        checkoutPriceChanges,
+      },
     });
     if (promoted === false) {
       throw AppException.conflict('Another trip option was already accepted. Your current plan is unchanged.');
@@ -736,6 +839,8 @@ export class LiveItinerarySearchOrchestrator {
     sessionId: string;
     remaining: string[];
     evaluateDate: LiveDateEvaluator;
+    onProviderCall: LiveDateEvalContext['onProviderCall'];
+    quotaLimited: boolean;
     deadlineAt: number;
     abort: AbortController;
     primary: LiveDateAttempt;
@@ -758,6 +863,7 @@ export class LiveItinerarySearchOrchestrator {
     const evalCtx: LiveDateEvalContext = {
       signal: args.abort.signal,
       deadlineAt: args.deadlineAt,
+      onProviderCall: args.onProviderCall,
     };
 
     const persistProgress = async (done: boolean): Promise<void> => {
@@ -766,6 +872,8 @@ export class LiveItinerarySearchOrchestrator {
       args.metrics.providerCalls.total =
         args.metrics.providerCalls.hotel + args.metrics.providerCalls.flight;
       args.metrics.totalSearchMs = Date.now() - args.started;
+      args.metrics.cacheHits.total =
+        args.metrics.cacheHits.hotel + args.metrics.cacheHits.flight;
 
       const comparisonFinished =
         done && !args.metrics.deadlineReached && !args.abort.signal.aborted;
@@ -791,6 +899,7 @@ export class LiveItinerarySearchOrchestrator {
       const travelerLocked = Boolean(reviewedPrimary.previewToken);
       const selectionReason =
         comparisonFinished &&
+        !args.quotaLimited &&
         !travelerLocked &&
         cheapest != null &&
         reviewedAttempt.totalMinor === cheapest
@@ -798,6 +907,14 @@ export class LiveItinerarySearchOrchestrator {
           : travelerLocked
             ? null
             : latest?.selectionReason ?? null;
+      const keptChanges = Number(
+        (latest?.metrics as { checkoutPriceChanges?: number } | undefined)?.checkoutPriceChanges ??
+          0,
+      );
+      args.metrics.checkoutPriceChanges = Math.max(
+        args.metrics.checkoutPriceChanges ?? 0,
+        keptChanges,
+      );
 
       await this.evidence.updateLiveSearchSession({
         sessionId: args.sessionId,
@@ -854,8 +971,6 @@ export class LiveItinerarySearchOrchestrator {
             if (args.abort.signal.aborted) return;
             datesChecked.push(checkIn);
             for (const attempt of attempts) {
-              args.metrics.providerCalls.hotel += attempt.providerCalls.hotel;
-              args.metrics.providerCalls.flight += attempt.providerCalls.flight;
               if (attempt.complete) {
                 completeAttempts.push(attempt);
                 alternatePlans[attempt.stableKey] = attempt.response;
@@ -866,12 +981,12 @@ export class LiveItinerarySearchOrchestrator {
 
         const done =
           queue.length === 0 || args.metrics.deadlineReached || args.abort.signal.aborted;
-        await persistProgress(done);
-        if (done) return;
+        if (done) break;
+        await persistProgress(false);
       }
-
-      // Sibling-only early return: queue empty after wait — still finalize status.
-      await persistProgress(true);
+    } catch {
+      args.metrics.providerUnavailable = true;
+      args.abort.abort();
     } finally {
       if (this.evidence) {
         // Reconcile against calls actually recorded (including siblings + retries).
@@ -890,6 +1005,8 @@ export class LiveItinerarySearchOrchestrator {
       }
       this.activeContinuations.delete(args.sessionId);
     }
+    // Publish completion after settling usage so the next search sees unused capacity.
+    await persistProgress(true);
   }
 }
 
@@ -940,11 +1057,11 @@ function isCompletePricedPlan(plan: PlannerGenerateResponse): boolean {
 }
 
 function isBetter(candidate: LiveDateAttempt, primary: LiveDateAttempt): boolean {
-  if (candidate.preferenceScore !== primary.preferenceScore) {
-    return candidate.preferenceScore > primary.preferenceScore;
-  }
   if (candidate.totalMinor !== primary.totalMinor) {
     return candidate.totalMinor < primary.totalMinor;
+  }
+  if (candidate.preferenceScore !== primary.preferenceScore) {
+    return candidate.preferenceScore > primary.preferenceScore;
   }
   return candidate.stableKey.localeCompare(primary.stableKey) < 0;
 }
@@ -952,10 +1069,52 @@ function isBetter(candidate: LiveDateAttempt, primary: LiveDateAttempt): boolean
 function pickWinner(complete: LiveDateAttempt[]): LiveDateAttempt | undefined {
   if (complete.length === 0) return undefined;
   return [...complete].sort((a, b) => {
-    if (b.preferenceScore !== a.preferenceScore) return b.preferenceScore - a.preferenceScore;
     if (a.totalMinor !== b.totalMinor) return a.totalMinor - b.totalMinor;
+    if (b.preferenceScore !== a.preferenceScore) return b.preferenceScore - a.preferenceScore;
     return a.stableKey.localeCompare(b.stableKey);
   })[0];
+}
+
+function hotelLookupFresh(
+  key: string,
+  legacyKey: string | null | undefined,
+  freshKeys: ReadonlySet<string>,
+): boolean {
+  return freshKeys.has(key) || (legacyKey != null && freshKeys.has(legacyKey));
+}
+
+function lookupDemand(args: {
+  checkIns: string[];
+  plannedLookups?: PlannedDateLookups[];
+  freshKeys: ReadonlySet<string>;
+  hotelsPerDate: number;
+  hotelAttemptsPer: number;
+  flightPerSearch: number;
+}): { hotelUnits: number; flightUnits: number } {
+  if (!args.plannedLookups) {
+    return {
+      hotelUnits: args.checkIns.length * args.hotelsPerDate * args.hotelAttemptsPer,
+      flightUnits: args.checkIns.length * args.flightPerSearch,
+    };
+  }
+  let missingHotels = 0;
+  let missingFlights = 0;
+  for (const checkIn of args.checkIns) {
+    const plan = args.plannedLookups.find((row) => row.checkIn === checkIn);
+    if (!plan) {
+      missingHotels += args.hotelsPerDate;
+      missingFlights += 1;
+      continue;
+    }
+    missingHotels += plan.hotelKeys.filter(
+      (key, index) => !hotelLookupFresh(key, plan.hotelLegacyKeys?.[index], args.freshKeys),
+    ).length;
+    if (plan.flightKey && !args.freshKeys.has(plan.flightKey)) missingFlights += 1;
+  }
+  return {
+    hotelUnits: missingHotels * args.hotelAttemptsPer,
+    flightUnits: missingFlights * args.flightPerSearch,
+  };
 }
 
 function buildAlternateState(

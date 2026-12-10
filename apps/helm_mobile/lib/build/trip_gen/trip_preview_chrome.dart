@@ -596,6 +596,7 @@ class TripPreviewStickyFooter extends StatelessWidget {
     this.quoteError,
     this.continueLabel,
     this.continuingLabel,
+    this.estimateNote,
   });
 
   final bool showCheckout;
@@ -606,6 +607,7 @@ class TripPreviewStickyFooter extends StatelessWidget {
   final String? quoteError;
   final String? continueLabel;
   final String? continuingLabel;
+  final String? estimateNote;
 
   @override
   Widget build(BuildContext context) {
@@ -664,7 +666,7 @@ class TripPreviewStickyFooter extends StatelessWidget {
                   const SizedBox.shrink(),
                 const SizedBox(height: HelmSpacing.sm),
                 Text(
-                  'Demo estimate · Not a confirmed rate',
+                  estimateNote ?? 'Demo estimate · Not a confirmed rate',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: scheme.onSurfaceVariant,

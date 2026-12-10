@@ -1483,6 +1483,19 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
     if (_datesCheckedSummary(plan) case final dates?) {
       children.add(Text(dates, key: const Key('trip-preview-dates-checked')));
     }
+    for (final limitation in plan.limitations) {
+      if (limitation['code'] == 'live_search_quota_limited') {
+        children.add(Text(
+          PlannerStrings.bilingual(
+            limitation['message']?.toString() ??
+                'The remaining live quote allowance covered fewer dates.',
+            'كان رصيد البحث المباشر المتبقي يكفي للتحقق من بعض التواريخ فقط.',
+          ),
+          key: const Key('trip-preview-live-quota-coverage'),
+        ));
+        break;
+      }
+    }
     if (_liveAlternates.isNotEmpty) {
       children.add(Column(
         key: const Key('trip-preview-live-alternates'),
@@ -1713,6 +1726,12 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
               continuingLabel: PlannerStrings.bilingual(
                 'Opening checkout…',
                 'جارٍ فتح الدفع…',
+              ),
+              estimateNote: PlannerStrings.bilingual(
+                'You pay HELM for flights, the stay, activities, and the airport transfer. '
+                    'Cafes, restaurants, and free time are information and are paid locally.',
+                'تدفع لـ HELM ثمن الطيران والإقامة والأنشطة ونقل المطار. '
+                    'المقاهي والمطاعم والوقت الحر معلومات تدفعها محلياً.',
               ),
               restriction: _livePreviewCheckoutRestriction ??
                   'Mock payment · Prices are estimates until Operations confirms.',

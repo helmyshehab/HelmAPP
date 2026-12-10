@@ -60,6 +60,7 @@ class _TripPreviewScaffoldState extends State<TripPreviewScaffold> {
               quoteError: footer.quoteError,
               continueLabel: footer.continueLabel,
               continuingLabel: footer.continuingLabel,
+              estimateNote: footer.estimateNote,
             ),
       body: Column(
         children: [
