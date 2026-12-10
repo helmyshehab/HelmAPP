@@ -1,0 +1,1143 @@
+{
+  "schema_version": "1.0",
+  "destination": "Phuket, Thailand",
+  "currency": "THB",
+  "record_count": 14,
+  "import_notes": [
+    "Ratings and review counts remain null unless a sourced observation is stored.",
+    "Maps URLs are generated search links, not verified permanent place URLs.",
+    "All budgets are editorial estimates per person excluding alcohol; dish prices previously reported, not independently reverified.",
+    "phuket-005 TAPAS, phuket-006 Drop Espresso Old Town, and phuket-010 Baboon were archived locally: no reliable door pin (approximate or shared pin only). Re-publish only after a surveyed OSM or official coordinate is confirmed."
+  ],
+  "venues": [
+    {
+      "seed_key": "phuket-001",
+      "name": "One Chun",
+      "city": "Phuket",
+      "country": "Thailand",
+      "area": "Old Town",
+      "venue_type": "both",
+      "categories": [
+        "must_visit"
+      ],
+      "cuisines": [
+        "Southern Thai"
+      ],
+      "description": "Heritage dining and local Phuket cuisine",
+      "rating": null,
+      "review_count": null,
+      "rating_source": null,
+      "currency": "THB",
+      "estimated_light_meal_cost": 200,
+      "estimated_standard_meal_cost": 400,
+      "estimated_premium_meal_cost": 700,
+      "price_verification_status": "editorial_estimate",
+      "recommended_dishes": [
+        {
+          "name": "Crab curry with rice noodles",
+          "price_min": null,
+          "price_max": null,
+          "verification_status": "suggested_unverified"
+        },
+        {
+          "name": "Braised pork belly",
+          "price_min": null,
+          "price_max": null,
+          "verification_status": "suggested_unverified"
+        }
+      ],
+      "signature_drinks": [],
+      "helm_recommended_order": [
+        "Crab curry with rice noodles",
+        "Braised pork belly"
+      ],
+      "menu_url": null,
+      "official_website_url": null,
+      "google_maps_url": "https://www.google.com/maps/search/?api=1&query=One+Chun+Phuket+Thailand",
+      "google_place_id": null,
+      "latitude": null,
+      "longitude": null,
+      "source_urls": [
+        "https://guide.michelin.com/th/en/phuket-region/phuket/restaurants"
+      ],
+      "url_verification_status": "not_rechecked",
+      "best_visit_time": "lunch or dinner",
+      "tags": [
+        "local_food",
+        "heritage"
+      ],
+      "halal_status": "unverified",
+      "reservation_recommended": null,
+      "service_charge_percentage": null,
+      "tax_percentage": null,
+      "minimum_spend": null,
+      "opening_hours": null,
+      "instagram_url": null,
+      "image_urls": [],
+      "last_verified_at": null,
+      "publication_status": "pending_review"
+    },
+    {
+      "seed_key": "phuket-002",
+      "name": "Tu Kab Khao",
+      "city": "Phuket",
+      "country": "Thailand",
+      "area": "Old Town",
+      "venue_type": "restaurant",
+      "categories": [
+        "must_visit"
+      ],
+      "cuisines": [
+        "Southern Thai"
+      ],
+      "description": "Traditional Thai dining in a heritage setting",
+      "rating": null,
+      "review_count": null,
+      "rating_source": null,
+      "currency": "THB",
+      "estimated_light_meal_cost": 250,
+      "estimated_standard_meal_cost": 500,
+      "estimated_premium_meal_cost": 800,
+      "price_verification_status": "editorial_estimate",
+      "recommended_dishes": [
+        {
+          "name": "Crab curry",
+          "price_min": null,
+          "price_max": null,
+          "verification_status": "suggested_unverified"
+        },
+        {
+          "name": "Southern Thai sour curry",
+          "price_min": null,
+          "price_max": null,
+          "verification_status": "suggested_unverified"
+        }
+      ],
+      "signature_drinks": [],
+      "helm_recommended_order": [
+        "Crab curry",
+        "Southern Thai sour curry"
+      ],
+      "menu_url": null,
+      "official_website_url": null,
+      "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Tu+Kab+Khao+Phuket+Thailand",
+      "google_place_id": null,
+      "latitude": null,
+      "longitude": null,
+      "source_urls": [
+        "https://image.mfa.go.th/mfa/0/uK8Kxy2oDV/E_Brochure_TAT_2024_English_Version.pdf"
+      ],
+      "url_verification_status": "not_rechecked",
+      "best_visit_time": "dinner",
+      "tags": [
+        "local_food",
+        "heritage"
+      ],
+      "halal_status": "unverified",
+      "reservation_recommended": null,
+      "service_charge_percentage": null,
+      "tax_percentage": null,
+      "minimum_spend": null,
+      "opening_hours": null,
+      "instagram_url": null,
+      "image_urls": [],
+      "last_verified_at": null,
+      "publication_status": "pending_review"
+    },
+    {
+      "seed_key": "phuket-003",
+      "name": "Go Benz Rice Porridge",
+      "city": "Phuket",
+      "country": "Thailand",
+      "area": "Phuket Town",
+      "venue_type": "restaurant",
+      "categories": [
+        "must_visit"
+      ],
+      "cuisines": [
+        "Thai"
+      ],
+      "description": "Popular local rice porridge spot",
+      "rating": null,
+      "review_count": null,
+      "rating_source": null,
+      "currency": "THB",
+      "estimated_light_meal_cost": 100,
+      "estimated_standard_meal_cost": 180,
+      "estimated_premium_meal_cost": 300,
+      "price_verification_status": "editorial_estimate",
+      "recommended_dishes": [
+        {
+          "name": "Dry rice porridge",
+          "price_min": null,
+          "price_max": null,
+          "verification_status": "suggested_unverified"
+        },
+        {
+          "name": "Crispy pork",
+          "price_min": null,
+          "price_max": null,
+          "verification_status": "suggested_unverified"
+        }
+      ],
+      "signature_drinks": [],
+      "helm_recommended_order": [
+        "Dry rice porridge",
+        "Crispy pork"
+      ],
+      "menu_url": null,
+      "official_website_url": null,
+      "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Go+Benz+Rice+Porridge+Phuket+Thailand",
+      "google_place_id": null,
+      "latitude": null,
+      "longitude": null,
+      "source_urls": [
+        "https://guide.michelin.com/th/en/phuket-region/phuket/restaurants"
+      ],
+      "url_verification_status": "not_rechecked",
+      "best_visit_time": "evening",
+      "tags": [
+        "street_food"
+      ],
+      "halal_status": "unverified",
+      "reservation_recommended": null,
+      "service_charge_percentage": null,
+      "tax_percentage": null,
+      "minimum_spend": null,
+      "opening_hours": null,
+      "instagram_url": null,
+      "image_urls": [],
+      "last_verified_at": null,
+      "publication_status": "pending_review"
+    },
+    {
+      "seed_key": "phuket-004",
+      "name": "Mor Mu Dong",
+      "city": "Phuket",
+      "country": "Thailand",
+      "area": "Chalong",
+      "venue_type": "restaurant",
+      "categories": [
+        "must_visit"
+      ],
+      "cuisines": [
+        "Southern Thai",
+        "Seafood"
+      ],
+      "description": "Rustic Southern Thai seafood dining",
+      "rating": null,
+      "review_count": null,
+      "rating_source": null,
+      "currency": "THB",
+      "estimated_light_meal_cost": 200,
+      "estimated_standard_meal_cost": 400,
+      "estimated_premium_meal_cost": 700,
+      "price_verification_status": "editorial_estimate",
+      "recommended_dishes": [
+        {
+          "name": "Stuffed mackerel",
+          "price_min": null,
+          "price_max": null,
+          "verification_status": "suggested_unverified"
+        },
+        {
+          "name": "Southern Thai seafood curry",
+          "price_min": null,
+          "price_max": null,
+          "verification_status": "suggested_unverified"
+        }
+      ],
+      "signature_drinks": [],
+      "helm_recommended_order": [
+        "Stuffed mackerel",
+        "Southern Thai seafood curry"
+      ],
+      "menu_url": null,
+      "official_website_url": null,
+      "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Mor+Mu+Dong+Phuket+Thailand",
+      "google_place_id": null,
+      "latitude": null,
+      "longitude": null,
+      "source_urls": [
+        "https://guide.michelin.com/th/en/phuket-region/phuket/restaurants"
+      ],
+      "url_verification_status": "not_rechecked",
+      "best_visit_time": "lunch",
+      "tags": [
+        "local_food",
+        "seafood"
+      ],
+      "halal_status": "unverified",
+      "reservation_recommended": null,
+      "service_charge_percentage": null,
+      "tax_percentage": null,
+      "minimum_spend": null,
+      "opening_hours": null,
+      "instagram_url": null,
+      "image_urls": [],
+      "last_verified_at": null,
+      "publication_status": "pending_review"
+    },
+    {
+      "seed_key": "phuket-005",
+      "name": "TAPAS Cafe Restaurant",
+      "city": "Phuket",
+      "country": "Thailand",
+      "area": "Old Town",
+      "venue_type": "both",
+      "categories": [
+        "must_visit"
+      ],
+      "cuisines": [
+        "Fusion",
+        "Brunch"
+      ],
+      "description": "Casual brunch and fusion dining",
+      "rating": null,
+      "review_count": null,
+      "rating_source": null,
+      "currency": "THB",
+      "estimated_light_meal_cost": 200,
+      "estimated_standard_meal_cost": 400,
+      "estimated_premium_meal_cost": 650,
+      "price_verification_status": "editorial_estimate",
+      "recommended_dishes": [
+        {
+          "name": "Brunch dishes",
+          "price_min": null,
+          "price_max": null,
+          "verification_status": "suggested_unverified"
+        },
+        {
+          "name": "Coffee",
+          "price_min": null,
+          "price_max": null,
+          "verification_status": "suggested_unverified"
+        }
+      ],
+      "signature_drinks": [],
+      "helm_recommended_order": [
+        "Brunch dishes",
+        "Coffee"
+      ],
+      "menu_url": null,
+      "official_website_url": null,
+      "google_maps_url": "https://www.google.com/maps/search/?api=1&query=TAPAS+Cafe+Restaurant+Phuket+Thailand",
+      "google_place_id": null,
+      "latitude": null,
+      "longitude": null,
+      "source_urls": [],
+      "url_verification_status": "not_rechecked",
+      "best_visit_time": "morning",
+      "tags": [
+        "brunch"
+      ],
+      "halal_status": "unverified",
+      "reservation_recommended": null,
+      "service_charge_percentage": null,
+      "tax_percentage": null,
+      "minimum_spend": null,
+      "opening_hours": null,
+      "instagram_url": null,
+      "image_urls": [],
+      "last_verified_at": null,
+      "publication_status": "pending_review"
+    },
+    {
+      "seed_key": "phuket-006",
+      "name": "Drop Espresso",
+      "city": "Phuket",
+      "country": "Thailand",
+      "area": "Old Town",
+      "venue_type": "cafe",
+      "categories": [
+        "must_visit"
+      ],
+      "cuisines": [
+        "Specialty coffee"
+      ],
+      "description": "Specialty coffee stop",
+      "rating": null,
+      "review_count": null,
+      "rating_source": null,
+      "currency": "THB",
+      "estimated_light_meal_cost": 100,
+      "estimated_standard_meal_cost": 180,
+      "estimated_premium_meal_cost": 300,
+      "price_verification_status": "editorial_estimate",
+      "recommended_dishes": [
+        {
+          "name": "Espresso",
+          "price_min": null,
+          "price_max": null,
+          "verification_status": "suggested_unverified"
+        },
+        {
+          "name": "Filter coffee",
+          "price_min": null,
+          "price_max": null,
+          "verification_status": "suggested_unverified"
+        }
+      ],
+      "signature_drinks": [],
+      "helm_recommended_order": [
+        "Espresso",
+        "Filter coffee"
+      ],
+      "menu_url": null,
+      "official_website_url": null,
+      "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Drop+Espresso+Phuket+Thailand",
+      "google_place_id": null,
+      "latitude": null,
+      "longitude": null,
+      "source_urls": [],
+      "url_verification_status": "not_rechecked",
+      "best_visit_time": "morning",
+      "tags": [
+        "coffee"
+      ],
+      "halal_status": "unverified",
+      "reservation_recommended": null,
+      "service_charge_percentage": null,
+      "tax_percentage": null,
+      "minimum_spend": null,
+      "opening_hours": null,
+      "instagram_url": null,
+      "image_urls": [],
+      "last_verified_at": null,
+      "publication_status": "pending_review"
+    },
+    {
+      "seed_key": "phuket-007",
+      "name": "NEW DAY Rise and Grind",
+      "city": "Phuket",
+      "country": "Thailand",
+      "area": "Old Town",
+      "venue_type": "cafe",
+      "categories": [
+        "must_visit"
+      ],
+      "cuisines": [
+        "Brunch"
+      ],
+      "description": "Breakfast and coffee stop",
+      "rating": null,
+      "review_count": null,
+      "rating_source": null,
+      "currency": "THB",
+      "estimated_light_meal_cost": 150,
+      "estimated_standard_meal_cost": 350,
+      "estimated_premium_meal_cost": 550,
+      "price_verification_status": "editorial_estimate",
+      "recommended_dishes": [
+        {
+          "name": "Breakfast dishes",
+          "price_min": null,
+          "price_max": null,
+          "verification_status": "suggested_unverified"
+        },
+        {
+          "name": "Coffee",
+          "price_min": null,
+          "price_max": null,
+          "verification_status": "suggested_unverified"
+        }
+      ],
+      "signature_drinks": [],
+      "helm_recommended_order": [
+        "Breakfast dishes",
+        "Coffee"
+      ],
+      "menu_url": null,
+      "official_website_url": null,
+      "google_maps_url": "https://www.google.com/maps/search/?api=1&query=NEW+DAY+Rise+and+Grind+Phuket+Thailand",
+      "google_place_id": null,
+      "latitude": null,
+      "longitude": null,
+      "source_urls": [],
+      "url_verification_status": "not_rechecked",
+      "best_visit_time": "morning",
+      "tags": [
+        "breakfast"
+      ],
+      "halal_status": "unverified",
+      "reservation_recommended": null,
+      "service_charge_percentage": null,
+      "tax_percentage": null,
+      "minimum_spend": null,
+      "opening_hours": null,
+      "instagram_url": null,
+      "image_urls": [],
+      "last_verified_at": null,
+      "publication_status": "pending_review"
+    },
+    {
+      "seed_key": "phuket-008",
+      "name": "Cafe Phuket Viewpoint",
+      "city": "Phuket",
+      "country": "Thailand",
+      "area": "Patong",
+      "venue_type": "both",
+      "categories": [
+        "instagrammable_best_views"
+      ],
+      "cuisines": [
+        "Thai",
+        "International"
+      ],
+      "description": "Cliffside ocean views and photography",
+      "rating": null,
+      "review_count": null,
+      "rating_source": null,
+      "currency": "THB",
+      "estimated_light_meal_cost": 500,
+      "estimated_standard_meal_cost": 700,
+      "estimated_premium_meal_cost": 900,
+      "price_verification_status": "editorial_estimate",
+      "recommended_dishes": [
+        {
+          "name": "Vegetable fried rice",
+          "price_min": 159,
+          "price_max": 159,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Tom Yum mushroom soup",
+          "price_min": 200,
+          "price_max": 200,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Chicken spaghetti Bolognese",
+          "price_min": 220,
+          "price_max": 220,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Fried shrimp",
+          "price_min": 250,
+          "price_max": 250,
+          "verification_status": "previously_reported_unverified"
+        }
+      ],
+      "signature_drinks": [],
+      "helm_recommended_order": [
+        "Vegetable fried rice",
+        "Tom Yum mushroom soup"
+      ],
+      "menu_url": null,
+      "official_website_url": null,
+      "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Cafe+Phuket+Viewpoint+Phuket+Thailand",
+      "google_place_id": null,
+      "latitude": null,
+      "longitude": null,
+      "source_urls": [],
+      "url_verification_status": "not_rechecked",
+      "best_visit_time": "16:00-sunset",
+      "tags": [
+        "ocean_view",
+        "sunset",
+        "photography"
+      ],
+      "halal_status": "unverified",
+      "reservation_recommended": null,
+      "service_charge_percentage": null,
+      "tax_percentage": null,
+      "minimum_spend": null,
+      "opening_hours": null,
+      "instagram_url": null,
+      "image_urls": [],
+      "last_verified_at": null,
+      "publication_status": "pending_review"
+    },
+    {
+      "seed_key": "phuket-009",
+      "name": "Three Monkeys Restaurant",
+      "city": "Phuket",
+      "country": "Thailand",
+      "area": "Wichit",
+      "venue_type": "restaurant",
+      "categories": [
+        "must_visit",
+        "instagrammable_best_views"
+      ],
+      "cuisines": [
+        "Southern Thai",
+        "International"
+      ],
+      "description": "Tropical jungle treehouse dining",
+      "rating": null,
+      "review_count": null,
+      "rating_source": null,
+      "currency": "THB",
+      "estimated_light_meal_cost": 500,
+      "estimated_standard_meal_cost": 750,
+      "estimated_premium_meal_cost": 1000,
+      "price_verification_status": "editorial_estimate",
+      "recommended_dishes": [
+        {
+          "name": "Tom Yum fried rice with prawns",
+          "price_min": 190,
+          "price_max": 190,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Chicken Massaman curry",
+          "price_min": 250,
+          "price_max": 250,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Tom Yum seafood soup",
+          "price_min": 290,
+          "price_max": 290,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Wanon BBQ half chicken",
+          "price_min": 350,
+          "price_max": 350,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Bamboo baked fish",
+          "price_min": 390,
+          "price_max": 390,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Braised lamb shank",
+          "price_min": 450,
+          "price_max": 450,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Beef short ribs",
+          "price_min": 550,
+          "price_max": 550,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Mango sticky rice",
+          "price_min": 190,
+          "price_max": 190,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Coconut creme brulee",
+          "price_min": 250,
+          "price_max": 250,
+          "verification_status": "previously_reported_unverified"
+        }
+      ],
+      "signature_drinks": [],
+      "helm_recommended_order": [
+        "Bamboo baked fish",
+        "Tom Yum fried rice with prawns",
+        "Mango sticky rice"
+      ],
+      "menu_url": "https://threemonkeysphuket.com/menu",
+      "official_website_url": null,
+      "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Three+Monkeys+Restaurant+Phuket+Thailand",
+      "google_place_id": null,
+      "latitude": null,
+      "longitude": null,
+      "source_urls": [
+        "https://threemonkeysphuket.com/menu"
+      ],
+      "url_verification_status": "not_rechecked",
+      "best_visit_time": "16:00-19:00",
+      "tags": [
+        "jungle",
+        "groups"
+      ],
+      "halal_status": "unverified",
+      "reservation_recommended": true,
+      "service_charge_percentage": 10,
+      "tax_percentage": 7,
+      "minimum_spend": null,
+      "opening_hours": null,
+      "instagram_url": null,
+      "image_urls": [],
+      "last_verified_at": null,
+      "publication_status": "pending_review"
+    },
+    {
+      "seed_key": "phuket-010",
+      "name": "Baboon Phuket",
+      "city": "Phuket",
+      "country": "Thailand",
+      "area": "Wichit",
+      "venue_type": "cafe",
+      "categories": [
+        "instagrammable_best_views"
+      ],
+      "cuisines": [
+        "European",
+        "Brunch"
+      ],
+      "description": "Glasshouse cafe surrounded by greenery",
+      "rating": null,
+      "review_count": null,
+      "rating_source": null,
+      "currency": "THB",
+      "estimated_light_meal_cost": 250,
+      "estimated_standard_meal_cost": 550,
+      "estimated_premium_meal_cost": 800,
+      "price_verification_status": "editorial_estimate",
+      "recommended_dishes": [
+        {
+          "name": "Avocado toast",
+          "price_min": 220,
+          "price_max": 220,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Salmon toast",
+          "price_min": 220,
+          "price_max": 220,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Truffle cheese sandwich",
+          "price_min": 250,
+          "price_max": 250,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Tuna orange salad",
+          "price_min": 250,
+          "price_max": 250,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Breakfast set",
+          "price_min": 350,
+          "price_max": 350,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Creamy salmon penne",
+          "price_min": 350,
+          "price_max": 350,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Roasted half chicken",
+          "price_min": 380,
+          "price_max": 380,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Signature coffee",
+          "price_min": 200,
+          "price_max": 200,
+          "verification_status": "previously_reported_unverified"
+        }
+      ],
+      "signature_drinks": [],
+      "helm_recommended_order": [
+        "Creamy salmon penne",
+        "Signature coffee"
+      ],
+      "menu_url": "https://baboonphuket.com/food-menu",
+      "official_website_url": null,
+      "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Baboon+Phuket+Phuket+Thailand",
+      "google_place_id": null,
+      "latitude": null,
+      "longitude": null,
+      "source_urls": [
+        "https://baboonphuket.com/food-menu",
+        "https://www.phuket101.net/baboon-phuket/"
+      ],
+      "url_verification_status": "not_rechecked",
+      "best_visit_time": "09:00-11:00",
+      "tags": [
+        "jungle",
+        "brunch"
+      ],
+      "halal_status": "unverified",
+      "reservation_recommended": null,
+      "service_charge_percentage": 10,
+      "tax_percentage": 7,
+      "minimum_spend": null,
+      "opening_hours": null,
+      "instagram_url": null,
+      "image_urls": [],
+      "last_verified_at": null,
+      "publication_status": "pending_review"
+    },
+    {
+      "seed_key": "phuket-011",
+      "name": "La Gritta",
+      "city": "Phuket",
+      "country": "Thailand",
+      "area": "Patong",
+      "venue_type": "restaurant",
+      "categories": [
+        "must_visit",
+        "instagrammable_best_views"
+      ],
+      "cuisines": [
+        "Italian"
+      ],
+      "description": "Upscale Italian dining overlooking Patong Bay",
+      "rating": null,
+      "review_count": null,
+      "rating_source": null,
+      "currency": "THB",
+      "estimated_light_meal_cost": 800,
+      "estimated_standard_meal_cost": 1700,
+      "estimated_premium_meal_cost": 2500,
+      "price_verification_status": "editorial_estimate",
+      "recommended_dishes": [
+        {
+          "name": "Ravioli with pesto and burrata",
+          "price_min": 520,
+          "price_max": 520,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Smoked duck tortelloni",
+          "price_min": 540,
+          "price_max": 540,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Spaghetti with clams",
+          "price_min": 560,
+          "price_max": 560,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Tuna tartare",
+          "price_min": 620,
+          "price_max": 620,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Garlic and chili tiger prawns",
+          "price_min": 690,
+          "price_max": 690,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Black truffle tagliolini",
+          "price_min": 990,
+          "price_max": 990,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Phuket lobster salad",
+          "price_min": 990,
+          "price_max": 990,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Porterhouse steak",
+          "price_min": 4300,
+          "price_max": 4300,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Ferrero Rocher tiramisu",
+          "price_min": 320,
+          "price_max": 320,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Vanilla panna cotta",
+          "price_min": 320,
+          "price_max": 320,
+          "verification_status": "previously_reported_unverified"
+        }
+      ],
+      "signature_drinks": [],
+      "helm_recommended_order": [
+        "Ravioli with pesto and burrata",
+        "Phuket lobster salad",
+        "Ferrero Rocher tiramisu"
+      ],
+      "menu_url": null,
+      "official_website_url": "https://www.lagritta.com/",
+      "google_maps_url": "https://www.google.com/maps/search/?api=1&query=La+Gritta+Phuket+Thailand",
+      "google_place_id": null,
+      "latitude": null,
+      "longitude": null,
+      "source_urls": [
+        "https://www.lagritta.com/"
+      ],
+      "url_verification_status": "not_rechecked",
+      "best_visit_time": "17:30-sunset",
+      "tags": [
+        "ocean_view",
+        "romantic",
+        "fine_dining"
+      ],
+      "halal_status": "unverified",
+      "reservation_recommended": true,
+      "service_charge_percentage": null,
+      "tax_percentage": null,
+      "minimum_spend": null,
+      "opening_hours": null,
+      "instagram_url": null,
+      "image_urls": [],
+      "last_verified_at": null,
+      "publication_status": "pending_review"
+    },
+    {
+      "seed_key": "phuket-012",
+      "name": "Mom Tri's Kitchen",
+      "city": "Phuket",
+      "country": "Thailand",
+      "area": "Kata Noi",
+      "venue_type": "restaurant",
+      "categories": [
+        "instagrammable_best_views"
+      ],
+      "cuisines": [
+        "European",
+        "Thai"
+      ],
+      "description": "Romantic cliffside dining overlooking Kata Noi",
+      "rating": null,
+      "review_count": null,
+      "rating_source": null,
+      "currency": "THB",
+      "estimated_light_meal_cost": 1000,
+      "estimated_standard_meal_cost": 2000,
+      "estimated_premium_meal_cost": 3000,
+      "price_verification_status": "editorial_estimate",
+      "recommended_dishes": [
+        {
+          "name": "Kata Noi crab cake",
+          "price_min": 450,
+          "price_max": 650,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Hot crab souffle",
+          "price_min": 520,
+          "price_max": 750,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Lobster ravioli",
+          "price_min": 590,
+          "price_max": 900,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Braised beef cheek",
+          "price_min": 840,
+          "price_max": 1200,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Crab cannelloni",
+          "price_min": 890,
+          "price_max": 1300,
+          "verification_status": "previously_reported_unverified"
+        }
+      ],
+      "signature_drinks": [],
+      "helm_recommended_order": [
+        "Hot crab souffle",
+        "Lobster ravioli"
+      ],
+      "menu_url": null,
+      "official_website_url": null,
+      "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Mom+Tri%27s+Kitchen+Phuket+Thailand",
+      "google_place_id": null,
+      "latitude": null,
+      "longitude": null,
+      "source_urls": [],
+      "url_verification_status": "not_rechecked",
+      "best_visit_time": "17:30-sunset",
+      "tags": [
+        "ocean_view",
+        "romantic",
+        "fine_dining"
+      ],
+      "halal_status": "unverified",
+      "reservation_recommended": true,
+      "service_charge_percentage": null,
+      "tax_percentage": null,
+      "minimum_spend": null,
+      "opening_hours": null,
+      "instagram_url": null,
+      "image_urls": [],
+      "last_verified_at": null,
+      "publication_status": "pending_review"
+    },
+    {
+      "seed_key": "phuket-013",
+      "name": "The Boathouse Restaurant",
+      "city": "Phuket",
+      "country": "Thailand",
+      "area": "Kata",
+      "venue_type": "restaurant",
+      "categories": [
+        "instagrammable_best_views"
+      ],
+      "cuisines": [
+        "Thai",
+        "International"
+      ],
+      "description": "Beachfront dining at Kata Beach",
+      "rating": null,
+      "review_count": null,
+      "rating_source": null,
+      "currency": "THB",
+      "estimated_light_meal_cost": 700,
+      "estimated_standard_meal_cost": 1400,
+      "estimated_premium_meal_cost": 2500,
+      "price_verification_status": "editorial_estimate",
+      "recommended_dishes": [
+        {
+          "name": "Seafood",
+          "price_min": null,
+          "price_max": null,
+          "verification_status": "suggested_unverified"
+        },
+        {
+          "name": "Thai curry",
+          "price_min": null,
+          "price_max": null,
+          "verification_status": "suggested_unverified"
+        }
+      ],
+      "signature_drinks": [],
+      "helm_recommended_order": [
+        "Seafood",
+        "Thai curry"
+      ],
+      "menu_url": null,
+      "official_website_url": null,
+      "google_maps_url": "https://www.google.com/maps/search/?api=1&query=The+Boathouse+Restaurant+Phuket+Thailand",
+      "google_place_id": null,
+      "latitude": null,
+      "longitude": null,
+      "source_urls": [],
+      "url_verification_status": "not_rechecked",
+      "best_visit_time": "sunset",
+      "tags": [
+        "beachfront",
+        "sunset"
+      ],
+      "halal_status": "unverified",
+      "reservation_recommended": true,
+      "service_charge_percentage": null,
+      "tax_percentage": null,
+      "minimum_spend": null,
+      "opening_hours": null,
+      "instagram_url": null,
+      "image_urls": [],
+      "last_verified_at": null,
+      "publication_status": "pending_review"
+    },
+    {
+      "seed_key": "phuket-014",
+      "name": "Tunk-ka Cafe",
+      "city": "Phuket",
+      "country": "Thailand",
+      "area": "Rang Hill",
+      "venue_type": "both",
+      "categories": [
+        "instagrammable_best_views"
+      ],
+      "cuisines": [
+        "Southern Thai"
+      ],
+      "description": "Panoramic Phuket Town views and local cuisine",
+      "rating": null,
+      "review_count": null,
+      "rating_source": null,
+      "currency": "THB",
+      "estimated_light_meal_cost": 200,
+      "estimated_standard_meal_cost": 300,
+      "estimated_premium_meal_cost": 400,
+      "price_verification_status": "editorial_estimate",
+      "recommended_dishes": [
+        {
+          "name": "Pak Liang with egg and shrimp",
+          "price_min": 80,
+          "price_max": 80,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Chicken green curry",
+          "price_min": 100,
+          "price_max": 100,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Massaman curry",
+          "price_min": 120,
+          "price_max": 120,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Kaeng Som sour fish curry",
+          "price_min": 120,
+          "price_max": 120,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Tom Yum prawn soup",
+          "price_min": 150,
+          "price_max": 150,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Fried fish with mango salad",
+          "price_min": 150,
+          "price_max": 150,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Crab curry with coconut milk",
+          "price_min": 180,
+          "price_max": 180,
+          "verification_status": "previously_reported_unverified"
+        },
+        {
+          "name": "Garlic and pepper prawns",
+          "price_min": 180,
+          "price_max": 180,
+          "verification_status": "previously_reported_unverified"
+        }
+      ],
+      "signature_drinks": [],
+      "helm_recommended_order": [
+        "Crab curry with coconut milk",
+        "Pak Liang with egg and shrimp"
+      ],
+      "menu_url": "https://tunk-ka.com/menu",
+      "official_website_url": null,
+      "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Tunk-ka+Cafe+Phuket+Thailand",
+      "google_place_id": null,
+      "latitude": null,
+      "longitude": null,
+      "source_urls": [
+        "https://tunk-ka.com/menu"
+      ],
+      "url_verification_status": "not_rechecked",
+      "best_visit_time": "before sunset",
+      "tags": [
+        "city_view",
+        "local_food"
+      ],
+      "halal_status": "unverified",
+      "reservation_recommended": null,
+      "service_charge_percentage": null,
+      "tax_percentage": null,
+      "minimum_spend": null,
+      "opening_hours": null,
+      "instagram_url": null,
+      "image_urls": [],
+      "last_verified_at": null,
+      "publication_status": "pending_review"
+    }
+  ]
+}

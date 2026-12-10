@@ -11,6 +11,7 @@ import { validateFlightWindows } from '../domain/flight-windows';
 import { supplierConfirmationFromEstimate } from '../domain/hard-filters';
 import { checkOutFrom } from '../domain/normalize';
 import { fillPhuketSingleBaseTemplate } from '../domain/templates/phuket-single-base.v1';
+import { applyDailyDiningVisits, diningInterestTags } from '../domain/templates/place-nearest-cafe';
 import type {
   ExperienceCandidate,
   NormalizedPlannerRequest,
@@ -150,13 +151,36 @@ export class PlannerAssemblyService {
       reuseEvidence,
     } = args;
     const checkOut = checkOutFrom(checkIn, normalized.nights);
+    const cafeContext = await this.plannerRepo.listCafeVisitContext(destinationId, [
+      stay.placeId,
+      ...experiences.map((experience) => experience.placeId),
+    ]);
+    const stayPoint = cafeContext.places.find((place) => place.placeId === stay.placeId);
+    const stayPlace = {
+      placeId: stay.placeId,
+      areaSlug: stay.areaSlug,
+      latitude: stayPoint?.latitude ?? null,
+      longitude: stayPoint?.longitude ?? null,
+    };
+    const scheduled = applyDailyDiningVisits({
+      schedule,
+      checkIn,
+      nights: normalized.nights,
+      stay: stayPlace,
+      experiences,
+      cafes: cafeContext.cafes,
+      places: cafeContext.places,
+      matrix: this.scheduleValidator.transferMatrix,
+      interestTags: diningInterestTags(normalized),
+      budgetKind: normalized.budgetKind,
+    });
 
     const windows = new Map(experiences.map((e) => [e.experienceId, e.openingWindows] as const));
     const validated = this.scheduleValidator.validate({
       checkIn,
       checkOut,
       nights: normalized.nights,
-      schedule,
+      schedule: scheduled,
       stayAreaSlug: stay.areaSlug,
       experienceWindows: windows,
       experiences,
@@ -208,7 +232,7 @@ export class PlannerAssemblyService {
     }
 
     const experienceById = new Map(experiences.map((e) => [e.experienceId, e] as const));
-    const experienceSelections = schedule
+    const experienceSelections = scheduled
       .filter((s) => s.role === 'experience' && s.experienceId && s.offerId)
       .map((stop) => {
         const candidate = experienceById.get(stop.experienceId!);
@@ -299,7 +323,7 @@ export class PlannerAssemblyService {
       });
       const flightWindows = validateFlightWindows({
         nights: normalized.nights,
-        schedule,
+        schedule: scheduled,
         flight: composed.flightQuote,
         transfer: composed.transferQuote,
       });
@@ -429,7 +453,7 @@ export class PlannerAssemblyService {
         selectedCheckIn: checkIn,
         selectedCheckOut: checkOut,
         nights: normalized.nights,
-        schedule,
+        schedule: scheduled,
         selected: {
           destinationId,
           placeId: stay.placeId,

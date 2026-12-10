@@ -44,8 +44,11 @@ import {
 } from '../domain/import-run-status';
 import { CatalogRepository } from '../infrastructure/catalog.repository';
 import { CatalogImportWriter } from '../infrastructure/catalog-import.writer';
+import { DiningSeedWriter } from '../infrastructure/dining-seed.writer';
+import { diningSeedSchema } from '../domain/dining-seed';
 import { NightlifeSeedWriter } from '../infrastructure/nightlife-seed.writer';
 import { nightlifeSeedSchema } from '../domain/nightlife-seed';
+import { diningPublishReadiness } from '../domain/dining-publish-bar';
 import { nightlifePublishReadiness } from '../domain/nightlife-publish-bar';
 
 export type DestinationCoverUploadFile = {
@@ -156,6 +159,16 @@ export class CatalogAdminService {
 
     if (to === 'published') {
       const category = String(current.category ?? '');
+      if (category === 'restaurant' || category === 'cafe') {
+        const snapshot = await this.repo.getDiningPublishSnapshot(placeId);
+        if (!snapshot) throw AppException.notFound('Place not found');
+        const readiness = diningPublishReadiness(snapshot);
+        if (!readiness.ok) {
+          throw AppException.validation(
+            `Dining publish bar failed: ${readiness.reasons.join(', ')}`,
+          );
+        }
+      }
       if (category === 'nightlife') {
         const snapshot = await this.repo.getNightlifePublishSnapshot(placeId);
         if (!snapshot) throw AppException.notFound('Place not found');
@@ -1200,6 +1213,28 @@ export class CatalogAdminService {
         throw AppException.validation('Parent destination would create a hierarchy cycle');
       }
     }
+  }
+
+  async importDiningSeed(actor: AuthPrincipal, payload: unknown, options: { dryRun: boolean }) {
+    this.assertAdmin(actor);
+    const validated = diningSeedSchema.safeParse(payload);
+    if (!validated.success) {
+      throw AppException.validation(
+        `Dining seed validation failed: ${validated.error.issues
+          .slice(0, 8)
+          .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+          .join('; ')}`,
+      );
+    }
+    const writer = new DiningSeedWriter(this.requireDb());
+    const result = await writer.apply(validated.data, options.dryRun);
+    await this.audit.record({
+      actorUserId: actor.userId,
+      action: options.dryRun ? 'catalog.dining_seed.dry_run' : 'catalog.dining_seed.apply',
+      entityType: 'import_run',
+      after: { ...result, sourceLabel: validated.data.sourceLabel ?? null },
+    });
+    return { dryRun: options.dryRun, ...result };
   }
 
   async importNightlifeSeed(actor: AuthPrincipal, payload: unknown, options: { dryRun: boolean }) {

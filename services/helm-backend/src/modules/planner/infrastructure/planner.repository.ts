@@ -4,6 +4,8 @@ import {
   DRIZZLE,
   type DrizzleClient,
 } from '../../../infrastructure/adapters/drizzle/drizzle.client';
+import type { NearbyCafe, PlacePoint } from '../domain/templates/place-nearest-cafe';
+import { listingHoursSpan } from '../domain/opening-hours';
 import { nightlifeDurationMinutes } from '../domain/nightlife-preferences';
 import type { ExperienceCandidate, StayCandidate } from '../domain/types';
 
@@ -480,6 +482,117 @@ export class PlannerRepository {
       })
       .join('\n');
   }
+
+  async listCafeVisitContext(
+    destinationId: string,
+    placeIds: readonly string[],
+  ): Promise<{ cafes: NearbyCafe[]; places: PlacePoint[] }> {
+    const cafeRows = await this.db.execute(sql`
+      select
+        p.id as place_id,
+        p.name_en,
+        a.slug as area_slug,
+        p.latitude,
+        p.longitude,
+        p.price_level,
+        d.opening_hours,
+        d.recommended_visit_windows,
+        d.light_meal_minor,
+        d.standard_meal_minor,
+        d.premium_meal_minor,
+        d.halal_status,
+        d.meal_types,
+        d.dietary_options,
+        coalesce((
+          select array_agg(t.slug order by t.slug)
+          from catalog.place_tags pt
+          join catalog.tags t on t.id = pt.tag_id
+          where pt.place_id = p.id
+        ), '{}') as tags,
+        coalesce((
+          select array_agg(c.category order by c.category)
+          from catalog.place_dining_categories c
+          where c.place_id = p.id
+        ), '{}') as curation_categories
+      from catalog.places p
+      join geo.areas a on a.id = p.area_id
+      join catalog.place_dining_details d on d.place_id = p.id
+      where p.destination_id = ${destinationId}::uuid
+        and p.category in ('restaurant', 'cafe')
+        and p.lifecycle_status = 'published'
+        and catalog.destination_ancestry_is_public(p.destination_id)
+        and p.latitude is not null
+        and p.longitude is not null
+    `);
+    const cafes: NearbyCafe[] = [];
+    for (const raw of cafeRows as unknown[]) {
+      const row = asRecord(raw);
+      const span = listingHoursSpan(row.opening_hours);
+      const recommended = dailyHours(row.recommended_visit_windows);
+      const latitude = num(row.latitude);
+      const longitude = num(row.longitude);
+      if (!span || latitude == null || longitude == null || !row.area_slug) continue;
+      cafes.push({
+        placeId: str(row.place_id),
+        nameEn: str(row.name_en),
+        areaSlug: str(row.area_slug),
+        latitude,
+        longitude,
+        opens: span.start,
+        closes: span.end,
+        openingHoursRaw: row.opening_hours,
+        tags: textList(row.tags),
+        curationCategories: textList(row.curation_categories),
+        mealTypes: textList(row.meal_types),
+        dietaryOptions: textList(row.dietary_options),
+        halalStatus: row.halal_status ? str(row.halal_status) : null,
+        priceLevel: num(row.price_level),
+        lightMealMinor: num(row.light_meal_minor),
+        standardMealMinor: num(row.standard_meal_minor),
+        premiumMealMinor: num(row.premium_meal_minor),
+        recommendedOpens: recommended?.opens ?? null,
+        recommendedCloses: recommended?.closes ?? null,
+      });
+    }
+
+    const ids = [...new Set(placeIds.filter(Boolean))];
+    if (ids.length === 0) return { cafes, places: [] };
+    const idList = sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
+    const placeRows = await this.db.execute(sql`
+      select p.id as place_id, a.slug as area_slug, p.latitude, p.longitude
+      from catalog.places p
+      left join geo.areas a on a.id = p.area_id
+      where p.id in (${idList})
+    `);
+    const places: PlacePoint[] = (placeRows as unknown[]).map((raw) => {
+      const row = asRecord(raw);
+      return {
+        placeId: str(row.place_id),
+        areaSlug: row.area_slug ? str(row.area_slug) : null,
+        latitude: num(row.latitude),
+        longitude: num(row.longitude),
+      };
+    });
+    return { cafes, places };
+  }
+}
+
+function textList(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.map((value) => String(value));
+  if (typeof raw !== 'string' || raw === '{}') return [];
+  return raw.replace(/^\{|\}$/g, '').split(',').map((value) => value.replace(/^"|"$/g, '')).filter(Boolean);
+}
+
+function dailyHours(raw: unknown): { opens: string; closes: string } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const daily = (raw as { daily?: { start?: unknown; end?: unknown } }).daily;
+  if (!daily?.start || !daily?.end) return null;
+  const opens = String(daily.start).slice(0, 5);
+  const closes = String(daily.end).slice(0, 5);
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(opens) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(closes)) {
+    return null;
+  }
+  return { opens, closes };
 }
 
 function parseOpeningWindows(raw: unknown): Array<{ start: string; end: string }> {
