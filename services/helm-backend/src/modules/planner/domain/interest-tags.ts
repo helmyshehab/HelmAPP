@@ -9,7 +9,18 @@ export const PLANNER_INTEREST_TAG_MAP: Record<PlannerInterest, readonly string[]
   adventure: ['diving', 'islands', 'water_sports'],
   food: ['thai', 'cooking', 'grill', 'cafe', 'coffee'],
   nature: ['beach', 'islands', 'viewpoint', 'spa'],
-  nightlife: ['nightlife', 'bar', 'beach_club'],
+  nightlife: [
+    'nightlife',
+    'bar',
+    'beach_club',
+    'electronic_music',
+    'hip_hop',
+    'techno',
+    'rooftop',
+    'sunset',
+    'pool_party',
+    'romantic',
+  ],
 } as const;
 
 export function tagsForInterests(interests: readonly PlannerInterest[]): string[] {

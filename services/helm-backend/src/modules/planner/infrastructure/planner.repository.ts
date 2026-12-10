@@ -4,6 +4,7 @@ import {
   DRIZZLE,
   type DrizzleClient,
 } from '../../../infrastructure/adapters/drizzle/drizzle.client';
+import { nightlifeDurationMinutes } from '../domain/nightlife-preferences';
 import type { ExperienceCandidate, StayCandidate } from '../domain/types';
 
 function asRecord(row: unknown): Record<string, unknown> {
@@ -367,8 +368,13 @@ export class PlannerRepository {
         ) as tags,
         v.is_featured,
         v.rating_value,
-        coalesce(pact.typical_duration_minutes, patr.typical_duration_minutes) as duration_minutes,
-        coalesce(pdd.opening_hours, '{}'::jsonb) as opening_hours,
+        coalesce(
+          pact.typical_duration_minutes,
+          patr.typical_duration_minutes,
+          pnd.recommended_duration_minutes
+        ) as duration_minutes,
+        coalesce(pdd.opening_hours, pnd.opening_hours, '{}'::jsonb) as opening_hours,
+        coalesce(pnd.event_dependent_hours, false) as event_dependent_hours,
         pickup.hotel_place_id as pickup_hotel_id,
         to_char(pickup.pickup_time, 'HH24:MI') as pickup_start,
         to_char(pickup.return_time, 'HH24:MI') as pickup_end,
@@ -426,10 +432,14 @@ export class PlannerRepository {
         tags: strArr(row.tags),
         isFeatured: Boolean(row.is_featured),
         ratingValue: num(row.rating_value),
-        durationMinutes: num(row.duration_minutes),
+        durationMinutes:
+          nightlifeDurationMinutes(str(row.place_slug), num(row.duration_minutes)) ??
+          num(row.duration_minutes),
         openingWindows: row.pickup_hotel_id
           ? [{ start: str(row.pickup_start), end: str(row.pickup_end) }]
-          : parseOpeningWindows(row.opening_hours),
+          : Boolean(row.event_dependent_hours)
+            ? []
+            : parseOpeningWindows(row.opening_hours),
         ...(row.pickup_hotel_id ? { fixedHotelPickup: {
           hotelPlaceId: str(row.pickup_hotel_id),
           start: str(row.pickup_start),
@@ -446,6 +456,7 @@ export class PlannerRepository {
         accessibilityFactKnown: facts.accessibilityFactKnown,
         dietaryFactKnown: dietaryOptions.length > 0,
         safetyFactKnown: facts.safetyFactKnown,
+        eventDependentHours: Boolean(row.event_dependent_hours),
       };
     });
   }

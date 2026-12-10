@@ -437,6 +437,15 @@ export class CatalogAdminController {
     return this.admin.getImportRun(user, id);
   }
 
+  @Post('nightlife/seed')
+  @Roles('administrator', 'super-administrator')
+  importNightlifeSeed(
+    @CurrentUser() user: AuthPrincipal,
+    @Body(new ZodValidationPipe(importBody)) body: z.infer<typeof importBody>,
+  ) {
+    return this.admin.importNightlifeSeed(user, body.payload, { dryRun: body.dryRun });
+  }
+
   @Post('import')
   @Roles('operator', 'administrator', 'super-administrator')
   importCatalog(
