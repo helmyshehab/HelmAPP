@@ -1,0 +1,28 @@
+{
+  "processed": 64,
+  "rejected": [],
+  "diningCount": 26,
+  "activityCount": 20,
+  "nightlifeCount": 18,
+  "qualityHold": 7,
+  "pendingReview": 57,
+  "missingRating": 32,
+  "missingPrice": 0,
+  "missingUrl": 0,
+  "missingCoordinates": 64,
+  "missingHours": 64,
+  "byCategory": {
+    "must_visit": 36,
+    "curated_experience": 18,
+    "instagrammable_best_views": 10
+  },
+  "byVenueType": {
+    "activity": 20,
+    "restaurant": 16,
+    "cafe": 10,
+    "nightlife": 8,
+    "rooftop": 10
+  },
+  "qualityScreenPassed": 22,
+  "requiringVerification": 42
+}

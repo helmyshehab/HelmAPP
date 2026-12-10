@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { AppException } from '../../../common/errors/app.exception';
 import { APP_ENV, type AppEnv } from '../../../infrastructure/config/env';
 import { AI_PORT, type AiPort } from '../../../infrastructure/ports/ai.port';
@@ -42,6 +43,7 @@ import {
   type CuratedItineraryView,
 } from './planner-curated-itinerary.service';
 import { PlannerGenerateService } from './planner-generate.service';
+import { PlannerThailandComboService } from './planner-thailand-combo.service';
 
 export type PlannerPersonalizeResponse = PlannerGenerateResponse & {
   mode: 'personalized' | 'deterministic_fallback';
@@ -57,6 +59,12 @@ export type PlannerPersonalizeResponse = PlannerGenerateResponse & {
     completionTokens: number;
     providerSpendUsd: number;
   };
+  combo?: {
+    order: ['bangkok', 'phuket'];
+    domesticLeg: { from: 'BKK'; to: 'HKT' };
+    domesticQuoteId: string;
+    segmentOutcomes: Array<{ destination: 'bangkok' | 'phuket'; outcome: string; nights: number }>;
+  };
 };
 
 @Injectable()
@@ -67,6 +75,7 @@ export class PlannerPersonalizeService {
     @Inject(PlannerAssemblyService) private readonly assembly: PlannerAssemblyService,
     @Inject(PlannerCuratedItineraryService)
     private readonly curatedItineraries: PlannerCuratedItineraryService,
+    @Inject(ModuleRef) private readonly moduleRef: ModuleRef,
     @Inject(PlannerQuotaRepository) private readonly quotas: PlannerQuotaRepository,
     @Inject(PlannerPreviewRepository) private readonly previews: PlannerPreviewRepository,
     @Inject(AI_PORT) private readonly ai: AiPort,
@@ -80,6 +89,32 @@ export class PlannerPersonalizeService {
   ): Promise<PlannerPersonalizeResponse> {
     if (!this.env.PLANNER_PERSONALIZATION_ENABLED) {
       throw AppException.notFound('Personalized planner is not enabled');
+    }
+
+    if (raw.segments && raw.segments.length > 0) {
+      const thailandCombo = this.moduleRef.get(PlannerThailandComboService, { strict: false });
+      const comboPlan = await thailandCombo.assemble(raw);
+      const fingerprint = fingerprintNormalizedRequest(
+        normalizePlannerRequest(
+          { ...raw, destination: 'bangkok', nights: comboPlan.nights, segments: undefined },
+          {
+            allInMockBudget: this.env.PLANNER_ALL_IN_MOCK_BUDGET_ENABLED,
+            liveItineraryPilot: false,
+          },
+        ),
+      );
+      return this.attachPreview(
+        {
+          ...comboPlan,
+          mode: 'deterministic_fallback',
+          combo: comboPlan.combo,
+        },
+        principal,
+        opts.clientRequestKey,
+        comboPlan,
+        raw,
+        fingerprint,
+      );
     }
 
     const normalized = normalizePlannerRequest(raw, {
@@ -131,7 +166,9 @@ export class PlannerPersonalizeService {
     baseLimitations: PlannerLimitation[],
     inputFingerprint: string,
   ): Promise<PlannerPersonalizeResponse> {
-    const destinationId = await this.plannerRepo.resolvePhuketDestinationId();
+    const destinationId = await this.plannerRepo.resolveDestinationIdBySlug(
+      normalized.destinationScope,
+    );
     if (!destinationId) {
       return this.finishFallback(raw, baseLimitations, principal, opts.clientRequestKey, undefined, 0, inputFingerprint);
     }
@@ -199,7 +236,10 @@ export class PlannerPersonalizeService {
       operation: 'full_generate',
       dailyLimit: this.env.PLANNER_QUOTA_FULL_GENERATE_PER_DAY,
       worstCaseCostUnits: 1 + PLANNING_MAX_REGENERATIONS,
-      metadata: { destinationScope: 'phuket', contractVersion: PLANNING_CONTRACT_VERSION },
+      metadata: {
+        destinationScope: normalized.destinationScope,
+        contractVersion: PLANNING_CONTRACT_VERSION,
+      },
     });
     if (!reservation) {
       throw AppException.validation('Personalized planner daily quota exceeded');

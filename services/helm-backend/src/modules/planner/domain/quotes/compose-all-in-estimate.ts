@@ -16,6 +16,7 @@ import type {
   NormalizedPlannerRequest,
   StayCandidate,
 } from '../types';
+import { destinationAirportForScope } from '../destination-airports';
 import {
   ALL_IN_QUOTE_VERSION,
   lookupActivityQuote,
@@ -187,7 +188,10 @@ export function composeAllInEstimate(input: AllInComposeInput): AllInComposeResu
       });
       subtotal = null;
     } else {
-      flightQuote = lookupFlightQuote(origin);
+      flightQuote = lookupFlightQuote(
+        origin,
+        destinationAirportForScope(normalized.destinationScope),
+      );
       if (!flightQuote) {
         missing.push({
           code: 'missing_flight_quote',

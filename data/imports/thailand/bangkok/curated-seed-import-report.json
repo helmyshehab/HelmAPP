@@ -1,0 +1,223 @@
+{
+  "dryRun": false,
+  "autoPublished": false,
+  "transform": {
+    "processed": 64,
+    "rejected": [],
+    "diningCount": 26,
+    "activityCount": 20,
+    "nightlifeCount": 18,
+    "qualityHold": 7,
+    "pendingReview": 57,
+    "missingRating": 32,
+    "missingPrice": 0,
+    "missingUrl": 0,
+    "missingCoordinates": 64,
+    "missingHours": 64,
+    "byCategory": {
+      "must_visit": 36,
+      "curated_experience": 18,
+      "instagrammable_best_views": 10
+    },
+    "byVenueType": {
+      "activity": 20,
+      "restaurant": 16,
+      "cafe": 10,
+      "nightlife": 8,
+      "rooftop": 10
+    },
+    "qualityScreenPassed": 22,
+    "requiringVerification": 42
+  },
+  "import": {
+    "dining": {
+      "created": 0,
+      "updated": 26,
+      "count": 26
+    },
+    "activities": {
+      "created": 18,
+      "updated": 2,
+      "count": 20
+    },
+    "nightlife": {
+      "created": 18,
+      "updated": 0,
+      "count": 18
+    }
+  },
+  "lifecycleCounts": [
+    {
+      "lifecycle": "draft",
+      "n": 2
+    },
+    {
+      "lifecycle": "pending_verification",
+      "n": 55
+    },
+    {
+      "lifecycle": "quality_hold",
+      "n": 7
+    }
+  ],
+  "publishedFromCuratedSeed": 0,
+  "readinessWouldPublish": 2,
+  "readinessBlocked": 62,
+  "readinessSample": [
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-krua-apsorn-dinso",
+      "lifecycle": "pending_verification",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-thipsamai-pratu-phi",
+      "lifecycle": "quality_hold",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-jay-fai",
+      "lifecycle": "quality_hold",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-polo-fried-chicken",
+      "lifecycle": "quality_hold",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-here-hai-original",
+      "lifecycle": "quality_hold",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-wattana-panich",
+      "lifecycle": "pending_verification",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-nai-mong-hoi-thod",
+      "lifecycle": "pending_verification",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-go-ang-pratunam-chicken-rice",
+      "lifecycle": "pending_verification",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-somboon-seafood-original",
+      "lifecycle": "pending_verification",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-jeh-o-chula",
+      "lifecycle": "pending_verification",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-pe-aor-tom-yum-goong",
+      "lifecycle": "pending_verification",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-k--panich",
+      "lifecycle": "pending_verification",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-saneh-jaan",
+      "lifecycle": "pending_verification",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-nahm",
+      "lifecycle": "pending_verification",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-aksorn",
+      "lifecycle": "pending_verification",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-taan",
+      "lifecycle": "pending_verification",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-nana-coffee-roasters-ari",
+      "lifecycle": "pending_verification",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-sunset-coffee-roaster-talat-noi",
+      "lifecycle": "pending_verification",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-recordoffee",
+      "lifecycle": "pending_verification",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    },
+    {
+      "type": "dining",
+      "externalKey": "seed:bkk-the-summer-coffee-talat-noi",
+      "lifecycle": "pending_verification",
+      "readiness": "blocked:missing_pin,missing_representable_hours",
+      "wouldPublish": false
+    }
+  ],
+  "migrations": [
+    "supabase/migrations/20261210140000_curated_dining.sql",
+    "supabase/migrations/20261210160000_curated_activities.sql",
+    "supabase/migrations/20261210190000_dining_dishes_and_estimates.sql",
+    "supabase/migrations/20261210220000_curated_nightlife.sql",
+    "supabase/migrations/20261211120000_bangkok_traveler_areas.sql",
+    "supabase/migrations/20261211160000_bangkok_curated_seed_lifecycle.sql"
+  ],
+  "modifiedFilesHint": [
+    "services/helm-backend/src/modules/catalog/domain/lifecycle.ts",
+    "services/helm-backend/src/modules/catalog/domain/bangkok-curated-seed.transform.ts",
+    "supabase/migrations/20261211160000_bangkok_curated_seed_lifecycle.sql",
+    "data/imports/thailand/bangkok/curated-*-seed.v1.json"
+  ],
+  "adminPath": "POST /v1/admin/catalog/places/{id}/transition — move quality_hold → pending_verification after pin/hours/maps verification; publish only when publish bar passes"
+}

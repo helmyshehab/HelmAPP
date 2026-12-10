@@ -10,8 +10,9 @@ begin
   perform set_config('request.jwt.claim.sub', '55555555-5555-5555-5555-555555555555', true);
 
   select count(*) into n from catalog.destinations;
-  if n <> 2 then
-    raise exception 'customer destinations expected 2 published, got %', n;
+  -- Seed publishes 2 demo destinations; Bangkok traveler migration publishes a 3rd.
+  if n <> 3 then
+    raise exception 'customer destinations expected 3 published, got %', n;
   end if;
 
   select count(*) into n from catalog.destinations where slug = 'draft-future-destination';

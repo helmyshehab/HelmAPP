@@ -12,6 +12,7 @@ import {
   type LivePilotHotelQuote,
   type LivePilotProviderEvidence,
 } from '../domain/quotes/compose-live-pilot-estimate';
+import { destinationAirportForScope } from '../domain/destination-airports';
 import type {
   ExperienceCandidate,
   NormalizedPlannerRequest,
@@ -98,7 +99,11 @@ export class LiveItineraryBudgetService {
     const origin = args.normalized.departureAirportCode;
     const destinationId = args.stay.destinationId;
     const arrivalAirport = origin
-      ? await this.plannerRepo.findFlightSearchRoute(destinationId, origin)
+      ? await this.plannerRepo.findFlightSearchRoute(
+          destinationId,
+          origin,
+          destinationAirportForScope(args.normalized.destinationScope),
+        )
       : null;
 
     const reusable = evidenceStillValid(args.reuseEvidence) ? args.reuseEvidence! : null;

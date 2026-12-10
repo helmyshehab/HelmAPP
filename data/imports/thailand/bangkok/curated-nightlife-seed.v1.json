@@ -1,0 +1,1904 @@
+{
+  "formatVersion": "helm.nightlife.seed.v1",
+  "sourceLabel": "Bangkok curated research seed (2026-12-10); pending staff verification; estimates not supplier quotes",
+  "venues": [
+    {
+      "externalKey": "seed:bkk-subwerk",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "silom",
+      "venueType": "nightclub",
+      "curationCategories": [
+        "nightclubs",
+        "signature_experience",
+        "techno_underground"
+      ],
+      "secondaryCategories": [
+        "Hard techno",
+        "Psytrance"
+      ],
+      "slug": "subwerk",
+      "nameEn": "SUBWERK",
+      "nameAr": null,
+      "shortDescriptionEn": "Underground dancefloor; check lineup and cover",
+      "descriptionEn": "Underground dancefloor; check lineup and cover. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "whatMakesItSpecialEn": "Underground dancefloor; check lineup and cover",
+      "latitude": 13.727267,
+      "longitude": 100.525037,
+      "addressText": "2/1 and 2/3 Decho Road, Suriya Wong, Bang Rak, Bangkok 10500",
+      "websiteUrl": null,
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=SUBWERK%20Silom%20Bangkok%20Thailand",
+      "bookingUrl": null,
+      "musicGenres": [
+        "Hard techno",
+        "Psytrance"
+      ],
+      "atmosphereTags": [
+        "nightlife"
+      ],
+      "priceCategory": "moderate",
+      "helmPriority": "highly_recommended",
+      "isSignatureExperience": true,
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "openingHours": {
+        "daily": {
+          "start": "22:00",
+          "end": "03:00"
+        }
+      },
+      "recommendedDurationMinutes": 180,
+      "sunsetView": false,
+      "instagrammable": false,
+      "weatherDependent": null,
+      "averageSpendMinMinor": 50000,
+      "averageSpendMaxMinor": 150000,
+      "priceCurrency": "THB",
+      "priceIsEstimated": true,
+      "tags": [
+        "nightlife"
+      ],
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=SUBWERK%20Silom%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/nightlife/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place — SUBWERK",
+          "url": "https://exa.ai/library/place/73065h9srlv",
+          "notes": "Fri–Sat 22:00–03:00 (weekend-only; daily span for publish bar). Pin 13.727267,100.525037.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ]
+    },
+    {
+      "externalKey": "seed:bkk-baccarat",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "venueType": "nightclub",
+      "curationCategories": [
+        "nightclubs",
+        "signature_experience",
+        "techno_underground",
+        "house_electronic"
+      ],
+      "secondaryCategories": [
+        "House",
+        "Tech house",
+        "Techno"
+      ],
+      "slug": "baccarat",
+      "nameEn": "BACCARAT",
+      "nameAr": null,
+      "shortDescriptionEn": "Polished DJ club; table prices separate",
+      "descriptionEn": "Polished DJ club; table prices separate. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "whatMakesItSpecialEn": "Polished DJ club; table prices separate",
+      "latitude": 13.721182,
+      "longitude": 100.566028,
+      "addressText": "Lobby, The Davis Bangkok, 88 Sukhumvit 24, Khlong Tan, Bangkok 10110",
+      "websiteUrl": "https://thedavisbangkok.com/dining-entertainment",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=BACCARAT%20Sukhumvit%2024%20Bangkok%20Thailand",
+      "bookingUrl": null,
+      "musicGenres": [
+        "House",
+        "Tech house",
+        "Techno"
+      ],
+      "atmosphereTags": [
+        "nightlife"
+      ],
+      "priceCategory": "moderate",
+      "helmPriority": "highly_recommended",
+      "isSignatureExperience": true,
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "openingHours": {
+        "daily": {
+          "start": "21:00",
+          "end": "04:00"
+        }
+      },
+      "recommendedDurationMinutes": 180,
+      "sunsetView": false,
+      "instagrammable": false,
+      "weatherDependent": null,
+      "averageSpendMinMinor": 80000,
+      "averageSpendMaxMinor": 250000,
+      "priceCurrency": "THB",
+      "priceIsEstimated": true,
+      "tags": [
+        "nightlife"
+      ],
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=BACCARAT%20Sukhumvit%2024%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/nightlife/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "The Davis Bangkok — Baccarat hours",
+          "url": "https://thedavisbangkok.com/dining-entertainment",
+          "notes": "Everyday 21:00–04:00. Pin 13.721182,100.566028.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "The Davis Bangkok — Baccarat hours",
+          "url": "https://thedavisbangkok.com/dining-entertainment",
+          "notes": "Everyday 21:00–04:00. Pin 13.721182,100.566028.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "The Davis Bangkok — Baccarat hours",
+          "url": "https://thedavisbangkok.com/dining-entertainment",
+          "notes": "Everyday 21:00–04:00. Pin 13.721182,100.566028.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "The Davis Bangkok — Baccarat hours",
+          "url": "https://thedavisbangkok.com/dining-entertainment",
+          "notes": "Everyday 21:00–04:00. Pin 13.721182,100.566028.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "The Davis Bangkok — Baccarat hours",
+          "url": "https://thedavisbangkok.com/dining-entertainment",
+          "notes": "Everyday 21:00–04:00. Pin 13.721182,100.566028.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://thedavisbangkok.com/dining-entertainment"
+    },
+    {
+      "externalKey": "seed:bkk-elsewhere",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "silom",
+      "venueType": "nightclub",
+      "curationCategories": [
+        "nightclubs",
+        "signature_experience",
+        "house_electronic"
+      ],
+      "secondaryCategories": [
+        "Minimal",
+        "Deep tech",
+        "House"
+      ],
+      "slug": "elsewhere",
+      "nameEn": "Elsewhere",
+      "nameAr": null,
+      "shortDescriptionEn": "Intimate music-first club; event dependent",
+      "descriptionEn": "Intimate music-first club; event dependent. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "whatMakesItSpecialEn": "Intimate music-first club; event dependent",
+      "latitude": 13.724591,
+      "longitude": 100.530496,
+      "addressText": "9th floor, Trinity Complex, 425 Silom 5, Bang Rak, Bangkok 10500",
+      "websiteUrl": "https://elsewherebangkok.com/visit/",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Elsewhere%20Silom%20Bangkok%20Thailand",
+      "bookingUrl": null,
+      "musicGenres": [
+        "Minimal",
+        "Deep tech",
+        "House"
+      ],
+      "atmosphereTags": [
+        "nightlife"
+      ],
+      "priceCategory": "moderate",
+      "helmPriority": "highly_recommended",
+      "isSignatureExperience": true,
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "openingHours": {
+        "daily": {
+          "start": "23:00",
+          "end": "04:00"
+        }
+      },
+      "recommendedDurationMinutes": 180,
+      "sunsetView": false,
+      "instagrammable": false,
+      "weatherDependent": null,
+      "averageSpendMinMinor": 50000,
+      "averageSpendMaxMinor": 150000,
+      "priceCurrency": "THB",
+      "priceIsEstimated": true,
+      "tags": [
+        "nightlife"
+      ],
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Elsewhere%20Silom%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/nightlife/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Elsewhere Bangkok — visit",
+          "url": "https://elsewherebangkok.com/visit/",
+          "notes": "Fri–Sat from ~23:00; Time Out lists 23:00–04:00. Pin 13.724591,100.530496.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://elsewherebangkok.com/visit/"
+    },
+    {
+      "externalKey": "seed:bkk-spaceplus-bangkok",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "venueType": "nightclub",
+      "curationCategories": [
+        "nightclubs",
+        "signature_experience"
+      ],
+      "secondaryCategories": [
+        "EDM",
+        "Big room"
+      ],
+      "slug": "spaceplus-bangkok",
+      "nameEn": "Spaceplus Bangkok",
+      "nameAr": null,
+      "shortDescriptionEn": "Festival-scale production; event-dependent cover",
+      "descriptionEn": "Festival-scale production; event-dependent cover. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "whatMakesItSpecialEn": "Festival-scale production; event-dependent cover",
+      "latitude": 13.747033,
+      "longitude": 100.580219,
+      "addressText": "31/10 3rd floor, RCA Plaza, Soi Phetchaburi 47, Huai Khwang, Bangkok 10310",
+      "websiteUrl": "https://spaceplusbkk.com/contact-us/",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Spaceplus%20Bangkok%20RCA%20Bangkok%20Thailand",
+      "bookingUrl": null,
+      "musicGenres": [
+        "EDM",
+        "Big room"
+      ],
+      "atmosphereTags": [
+        "nightlife"
+      ],
+      "priceCategory": "moderate",
+      "helmPriority": "highly_recommended",
+      "isSignatureExperience": true,
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "openingHours": {
+        "daily": {
+          "start": "21:00",
+          "end": "03:00"
+        }
+      },
+      "recommendedDurationMinutes": 180,
+      "sunsetView": false,
+      "instagrammable": false,
+      "weatherDependent": null,
+      "averageSpendMinMinor": 80000,
+      "averageSpendMaxMinor": 250000,
+      "priceCurrency": "THB",
+      "priceIsEstimated": true,
+      "tags": [
+        "nightlife"
+      ],
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Spaceplus%20Bangkok%20RCA%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/nightlife/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Spaceplus contact / hours listings",
+          "url": "https://spaceplusbkk.com/contact-us/",
+          "notes": "Daily 21:00–03:00 per venue listings. Pin 13.747033,100.580219.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Spaceplus contact / hours listings",
+          "url": "https://spaceplusbkk.com/contact-us/",
+          "notes": "Daily 21:00–03:00 per venue listings. Pin 13.747033,100.580219.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Spaceplus contact / hours listings",
+          "url": "https://spaceplusbkk.com/contact-us/",
+          "notes": "Daily 21:00–03:00 per venue listings. Pin 13.747033,100.580219.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Spaceplus contact / hours listings",
+          "url": "https://spaceplusbkk.com/contact-us/",
+          "notes": "Daily 21:00–03:00 per venue listings. Pin 13.747033,100.580219.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Spaceplus contact / hours listings",
+          "url": "https://spaceplusbkk.com/contact-us/",
+          "notes": "Daily 21:00–03:00 per venue listings. Pin 13.747033,100.580219.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://spaceplusbkk.com/contact-us/"
+    },
+    {
+      "externalKey": "seed:bkk-venti-bangkok",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "venueType": "nightclub",
+      "curationCategories": [
+        "nightclubs",
+        "signature_experience",
+        "hip_hop_rnb"
+      ],
+      "secondaryCategories": [
+        "Hip hop",
+        "R&B",
+        "EDM"
+      ],
+      "slug": "venti-bangkok",
+      "nameEn": "Venti Bangkok",
+      "nameAr": null,
+      "shortDescriptionEn": "Premium mixed-format club",
+      "descriptionEn": "Premium mixed-format club. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "whatMakesItSpecialEn": "Premium mixed-format club",
+      "latitude": 13.752396,
+      "longitude": 100.574736,
+      "addressText": "19/23 RCA Alley, Bang Kapi, Huai Khwang, Bangkok 10310",
+      "websiteUrl": null,
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Venti%20Bangkok%20RCA%20Bangkok%20Thailand",
+      "bookingUrl": null,
+      "musicGenres": [
+        "Hip hop",
+        "R&B",
+        "EDM"
+      ],
+      "atmosphereTags": [
+        "nightlife"
+      ],
+      "priceCategory": "moderate",
+      "helmPriority": "highly_recommended",
+      "isSignatureExperience": true,
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "openingHours": {
+        "daily": {
+          "start": "21:00",
+          "end": "04:00"
+        }
+      },
+      "recommendedDurationMinutes": 180,
+      "sunsetView": false,
+      "instagrammable": false,
+      "weatherDependent": null,
+      "averageSpendMinMinor": 100000,
+      "averageSpendMaxMinor": 250000,
+      "priceCurrency": "THB",
+      "priceIsEstimated": true,
+      "tags": [
+        "nightlife"
+      ],
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Venti%20Bangkok%20RCA%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/nightlife/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Public place — Venti Bangkok",
+          "url": "https://exa.ai/library/place/qn3381rznq5",
+          "notes": "Daily 21:00–04:00. Pin 13.752396,100.574736.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ]
+    },
+    {
+      "externalKey": "seed:bkk-route66",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "venueType": "nightclub",
+      "curationCategories": [
+        "nightclubs",
+        "signature_experience",
+        "hip_hop_rnb",
+        "live_music"
+      ],
+      "secondaryCategories": [
+        "Hip hop",
+        "EDM",
+        "Thai live music"
+      ],
+      "slug": "route66",
+      "nameEn": "Route66",
+      "nameAr": null,
+      "shortDescriptionEn": "Multiple music rooms and local party crowd",
+      "descriptionEn": "Multiple music rooms and local party crowd. review_gate=low_sample; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "whatMakesItSpecialEn": "Multiple music rooms and local party crowd",
+      "latitude": 13.751484,
+      "longitude": 100.575332,
+      "addressText": "29/33-48 Soi Soonvijai-Rama 9, RCA, Bang Kapi, Huai Khwang, Bangkok 10310",
+      "websiteUrl": "https://www.route66club.com/index.php",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Route66%20RCA%20Bangkok%20Thailand",
+      "bookingUrl": null,
+      "musicGenres": [
+        "Hip hop",
+        "EDM",
+        "Thai live music"
+      ],
+      "atmosphereTags": [
+        "nightlife"
+      ],
+      "priceCategory": "moderate",
+      "helmPriority": "highly_recommended",
+      "isSignatureExperience": true,
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "openingHours": {
+        "daily": {
+          "start": "21:00",
+          "end": "04:00"
+        }
+      },
+      "recommendedDurationMinutes": 180,
+      "sunsetView": false,
+      "instagrammable": false,
+      "weatherDependent": null,
+      "averageSpendMinMinor": 50000,
+      "averageSpendMaxMinor": 150000,
+      "priceCurrency": "THB",
+      "priceIsEstimated": true,
+      "tags": [
+        "nightlife"
+      ],
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Route66%20RCA%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/nightlife/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Route66 Club — open daily 21:00–04:00",
+          "url": "https://www.route66club.com/index.php",
+          "notes": "Pin 13.751484,100.575332.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Route66 Club — open daily 21:00–04:00",
+          "url": "https://www.route66club.com/index.php",
+          "notes": "Pin 13.751484,100.575332.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Route66 Club — open daily 21:00–04:00",
+          "url": "https://www.route66club.com/index.php",
+          "notes": "Pin 13.751484,100.575332.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Route66 Club — open daily 21:00–04:00",
+          "url": "https://www.route66club.com/index.php",
+          "notes": "Pin 13.751484,100.575332.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Route66 Club — open daily 21:00–04:00",
+          "url": "https://www.route66club.com/index.php",
+          "notes": "Pin 13.751484,100.575332.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://www.route66club.com/index.php"
+    },
+    {
+      "externalKey": "seed:bkk-onyx-bangkok",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "venueType": "nightclub",
+      "curationCategories": [
+        "nightclubs",
+        "signature_experience",
+        "house_electronic"
+      ],
+      "secondaryCategories": [
+        "EDM",
+        "Progressive house"
+      ],
+      "slug": "onyx-bangkok",
+      "nameEn": "ONYX Bangkok",
+      "nameAr": null,
+      "shortDescriptionEn": "Large EDM club; mixed service reviews",
+      "descriptionEn": "Large EDM club; mixed service reviews. review_gate=below_threshold; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "whatMakesItSpecialEn": "Large EDM club; mixed service reviews",
+      "latitude": 13.751974,
+      "longitude": 100.575001,
+      "addressText": "29/27 Royal City Avenue, Bang Kapi, Huai Khwang, Bangkok 10310",
+      "websiteUrl": "https://onyxbangkok.com",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=ONYX%20Bangkok%20RCA%20Bangkok%20Thailand",
+      "bookingUrl": null,
+      "musicGenres": [
+        "EDM",
+        "Progressive house"
+      ],
+      "atmosphereTags": [
+        "nightlife"
+      ],
+      "priceCategory": "moderate",
+      "helmPriority": "highly_recommended",
+      "isSignatureExperience": true,
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "openingHours": {
+        "daily": {
+          "start": "22:00",
+          "end": "04:00"
+        }
+      },
+      "recommendedDurationMinutes": 180,
+      "sunsetView": false,
+      "instagrammable": false,
+      "weatherDependent": null,
+      "averageSpendMinMinor": 80000,
+      "averageSpendMaxMinor": 250000,
+      "priceCurrency": "THB",
+      "priceIsEstimated": true,
+      "tags": [
+        "nightlife"
+      ],
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=ONYX%20Bangkok%20RCA%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/nightlife/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Apple Maps / RCA listings — ONYX",
+          "url": "https://maps.apple.com/place?place-id=I21443F93E64FE9CB",
+          "notes": "Daily ~21:00/22:00–04:00. Pin 13.751974,100.575001.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Apple Maps / RCA listings — ONYX",
+          "url": "https://maps.apple.com/place?place-id=I21443F93E64FE9CB",
+          "notes": "Daily ~21:00/22:00–04:00. Pin 13.751974,100.575001.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Apple Maps / RCA listings — ONYX",
+          "url": "https://maps.apple.com/place?place-id=I21443F93E64FE9CB",
+          "notes": "Daily ~21:00/22:00–04:00. Pin 13.751974,100.575001.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Apple Maps / RCA listings — ONYX",
+          "url": "https://maps.apple.com/place?place-id=I21443F93E64FE9CB",
+          "notes": "Daily ~21:00/22:00–04:00. Pin 13.751974,100.575001.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Apple Maps / RCA listings — ONYX",
+          "url": "https://maps.apple.com/place?place-id=I21443F93E64FE9CB",
+          "notes": "Daily ~21:00/22:00–04:00. Pin 13.751974,100.575001.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://onyxbangkok.com"
+    },
+    {
+      "externalKey": "seed:bkk-mustache-bangkok",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "silom",
+      "venueType": "nightclub",
+      "curationCategories": [
+        "nightclubs",
+        "signature_experience",
+        "techno_underground",
+        "house_electronic"
+      ],
+      "secondaryCategories": [
+        "House",
+        "Techno"
+      ],
+      "slug": "mustache-bangkok",
+      "nameEn": "Mustache Bangkok",
+      "nameAr": null,
+      "shortDescriptionEn": "Underground electronic club; mixed recent listing",
+      "descriptionEn": "Underground electronic club; mixed recent listing. review_gate=below_threshold; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "whatMakesItSpecialEn": "Underground electronic club; mixed recent listing",
+      "latitude": 13.727239,
+      "longitude": 100.525033,
+      "addressText": "2/1 and 2/2 Decho Road, Suriya Wong, Bang Rak, Bangkok 10500",
+      "websiteUrl": "https://mustachebangkok.com/contact/",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Mustache%20Bangkok%20Silom%20Bangkok%20Thailand",
+      "bookingUrl": null,
+      "musicGenres": [
+        "House",
+        "Techno"
+      ],
+      "atmosphereTags": [
+        "nightlife"
+      ],
+      "priceCategory": "moderate",
+      "helmPriority": "highly_recommended",
+      "isSignatureExperience": true,
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "openingHours": {
+        "daily": {
+          "start": "22:00",
+          "end": "03:30"
+        }
+      },
+      "recommendedDurationMinutes": 180,
+      "sunsetView": false,
+      "instagrammable": false,
+      "weatherDependent": null,
+      "averageSpendMinMinor": 50000,
+      "averageSpendMaxMinor": 150000,
+      "priceCurrency": "THB",
+      "priceIsEstimated": true,
+      "tags": [
+        "nightlife"
+      ],
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Mustache%20Bangkok%20Silom%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/nightlife/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Mustache Bangkok — contact hours",
+          "url": "https://mustachebangkok.com/contact/",
+          "notes": "Fri–Sat doors 22:00 close 03:30. Pin 13.727239,100.525033.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://mustachebangkok.com/contact/"
+    },
+    {
+      "externalKey": "seed:bkk-above-eleven",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "venueType": "rooftop_bar",
+      "curationCategories": [
+        "rooftop_bars"
+      ],
+      "secondaryCategories": [],
+      "slug": "above-eleven",
+      "nameEn": "Above Eleven",
+      "nameAr": null,
+      "shortDescriptionEn": "Nikkei food and skyline; sunset visit",
+      "descriptionEn": "Nikkei food and skyline; sunset visit. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "whatMakesItSpecialEn": "Nikkei food and skyline; sunset visit",
+      "latitude": 13.745656,
+      "longitude": 100.556765,
+      "addressText": "33rd Floor, Fraser Suites Sukhumvit, 38/8 Sukhumvit Soi 11, Watthana, Bangkok 10110",
+      "websiteUrl": "https://aboveeleven.com/bangkok/",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Above%20Eleven%20Sukhumvit%2011%20Bangkok%20Thailand",
+      "bookingUrl": null,
+      "musicGenres": [],
+      "atmosphereTags": [
+        "rooftop"
+      ],
+      "priceCategory": "moderate",
+      "helmPriority": "highly_recommended",
+      "isSignatureExperience": false,
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "openingHours": {
+        "daily": {
+          "start": "17:00",
+          "end": "02:00"
+        }
+      },
+      "recommendedDurationMinutes": 90,
+      "sunsetView": true,
+      "instagrammable": true,
+      "weatherDependent": true,
+      "averageSpendMinMinor": 50000,
+      "averageSpendMaxMinor": 180000,
+      "priceCurrency": "THB",
+      "priceIsEstimated": true,
+      "tags": [
+        "rooftop",
+        "nightlife"
+      ],
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Above%20Eleven%20Sukhumvit%2011%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/nightlife/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://bangkokfoodie.com/en/rooftop-restaurants-bangkok/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Above Eleven Bangkok — hours",
+          "url": "https://aboveeleven.com/bangkok/",
+          "notes": "Daily 17:00–02:00. Pin 13.745656,100.556765.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Above Eleven Bangkok — hours",
+          "url": "https://aboveeleven.com/bangkok/",
+          "notes": "Daily 17:00–02:00. Pin 13.745656,100.556765.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Above Eleven Bangkok — hours",
+          "url": "https://aboveeleven.com/bangkok/",
+          "notes": "Daily 17:00–02:00. Pin 13.745656,100.556765.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Above Eleven Bangkok — hours",
+          "url": "https://aboveeleven.com/bangkok/",
+          "notes": "Daily 17:00–02:00. Pin 13.745656,100.556765.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Above Eleven Bangkok — hours",
+          "url": "https://aboveeleven.com/bangkok/",
+          "notes": "Daily 17:00–02:00. Pin 13.745656,100.556765.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://aboveeleven.com/bangkok/"
+    },
+    {
+      "externalKey": "seed:bkk-bar-yard",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "silom",
+      "venueType": "rooftop_bar",
+      "curationCategories": [
+        "rooftop_bars"
+      ],
+      "secondaryCategories": [],
+      "slug": "bar-yard",
+      "nameEn": "Bar.Yard",
+      "nameAr": null,
+      "shortDescriptionEn": "Garden-style hotel rooftop overlooking park",
+      "descriptionEn": "Garden-style hotel rooftop overlooking park. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "whatMakesItSpecialEn": "Garden-style hotel rooftop overlooking park",
+      "latitude": 13.737457,
+      "longitude": 100.543801,
+      "addressText": "40th Floor, Kimpton Maa-Lai Bangkok, 78 Soi Ton Son, Lumphini, Bangkok 10330",
+      "websiteUrl": "https://www.kimptonmaalaibangkok.com/bangkok-restaurants/baryard-rooftop-bar/",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Bar.Yard%20Lumphini%20Bangkok%20Thailand",
+      "bookingUrl": null,
+      "musicGenres": [],
+      "atmosphereTags": [
+        "rooftop"
+      ],
+      "priceCategory": "moderate",
+      "helmPriority": "highly_recommended",
+      "isSignatureExperience": false,
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "openingHours": {
+        "daily": {
+          "start": "17:00",
+          "end": "01:00"
+        }
+      },
+      "recommendedDurationMinutes": 90,
+      "sunsetView": true,
+      "instagrammable": true,
+      "weatherDependent": true,
+      "averageSpendMinMinor": 60000,
+      "averageSpendMaxMinor": 180000,
+      "priceCurrency": "THB",
+      "priceIsEstimated": true,
+      "tags": [
+        "rooftop",
+        "nightlife"
+      ],
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Bar.Yard%20Lumphini%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/nightlife/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Kimpton — Bar.Yard hours",
+          "url": "https://www.kimptonmaalaibangkok.com/bangkok-restaurants/baryard-rooftop-bar/",
+          "notes": "Sun–Wed 17:00–01:00; Thu–Sat 17:00–02:00. Representable daily 17:00–01:00. Pin 13.737457,100.543801.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Kimpton — Bar.Yard hours",
+          "url": "https://www.kimptonmaalaibangkok.com/bangkok-restaurants/baryard-rooftop-bar/",
+          "notes": "Sun–Wed 17:00–01:00; Thu–Sat 17:00–02:00. Representable daily 17:00–01:00. Pin 13.737457,100.543801.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Kimpton — Bar.Yard hours",
+          "url": "https://www.kimptonmaalaibangkok.com/bangkok-restaurants/baryard-rooftop-bar/",
+          "notes": "Sun–Wed 17:00–01:00; Thu–Sat 17:00–02:00. Representable daily 17:00–01:00. Pin 13.737457,100.543801.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Kimpton — Bar.Yard hours",
+          "url": "https://www.kimptonmaalaibangkok.com/bangkok-restaurants/baryard-rooftop-bar/",
+          "notes": "Sun–Wed 17:00–01:00; Thu–Sat 17:00–02:00. Representable daily 17:00–01:00. Pin 13.737457,100.543801.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Kimpton — Bar.Yard hours",
+          "url": "https://www.kimptonmaalaibangkok.com/bangkok-restaurants/baryard-rooftop-bar/",
+          "notes": "Sun–Wed 17:00–01:00; Thu–Sat 17:00–02:00. Representable daily 17:00–01:00. Pin 13.737457,100.543801.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://www.kimptonmaalaibangkok.com/bangkok-restaurants/baryard-rooftop-bar/"
+    },
+    {
+      "externalKey": "seed:bkk-the-speakeasy-rooftop-bar",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "venueType": "rooftop_bar",
+      "curationCategories": [
+        "rooftop_bars"
+      ],
+      "secondaryCategories": [],
+      "slug": "the-speakeasy-rooftop-bar",
+      "nameEn": "The Speakeasy Rooftop Bar",
+      "nameAr": null,
+      "shortDescriptionEn": "Art Deco themed terrace",
+      "descriptionEn": "Art Deco themed terrace. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "whatMakesItSpecialEn": "Art Deco themed terrace",
+      "latitude": 13.740206,
+      "longitude": 100.543641,
+      "addressText": "24-25F Hotel Muse Bangkok, 55/555 Lang Suan Rd, Lumphini, Pathum Wan, Bangkok 10330",
+      "websiteUrl": "https://www.thespeakeasyrooftopbarbangkok.com/contact-location",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=The%20Speakeasy%20Rooftop%20Bar%20Lang%20Suan%20Bangkok%20Thailand",
+      "bookingUrl": null,
+      "musicGenres": [],
+      "atmosphereTags": [
+        "rooftop"
+      ],
+      "priceCategory": "moderate",
+      "helmPriority": "highly_recommended",
+      "isSignatureExperience": false,
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "openingHours": {
+        "daily": {
+          "start": "16:00",
+          "end": "01:00"
+        }
+      },
+      "recommendedDurationMinutes": 90,
+      "sunsetView": true,
+      "instagrammable": true,
+      "weatherDependent": true,
+      "averageSpendMinMinor": 60000,
+      "averageSpendMaxMinor": 160000,
+      "priceCurrency": "THB",
+      "priceIsEstimated": true,
+      "tags": [
+        "rooftop",
+        "nightlife"
+      ],
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=The%20Speakeasy%20Rooftop%20Bar%20Lang%20Suan%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/nightlife/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "The Speakeasy Rooftop — hours",
+          "url": "https://www.thespeakeasyrooftopbarbangkok.com/contact-location",
+          "notes": "Open daily 16:00–01:00. Pin 13.740206,100.543641.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://www.thespeakeasyrooftopbarbangkok.com/contact-location"
+    },
+    {
+      "externalKey": "seed:bkk-octave-rooftop-lounge",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "venueType": "rooftop_bar",
+      "curationCategories": [
+        "rooftop_bars"
+      ],
+      "secondaryCategories": [],
+      "slug": "octave-rooftop-lounge",
+      "nameEn": "Octave Rooftop Lounge",
+      "nameAr": null,
+      "shortDescriptionEn": "Open panoramic skyline and DJs",
+      "descriptionEn": "Open panoramic skyline and DJs. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "whatMakesItSpecialEn": "Open panoramic skyline and DJs",
+      "latitude": 13.723502,
+      "longitude": 100.580543,
+      "addressText": "Bangkok Marriott Hotel Sukhumvit, 2 Sukhumvit Soi 57, Watthana, Bangkok 10110",
+      "websiteUrl": "https://www.marriott.com/en-us/dining/restaurant-bar/bkkms-bangkok-marriott-hotel-sukhumvit/5428678-octave-rooftop-lounge-bar.mi",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Octave%20Rooftop%20Lounge%20Thonglor%20Bangkok%20Thailand",
+      "bookingUrl": null,
+      "musicGenres": [],
+      "atmosphereTags": [
+        "rooftop"
+      ],
+      "priceCategory": "moderate",
+      "helmPriority": "highly_recommended",
+      "isSignatureExperience": false,
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "openingHours": {
+        "daily": {
+          "start": "17:00",
+          "end": "02:00"
+        }
+      },
+      "recommendedDurationMinutes": 90,
+      "sunsetView": true,
+      "instagrammable": true,
+      "weatherDependent": true,
+      "averageSpendMinMinor": 50000,
+      "averageSpendMaxMinor": 150000,
+      "priceCurrency": "THB",
+      "priceIsEstimated": true,
+      "tags": [
+        "rooftop",
+        "nightlife"
+      ],
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Octave%20Rooftop%20Lounge%20Thonglor%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/nightlife/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Marriott — Octave Rooftop hours",
+          "url": "https://www.marriott.com/en-us/dining/restaurant-bar/bkkms-bangkok-marriott-hotel-sukhumvit/5428678-octave-rooftop-lounge-bar.mi",
+          "notes": "Daily 17:00–02:00. Pin 13.723502,100.580543.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Marriott — Octave Rooftop hours",
+          "url": "https://www.marriott.com/en-us/dining/restaurant-bar/bkkms-bangkok-marriott-hotel-sukhumvit/5428678-octave-rooftop-lounge-bar.mi",
+          "notes": "Daily 17:00–02:00. Pin 13.723502,100.580543.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Marriott — Octave Rooftop hours",
+          "url": "https://www.marriott.com/en-us/dining/restaurant-bar/bkkms-bangkok-marriott-hotel-sukhumvit/5428678-octave-rooftop-lounge-bar.mi",
+          "notes": "Daily 17:00–02:00. Pin 13.723502,100.580543.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Marriott — Octave Rooftop hours",
+          "url": "https://www.marriott.com/en-us/dining/restaurant-bar/bkkms-bangkok-marriott-hotel-sukhumvit/5428678-octave-rooftop-lounge-bar.mi",
+          "notes": "Daily 17:00–02:00. Pin 13.723502,100.580543.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Marriott — Octave Rooftop hours",
+          "url": "https://www.marriott.com/en-us/dining/restaurant-bar/bkkms-bangkok-marriott-hotel-sukhumvit/5428678-octave-rooftop-lounge-bar.mi",
+          "notes": "Daily 17:00–02:00. Pin 13.723502,100.580543.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://www.marriott.com/en-us/dining/restaurant-bar/bkkms-bangkok-marriott-hotel-sukhumvit/5428678-octave-rooftop-lounge-bar.mi"
+    },
+    {
+      "externalKey": "seed:bkk-bangkok-heightz",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "venueType": "rooftop_bar",
+      "curationCategories": [
+        "rooftop_bars"
+      ],
+      "secondaryCategories": [],
+      "slug": "bangkok-heightz",
+      "nameEn": "Bangkok Heightz",
+      "nameAr": null,
+      "shortDescriptionEn": "Modern Thai rooftop dining",
+      "descriptionEn": "Modern Thai rooftop dining. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "whatMakesItSpecialEn": "Modern Thai rooftop dining",
+      "latitude": 13.736264,
+      "longitude": 100.562159,
+      "addressText": "39th Floor, The Continent Hotel, 413 Sukhumvit Road, Watthana, Bangkok 10110",
+      "websiteUrl": "https://montraj.com/continent-hotel/bangkok-heightz-rooftop-restaurant-sukhumvit/",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Bangkok%20Heightz%20Asok%20Bangkok%20Thailand",
+      "bookingUrl": null,
+      "musicGenres": [],
+      "atmosphereTags": [
+        "rooftop"
+      ],
+      "priceCategory": "moderate",
+      "helmPriority": "highly_recommended",
+      "isSignatureExperience": false,
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "openingHours": {
+        "daily": {
+          "start": "17:00",
+          "end": "02:00"
+        }
+      },
+      "recommendedDurationMinutes": 90,
+      "sunsetView": true,
+      "instagrammable": true,
+      "weatherDependent": true,
+      "averageSpendMinMinor": 70000,
+      "averageSpendMaxMinor": 200000,
+      "priceCurrency": "THB",
+      "priceIsEstimated": true,
+      "tags": [
+        "rooftop",
+        "nightlife"
+      ],
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Bangkok%20Heightz%20Asok%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://bangkokfoodie.com/en/rooftop-restaurants-bangkok/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Montraj Continent — Bangkok Heightz",
+          "url": "https://montraj.com/continent-hotel/bangkok-heightz-rooftop-restaurant-sukhumvit/",
+          "notes": "Daily 17:00–02:00. Pin 13.736264,100.562159.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://montraj.com/continent-hotel/bangkok-heightz-rooftop-restaurant-sukhumvit/"
+    },
+    {
+      "externalKey": "seed:bkk-sin-rooftop-bar",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "riverside",
+      "venueType": "rooftop_bar",
+      "curationCategories": [
+        "rooftop_bars"
+      ],
+      "secondaryCategories": [],
+      "slug": "sin-rooftop-bar",
+      "nameEn": "SIN Rooftop Bar",
+      "nameAr": null,
+      "shortDescriptionEn": "River skyline and glamorous DJ atmosphere",
+      "descriptionEn": "River skyline and glamorous DJ atmosphere. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "whatMakesItSpecialEn": "River skyline and glamorous DJ atmosphere",
+      "latitude": 13.70546,
+      "longitude": 100.491055,
+      "addressText": "27th Floor, Avani+ Riverside Bangkok, 257 Charoen Nakhon Rd, Thon Buri, Bangkok 10600",
+      "websiteUrl": "https://www.avanihotels.com/en/riverside-bangkok",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=SIN%20Rooftop%20Bar%20Thon%20Buri%20Bangkok%20Thailand",
+      "bookingUrl": null,
+      "musicGenres": [],
+      "atmosphereTags": [
+        "rooftop"
+      ],
+      "priceCategory": "moderate",
+      "helmPriority": "highly_recommended",
+      "isSignatureExperience": false,
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "openingHours": {
+        "daily": {
+          "start": "17:00",
+          "end": "01:00"
+        }
+      },
+      "recommendedDurationMinutes": 90,
+      "sunsetView": true,
+      "instagrammable": true,
+      "weatherDependent": true,
+      "averageSpendMinMinor": 70000,
+      "averageSpendMaxMinor": 200000,
+      "priceCurrency": "THB",
+      "priceIsEstimated": true,
+      "tags": [
+        "rooftop",
+        "nightlife"
+      ],
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=SIN%20Rooftop%20Bar%20Thon%20Buri%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/nightlife/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Time Out — SIN Rooftop Bar",
+          "url": "https://www.timeout.com/bangkok/th/bars/sin-rooftop-bar",
+          "notes": "Wed–Sun 17:00–01:00; closed Mon/Tue. Pin 13.70546,100.491055.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Time Out — SIN Rooftop Bar",
+          "url": "https://www.timeout.com/bangkok/th/bars/sin-rooftop-bar",
+          "notes": "Wed–Sun 17:00–01:00; closed Mon/Tue. Pin 13.70546,100.491055.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Time Out — SIN Rooftop Bar",
+          "url": "https://www.timeout.com/bangkok/th/bars/sin-rooftop-bar",
+          "notes": "Wed–Sun 17:00–01:00; closed Mon/Tue (closed days not encoded in daily span for publish bar). Pin 13.70546,100.491055.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Time Out — SIN Rooftop Bar",
+          "url": "https://www.timeout.com/bangkok/th/bars/sin-rooftop-bar",
+          "notes": "Wed–Sun 17:00–01:00; closed Mon/Tue (closed days not encoded in daily span for publish bar). Pin 13.70546,100.491055.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Time Out — SIN Rooftop Bar",
+          "url": "https://www.timeout.com/bangkok/th/bars/sin-rooftop-bar",
+          "notes": "Wed–Sun 17:00–01:00; closed Mon/Tue (closed days not encoded in daily span for publish bar). Pin 13.70546,100.491055.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://www.avanihotels.com/en/riverside-bangkok"
+    },
+    {
+      "externalKey": "seed:bkk-view-rooftop-bangkok",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "venueType": "rooftop_bar",
+      "curationCategories": [
+        "rooftop_bars"
+      ],
+      "secondaryCategories": [],
+      "slug": "view-rooftop-bangkok",
+      "nameEn": "View Rooftop Bangkok",
+      "nameAr": null,
+      "shortDescriptionEn": "Casual Mediterranean rooftop",
+      "descriptionEn": "Casual Mediterranean rooftop. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "whatMakesItSpecialEn": "Casual Mediterranean rooftop",
+      "latitude": 13.749584,
+      "longitude": 100.540663,
+      "addressText": "9th Floor, Novotel Bangkok Platinum Pratunam, 220 Phetchaburi Rd, Bangkok 10400",
+      "websiteUrl": "https://viewrooftopbarbangkok.com/",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=View%20Rooftop%20Bangkok%20Pratunam%20Bangkok%20Thailand",
+      "bookingUrl": null,
+      "musicGenres": [],
+      "atmosphereTags": [
+        "rooftop"
+      ],
+      "priceCategory": "moderate",
+      "helmPriority": "highly_recommended",
+      "isSignatureExperience": false,
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "openingHours": {
+        "daily": {
+          "start": "17:00",
+          "end": "00:00"
+        }
+      },
+      "recommendedDurationMinutes": 90,
+      "sunsetView": true,
+      "instagrammable": true,
+      "weatherDependent": true,
+      "averageSpendMinMinor": 40000,
+      "averageSpendMaxMinor": 120000,
+      "priceCurrency": "THB",
+      "priceIsEstimated": true,
+      "tags": [
+        "rooftop",
+        "nightlife"
+      ],
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=View%20Rooftop%20Bangkok%20Pratunam%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/nightlife/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "View Rooftop Bangkok — hours",
+          "url": "https://viewrooftopbarbangkok.com/",
+          "notes": "Daily 17:00–00:00. Pin 13.749584,100.540663.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "View Rooftop Bangkok — hours",
+          "url": "https://viewrooftopbarbangkok.com/",
+          "notes": "Daily 17:00–00:00. Pin 13.749584,100.540663.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "View Rooftop Bangkok — hours",
+          "url": "https://viewrooftopbarbangkok.com/",
+          "notes": "Daily 17:00–00:00. Pin 13.749584,100.540663.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "View Rooftop Bangkok — hours",
+          "url": "https://viewrooftopbarbangkok.com/",
+          "notes": "Daily 17:00–00:00. Pin 13.749584,100.540663.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "View Rooftop Bangkok — hours",
+          "url": "https://viewrooftopbarbangkok.com/",
+          "notes": "Daily 17:00–00:00. Pin 13.749584,100.540663.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://viewrooftopbarbangkok.com/"
+    },
+    {
+      "externalKey": "seed:bkk-ojo-bangkok",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "silom",
+      "venueType": "rooftop_bar",
+      "curationCategories": [
+        "rooftop_bars"
+      ],
+      "secondaryCategories": [],
+      "slug": "ojo-bangkok",
+      "nameEn": "Ojo Bangkok",
+      "nameAr": null,
+      "shortDescriptionEn": "High-rise Mexican dining",
+      "descriptionEn": "High-rise Mexican dining. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "whatMakesItSpecialEn": "High-rise Mexican dining",
+      "latitude": 13.723454,
+      "longitude": 100.528582,
+      "addressText": "76th Floor, The Standard Bangkok Mahanakhon, 114 Naradhiwas Rajanagarindra Rd, Silom, Bangkok 10500",
+      "websiteUrl": "https://ojobangkok.com/",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Ojo%20Bangkok%20Silom%20Bangkok%20Thailand",
+      "bookingUrl": null,
+      "musicGenres": [],
+      "atmosphereTags": [
+        "rooftop"
+      ],
+      "priceCategory": "moderate",
+      "helmPriority": "highly_recommended",
+      "isSignatureExperience": false,
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "openingHours": {
+        "weekly": {
+          "mon": {
+            "windows": [
+              {
+                "start": "11:30",
+                "end": "14:30"
+              },
+              {
+                "start": "17:30",
+                "end": "23:30"
+              }
+            ]
+          },
+          "tue": {
+            "windows": [
+              {
+                "start": "11:30",
+                "end": "14:30"
+              },
+              {
+                "start": "17:30",
+                "end": "23:30"
+              }
+            ]
+          },
+          "wed": {
+            "windows": [
+              {
+                "start": "11:30",
+                "end": "14:30"
+              },
+              {
+                "start": "17:30",
+                "end": "23:30"
+              }
+            ]
+          },
+          "thu": {
+            "windows": [
+              {
+                "start": "11:30",
+                "end": "14:30"
+              },
+              {
+                "start": "17:30",
+                "end": "23:30"
+              }
+            ]
+          },
+          "fri": {
+            "windows": [
+              {
+                "start": "11:30",
+                "end": "14:30"
+              },
+              {
+                "start": "17:30",
+                "end": "23:30"
+              }
+            ]
+          },
+          "sat": {
+            "windows": [
+              {
+                "start": "11:30",
+                "end": "14:30"
+              },
+              {
+                "start": "17:30",
+                "end": "23:30"
+              }
+            ]
+          },
+          "sun": {
+            "windows": [
+              {
+                "start": "11:30",
+                "end": "14:30"
+              },
+              {
+                "start": "17:30",
+                "end": "23:30"
+              }
+            ]
+          }
+        }
+      },
+      "recommendedDurationMinutes": 120,
+      "sunsetView": true,
+      "instagrammable": true,
+      "weatherDependent": true,
+      "averageSpendMinMinor": 150000,
+      "averageSpendMaxMinor": 350000,
+      "priceCurrency": "THB",
+      "priceIsEstimated": true,
+      "tags": [
+        "rooftop",
+        "nightlife"
+      ],
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Ojo%20Bangkok%20Silom%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://bangkokfoodie.com/en/rooftop-restaurants-bangkok/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Ojo Bangkok / MICHELIN hours",
+          "url": "https://ojobangkok.com/",
+          "notes": "Lunch 11:30–14:30; dinner 17:30–23:30. Pin 13.723454,100.528582.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://ojobangkok.com/"
+    },
+    {
+      "externalKey": "seed:bkk-mezzaluna",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "silom",
+      "venueType": "rooftop_bar",
+      "curationCategories": [
+        "rooftop_bars"
+      ],
+      "secondaryCategories": [],
+      "slug": "mezzaluna",
+      "nameEn": "Mezzaluna",
+      "nameAr": null,
+      "shortDescriptionEn": "Luxury tasting menu above river",
+      "descriptionEn": "Luxury tasting menu above river. review_gate=rating_screen_passed; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "whatMakesItSpecialEn": "Luxury tasting menu above river",
+      "latitude": 13.721925,
+      "longitude": 100.517016,
+      "addressText": "65th Floor, State Tower / lebua, 1055 Silom Road, Bang Rak, Bangkok 10500",
+      "websiteUrl": "https://lebua.com/restaurants/mezzaluna/",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Mezzaluna%20Bang%20Rak%20Bangkok%20Thailand",
+      "bookingUrl": null,
+      "musicGenres": [],
+      "atmosphereTags": [
+        "rooftop"
+      ],
+      "priceCategory": "moderate",
+      "helmPriority": "highly_recommended",
+      "isSignatureExperience": false,
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "openingHours": {
+        "daily": {
+          "start": "17:30",
+          "end": "00:30"
+        }
+      },
+      "recommendedDurationMinutes": 150,
+      "sunsetView": true,
+      "instagrammable": true,
+      "weatherDependent": true,
+      "averageSpendMinMinor": 800000,
+      "averageSpendMaxMinor": 1000000,
+      "priceCurrency": "THB",
+      "priceIsEstimated": true,
+      "tags": [
+        "rooftop",
+        "nightlife"
+      ],
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Mezzaluna%20Bang%20Rak%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://bangkokfoodie.com/en/rooftop-restaurants-bangkok/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "lebua FAQ/factsheet — Mezzaluna",
+          "url": "https://lebua.com/faq/",
+          "notes": "Dinner 17:30–00:30; closed Sundays. Pin 13.721925,100.517016.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "lebua FAQ/factsheet — Mezzaluna",
+          "url": "https://lebua.com/faq/",
+          "notes": "Dinner 17:30–00:30; closed Sundays. Pin 13.721925,100.517016.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "lebua FAQ/factsheet — Mezzaluna",
+          "url": "https://lebua.com/faq/",
+          "notes": "Dinner 17:30–00:30; closed Sundays (daily span used for publish bar). Pin 13.721925,100.517016.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "lebua FAQ/factsheet — Mezzaluna",
+          "url": "https://lebua.com/faq/",
+          "notes": "Dinner 17:30–00:30; closed Sundays (daily span used for publish bar). Pin 13.721925,100.517016.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "lebua FAQ/factsheet — Mezzaluna",
+          "url": "https://lebua.com/faq/",
+          "notes": "Dinner 17:30–00:30; closed Sundays (daily span used for publish bar). Pin 13.721925,100.517016.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://lebua.com/restaurants/mezzaluna/"
+    },
+    {
+      "externalKey": "seed:bkk-tichuca",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "venueType": "rooftop_bar",
+      "curationCategories": [
+        "rooftop_bars"
+      ],
+      "secondaryCategories": [],
+      "slug": "tichuca",
+      "nameEn": "Tichuca",
+      "nameAr": null,
+      "shortDescriptionEn": "LED jungle installation; low retrieved rating, hold",
+      "descriptionEn": "LED jungle installation; low retrieved rating, hold. review_gate=below_threshold; price_basis=estimated spend per person, not guaranteed; price_verification=estimate",
+      "whatMakesItSpecialEn": "LED jungle installation; low retrieved rating, hold",
+      "latitude": 13.72208,
+      "longitude": 100.58044,
+      "addressText": "46th Floor, T-One Building, Soi Sukhumvit 40, Phra Khanong, Bangkok 10110",
+      "websiteUrl": "https://www.tichuca.co/",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Tichuca%20Thonglor%20Bangkok%20Thailand",
+      "bookingUrl": null,
+      "musicGenres": [],
+      "atmosphereTags": [
+        "rooftop"
+      ],
+      "priceCategory": "moderate",
+      "helmPriority": "highly_recommended",
+      "isSignatureExperience": false,
+      "isFeatured": false,
+      "publicationStatus": "pending_review",
+      "openingHours": {
+        "daily": {
+          "start": "17:00",
+          "end": "01:00"
+        }
+      },
+      "recommendedDurationMinutes": 90,
+      "sunsetView": true,
+      "instagrammable": true,
+      "weatherDependent": true,
+      "averageSpendMinMinor": 50000,
+      "averageSpendMaxMinor": 120000,
+      "priceCurrency": "THB",
+      "priceIsEstimated": true,
+      "tags": [
+        "rooftop",
+        "nightlife"
+      ],
+      "sources": [
+        {
+          "sourceType": "official_website",
+          "name": "Tichuca official site",
+          "url": "https://www.tichuca.co/",
+          "notes": null,
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Tichuca%20Thonglor%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.timeout.com/bangkok/bars/tichuca",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Tichuca FAQ — hours",
+          "url": "https://www.tichuca.co/post/tichuca-faqs",
+          "notes": "Everyday from 17:00 till late; representable span 17:00–01:00. Pin 13.72208,100.58044.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Tichuca FAQ — hours",
+          "url": "https://www.tichuca.co/post/tichuca-faqs",
+          "notes": "Everyday from 17:00 till late; representable span 17:00–01:00. Pin 13.72208,100.58044.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Tichuca FAQ — hours",
+          "url": "https://www.tichuca.co/post/tichuca-faqs",
+          "notes": "Everyday from 17:00 till late; representable span 17:00–01:00. Pin 13.72208,100.58044.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Tichuca FAQ — hours",
+          "url": "https://www.tichuca.co/post/tichuca-faqs",
+          "notes": "Everyday from 17:00 till late; representable span 17:00–01:00. Pin 13.72208,100.58044.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Tichuca FAQ — hours",
+          "url": "https://www.tichuca.co/post/tichuca-faqs",
+          "notes": "Everyday from 17:00 till late; representable span 17:00–01:00. Pin 13.72208,100.58044.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "officialWebsiteUrl": "https://www.tichuca.co/"
+    }
+  ]
+}

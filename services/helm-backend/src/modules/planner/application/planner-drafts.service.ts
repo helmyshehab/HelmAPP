@@ -428,7 +428,7 @@ export class PlannerDraftsService {
             experiencePicks: [],
             experiencePicksByDay: new Map([[body.dayNumber, dayPicks]]),
             stopsPerDay: ctx.normalized.stopsPerDay,
-            transferMatrix: this.scheduleValidator.transferMatrix,
+            transferMatrix: this.scheduleValidator.matrixFor(ctx.normalized.destinationScope),
           });
           const rebuiltDay = filled.schedule.filter((s) => s.dayNumber === body.dayNumber);
           for (const pick of dayPicks) {

@@ -10,12 +10,13 @@ import { HotelLiveQuotesService } from './application/hotel-live-quotes.service'
 import { PlannerGenerateService } from './application/planner-generate.service';
 import { PlannerCuratedItineraryService } from './application/planner-curated-itinerary.service';
 import { PlannerPersonalizeService } from './application/planner-personalize.service';
+import { PlannerThailandComboService } from './application/planner-thailand-combo.service';
 import { LiveItineraryBudgetService } from './application/live-itinerary-budget.service';
 import { LiveItinerarySearchOrchestrator } from './application/live-itinerary-search.orchestrator';
 import { PhuketLiveQuotePilotService } from './application/phuket-live-quote-pilot.service';
 import { PlannerPreviewIssuerService } from './application/planner-preview-issuer.service';
 import { SerpApiRoundTripQuotesService } from './application/serpapi-round-trip-quotes.service';
-import { parsePhuketTransferMatrix } from './domain/transfers/phuket-area-transfer-matrix.v1';
+import { buildDestinationTransferMatrices } from './domain/transfers/destination-transfer-matrix';
 import { PlannerDraftsRepository } from './infrastructure/planner-drafts.repository';
 import { PlannerLiveQuoteEvidenceRepository } from './infrastructure/planner-live-quote-evidence.repository';
 import { PlannerPreviewRepository } from './infrastructure/planner-preview.repository';
@@ -23,7 +24,7 @@ import { PlannerQuotaRepository } from './infrastructure/planner-quota.repositor
 import { PlannerRepository } from './infrastructure/planner.repository';
 
 /**
- * Prompt 5 + 6 — deterministic and personalized Phuket planner.
+ * Prompt 5 + 6 — deterministic and personalized planner (Phuket + Bangkok pilot).
  * HTTP paths gated by PLANNER_DETERMINISTIC_ENABLED / PLANNER_PERSONALIZATION_ENABLED.
  */
 @Module({
@@ -45,15 +46,14 @@ import { PlannerRepository } from './infrastructure/planner.repository';
     SerpApiRoundTripQuotesService,
     PlannerAssemblyService,
     PlannerCuratedItineraryService,
+    PlannerThailandComboService,
     PlannerPersonalizeService,
     PlannerDraftsService,
     {
       provide: ItineraryScheduleValidator,
       inject: [APP_ENV],
       useFactory: (env: AppEnv) =>
-        new ItineraryScheduleValidator(
-          parsePhuketTransferMatrix(env.PLANNER_PHUKET_TRANSFER_MINUTES_JSON),
-        ),
+        new ItineraryScheduleValidator(buildDestinationTransferMatrices(env)),
     },
   ],
   exports: [

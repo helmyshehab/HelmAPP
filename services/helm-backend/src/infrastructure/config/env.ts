@@ -108,6 +108,8 @@ const envSchema = z.object({
    */
   PLANNER_LIVE_SEARCH_ORCHESTRATOR_ENABLED: z.enum(['true', 'false']).default('true'),
   PLANNER_PHUKET_TRANSFER_MINUTES_JSON: z.string().max(32_768).optional(),
+  /** Optional Bangkok area drive-minute matrix override; defaults to in-code OSRM table. */
+  PLANNER_BANGKOK_TRANSFER_MINUTES_JSON: z.string().max(32_768).optional(),
   /** Daily full personalized generation quota per authenticated traveler. */
   PLANNER_QUOTA_FULL_GENERATE_PER_DAY: z.coerce.number().int().min(0).max(100).default(5),
   /** Daily day-regeneration quota per authenticated traveler. */

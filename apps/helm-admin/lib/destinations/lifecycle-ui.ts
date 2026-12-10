@@ -8,6 +8,7 @@ import type { LifecycleStatus } from "@helm/api-client-ts";
 export const LIFECYCLE_STATUSES = [
   "draft",
   "pending_verification",
+  "quality_hold",
   "verified",
   "approved",
   "published",
@@ -16,8 +17,9 @@ export const LIFECYCLE_STATUSES = [
 ] as const satisfies readonly LifecycleStatus[];
 
 const ALLOWED: Record<LifecycleStatus, readonly LifecycleStatus[]> = {
-  draft: ["pending_verification", "archived", "rejected"],
-  pending_verification: ["verified", "rejected", "draft"],
+  draft: ["pending_verification", "quality_hold", "archived", "rejected"],
+  pending_verification: ["verified", "quality_hold", "rejected", "draft"],
+  quality_hold: ["pending_verification", "rejected", "archived", "draft"],
   verified: ["approved", "rejected", "pending_verification"],
   approved: ["published", "rejected", "archived"],
   published: ["archived"],
@@ -35,6 +37,7 @@ export const ADMIN_ONLY_TARGETS: readonly LifecycleStatus[] = [
 const CURATABLE: readonly LifecycleStatus[] = [
   "draft",
   "pending_verification",
+  "quality_hold",
   "rejected",
 ];
 

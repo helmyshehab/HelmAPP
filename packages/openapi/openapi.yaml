@@ -2173,7 +2173,7 @@ paths:
       operationId: adminUpdateCatalogDestination
       summary: Update a catalog destination
       description: |
-        Operators may update only curatable lifecycles (draft, pending_verification, rejected).
+        Operators may update only curatable lifecycles (draft, pending_verification, quality_hold, rejected).
         Slug may be changed only before publication. Published slugs are immutable via this
         endpoint; exceptional post-publish renames require a dedicated audited redirect/alias
         flow (not part of this contract surface).
@@ -2211,8 +2211,9 @@ paths:
         Follows the shared catalog lifecycle state machine (same edges as Step 5 places).
         Allowed from → to transitions (runtime-validated against the current DB status):
 
-        - draft → pending_verification, archived, rejected
-        - pending_verification → verified, rejected, draft
+        - draft → pending_verification, quality_hold, archived, rejected
+        - pending_verification → verified, quality_hold, rejected, draft
+        - quality_hold → pending_verification, rejected, archived, draft
         - verified → approved, rejected, pending_verification
         - approved → published, rejected, archived
         - published → archived
@@ -2225,7 +2226,7 @@ paths:
         from-status used for optimistic concurrency) return HTTP 409.
 
         Admin-only target statuses: verified, approved, published, archived.
-        Operators may submit for verification (and other non-admin targets); reaching
+        Operators may submit for verification, quality_hold, and other non-admin targets; reaching
         those admin-only targets requires administrator or super-administrator.
       tags: [catalog-admin]
       security:
@@ -4477,6 +4478,7 @@ components:
       enum:
         - draft
         - pending_verification
+        - quality_hold
         - verified
         - approved
         - published
@@ -6573,7 +6575,7 @@ components:
       properties:
         destination:
           type: string
-          enum: [phuket, help_me_choose]
+          enum: [phuket, bangkok, help_me_choose]
         dateMode:
           type: string
           enum: [exact, flexible_month, flexible_range]
@@ -6587,6 +6589,29 @@ components:
           type: integer
           minimum: 1
           maximum: 14
+        segments:
+          type: array
+          minItems: 2
+          maxItems: 2
+          description: >
+            Thailand combo overnight segments. When bangkok and phuket are both
+            present, order must be bangkok then phuket (Cairo → Bangkok → Phuket → home).
+          items:
+            type: object
+            additionalProperties: false
+            required: [destination, nights]
+            properties:
+              destination:
+                type: string
+                enum: [bangkok, phuket]
+              nights:
+                type: integer
+                minimum: 1
+                maximum: 14
+              stayAreaSlug:
+                type: string
+                minLength: 1
+                maxLength: 64
         preferredMonth:
           type: integer
           minimum: 1
@@ -6760,7 +6785,35 @@ components:
           enum: [validated_complete, validated_incomplete_estimate, no_match]
         destinationScope:
           type: string
-          enum: [phuket]
+          enum: [phuket, bangkok]
+        combo:
+          type: object
+          nullable: true
+          description: >
+            Present for Thailand Bangkok→Phuket overnight combo personalize.
+            Includes forced city order, domestic BKK→HKT quote id, and mock
+            open-jaw international leg ids (origin→BKK outbound, HKT→origin return).
+          additionalProperties: true
+          properties:
+            order:
+              type: array
+              items: { type: string }
+            domesticLeg:
+              type: object
+              additionalProperties: true
+            domesticQuoteId: { type: string }
+            openJaw:
+              type: object
+              additionalProperties: true
+              properties:
+                wired: { type: boolean }
+                outboundQuoteId: { type: string, nullable: true }
+                returnQuoteId: { type: string, nullable: true }
+            segmentOutcomes:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
         datesEvaluated:
           type: array
           items: { type: string, format: date }

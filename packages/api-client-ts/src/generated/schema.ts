@@ -1230,7 +1230,7 @@ export interface paths {
         head?: never;
         /**
          * Update a catalog destination
-         * @description Operators may update only curatable lifecycles (draft, pending_verification, rejected).
+         * @description Operators may update only curatable lifecycles (draft, pending_verification, quality_hold, rejected).
          *     Slug may be changed only before publication. Published slugs are immutable via this
          *     endpoint; exceptional post-publish renames require a dedicated audited redirect/alias
          *     flow (not part of this contract surface).
@@ -1252,8 +1252,9 @@ export interface paths {
          * @description Follows the shared catalog lifecycle state machine (same edges as Step 5 places).
          *     Allowed from → to transitions (runtime-validated against the current DB status):
          *
-         *     - draft → pending_verification, archived, rejected
-         *     - pending_verification → verified, rejected, draft
+         *     - draft → pending_verification, quality_hold, archived, rejected
+         *     - pending_verification → verified, quality_hold, rejected, draft
+         *     - quality_hold → pending_verification, rejected, archived, draft
          *     - verified → approved, rejected, pending_verification
          *     - approved → published, rejected, archived
          *     - published → archived
@@ -1266,7 +1267,7 @@ export interface paths {
          *     from-status used for optimistic concurrency) return HTTP 409.
          *
          *     Admin-only target statuses: verified, approved, published, archived.
-         *     Operators may submit for verification (and other non-admin targets); reaching
+         *     Operators may submit for verification, quality_hold, and other non-admin targets; reaching
          *     those admin-only targets requires administrator or super-administrator.
          */
         post: operations["adminTransitionCatalogDestination"];
@@ -2412,7 +2413,7 @@ export interface components {
         /** @enum {string} */
         AppRole: "customer" | "operator" | "administrator" | "super-administrator";
         /** @enum {string} */
-        LifecycleStatus: "draft" | "pending_verification" | "verified" | "approved" | "published" | "rejected" | "archived";
+        LifecycleStatus: "draft" | "pending_verification" | "quality_hold" | "verified" | "approved" | "published" | "rejected" | "archived";
         /** @enum {string} */
         PlaceCategory: "accommodation" | "restaurant" | "cafe" | "bar" | "beach_club" | "attraction" | "activity" | "nightlife" | "transport";
         /**
@@ -3432,7 +3433,7 @@ export interface components {
         };
         PlannerGenerateRequest: {
             /** @enum {string} */
-            destination: "phuket" | "help_me_choose";
+            destination: "phuket" | "bangkok" | "help_me_choose";
             /** @enum {string} */
             dateMode: "exact" | "flexible_month" | "flexible_range";
             /** Format: date */
@@ -3440,6 +3441,13 @@ export interface components {
             /** Format: date */
             checkOut?: string;
             nights?: number;
+            /** @description Thailand combo overnight segments. When bangkok and phuket are both present, order must be bangkok then phuket (Cairo → Bangkok → Phuket → home). */
+            segments?: {
+                /** @enum {string} */
+                destination: "bangkok" | "phuket";
+                nights: number;
+                stayAreaSlug?: string;
+            }[];
             preferredMonth?: number;
             preferredYear?: number;
             /** Format: date */
@@ -3522,7 +3530,27 @@ export interface components {
             /** @enum {string} */
             outcome: "validated_complete" | "validated_incomplete_estimate" | "no_match";
             /** @enum {string} */
-            destinationScope: "phuket";
+            destinationScope: "phuket" | "bangkok";
+            /** @description Present for Thailand Bangkok→Phuket overnight combo personalize. Includes forced city order, domestic BKK→HKT quote id, and mock open-jaw international leg ids (origin→BKK outbound, HKT→origin return). */
+            combo?: ({
+                order?: string[];
+                domesticLeg?: {
+                    [key: string]: unknown;
+                };
+                domesticQuoteId?: string;
+                openJaw?: {
+                    wired?: boolean;
+                    outboundQuoteId?: string | null;
+                    returnQuoteId?: string | null;
+                } & {
+                    [key: string]: unknown;
+                };
+                segmentOutcomes?: {
+                    [key: string]: unknown;
+                }[];
+            } & {
+                [key: string]: unknown;
+            }) | null;
             datesEvaluated: string[];
             /** Format: date */
             selectedCheckIn?: string;

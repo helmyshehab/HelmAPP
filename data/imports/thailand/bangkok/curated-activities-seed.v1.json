@@ -1,0 +1,1473 @@
+{
+  "formatVersion": "helm.activity.seed.v1",
+  "sourceLabel": "Bangkok curated research seed (2026-12-10); pending staff verification; estimates not supplier quotes",
+  "activities": [
+    {
+      "externalKey": "seed:bkk-grand-palace-and-wat-phra-kaew",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "placeCategory": "attraction",
+      "placeSlug": "grand-palace-and-wat-phra-kaew",
+      "experienceSlug": "grand-palace-and-wat-phra-kaew",
+      "activityKind": "paid_attraction",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "Grand Palace and Wat Phra Kaew",
+      "nameAr": "Grand Palace and Wat Phra Kaew",
+      "shortDescriptionEn": "Royal architecture and Emerald Buddha; combined ticket, cover shoulders and knees",
+      "shortDescriptionAr": "Royal architecture and Emerald Buddha; combined ticket, cover shoulders and knees",
+      "descriptionEn": "Royal architecture and Emerald Buddha; combined ticket, cover shoulders and knees. review_gate=rating_screen_passed; price_basis=adult admission or experience; price_verification=official_admission",
+      "descriptionAr": "Royal architecture and Emerald Buddha; combined ticket, cover shoulders and knees",
+      "latitude": null,
+      "longitude": null,
+      "addressText": "Phra Nakhon, Bangkok, Thailand",
+      "officialWebsiteUrl": "https://www.royalgrandpalace.th/en/visit/practical-information",
+      "bookingUrl": null,
+      "openingHours": null,
+      "durationMinutes": 120,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": 50000,
+      "estimatedPriceMaxMinor": 50000,
+      "estimatedPriceCurrency": "THB",
+      "editorialNotes": "review_gate=rating_screen_passed; price_basis=adult admission or experience; price_verification=official_admission",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": {
+        "value": 4.4,
+        "scale": 5,
+        "reviewCount": 16200,
+        "platform": "retrieved business listing; provider unspecified",
+        "observedAt": "2026-12-10"
+      },
+      "sources": [
+        {
+          "sourceType": "official_website",
+          "name": "Grand Palace and Wat Phra Kaew official site",
+          "url": "https://www.royalgrandpalace.th/en/visit/practical-information",
+          "notes": null,
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Grand%20Palace%20and%20Wat%20Phra%20Kaew%20Phra%20Nakhon%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.visitthailandtoday.com/guides/things-to-do-in-bangkok",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "externalKey": "seed:bkk-wat-pho",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "placeCategory": "attraction",
+      "placeSlug": "wat-pho",
+      "experienceSlug": "wat-pho",
+      "activityKind": "paid_attraction",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "Wat Pho",
+      "nameAr": "Wat Pho",
+      "shortDescriptionEn": "Reclining Buddha and temple courtyards; modest dress",
+      "shortDescriptionAr": "Reclining Buddha and temple courtyards; modest dress",
+      "descriptionEn": "Reclining Buddha and temple courtyards; modest dress. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Reclining Buddha and temple courtyards; modest dress",
+      "latitude": null,
+      "longitude": null,
+      "addressText": "Old Town, Bangkok, Thailand",
+      "officialWebsiteUrl": null,
+      "bookingUrl": null,
+      "openingHours": null,
+      "durationMinutes": 75,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": 30000,
+      "estimatedPriceMaxMinor": 30000,
+      "estimatedPriceCurrency": "THB",
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Wat%20Pho%20Old%20Town%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.visitthailandtoday.com/guides/things-to-do-in-bangkok",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://howmuchthere.com/guide/bangkok?lang=en",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "externalKey": "seed:bkk-wat-arun",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "riverside",
+      "placeCategory": "attraction",
+      "placeSlug": "wat-arun",
+      "experienceSlug": "wat-arun",
+      "activityKind": "paid_attraction",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "Wat Arun",
+      "nameAr": "Wat Arun",
+      "shortDescriptionEn": "Porcelain temple towers across the river; ferry extra",
+      "shortDescriptionAr": "Porcelain temple towers across the river; ferry extra",
+      "descriptionEn": "Porcelain temple towers across the river; ferry extra. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Porcelain temple towers across the river; ferry extra",
+      "latitude": null,
+      "longitude": null,
+      "addressText": "Bangkok Yai, Bangkok, Thailand",
+      "officialWebsiteUrl": null,
+      "bookingUrl": null,
+      "openingHours": null,
+      "durationMinutes": 60,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": 20000,
+      "estimatedPriceMaxMinor": 20000,
+      "estimatedPriceCurrency": "THB",
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Wat%20Arun%20Bangkok%20Yai%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.visitthailandtoday.com/guides/things-to-do-in-bangkok",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://howmuchthere.com/guide/bangkok?lang=en",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "externalKey": "seed:bkk-mahanakhon-skywalk",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "silom",
+      "placeCategory": "attraction",
+      "placeSlug": "mahanakhon-skywalk",
+      "experienceSlug": "mahanakhon-skywalk",
+      "activityKind": "paid_attraction",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "Mahanakhon SkyWalk",
+      "nameAr": "Mahanakhon SkyWalk",
+      "shortDescriptionEn": "Glass floor and skyline; timed sunset tickets",
+      "shortDescriptionAr": "Glass floor and skyline; timed sunset tickets",
+      "descriptionEn": "Glass floor and skyline; timed sunset tickets. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Glass floor and skyline; timed sunset tickets",
+      "latitude": null,
+      "longitude": null,
+      "addressText": "Silom, Bangkok, Thailand",
+      "officialWebsiteUrl": null,
+      "bookingUrl": null,
+      "openingHours": null,
+      "durationMinutes": 90,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": 100000,
+      "estimatedPriceMaxMinor": 120000,
+      "estimatedPriceCurrency": "THB",
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Mahanakhon%20SkyWalk%20Silom%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.visitthailandtoday.com/guides/things-to-do-in-bangkok",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://howmuchthere.com/guide/bangkok?lang=en",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "externalKey": "seed:bkk-chatuchak-weekend-market",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "placeCategory": "attraction",
+      "placeSlug": "chatuchak-weekend-market",
+      "experienceSlug": "chatuchak-weekend-market",
+      "activityKind": "free_attraction",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "Chatuchak Weekend Market",
+      "nameAr": "Chatuchak Weekend Market",
+      "shortDescriptionEn": "Weekend shopping and street food; purchases extra",
+      "shortDescriptionAr": "Weekend shopping and street food; purchases extra",
+      "descriptionEn": "Weekend shopping and street food; purchases extra. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Weekend shopping and street food; purchases extra",
+      "latitude": null,
+      "longitude": null,
+      "addressText": "Chatuchak, Bangkok, Thailand",
+      "officialWebsiteUrl": null,
+      "bookingUrl": null,
+      "openingHours": null,
+      "durationMinutes": 180,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": null,
+      "estimatedPriceMaxMinor": null,
+      "estimatedPriceCurrency": null,
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Chatuchak%20Weekend%20Market%20Chatuchak%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.visitthailandtoday.com/guides/things-to-do-in-bangkok",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "externalKey": "seed:bkk-yaowarat-road",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "placeCategory": "attraction",
+      "placeSlug": "yaowarat-road",
+      "experienceSlug": "yaowarat-road",
+      "activityKind": "free_attraction",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "Yaowarat Road",
+      "nameAr": "Yaowarat Road",
+      "shortDescriptionEn": "Evening street food crawl; walking free",
+      "shortDescriptionAr": "Evening street food crawl; walking free",
+      "descriptionEn": "Evening street food crawl; walking free. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Evening street food crawl; walking free",
+      "latitude": 13.740329,
+      "longitude": 100.509953,
+      "addressText": "Yaowarat Rd, Samphanthawong, Bangkok 10100",
+      "officialWebsiteUrl": null,
+      "bookingUrl": null,
+      "openingHours": {
+        "daily": {
+          "start": "16:00",
+          "end": "02:00"
+        }
+      },
+      "durationMinutes": 120,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": 20000,
+      "estimatedPriceMaxMinor": 40000,
+      "estimatedPriceCurrency": "THB",
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Yaowarat%20Road%20Chinatown%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.visitthailandtoday.com/guides/things-to-do-in-bangkok",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Chinatown night market hours compilation",
+          "url": "https://www.visitthailandtoday.com/markets-shopping/bangkok/chinatown-night-market",
+          "notes": "Evening food street ~16:00–02:00 outer span. Pin ~13.740329,100.509953.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Chinatown night market hours compilation",
+          "url": "https://www.visitthailandtoday.com/markets-shopping/bangkok/chinatown-night-market",
+          "notes": "Evening food street ~16:00–02:00 outer span. Pin ~13.740329,100.509953.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Chinatown night market hours compilation",
+          "url": "https://www.visitthailandtoday.com/markets-shopping/bangkok/chinatown-night-market",
+          "notes": "Evening food street ~16:00–02:00 outer span. Pin ~13.740329,100.509953.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Chinatown night market hours compilation",
+          "url": "https://www.visitthailandtoday.com/markets-shopping/bangkok/chinatown-night-market",
+          "notes": "Evening food street ~16:00–02:00 outer span. Pin ~13.740329,100.509953.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "other",
+          "name": "Chinatown night market hours compilation",
+          "url": "https://www.visitthailandtoday.com/markets-shopping/bangkok/chinatown-night-market",
+          "notes": "Evening food street ~16:00–02:00 outer span. Pin ~13.740329,100.509953.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "offers": [
+        {
+          "supplierCode": "yaowarat",
+          "supplierNameEn": "Yaowarat street",
+          "code": "entry",
+          "nameEn": "Street / night market entry",
+          "priceUnit": "per_person",
+          "partyBasis": "adult",
+          "amountKind": "explicit_free",
+          "amount": 0,
+          "currency": "THB",
+          "sourceUrl": "https://www.visitthailandtoday.com/markets-shopping/bangkok/chinatown-night-market",
+          "effectiveFrom": "2026-12-10"
+        }
+      ],
+      "websiteUrl": null
+    },
+    {
+      "externalKey": "seed:bkk-iconsiam",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "riverside",
+      "placeCategory": "attraction",
+      "placeSlug": "iconsiam",
+      "experienceSlug": "iconsiam",
+      "activityKind": "free_attraction",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "ICONSIAM",
+      "nameAr": "ICONSIAM",
+      "shortDescriptionEn": "Riverside mall and indoor food market; purchases extra",
+      "shortDescriptionAr": "Riverside mall and indoor food market; purchases extra",
+      "descriptionEn": "Riverside mall and indoor food market; purchases extra. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Riverside mall and indoor food market; purchases extra",
+      "latitude": null,
+      "longitude": null,
+      "addressText": "Khlong San, Bangkok, Thailand",
+      "officialWebsiteUrl": null,
+      "bookingUrl": null,
+      "openingHours": null,
+      "durationMinutes": 120,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": null,
+      "estimatedPriceMaxMinor": null,
+      "estimatedPriceCurrency": null,
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=ICONSIAM%20Khlong%20San%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://howmuchthere.com/guide/bangkok?lang=en",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "externalKey": "seed:bkk-lumphini-park",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "placeCategory": "attraction",
+      "placeSlug": "lumphini-park",
+      "experienceSlug": "lumphini-park",
+      "activityKind": "free_attraction",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "Lumphini Park",
+      "nameAr": "Lumphini Park",
+      "shortDescriptionEn": "Green escape and lakeside walk",
+      "shortDescriptionAr": "Green escape and lakeside walk",
+      "descriptionEn": "Green escape and lakeside walk. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Green escape and lakeside walk",
+      "latitude": null,
+      "longitude": null,
+      "addressText": "Pathum Wan, Bangkok, Thailand",
+      "officialWebsiteUrl": null,
+      "bookingUrl": null,
+      "openingHours": null,
+      "durationMinutes": 60,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": null,
+      "estimatedPriceMaxMinor": null,
+      "estimatedPriceCurrency": null,
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Lumphini%20Park%20Pathum%20Wan%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://howmuchthere.com/guide/bangkok?lang=en",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "externalKey": "seed:bkk-jim-thompson-house-museum",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "placeCategory": "attraction",
+      "placeSlug": "jim-thompson-house-museum",
+      "experienceSlug": "jim-thompson-house-museum",
+      "activityKind": "paid_attraction",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "Jim Thompson House Museum",
+      "nameAr": "Jim Thompson House Museum",
+      "shortDescriptionEn": "Traditional teak architecture and art",
+      "shortDescriptionAr": "Traditional teak architecture and art",
+      "descriptionEn": "Traditional teak architecture and art. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Traditional teak architecture and art",
+      "latitude": null,
+      "longitude": null,
+      "addressText": "Pathum Wan, Bangkok, Thailand",
+      "officialWebsiteUrl": null,
+      "bookingUrl": null,
+      "openingHours": null,
+      "durationMinutes": 75,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": 25000,
+      "estimatedPriceMaxMinor": 25000,
+      "estimatedPriceCurrency": "THB",
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Jim%20Thompson%20House%20Museum%20Pathum%20Wan%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://howmuchthere.com/guide/bangkok?lang=en",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "externalKey": "seed:bkk-museum-siam",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "placeCategory": "attraction",
+      "placeSlug": "museum-siam",
+      "experienceSlug": "museum-siam",
+      "activityKind": "paid_attraction",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "Museum Siam",
+      "nameAr": "Museum Siam",
+      "shortDescriptionEn": "Interactive Thai identity exhibits",
+      "shortDescriptionAr": "Interactive Thai identity exhibits",
+      "descriptionEn": "Interactive Thai identity exhibits. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Interactive Thai identity exhibits",
+      "latitude": null,
+      "longitude": null,
+      "addressText": "Phra Nakhon, Bangkok, Thailand",
+      "officialWebsiteUrl": null,
+      "bookingUrl": null,
+      "openingHours": null,
+      "durationMinutes": 90,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": 10000,
+      "estimatedPriceMaxMinor": 10000,
+      "estimatedPriceCurrency": "THB",
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Museum%20Siam%20Phra%20Nakhon%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://howmuchthere.com/guide/bangkok?lang=en",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "externalKey": "seed:bkk-bangkok-art-and-culture-centre",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "placeCategory": "attraction",
+      "placeSlug": "bangkok-art-and-culture-centre",
+      "experienceSlug": "bangkok-art-and-culture-centre",
+      "activityKind": "free_attraction",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "Bangkok Art and Culture Centre",
+      "nameAr": "Bangkok Art and Culture Centre",
+      "shortDescriptionEn": "Contemporary art; special exhibitions may charge",
+      "shortDescriptionAr": "Contemporary art; special exhibitions may charge",
+      "descriptionEn": "Contemporary art; special exhibitions may charge. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Contemporary art; special exhibitions may charge",
+      "latitude": null,
+      "longitude": null,
+      "addressText": "Siam, Bangkok, Thailand",
+      "officialWebsiteUrl": null,
+      "bookingUrl": null,
+      "openingHours": null,
+      "durationMinutes": 90,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": null,
+      "estimatedPriceMaxMinor": null,
+      "estimatedPriceCurrency": null,
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Bangkok%20Art%20and%20Culture%20Centre%20Siam%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://howmuchthere.com/guide/bangkok?lang=en",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "externalKey": "seed:bkk-moca-bangkok",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "placeCategory": "attraction",
+      "placeSlug": "moca-bangkok",
+      "experienceSlug": "moca-bangkok",
+      "activityKind": "paid_attraction",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "MOCA Bangkok",
+      "nameAr": "MOCA Bangkok",
+      "shortDescriptionEn": "Modern Thai art collection",
+      "shortDescriptionAr": "Modern Thai art collection",
+      "descriptionEn": "Modern Thai art collection. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Modern Thai art collection",
+      "latitude": 13.85232,
+      "longitude": 100.563009,
+      "addressText": "499 Kamphaengphet 6 Road, Ladyao, Chatuchak, Bangkok 10900",
+      "officialWebsiteUrl": "https://www.mocabangkok.com/admission/",
+      "bookingUrl": null,
+      "openingHours": {
+        "weekly": {
+          "mon": {
+            "closed": true
+          },
+          "tue": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "18:00"
+              }
+            ]
+          },
+          "wed": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "18:00"
+              }
+            ]
+          },
+          "thu": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "18:00"
+              }
+            ]
+          },
+          "fri": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "18:00"
+              }
+            ]
+          },
+          "sat": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "18:00"
+              }
+            ]
+          },
+          "sun": {
+            "windows": [
+              {
+                "start": "10:00",
+                "end": "18:00"
+              }
+            ]
+          }
+        }
+      },
+      "durationMinutes": 120,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": 40000,
+      "estimatedPriceMaxMinor": 40000,
+      "estimatedPriceCurrency": "THB",
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=MOCA%20Bangkok%20Chatuchak%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://howmuchthere.com/guide/bangkok?lang=en",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "MOCA Bangkok admission",
+          "url": "https://www.mocabangkok.com/admission/",
+          "notes": "Tue–Sun 10:00–18:00 closed Mon; adult 400 THB. Pin 13.85232,100.563009.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "MOCA Bangkok admission",
+          "url": "https://www.mocabangkok.com/admission/",
+          "notes": "Tue–Sun 10:00–18:00 closed Mon; adult 400 THB. Pin 13.85232,100.563009.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "MOCA Bangkok admission",
+          "url": "https://www.mocabangkok.com/admission/",
+          "notes": "Tue–Sun 10:00–18:00 closed Mon; adult 400 THB. Pin 13.85232,100.563009.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "MOCA Bangkok admission",
+          "url": "https://www.mocabangkok.com/admission/",
+          "notes": "Tue–Sun 10:00–18:00 closed Mon; adult 400 THB. Pin 13.85232,100.563009.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "MOCA Bangkok admission",
+          "url": "https://www.mocabangkok.com/admission/",
+          "notes": "Tue–Sun 10:00–18:00 closed Mon; adult 400 THB. Pin 13.85232,100.563009.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "offers": [
+        {
+          "supplierCode": "moca-bangkok",
+          "supplierNameEn": "MOCA Bangkok",
+          "code": "adult",
+          "nameEn": "Adult admission",
+          "priceUnit": "per_person",
+          "partyBasis": "adult",
+          "amountKind": "supplier_provided",
+          "amount": 40000,
+          "currency": "THB",
+          "sourceUrl": "https://www.mocabangkok.com/admission/",
+          "effectiveFrom": "2026-12-10"
+        }
+      ],
+      "websiteUrl": "https://www.mocabangkok.com/admission/"
+    },
+    {
+      "externalKey": "seed:bkk-erawan-shrine",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "placeCategory": "attraction",
+      "placeSlug": "erawan-shrine",
+      "experienceSlug": "erawan-shrine",
+      "activityKind": "free_attraction",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "Erawan Shrine",
+      "nameAr": "Erawan Shrine",
+      "shortDescriptionEn": "Central Hindu shrine; respectful conduct",
+      "shortDescriptionAr": "Central Hindu shrine; respectful conduct",
+      "descriptionEn": "Central Hindu shrine; respectful conduct. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Central Hindu shrine; respectful conduct",
+      "latitude": null,
+      "longitude": null,
+      "addressText": "Ratchaprasong, Bangkok, Thailand",
+      "officialWebsiteUrl": null,
+      "bookingUrl": null,
+      "openingHours": null,
+      "durationMinutes": 20,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": null,
+      "estimatedPriceMaxMinor": null,
+      "estimatedPriceCurrency": null,
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Erawan%20Shrine%20Ratchaprasong%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://howmuchthere.com/guide/bangkok?lang=en",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "externalKey": "seed:bkk-rajadamnern-stadium",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "placeCategory": "attraction",
+      "placeSlug": "rajadamnern-stadium",
+      "experienceSlug": "rajadamnern-stadium",
+      "activityKind": "paid_attraction",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "Rajadamnern Stadium",
+      "nameAr": "Rajadamnern Stadium",
+      "shortDescriptionEn": "Live Muay Thai; price depends on event and seat",
+      "shortDescriptionAr": "Live Muay Thai; price depends on event and seat",
+      "descriptionEn": "Live Muay Thai; price depends on event and seat. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Live Muay Thai; price depends on event and seat",
+      "latitude": 13.761077,
+      "longitude": 100.508513,
+      "addressText": "8 Rajadamnern Nok Road, Wat Somanas, Pomprap Sattru Phai, Bangkok 10100",
+      "officialWebsiteUrl": "https://rajadamnern.com/",
+      "bookingUrl": null,
+      "openingHours": {
+        "daily": {
+          "start": "17:00",
+          "end": "22:00"
+        }
+      },
+      "durationMinutes": 180,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": 150000,
+      "estimatedPriceMaxMinor": 350000,
+      "estimatedPriceCurrency": "THB",
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Rajadamnern%20Stadium%20Pom%20Prap%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.visitthailandtoday.com/guides/things-to-do-in-bangkok",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Rajadamnern Stadium — fight nights",
+          "url": "https://rajadamnern.com/",
+          "notes": "Doors typically 17:00–18:00 depending on card; representable evening span 17:00–22:00. Pin 13.761077,100.508513. Club Class ~1800 THB cited in 2026 gate compilations.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Rajadamnern Stadium — fight nights",
+          "url": "https://rajadamnern.com/",
+          "notes": "Doors typically 17:00–18:00 depending on card; representable evening span 17:00–22:00. Pin 13.761077,100.508513. Club Class ~1800 THB cited in 2026 gate compilations.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Rajadamnern Stadium — fight nights",
+          "url": "https://rajadamnern.com/",
+          "notes": "Doors typically 17:00–18:00 depending on card; representable evening span 17:00–22:00. Pin 13.761077,100.508513. Club Class ~1800 THB cited in 2026 gate compilations.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Rajadamnern Stadium — fight nights",
+          "url": "https://rajadamnern.com/",
+          "notes": "Doors typically 17:00–18:00 depending on card; representable evening span 17:00–22:00. Pin 13.761077,100.508513. Club Class ~1800 THB cited in 2026 gate compilations.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Rajadamnern Stadium — fight nights",
+          "url": "https://rajadamnern.com/",
+          "notes": "Doors typically 17:00–18:00 depending on card; representable evening span 17:00–22:00. Pin 13.761077,100.508513. Club Class ~1800 THB cited in 2026 gate compilations.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "verified"
+        }
+      ],
+      "offers": [
+        {
+          "supplierCode": "rajadamnern",
+          "supplierNameEn": "Rajadamnern Stadium",
+          "code": "club-class",
+          "nameEn": "Club Class ticket (planning seed from published gate bands)",
+          "priceUnit": "per_person",
+          "partyBasis": "adult",
+          "amountKind": "supplier_provided",
+          "amount": 180000,
+          "currency": "THB",
+          "sourceUrl": "https://rajadamnern.com/",
+          "effectiveFrom": "2026-12-10"
+        }
+      ],
+      "websiteUrl": "https://rajadamnern.com/"
+    },
+    {
+      "externalKey": "seed:bkk-chao-phraya-dinner-cruise",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "riverside",
+      "placeCategory": "attraction",
+      "placeSlug": "chao-phraya-dinner-cruise",
+      "experienceSlug": "chao-phraya-dinner-cruise",
+      "activityKind": "guided_tour",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "Chao Phraya dinner cruise",
+      "nameAr": "Chao Phraya dinner cruise",
+      "shortDescriptionEn": "Illuminated river landmarks; select supplier separately",
+      "shortDescriptionAr": "Illuminated river landmarks; select supplier separately",
+      "descriptionEn": "Illuminated river landmarks; select supplier separately. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Illuminated river landmarks; select supplier separately",
+      "latitude": null,
+      "longitude": null,
+      "addressText": "Riverside, Bangkok, Thailand",
+      "officialWebsiteUrl": null,
+      "bookingUrl": null,
+      "openingHours": null,
+      "durationMinutes": 120,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": 120000,
+      "estimatedPriceMaxMinor": 300000,
+      "estimatedPriceCurrency": "THB",
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Chao%20Phraya%20dinner%20cruise%20Riverside%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.traveldojo.com/bangkok/nightlife/",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "externalKey": "seed:bkk-golden-mount-wat-saket",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "placeCategory": "attraction",
+      "placeSlug": "golden-mount-wat-saket",
+      "experienceSlug": "golden-mount-wat-saket",
+      "activityKind": "paid_attraction",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "Golden Mount Wat Saket",
+      "nameAr": "Golden Mount Wat Saket",
+      "shortDescriptionEn": "Hilltop temple and city views; confirm admission",
+      "shortDescriptionAr": "Hilltop temple and city views; confirm admission",
+      "descriptionEn": "Hilltop temple and city views; confirm admission. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Hilltop temple and city views; confirm admission",
+      "latitude": null,
+      "longitude": null,
+      "addressText": "Pom Prap, Bangkok, Thailand",
+      "officialWebsiteUrl": null,
+      "bookingUrl": null,
+      "openingHours": null,
+      "durationMinutes": 60,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": 10000,
+      "estimatedPriceMaxMinor": 15000,
+      "estimatedPriceCurrency": "THB",
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Golden%20Mount%20Wat%20Saket%20Pom%20Prap%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.visitthailandtoday.com/guides/things-to-do-in-bangkok",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "externalKey": "seed:bkk-thai-cooking-class",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "placeCategory": "attraction",
+      "placeSlug": "thai-cooking-class",
+      "experienceSlug": "thai-cooking-class",
+      "activityKind": "guided_tour",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "Thai cooking class",
+      "nameAr": "Thai cooking class",
+      "shortDescriptionEn": "Hands-on Thai cooking; supplier selection required",
+      "shortDescriptionAr": "Hands-on Thai cooking; supplier selection required",
+      "descriptionEn": "Hands-on Thai cooking; supplier selection required. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Hands-on Thai cooking; supplier selection required",
+      "latitude": null,
+      "longitude": null,
+      "addressText": "Bangkok, Bangkok, Thailand",
+      "officialWebsiteUrl": null,
+      "bookingUrl": null,
+      "openingHours": null,
+      "durationMinutes": 240,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": 100000,
+      "estimatedPriceMaxMinor": 200000,
+      "estimatedPriceCurrency": "THB",
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Thai%20cooking%20class%20Bangkok%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.visitthailandtoday.com/guides/things-to-do-in-bangkok",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "externalKey": "seed:bkk-traditional-thai-massage",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "sukhumvit",
+      "placeCategory": "attraction",
+      "placeSlug": "traditional-thai-massage",
+      "experienceSlug": "traditional-thai-massage",
+      "activityKind": "paid_attraction",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "Traditional Thai massage",
+      "nameAr": "Traditional Thai massage",
+      "shortDescriptionEn": "Traditional stretching massage; supplier selection required",
+      "shortDescriptionAr": "Traditional stretching massage; supplier selection required",
+      "descriptionEn": "Traditional stretching massage; supplier selection required. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Traditional stretching massage; supplier selection required",
+      "latitude": null,
+      "longitude": null,
+      "addressText": "Bangkok, Bangkok, Thailand",
+      "officialWebsiteUrl": null,
+      "bookingUrl": null,
+      "openingHours": null,
+      "durationMinutes": 60,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": 30000,
+      "estimatedPriceMaxMinor": 50000,
+      "estimatedPriceCurrency": "THB",
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Traditional%20Thai%20massage%20Bangkok%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.visitthailandtoday.com/guides/things-to-do-in-bangkok",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "externalKey": "seed:bkk-ayutthaya-day-trip",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": null,
+      "placeCategory": "attraction",
+      "placeSlug": "ayutthaya-day-trip",
+      "experienceSlug": "ayutthaya-day-trip",
+      "activityKind": "day_trip",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "Ayutthaya day trip",
+      "nameAr": "Ayutthaya day trip",
+      "shortDescriptionEn": "Historic ruins outside Bangkok; transport and guide vary",
+      "shortDescriptionAr": "Historic ruins outside Bangkok; transport and guide vary",
+      "descriptionEn": "Historic ruins outside Bangkok; transport and guide vary. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Historic ruins outside Bangkok; transport and guide vary",
+      "latitude": null,
+      "longitude": null,
+      "addressText": "Ayutthaya, Bangkok, Thailand",
+      "officialWebsiteUrl": null,
+      "bookingUrl": null,
+      "openingHours": null,
+      "durationMinutes": 480,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": 120000,
+      "estimatedPriceMaxMinor": 300000,
+      "estimatedPriceCurrency": "THB",
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Ayutthaya%20day%20trip%20Ayutthaya%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.visitthailandtoday.com/guides/things-to-do-in-bangkok",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "externalKey": "seed:bkk-maeklong-railway-market-day-trip",
+      "googlePlaceId": null,
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": null,
+      "placeCategory": "attraction",
+      "placeSlug": "maeklong-railway-market-day-trip",
+      "experienceSlug": "maeklong-railway-market-day-trip",
+      "activityKind": "day_trip",
+      "curationCategories": [
+        "must_visit"
+      ],
+      "nameEn": "Maeklong Railway Market day trip",
+      "nameAr": "Maeklong Railway Market day trip",
+      "shortDescriptionEn": "Market beside railway; tour supplier required",
+      "shortDescriptionAr": "Market beside railway; tour supplier required",
+      "descriptionEn": "Market beside railway; tour supplier required. review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "descriptionAr": "Market beside railway; tour supplier required",
+      "latitude": null,
+      "longitude": null,
+      "addressText": "Samut Songkhram, Bangkok, Thailand",
+      "officialWebsiteUrl": null,
+      "bookingUrl": null,
+      "openingHours": null,
+      "durationMinutes": 360,
+      "weatherDependent": null,
+      "physicalIntensity": null,
+      "transportRequirement": "self_arranged",
+      "estimatedPriceMinMinor": 80000,
+      "estimatedPriceMaxMinor": 200000,
+      "estimatedPriceCurrency": "THB",
+      "editorialNotes": "review_gate=rating_missing; price_basis=adult admission or experience; price_verification=estimate",
+      "tags": [
+        "cultural"
+      ],
+      "isFeatured": true,
+      "publicationStatus": "pending_review",
+      "rating": null,
+      "sources": [
+        {
+          "sourceType": "maps_listing",
+          "name": "Google Maps search URL",
+          "url": "https://www.google.com/maps/search/?api=1&query=Maeklong%20Railway%20Market%20day%20trip%20Samut%20Songkhram%20Bangkok%20Thailand",
+          "notes": "maps_url_status=generated_search_not_place_verified",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        },
+        {
+          "sourceType": "manual_research",
+          "name": "Research source",
+          "url": "https://www.visitthailandtoday.com/guides/things-to-do-in-bangkok",
+          "notes": "General category sources are research leads, not proof of every venue-specific field; verify exact branch and prices before publishing.",
+          "collectedAt": "2026-12-10",
+          "verificationStatus": "unverified"
+        }
+      ],
+      "offers": []
+    }
+  ]
+}

@@ -20,6 +20,16 @@ export const ACTIVITY_CURATION_CATEGORIES = [
   'must_do_experience',
   'instagrammable_scenic',
   'hidden_gem',
+  'local_favorites',
+  'best_value',
+  'luxury_experience',
+] as const;
+
+export const ACTIVITY_SEED_STATUSES = [
+  'draft',
+  'pending_review',
+  'hold_quality_review',
+  'quality_hold',
 ] as const;
 
 export const ACTIVITY_PARTIES = [
@@ -96,9 +106,13 @@ export const activitySeedSchema = z.object({
     addressText: z.string().max(500).nullable().optional(),
     officialWebsiteUrl: nullableUrl.optional(),
     bookingUrl: nullableUrl.optional(),
-    openingHours: z.object({
-      daily: z.object({ start: z.string(), end: z.string() }).nullable(),
-    }).nullable().optional(),
+    openingHours: z
+      .object({
+        daily: z.object({ start: z.string(), end: z.string() }).nullable().optional(),
+        weekly: z.record(z.string(), z.unknown()).optional(),
+      })
+      .nullable()
+      .optional(),
     durationMinutes: z.number().int().positive().nullable().optional(),
     seasonMonths: z.array(z.number().int().min(1).max(12)).max(12).nullable().optional(),
     weatherDependent: z.boolean().nullable().optional(),
@@ -118,6 +132,7 @@ export const activitySeedSchema = z.object({
     suitableParties: z.array(z.enum(ACTIVITY_PARTIES)).max(ACTIVITY_PARTIES.length).nullable().optional(),
     tags: z.array(z.enum(ACTIVITY_TAGS)).max(ACTIVITY_TAGS.length).optional(),
     isFeatured: z.boolean().optional(),
+    publicationStatus: z.enum(ACTIVITY_SEED_STATUSES).optional(),
     rating: z.object({
       value: z.number().min(0).max(10),
       scale: z.number().positive().default(5),
@@ -182,6 +197,7 @@ export type ActivityMatchRow = {
   placeId: string;
   experienceId: string | null;
   externalKey: string | null;
+  placeSlug: string | null;
   experienceSlug: string | null;
   googlePlaceId: string | null;
   destinationId: string;
@@ -191,13 +207,14 @@ export type ActivityMatchRow = {
 
 /**
  * Google Place ID wins, then the place external key plus experience slug,
- * then the normalized venue name in the same city.
+ * then destination+place slug, then the normalized venue name in the same city.
  * A matching place with a different experience slug is the same venue and a new experience.
  */
 export function findExistingActivity(
   activity: {
     googlePlaceId?: string | null;
     externalKey: string;
+    placeSlug?: string;
     experienceSlug: string;
     destinationId: string;
     cityId: string;
@@ -213,6 +230,16 @@ export function findExistingActivity(
   if (samePlace.length > 0) {
     return samePlace.find((row) => row.experienceSlug === activity.experienceSlug)
       ?? { ...samePlace[0]!, experienceId: null, experienceSlug: null, googlePlaceId: null };
+  }
+  if (activity.placeSlug) {
+    const bySlug = existing.filter((row) =>
+      row.destinationId === activity.destinationId
+      && row.placeSlug === activity.placeSlug,
+    );
+    if (bySlug.length > 0) {
+      return bySlug.find((row) => row.experienceSlug === activity.experienceSlug)
+        ?? { ...bySlug[0]!, experienceId: null, experienceSlug: null, googlePlaceId: null };
+    }
   }
   const normalized = normalizeVenueName(activity.nameEn);
   if (!normalized) return null;

@@ -13,6 +13,7 @@ import {
   type DiningSeed,
   type DiningSeedVenue,
 } from '../domain/dining-seed';
+import { seedPublicationToLifecycle } from '../domain/lifecycle';
 
 export type DiningSeedResult = {
   created: number;
@@ -53,6 +54,7 @@ export class DiningSeedWriter {
             googlePlaceId: venue.googlePlaceId ?? null,
             destinationId: venue.destinationId,
             cityId: venue.cityId,
+            slug: venue.slug,
             normalizedName: normalizeVenueName(venue.nameEn),
           });
         }
@@ -117,6 +119,7 @@ function plan(venues: readonly LocatedVenue[], existing: DiningMatchRow[]): Dini
         googlePlaceId: venue.googlePlaceId ?? null,
         destinationId: venue.destinationId,
         cityId: venue.cityId,
+        slug: venue.slug,
         normalizedName: normalizeVenueName(venue.nameEn),
       });
     }
@@ -135,6 +138,7 @@ async function loadMatches(tx: ContentWriteTx, destinationIds: string[]): Promis
       d.google_place_id as "googlePlaceId",
       p.destination_id as "destinationId",
       p.city_id as "cityId",
+      p.slug as "slug",
       catalog.normalize_venue_name(p.name_en) as "normalizedName"
     from catalog.places p
     left join catalog.place_dining_details d on d.place_id = p.id
@@ -147,6 +151,7 @@ async function loadMatches(tx: ContentWriteTx, destinationIds: string[]): Promis
     googlePlaceId: row.googlePlaceId ? String(row.googlePlaceId) : null,
     destinationId: String(row.destinationId),
     cityId: row.cityId ? String(row.cityId) : null,
+    slug: row.slug ? String(row.slug) : null,
     normalizedName: row.normalizedName ? String(row.normalizedName) : null,
   }));
 }
@@ -179,7 +184,7 @@ async function insertVenue(tx: ContentWriteTx, venue: LocatedVenue): Promise<str
       ${venue.priceLevel ?? null},
       ${venue.isFeatured ?? false},
       ${venue.externalKey},
-      ${venue.publicationStatus === 'pending_review' ? 'pending_verification' : 'draft'}
+      ${seedPublicationToLifecycle(venue.publicationStatus)}::catalog.lifecycle_status
     )
     returning id
   `);

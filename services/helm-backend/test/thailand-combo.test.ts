@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  addDays,
+  domesticMoveLimitation,
+  segmentToPlannerRequest,
+  validateThailandComboSegments,
+} from '../src/modules/planner/domain/thailand-combo.ts';
+import {
+  ALL_IN_DOMESTIC_BKK_HKT,
+  lookupOpenJawFlightQuotes,
+} from '../src/modules/planner/domain/quotes/mock-all-in-quotes.v1.ts';
+import { composeThailandComboAllInEstimate } from '../src/modules/planner/domain/quotes/compose-thailand-combo-estimate.ts';
+import type { PlannerGenerateRequest } from '../src/modules/planner/domain/types.ts';
+import type { FxReferenceView } from '../src/modules/pricing/domain/estimate-types.ts';
+
+test('validateThailandComboSegments forces bangkok then phuket', () => {
+  assert.throws(
+    () =>
+      validateThailandComboSegments([
+        { destination: 'phuket', nights: 2 },
+        { destination: 'bangkok', nights: 2 },
+      ]),
+    (err: unknown) => /bangkok then phuket/i.test(String((err as { detail?: string }).detail ?? err)),
+  );
+
+  const ok = validateThailandComboSegments([
+    { destination: 'bangkok', nights: 2, stayAreaSlug: 'sukhumvit' },
+    { destination: 'phuket', nights: 3, stayAreaSlug: 'patong' },
+  ]);
+  assert.equal(ok.totalNights, 5);
+  assert.equal(ok.segments[0]?.destination, 'bangkok');
+  assert.equal(ok.segments[1]?.destination, 'phuket');
+  assert.ok(ok.limitations.some((l) => l.code === 'thailand_combo_bkk_then_hkt'));
+});
+
+test('segmentToPlannerRequest strips flights/transfers and forces exact dates', () => {
+  const raw = {
+    destination: 'bangkok',
+    dateMode: 'flexible_nights',
+    nights: 4,
+    adults: 2,
+    checkIn: '2026-08-10',
+    checkOut: '2026-08-14',
+    departureAirportCode: 'CAI',
+    budgetInclusions: ['stays', 'flights', 'transfers', 'activities'],
+    segments: [
+      { destination: 'bangkok', nights: 2 },
+      { destination: 'phuket', nights: 2 },
+    ],
+  } as PlannerGenerateRequest;
+
+  const combo = validateThailandComboSegments(raw.segments);
+  const bangkok = segmentToPlannerRequest(raw, combo.segments[0]!, '2026-08-10');
+  assert.equal(bangkok.destination, 'bangkok');
+  assert.equal(bangkok.dateMode, 'exact');
+  assert.equal(bangkok.checkIn, '2026-08-10');
+  assert.equal(bangkok.checkOut, '2026-08-12');
+  assert.equal(bangkok.nights, 2);
+  assert.equal(bangkok.segments, undefined);
+  assert.deepEqual(bangkok.budgetInclusions, ['stays', 'activities']);
+  assert.ok(!bangkok.budgetInclusions?.includes('flights'));
+  assert.ok(!bangkok.budgetInclusions?.includes('transfers'));
+});
+
+test('addDays and domesticMoveLimitation are stable', () => {
+  assert.equal(addDays('2026-08-10', 2), '2026-08-12');
+  const lim = domesticMoveLimitation();
+  assert.equal(lim.code, 'thailand_combo_domestic_leg');
+  assert.match(lim.message, /BKK/);
+  assert.equal(ALL_IN_DOMESTIC_BKK_HKT.quoteId, 'flight-bkk-hkt-domestic');
+});
+
+test('lookupOpenJawFlightQuotes wires CAI→BKK outbound and HKT→CAI return', () => {
+  const quotes = lookupOpenJawFlightQuotes({
+    originCode: 'CAI',
+    arriveAirport: 'BKK',
+    returnAirport: 'HKT',
+  });
+  assert.ok(quotes);
+  assert.equal(quotes!.outbound.quoteId, 'flight-cai-bkk-outbound');
+  assert.equal(quotes!.inbound.quoteId, 'flight-hkt-cai-return');
+  assert.equal(quotes!.outbound.destinationCode, 'BKK');
+  assert.equal(quotes!.inbound.originCode, 'HKT');
+});
+
+test('composeThailandComboAllInEstimate includes open-jaw + domestic line items', () => {
+  const fxByCurrency = new Map<string, FxReferenceView>();
+
+  const composed = composeThailandComboAllInEstimate({
+    originCode: 'CAI',
+    displayCurrency: 'EGP',
+    adults: 2,
+    childCount: 0,
+    bangkokNights: 2,
+    phuketNights: 2,
+    checkIn: '2026-08-10',
+    checkOut: '2026-08-14',
+    bangkokStay: null,
+    phuketStay: null,
+    fxByCurrency,
+    commercialSettingsId: 'commercial-test',
+    includeFlights: true,
+    includeStays: false,
+    includeTransfers: false,
+  });
+
+  assert.equal(composed.openJawWired, true);
+  const blob = JSON.stringify(composed.estimate.lineItems);
+  assert.ok(blob.includes('flight-cai-bkk-outbound'));
+  assert.ok(blob.includes('flight-hkt-cai-return'));
+  assert.ok(blob.includes('flight-bkk-hkt-domestic'));
+  assert.ok(
+    composed.estimate.completeness.limitations.some(
+      (l) => l.code === 'thailand_combo_open_jaw_mock' || l.code === 'synthetic_test_pricing',
+    ),
+  );
+});

@@ -4,7 +4,8 @@ export const PLANNER_TEMPLATE_VERSION = 'phuket-single-base.v1';
 export const PLANNER_TRANSFER_MATRIX_VERSION = 'phuket-area-transfer-matrix.v1';
 export const PLANNER_SCORING_VERSION = 'score-weights-30-25-20-15-10.v1';
 
-export type PlannerDestinationChoice = 'phuket' | 'help_me_choose';
+export type PlannerDestinationScope = 'phuket' | 'bangkok';
+export type PlannerDestinationChoice = PlannerDestinationScope | 'help_me_choose';
 export type PlannerDateMode = 'exact' | 'flexible_month' | 'flexible_range';
 export type PlannerBudgetKind = 'target' | 'hard_cap';
 export type PlannerBudgetInclusion =
@@ -36,6 +37,12 @@ export type PlannerMandatoryRestrictions = {
   excludedTags?: string[];
 };
 
+export type PlannerTripSegment = {
+  destination: PlannerDestinationScope;
+  nights: number;
+  stayAreaSlug?: string;
+};
+
 export type PlannerGenerateRequest = {
   destination: PlannerDestinationChoice;
   dateMode: PlannerDateMode;
@@ -43,6 +50,11 @@ export type PlannerGenerateRequest = {
   checkIn?: string;
   checkOut?: string;
   nights?: number;
+  /**
+   * Optional multi-segment Thailand combo. When present with bangkok+phuket,
+   * overnight order must be bangkok then phuket (Cairo → Bangkok → Phuket → home).
+   */
+  segments?: PlannerTripSegment[];
   /** 1–12 when dateMode is flexible_month */
   preferredMonth?: number;
   preferredYear?: number;
@@ -112,7 +124,7 @@ export type PlannerOutcomeKind =
 
 export type PlannerGenerateResponse = {
   outcome: PlannerOutcomeKind;
-  destinationScope: 'phuket';
+  destinationScope: PlannerDestinationScope;
   datesEvaluated: string[];
   selectedCheckIn?: string;
   selectedCheckOut?: string;
@@ -285,7 +297,7 @@ export type ExperienceCandidate = {
 };
 
 export type NormalizedPlannerRequest = {
-  destinationScope: 'phuket';
+  destinationScope: PlannerDestinationScope;
   dateMode: PlannerDateMode;
   candidateCheckIns: string[];
   nights: number;

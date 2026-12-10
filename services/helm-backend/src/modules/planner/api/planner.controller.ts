@@ -43,7 +43,7 @@ const isoDate = z
 
 const plannerGenerateBody = z
   .object({
-    destination: z.enum(['phuket', 'help_me_choose']),
+    destination: z.enum(['phuket', 'bangkok', 'help_me_choose']),
     dateMode: z.enum(['exact', 'flexible_month', 'flexible_range']),
     checkIn: isoDate.optional(),
     checkOut: isoDate.optional(),
@@ -91,6 +91,19 @@ const plannerGenerateBody = z
       .transform((v) => v.toUpperCase())
       .optional(),
     clientRequestKey: z.string().min(8).max(128).optional(),
+    segments: z
+      .array(
+        z
+          .object({
+            destination: z.enum(['bangkok', 'phuket']),
+            nights: z.number().int().min(1).max(14),
+            stayAreaSlug: z.string().min(1).max(64).optional(),
+          })
+          .strict(),
+      )
+      .min(2)
+      .max(2)
+      .optional(),
   })
   .strict();
 

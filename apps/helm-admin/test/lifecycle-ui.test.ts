@@ -12,6 +12,15 @@ describe("destination lifecycle UI matrix", () => {
   it("exposes operator-safe targets from draft", () => {
     assert.deepEqual(allowedTransitionTargets("draft", false).sort(), [
       "pending_verification",
+      "quality_hold",
+      "rejected",
+    ]);
+  });
+
+  it("lets operators release quality_hold back to verification", () => {
+    assert.deepEqual(allowedTransitionTargets("quality_hold", false).sort(), [
+      "draft",
+      "pending_verification",
       "rejected",
     ]);
   });
