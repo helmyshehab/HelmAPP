@@ -52,7 +52,8 @@ export class ItineraryScheduleValidator {
   ) {
     const keys = Object.keys(input);
     const looksLikeScopeMap =
-      keys.length > 0 && keys.every((key) => key === 'phuket' || key === 'bangkok');
+      keys.length > 0 &&
+      keys.every((key) => key === 'phuket' || key === 'bangkok' || key === 'chiang-mai');
     this.matricesByScope = looksLikeScopeMap
       ? (input as Partial<Record<PlannerDestinationScope, PlannerTransferMatrix>>)
       : { phuket: input as PlannerTransferMatrix };

@@ -40,4 +40,5 @@ Definition of done for the Cairo → Bangkok → Phuket → home traveler path.
 
 - [x] [`destination-expansion-playbook.md`](destination-expansion-playbook.md)
 - [x] [`thailand-pre-expansion-readiness.md`](thailand-pre-expansion-readiness.md)
-- [ ] Next city clone (Krabi / Chiang Mai) only after readiness doc stays green
+- [x] Next city clone started: Chiang Mai thin unlock (areas + CNX + matrix + scope; inventory TBD)
+- [ ] Chiang Mai thin stay + dining/free visit publish + traveler proof

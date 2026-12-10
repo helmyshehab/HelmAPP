@@ -100,10 +100,11 @@ export function normalizePlannerRequest(
   if (
     raw.destination !== 'phuket' &&
     raw.destination !== 'bangkok' &&
+    raw.destination !== 'chiang-mai' &&
     raw.destination !== 'help_me_choose'
   ) {
     throw AppException.validation(
-      'destination must be phuket, bangkok, or help_me_choose for this pilot',
+      'destination must be phuket, bangkok, chiang-mai, or help_me_choose for this pilot',
     );
   }
   if (!Number.isInteger(raw.adults) || raw.adults < 1 || raw.adults > 20) {
@@ -281,7 +282,12 @@ export function normalizePlannerRequest(
   const restrictions = raw.restrictions ?? {};
   return {
     // help_me_choose stays on the Phuket pilot until a chooser exists.
-    destinationScope: raw.destination === 'bangkok' ? 'bangkok' : 'phuket',
+    destinationScope:
+      raw.destination === 'bangkok'
+        ? 'bangkok'
+        : raw.destination === 'chiang-mai'
+          ? 'chiang-mai'
+          : 'phuket',
     dateMode: raw.dateMode,
     candidateCheckIns,
     nights,

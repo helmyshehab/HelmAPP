@@ -76,3 +76,7 @@ Clone next city only when:
 2. `docs/ops/thailand-product-checklist.md` Thailand combo section stays checked.
 3. Public catalog remains published-only (`catalog-integration` destinationSlug test).
 4. Destination registries remain the only add path (`destination-airports.ts`, `destination-transfer-matrix.ts` + playbook).
+
+### Chiang Mai thin unlock started (2026-12-10)
+
+Scope `chiang-mai` + CNX + areas (`old_city`, `nimman`, `riverside`) + transfer matrix landed on `feat/chiang-mai-first-expansion`. Traveler inventory intentionally unpublished until verified thin seeds clear the publish bars — see [`chiang-mai-curated-loop.md`](chiang-mai-curated-loop.md).
