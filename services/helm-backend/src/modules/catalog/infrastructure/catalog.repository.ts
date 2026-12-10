@@ -653,6 +653,75 @@ export class CatalogRepository {
     };
   }
 
+  /** Snapshot used by activityPublishReadiness before publishing experiences. */
+  async getActivityPublishSnapshot(experienceId: string): Promise<{
+    latitude: number | null;
+    longitude: number | null;
+    areaId: string | null;
+    openingHours: unknown;
+    durationMinutes: number | null;
+    sourceUrls: string[];
+    isClosed: boolean;
+    hasBookableOrFreeEntry: boolean;
+  } | null> {
+    const db = this.requireDb();
+    const rows = await db.execute(sql`
+      select
+        v.latitude,
+        v.longitude,
+        v.area_id as "areaId",
+        prof.opening_hours as "openingHours",
+        prof.duration_minutes as "durationMinutes",
+        coalesce(prof.is_closed, false) as "isClosed",
+        prof.activity_kind as "activityKind",
+        exists (
+          select 1 from pricing.offers o
+          where o.experience_id = e.id and o.is_active = true
+        ) as "hasActiveOffer",
+        exists (
+          select 1
+          from pricing.offers o
+          join pricing.offer_rate_versions rv on rv.offer_id = o.id
+          where o.experience_id = e.id and o.is_active = true
+            and rv.verification_status is distinct from 'rejected'
+            and (
+              rv.amount_kind = 'explicit_free'
+              or (rv.amount_kind = 'supplier_provided' and rv.amount is not null)
+            )
+        ) as "hasPricedOrFreeOffer",
+        (
+          select coalesce(array_agg(distinct s.url) filter (where s.url is not null and length(trim(s.url)) > 0), '{}')
+          from catalog.entity_sources es
+          join catalog.sources s on s.id = es.source_id
+          where (es.entity_type = 'experience' and es.entity_id = e.id)
+             or (es.entity_type = 'place' and es.entity_id = v.id)
+        ) as "sourceUrls"
+      from catalog.experiences e
+      join catalog.places v on v.id = e.venue_place_id
+      left join catalog.experience_profiles prof on prof.experience_id = e.id
+      where e.id = ${experienceId}::uuid
+      limit 1
+    `);
+    const row = (rows as unknown as Array<Record<string, unknown>>)[0];
+    if (!row) return null;
+    const sourceUrls = Array.isArray(row.sourceUrls)
+      ? row.sourceUrls.map(String).filter((url) => url.length > 0)
+      : [];
+    const freeAttractionNoOffer =
+      String(row.activityKind ?? '') === 'free_attraction' && row.hasActiveOffer !== true;
+    return {
+      latitude: row.latitude == null ? null : Number(row.latitude),
+      longitude: row.longitude == null ? null : Number(row.longitude),
+      areaId: row.areaId ? String(row.areaId) : null,
+      openingHours: row.openingHours ?? null,
+      durationMinutes:
+        row.durationMinutes == null ? null : Number(row.durationMinutes),
+      sourceUrls,
+      isClosed: row.isClosed === true,
+      hasBookableOrFreeEntry: row.hasPricedOrFreeOffer === true || freeAttractionNoOffer,
+    };
+  }
+
   async getPlaceById(id: string) {
     const db = this.requireDb();
     const rows = await db.execute(sql`

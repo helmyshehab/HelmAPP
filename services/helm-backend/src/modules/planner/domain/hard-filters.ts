@@ -229,6 +229,13 @@ export function filterExperienceCandidates(
       });
       continue;
     }
+    if (c.isClosed === true || c.isUnsafe === true) {
+      limitations.push({
+        code: 'confirmed_unavailable',
+        message: `Experience ${c.experienceSlug} is closed or not recommended`,
+      });
+      continue;
+    }
     if (
       nightlifeInterestActive(req) &&
       isNightlifeTagged(c) &&
@@ -239,6 +246,17 @@ export function filterExperienceCandidates(
         message: `Nightlife ${c.placeSlug}: hours are event-dependent and not confirmed availability`,
       });
       continue;
+    }
+    if (c.seasonMonths && c.seasonMonths.length > 0) {
+      const months = new Set(c.seasonMonths);
+      const inSeason = req.candidateCheckIns.some((day) => months.has(Number(day.slice(5, 7))));
+      if (!inSeason) {
+        limitations.push({
+          code: 'confirmed_unavailable',
+          message: `Experience ${c.experienceSlug} is outside its season for the requested dates`,
+        });
+        continue;
+      }
     }
 
     const factIssue = checkMandatoryFacts(`Experience ${c.experienceSlug}`, c, req, youngest, {

@@ -28,6 +28,7 @@ import {
 } from '../domain/ranking';
 import { fingerprintNormalizedRequest } from '../domain/request-fingerprint';
 import { fillPhuketSingleBaseTemplate, fixedHotelPickupFits } from '../domain/templates/phuket-single-base.v1';
+import { applyFreeAttractionVisit, type FreeAttraction } from '../domain/templates/place-free-attraction';
 import {
   applyDailyDiningVisits,
   diningInterestTags,
@@ -371,10 +372,13 @@ export class PlannerGenerateService {
         }));
     }
 
-    const cafeContext = await this.plannerRepo.listCafeVisitContext(destinationId, [
-      ...stayAccepted.map((stay) => stay.placeId),
-      ...expFiltered.accepted.map((experience) => experience.placeId),
-    ]);
+    const cafeContext = {
+      ...(await this.plannerRepo.listCafeVisitContext(destinationId, [
+        ...stayAccepted.map((stay) => stay.placeId),
+        ...expFiltered.accepted.map((experience) => experience.placeId),
+      ])),
+      freeAttractions: await this.plannerRepo.listFreeAttractionVisits(destinationId),
+    };
     const mappedLiveHotels = liveItinerary ? this.hotelQuotes.mappedPlaceIds() : new Set<string>();
     const hasEligibleMappedStay = stayAccepted.some((stay) => mappedLiveHotels.has(stay.placeId));
     const dateLimit = rankedBudgetMode
@@ -1050,27 +1054,37 @@ export class PlannerGenerateService {
     nights: number,
     stay: StayCandidate,
     experiences: readonly ExperienceCandidate[],
-    context: { cafes: NearbyCafe[]; places: PlacePoint[] },
+    context: { cafes: NearbyCafe[]; places: PlacePoint[]; freeAttractions?: readonly FreeAttraction[] },
     interestTags: readonly string[],
     budgetKind: 'hard_cap' | 'target' | null,
   ): PlannerScheduleStop[] {
     const stayPoint = context.places.find((place) => place.placeId === stay.placeId);
-    return applyDailyDiningVisits({
+    const stayPlace = {
+      placeId: stay.placeId,
+      areaSlug: stay.areaSlug,
+      latitude: stayPoint?.latitude ?? null,
+      longitude: stayPoint?.longitude ?? null,
+    };
+    const withCafe = applyDailyDiningVisits({
       schedule,
       checkIn,
       nights,
-      stay: {
-        placeId: stay.placeId,
-        areaSlug: stay.areaSlug,
-        latitude: stayPoint?.latitude ?? null,
-        longitude: stayPoint?.longitude ?? null,
-      },
+      stay: stayPlace,
       experiences,
       cafes: context.cafes,
       places: context.places,
       matrix: this.scheduleValidator.transferMatrix,
       interestTags,
       budgetKind,
+    });
+    return applyFreeAttractionVisit({
+      schedule: withCafe,
+      nights,
+      stay: stayPlace,
+      experiences,
+      attractions: context.freeAttractions ?? [],
+      places: context.places,
+      matrix: this.scheduleValidator.transferMatrix,
     });
   }
 
@@ -1093,7 +1107,7 @@ export class PlannerGenerateService {
     onProviderCall: (provider: 'hotel' | 'flight') => void;
     /** Ranked place ids reserved for this date. When set, no other stay is quoted. */
     placeIds?: string[];
-    cafeContext: { cafes: NearbyCafe[]; places: PlacePoint[] };
+    cafeContext: { cafes: NearbyCafe[]; places: PlacePoint[]; freeAttractions?: readonly FreeAttraction[] };
   }): Promise<{ attempts: LiveDateAttempt[]; lastBlocking: PlannerLimitation[] }> {
     if (args.signal?.aborted || (args.deadlineAt != null && Date.now() >= args.deadlineAt)) {
       return { attempts: [], lastBlocking: [] };
