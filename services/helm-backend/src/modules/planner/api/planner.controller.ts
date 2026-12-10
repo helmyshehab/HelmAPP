@@ -20,6 +20,7 @@ import { HotelLiveQuotesService } from '../application/hotel-live-quotes.service
 import { PhuketLiveQuotePilotService } from '../application/phuket-live-quote-pilot.service';
 import { LiveItinerarySearchOrchestrator } from '../application/live-itinerary-search.orchestrator';
 import { PlannerGenerateService } from '../application/planner-generate.service';
+import { PlannerCuratedItineraryService } from '../application/planner-curated-itinerary.service';
 import { PlannerPersonalizeService } from '../application/planner-personalize.service';
 import { assertCalendarDate } from '../domain/normalize';
 
@@ -133,6 +134,13 @@ const acceptRefreshBody = expectedVersionBody
   })
   .strict();
 
+const curatedCustomizeBody = z
+  .object({
+    replaceStopId: z.string().min(1).max(128),
+    alternativeId: z.string().min(1).max(128),
+  })
+  .strict();
+
 function requireUser(user: AuthPrincipal | undefined): AuthPrincipal {
   if (!user?.userId) {
     throw AppException.unauthorized();
@@ -146,6 +154,8 @@ export class PlannerController {
     @Inject(PlannerGenerateService) private readonly planner: PlannerGenerateService,
     @Inject(PlannerPersonalizeService)
     private readonly personalizeService: PlannerPersonalizeService,
+    @Inject(PlannerCuratedItineraryService)
+    private readonly curatedItineraries: PlannerCuratedItineraryService,
     @Inject(PlannerDraftsService) private readonly drafts: PlannerDraftsService,
     @Inject(HotelLiveQuotesService) private readonly hotelQuotes: HotelLiveQuotesService,
     @Inject(PhuketLiveQuotePilotService) private readonly liveQuotePilot: PhuketLiveQuotePilotService,
@@ -153,6 +163,54 @@ export class PlannerController {
     private readonly liveSearch: LiveItinerarySearchOrchestrator,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
+
+  @Get('curated-itineraries/:destinationSlug')
+  @HttpCode(HttpStatus.OK)
+  listCuratedItineraries(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('destinationSlug') destinationSlug: string,
+  ) {
+    requireUser(user);
+    if (!this.env.PLANNER_DETERMINISTIC_ENABLED) {
+      throw AppException.notFound('Deterministic planner is not enabled');
+    }
+    return this.curatedItineraries.list(destinationSlug);
+  }
+
+  @Get('curated-itineraries/:destinationSlug/:slug')
+  @HttpCode(HttpStatus.OK)
+  getCuratedItinerary(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('destinationSlug') destinationSlug: string,
+    @Param('slug') slug: string,
+  ) {
+    requireUser(user);
+    if (!this.env.PLANNER_DETERMINISTIC_ENABLED) {
+      throw AppException.notFound('Deterministic planner is not enabled');
+    }
+    return this.curatedItineraries.getBySlug(destinationSlug, slug);
+  }
+
+  @Post('curated-itineraries/:destinationSlug/:slug/customize')
+  @HttpCode(HttpStatus.OK)
+  customizeCuratedItinerary(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('destinationSlug') destinationSlug: string,
+    @Param('slug') slug: string,
+    @Body(new ZodValidationPipe(curatedCustomizeBody))
+    body: z.infer<typeof curatedCustomizeBody>,
+  ) {
+    requireUser(user);
+    if (!this.env.PLANNER_DETERMINISTIC_ENABLED) {
+      throw AppException.notFound('Deterministic planner is not enabled');
+    }
+    return this.curatedItineraries.customize({
+      destinationSlug,
+      slug,
+      replaceStopId: body.replaceStopId,
+      alternativeId: body.alternativeId,
+    });
+  }
 
   @Get('live-search/:sessionId')
   @HttpCode(HttpStatus.OK)

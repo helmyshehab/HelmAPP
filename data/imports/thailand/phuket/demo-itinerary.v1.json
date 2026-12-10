@@ -1,0 +1,356 @@
+{
+  "formatVersion": "helm.curated-itinerary.v1",
+  "destinationSlug": "phuket",
+  "slug": "phuket-balanced-first-timer-3d",
+  "titleEn": "Balanced first-timer — 3 days from Patong or Kata",
+  "persona": "balanced_first_timer",
+  "isDemo": true,
+  "planningBudgetPerPerson": {
+    "currency": "THB",
+    "minMinor": 700000,
+    "maxMinor": 1200000
+  },
+  "excludedFromPlanning": ["accommodation", "international_flights"],
+  "pricingDisclaimerEn": "Figures are planning estimates per person, not HELM checkout offers. HELM charges only flights, accommodation, activities with real offers, and airport transfers. Dining, beaches, viewpoints, nightlife, massage, and beach clubs are paid locally unless a published HELM offer already exists.",
+  "helmBillableKinds": ["flights", "accommodation", "activities_with_offer", "airport_transfers"],
+  "paidLocallyKinds": ["dining", "beaches", "viewpoints", "nightlife", "massage", "beach_clubs"],
+  "maxMealsPerDay": 3,
+  "segments": [
+    {
+      "destinationSlug": "phuket",
+      "nights": 3,
+      "checkIn": "2026-02-15",
+      "stayAreaSlug": "patong",
+      "stayAreaAlternatives": ["kata", "karon"]
+    }
+  ],
+  "transportNotes": [
+    {
+      "fromAreaSlug": "patong",
+      "toLabel": "Wat Chalong",
+      "minutesMin": 25,
+      "minutesMax": 40,
+      "editorialNote": "Planning estimate for itinerary copy only. Trip scheduling uses the committed OSRM area drive matrix, not these ranges."
+    },
+    {
+      "fromAreaSlug": "kata",
+      "toLabel": "Wat Chalong",
+      "minutesMin": 15,
+      "minutesMax": 25,
+      "editorialNote": "Planning estimate for itinerary copy only. Trip scheduling uses the committed OSRM area drive matrix."
+    }
+  ],
+  "dayPlanningEstimates": [
+    { "dayNumber": 1, "planningEstimatePerPerson": { "currency": "THB", "minMinor": 170000, "maxMinor": 300000 } },
+    { "dayNumber": 2, "planningEstimatePerPerson": { "currency": "THB", "minMinor": 330000, "maxMinor": 500000 } },
+    { "dayNumber": 3, "planningEstimatePerPerson": { "currency": "THB", "minMinor": 200000, "maxMinor": 400000 } }
+  ],
+  "stops": [
+    {
+      "stopId": "d1-breakfast",
+      "dayNumber": 1,
+      "role": "meal",
+      "mealSlot": "breakfast",
+      "labelEn": "Breakfast near hotel",
+      "demoOnly": true,
+      "areaSlug": "patong",
+      "editorialNote": "Paid locally. Prefer published curated dining near the stay when pin and hours fit."
+    },
+    {
+      "stopId": "d1-wat-chalong",
+      "dayNumber": 1,
+      "role": "free_visit",
+      "labelEn": "Wat Chalong",
+      "catalogLink": { "linkKind": "experience", "experienceSlug": "wat-chalong", "placeSlug": "wat-chalong" },
+      "demoOnly": false,
+      "areaSlug": "chalong",
+      "durationMinutesMin": 45,
+      "durationMinutesMax": 60,
+      "timeHint": "07:00–17:00",
+      "editorialNote": "Free temple visit; official site hours on catalog record."
+    },
+    {
+      "stopId": "d1-big-buddha",
+      "dayNumber": 1,
+      "role": "free_visit",
+      "labelEn": "Big Buddha (Nakkerd Hill)",
+      "demoOnly": true,
+      "areaSlug": "chalong",
+      "durationMinutesMin": 45,
+      "durationMinutesMax": 60,
+      "timeHint": "09:00–18:00",
+      "editorialNote": "Free viewpoint stop for planning only — not a separate published catalog place row. Closure/reopening status was not copied; do not schedule without checking official notices."
+    },
+    {
+      "stopId": "d1-karon-viewpoint",
+      "dayNumber": 1,
+      "role": "free_visit",
+      "labelEn": "Karon Viewpoint",
+      "catalogLink": { "linkKind": "experience", "experienceSlug": "karon-viewpoint", "placeSlug": "karon-viewpoint" },
+      "demoOnly": false,
+      "areaSlug": "karon",
+      "durationMinutesMin": 15,
+      "durationMinutesMax": 30
+    },
+    {
+      "stopId": "d1-lunch-kata",
+      "dayNumber": 1,
+      "role": "meal",
+      "mealSlot": "lunch",
+      "labelEn": "Lunch — Kata area",
+      "catalogLink": { "linkKind": "dining", "externalKey": "phuket-013" },
+      "demoOnly": false,
+      "areaSlug": "kata",
+      "editorialNote": "The Boathouse Restaurant (published curated dining, Kata). Paid locally."
+    },
+    {
+      "stopId": "d1-kata-beach",
+      "dayNumber": 1,
+      "role": "free_visit",
+      "labelEn": "Kata Beach",
+      "demoOnly": true,
+      "areaSlug": "kata",
+      "durationMinutesMin": 60,
+      "durationMinutesMax": 120,
+      "editorialNote": "Public beach time — no HELM charge."
+    },
+    {
+      "stopId": "d1-nai-harn-beach",
+      "dayNumber": 1,
+      "role": "free_visit",
+      "labelEn": "Nai Harn Beach",
+      "demoOnly": true,
+      "areaSlug": "nai-harn",
+      "durationMinutesMin": 60,
+      "durationMinutesMax": 90,
+      "editorialNote": "Public beach time — no catalog row until a sourced pin and hours are imported."
+    },
+    {
+      "stopId": "d1-promthep-sunset",
+      "dayNumber": 1,
+      "role": "free_visit",
+      "labelEn": "Promthep Cape sunset",
+      "catalogLink": { "linkKind": "experience", "experienceSlug": "promthep-cape", "placeSlug": "promthep-cape" },
+      "demoOnly": false,
+      "areaSlug": "rawai",
+      "durationMinutesMin": 45,
+      "durationMinutesMax": 60,
+      "timeHint": "sunset"
+    },
+    {
+      "stopId": "d1-windmill-alt",
+      "dayNumber": 1,
+      "role": "note",
+      "labelEn": "Windmill Viewpoint (quieter alternative)",
+      "catalogLink": { "linkKind": "experience", "experienceSlug": "windmill-viewpoint", "placeSlug": "windmill-viewpoint" },
+      "demoOnly": false,
+      "areaSlug": "rawai",
+      "editorialNote": "Swap with Promthep if crowds are a concern; published free viewpoint."
+    },
+    {
+      "stopId": "d1-dinner-rawai-kata",
+      "dayNumber": 1,
+      "role": "meal",
+      "mealSlot": "dinner",
+      "labelEn": "Dinner — Rawai or Kata",
+      "catalogLink": { "linkKind": "dining", "externalKey": "phuket-012" },
+      "demoOnly": false,
+      "areaSlug": "kata-noi",
+      "editorialNote": "Mom Tri's Kitchen (published, Kata Noi). Rawai seafood strips are paid locally without a dedicated catalog row in this demo."
+    },
+    {
+      "stopId": "d1-return",
+      "dayNumber": 1,
+      "role": "transfer_note",
+      "labelEn": "Return to hotel",
+      "demoOnly": true,
+      "areaSlug": "patong",
+      "editorialNote": "Self-arranged. Optional massage or drinks — paid locally, not HELM."
+    },
+    {
+      "stopId": "d2-breakfast",
+      "dayNumber": 2,
+      "role": "meal",
+      "mealSlot": "breakfast",
+      "labelEn": "Breakfast before pickup",
+      "demoOnly": true,
+      "areaSlug": "patong"
+    },
+    {
+      "stopId": "d2-phi-phi-maya",
+      "dayNumber": 2,
+      "role": "experience",
+      "labelEn": "Full-day Phi Phi / Maya island tour",
+      "catalogLink": {
+        "linkKind": "intake_offer",
+        "intakeSourceRef": "intake:phuket:maya-phi-phi-bamboo-tour"
+      },
+      "demoOnly": false,
+      "areaSlug": "patong",
+      "timeHint": "Hotel pickup 06:30–07:30; return ~16:00–17:30",
+      "editorialNote": "Use the existing published Maya, Phi Phi, and Bamboo offer when present — do not invent a new price. Maya Bay is often closed to swimming around August–September; check park notices.",
+      "seasonNote": "Maya Bay seasonal swimming restrictions apply roughly August–September."
+    },
+    {
+      "stopId": "d2-lunch-tour",
+      "dayNumber": 2,
+      "role": "meal",
+      "mealSlot": "lunch",
+      "labelEn": "Lunch on tour or locally",
+      "demoOnly": true,
+      "editorialNote": "Buffet lunch may be included on the booked tour offer; otherwise paid locally."
+    },
+    {
+      "stopId": "d2-dinner-patong",
+      "dayNumber": 2,
+      "role": "meal",
+      "mealSlot": "dinner",
+      "labelEn": "Dinner — Patong",
+      "catalogLink": { "linkKind": "dining", "externalKey": "phuket-009" },
+      "demoOnly": false,
+      "areaSlug": "patong",
+      "editorialNote": "Three Monkeys Restaurant (published). Paid locally."
+    },
+    {
+      "stopId": "d2-bangla",
+      "dayNumber": 2,
+      "role": "optional_local",
+      "labelEn": "Bangla nightlife (optional)",
+      "demoOnly": true,
+      "areaSlug": "patong",
+      "editorialNote": "Paid locally; not a HELM charge."
+    },
+    {
+      "stopId": "d3-breakfast",
+      "dayNumber": 3,
+      "role": "meal",
+      "mealSlot": "breakfast",
+      "labelEn": "Breakfast",
+      "demoOnly": true,
+      "areaSlug": "patong"
+    },
+    {
+      "stopId": "d3-old-town",
+      "dayNumber": 3,
+      "role": "free_visit",
+      "labelEn": "Phuket Old Town walk",
+      "catalogLink": { "linkKind": "experience", "experienceSlug": "phuket-old-town", "placeSlug": "phuket-old-town" },
+      "demoOnly": false,
+      "areaSlug": "phuket-town",
+      "durationMinutesMin": 90,
+      "durationMinutesMax": 150,
+      "editorialNote": "Thalang, Soi Romanee, Dibuk, Phang Nga — neighbourhood exploration."
+    },
+    {
+      "stopId": "d3-lunch-old-town",
+      "dayNumber": 3,
+      "role": "meal",
+      "mealSlot": "lunch",
+      "labelEn": "Lunch — Old Town",
+      "catalogLink": { "linkKind": "dining", "externalKey": "phuket-001" },
+      "demoOnly": false,
+      "areaSlug": "phuket-town",
+      "editorialNote": "One Chun (published curated dining). Paid locally."
+    },
+    {
+      "stopId": "d3-hotel-break",
+      "dayNumber": 3,
+      "role": "note",
+      "labelEn": "Hotel break",
+      "demoOnly": true,
+      "areaSlug": "patong"
+    },
+    {
+      "stopId": "d3-dinner-beach-club",
+      "dayNumber": 3,
+      "role": "meal",
+      "mealSlot": "dinner",
+      "labelEn": "Sunset dinner — beach club choice",
+      "demoOnly": true,
+      "areaSlug": "kamala",
+      "timeHint": "from 16:00",
+      "editorialNote": "Choose among Café del Mar Kamala, Catch Bang Tao, Carpe Diem Bang Tao, or Tann Karon — minimum spend applies; not free entry. No catalog rows until pins and hours are sourced."
+    },
+    {
+      "stopId": "d3-sunday-market",
+      "dayNumber": 3,
+      "role": "note",
+      "labelEn": "Lard Yai Sunday market",
+      "demoOnly": true,
+      "areaSlug": "phuket-town",
+      "timeHint": "16:00–22:00 Sunday",
+      "editorialNote": "Only when the trip includes a Sunday evening in Old Town."
+    },
+    {
+      "stopId": "d3-nightlife",
+      "dayNumber": 3,
+      "role": "optional_local",
+      "labelEn": "Nightlife — Patong, Kamala, or Bang Tao",
+      "demoOnly": true,
+      "editorialNote": "Paid locally."
+    }
+  ],
+  "alternativesCatalog": [
+    {
+      "id": "alt-james-bond-tour",
+      "kind": "activity_swap",
+      "labelEn": "James Bond / Phang Nga bay tour",
+      "catalogLink": { "linkKind": "intake_offer", "intakeSourceRef": "intake:phuket:james-bond-phang-nga-hong-tour" },
+      "demoOnly": false,
+      "replacesDefaultStopIds": ["d2-phi-phi-maya"],
+      "editorialNote": "Swap day-2 boat day when Phi Phi is not preferred."
+    },
+    {
+      "id": "alt-elephant-sanctuary",
+      "kind": "activity_swap",
+      "labelEn": "Phuket Elephant Sanctuary (HELM offer ~THB 2,100)",
+      "catalogLink": { "linkKind": "experience", "experienceSlug": "phuket-elephant-sanctuary", "placeSlug": "phuket-elephant-sanctuary" },
+      "demoOnly": false,
+      "editorialNote": "Half-day ethical sanctuary visit with published sell price on catalog record."
+    },
+    {
+      "id": "alt-paradise-atv",
+      "kind": "activity_swap",
+      "labelEn": "Paradise ATV 1-hour with Big Buddha (HELM offer ~THB 1,300)",
+      "catalogLink": { "linkKind": "experience", "experienceSlug": "paradise-atv-big-buddha-1-hour", "placeSlug": "phuket-paradise-trip-atv" },
+      "demoOnly": false,
+      "editorialNote": "Replaces a cultural loop slot; office pin still pending on catalog."
+    },
+    {
+      "id": "alt-hanuman-world",
+      "kind": "activity_swap",
+      "labelEn": "Hanuman World zipline",
+      "catalogLink": { "linkKind": "experience", "experienceSlug": "hanuman-world", "placeSlug": "hanuman-world" },
+      "demoOnly": false
+    },
+    {
+      "id": "alt-andamanda",
+      "kind": "activity_swap",
+      "labelEn": "Andamanda water park",
+      "catalogLink": { "linkKind": "experience", "experienceSlug": "andamanda-phuket", "placeSlug": "andamanda-phuket" },
+      "demoOnly": false
+    },
+    {
+      "id": "alt-freedom-beach",
+      "kind": "optional_add_on",
+      "labelEn": "Freedom Beach",
+      "catalogLink": { "linkKind": "experience", "experienceSlug": "freedom-beach", "placeSlug": "freedom-beach" },
+      "demoOnly": false,
+      "closedNote": "Official forest department notices treated Freedom Beach as closed to swimming/entry in catalog; do not schedule unless an official reopening source is added."
+    },
+    {
+      "id": "alt-similan",
+      "kind": "optional_add_on",
+      "labelEn": "Similan Islands day trip",
+      "catalogLink": { "linkKind": "experience", "experienceSlug": "similan-islands-day-trip", "placeSlug": "similan-islands-day-trip" },
+      "demoOnly": false,
+      "seasonNote": "National park season roughly November–April; out of season for typical monsoon closure rules on catalog record."
+    }
+  ],
+  "customizationRulesEn": [
+    "Replace one activity stop and keep the rest of the day; recompute planning estimates from stop-level ranges.",
+    "Warn when a day is too tight using the area drive matrix between stop area slugs (not itinerary minute ranges).",
+    "Respect season and closed flags on catalog-linked alternatives before swapping.",
+    "Prefer grouping Kata/Karon/Rawai/Nai Harn/Chalong on the same day when customizing south-island time."
+  ]
+}

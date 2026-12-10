@@ -8,6 +8,7 @@ import { PlannerDraftsService } from './application/planner-drafts.service';
 import { AllInBudgetService } from './application/all-in-budget.service';
 import { HotelLiveQuotesService } from './application/hotel-live-quotes.service';
 import { PlannerGenerateService } from './application/planner-generate.service';
+import { PlannerCuratedItineraryService } from './application/planner-curated-itinerary.service';
 import { PlannerPersonalizeService } from './application/planner-personalize.service';
 import { LiveItineraryBudgetService } from './application/live-itinerary-budget.service';
 import { LiveItinerarySearchOrchestrator } from './application/live-itinerary-search.orchestrator';
@@ -43,6 +44,7 @@ import { PlannerRepository } from './infrastructure/planner.repository';
     PhuketLiveQuotePilotService,
     SerpApiRoundTripQuotesService,
     PlannerAssemblyService,
+    PlannerCuratedItineraryService,
     PlannerPersonalizeService,
     PlannerDraftsService,
     {
@@ -57,6 +59,7 @@ import { PlannerRepository } from './infrastructure/planner.repository';
   exports: [
     PlannerGenerateService,
     PlannerPersonalizeService,
+    PlannerCuratedItineraryService,
     PlannerDraftsService,
     PlannerAssemblyService,
     PlannerRepository,
