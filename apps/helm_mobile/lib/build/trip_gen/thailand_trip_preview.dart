@@ -62,7 +62,8 @@ Future<({List<String> slugs, Map<String, DestinationListItem> bySlug})>
 
 Future<List<String>> loadPublishedThailandAreas(HelmApiClient client) async {
   final catalog = await loadPublishedThailandAreaCatalog(client);
-  return catalog.slugs;
+  final plannable = destinationGroupById('thailand')!.plannableMemberSlugs;
+  return catalog.slugs.where(plannable.contains).toList(growable: false);
 }
 
 String? _resolvableCoverUrl(String? raw) =>

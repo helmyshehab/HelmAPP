@@ -57,7 +57,8 @@ export function assessThailandCommercialReadiness(input: {
     hotels,
     flights,
     transfers,
-    liveBudgetVerified: hotels === 'live' && flights === 'live' && transfers === 'live',
+    // Combo flights and transfers have no live quote source yet.
+    liveBudgetVerified: false,
     notes,
   };
 }

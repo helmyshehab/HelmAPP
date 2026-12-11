@@ -5,7 +5,7 @@
  *
  * Local DATABASE_URL only.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import postgres from 'postgres';
 
 const TARGETS = [
@@ -22,8 +22,8 @@ const TARGETS = [
 ] as const;
 
 async function main() {
-  const envPath = 'C:/Users/DELL/Desktop/HelmAPP/.env';
-  const envFile = readFileSync(envPath, 'utf8');
+  const envPath = new URL('../../../.env', import.meta.url);
+  const envFile = existsSync(envPath) ? readFileSync(envPath, 'utf8') : '';
   let databaseUrl =
     process.env.DATABASE_URL ??
     envFile.split(/\r?\n/).find((line) => line.startsWith('DATABASE_URL='))?.slice('DATABASE_URL='.length).trim();

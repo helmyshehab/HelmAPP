@@ -97,7 +97,6 @@ export class AllInBudgetService {
     });
     return composeThailandComboAllInEstimate({
       ...args,
-      marketCode,
       fxByCurrency,
       commercialSettingsId: settings.id,
     });
