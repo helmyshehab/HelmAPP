@@ -1427,6 +1427,37 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /v1/planner/drafts/{id}/remove-experience:
+    post:
+      operationId: removePlannerDraftExperience
+      summary: Remove an experience from a planner draft and reprice
+      tags: [planner]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlannerRemoveExperienceRequest"
+      responses:
+        "200":
+          description: Updated draft with estimate delta, or version conflict payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerDraftMutationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/planner/drafts/{id}/regenerate-day:
     post:
       operationId: regeneratePlannerDraftDay
@@ -7279,6 +7310,16 @@ components:
         - type: object
           properties:
             conflict: { type: boolean }
+            estimateDeltaGroupTotalMinor:
+              type: integer
+              nullable: true
+              description: Signed minor-unit change vs the draft estimate before this mutation
+            previousGroupTotalMinor:
+              type: integer
+              nullable: true
+            nextGroupTotalMinor:
+              type: integer
+              nullable: true
     PlannerReplaceStayRequest:
       type: object
       additionalProperties: false
@@ -7296,6 +7337,13 @@ components:
         experienceId: { type: string, format: uuid }
         offerId: { type: string, format: uuid }
         replaceExperienceId: { type: string, format: uuid }
+    PlannerRemoveExperienceRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedPlanVersion, experienceId]
+      properties:
+        expectedPlanVersion: { type: integer, minimum: 1 }
+        experienceId: { type: string, format: uuid }
     PlannerRegenerateDayRequest:
       type: object
       additionalProperties: false

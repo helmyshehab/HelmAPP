@@ -77,8 +77,9 @@ const destinationGroupDefinitions = <DestinationGroupDefinition>[
       'koh-phi-phi',
       'pattaya',
     ],
-    // chiang-mai stays out of plannable until thin stay + dining/free visit publish.
-    plannableMemberSlugs: {'bangkok', 'phuket', 'krabi', 'koh-phi-phi', 'pattaya'},
+    // Journey freeze: only Bangkok + Phuket are traveler-plannable until
+    // persona smoke + commercial loop are green (thailand-journey-readiness.md).
+    plannableMemberSlugs: {'bangkok', 'phuket'},
   ),
 ];
 

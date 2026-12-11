@@ -815,6 +815,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/planner/drafts/{id}/remove-experience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove an experience from a planner draft and reprice */
+        post: operations["removePlannerDraftExperience"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/planner/drafts/{id}/regenerate-day": {
         parameters: {
             query?: never;
@@ -3859,6 +3876,10 @@ export interface components {
         };
         PlannerDraftMutationResponse: components["schemas"]["PlannerDraftView"] & {
             conflict?: boolean;
+            /** @description Signed minor-unit change vs the draft estimate before this mutation */
+            estimateDeltaGroupTotalMinor?: number | null;
+            previousGroupTotalMinor?: number | null;
+            nextGroupTotalMinor?: number | null;
         };
         PlannerReplaceStayRequest: {
             expectedPlanVersion: number;
@@ -3875,6 +3896,11 @@ export interface components {
             offerId: string;
             /** Format: uuid */
             replaceExperienceId?: string;
+        };
+        PlannerRemoveExperienceRequest: {
+            expectedPlanVersion: number;
+            /** Format: uuid */
+            experienceId: string;
         };
         PlannerRegenerateDayRequest: {
             expectedPlanVersion: number;
@@ -5406,6 +5432,34 @@ export interface operations {
         };
         responses: {
             /** @description Updated draft or version conflict payload */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerDraftMutationResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    removePlannerDraftExperience: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlannerRemoveExperienceRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated draft with estimate delta, or version conflict payload */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -186,11 +186,17 @@ void main() {
 
     expect(find.byKey(const Key('route-intent-screen')), findsOneWidget);
     expect(find.textContaining('Where in Bali'), findsOneWidget);
-    expect(find.byKey(const Key('route-intent-area-ubud')), findsOneWidget);
+    final ubud = find.byKey(const Key('route-intent-area-ubud'));
+    await tester.scrollUntilVisible(ubud, 120);
+    expect(tester.widget<FilterChip>(ubud).selected, isTrue);
 
-    await tester.tap(find.byKey(const Key('route-intent-option-chooseAreas')));
+    final chooseAreas = find.byKey(const Key('route-intent-option-chooseAreas'));
+    await tester.ensureVisible(chooseAreas);
+    await tester.tap(chooseAreas);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('route-intent-area-uluwatu')));
+    final uluwatu = find.byKey(const Key('route-intent-area-uluwatu'));
+    await tester.scrollUntilVisible(uluwatu, 120);
+    await tester.tap(uluwatu);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('route-intent-continue')));
     await tester.pumpAndSettle();

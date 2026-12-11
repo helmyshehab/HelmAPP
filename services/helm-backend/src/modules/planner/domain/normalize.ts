@@ -281,13 +281,9 @@ export function normalizePlannerRequest(
 
   const restrictions = raw.restrictions ?? {};
   return {
-    // help_me_choose stays on the Phuket pilot until a chooser exists.
-    destinationScope:
-      raw.destination === 'bangkok'
-        ? 'bangkok'
-        : raw.destination === 'chiang-mai'
-          ? 'chiang-mai'
-          : 'phuket',
+    // help_me_choose without segments stays on the Phuket pilot for flexible dates.
+    // Exact-date help_me_choose is expanded to Bangkok→Phuket combo in personalize.
+    destinationScope: raw.destination === 'help_me_choose' ? 'phuket' : raw.destination,
     dateMode: raw.dateMode,
     candidateCheckIns,
     nights,

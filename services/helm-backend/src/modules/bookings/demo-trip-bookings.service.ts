@@ -51,7 +51,7 @@ type DemoTripBooking = {
   quote: TripDraftQuote;
   constraints: Record<string, unknown>;
   createdAt: string;
-  bookingKind?: 'ubud_demo' | 'phuket_planner';
+  bookingKind?: 'ubud_demo' | 'phuket_planner' | 'thailand_combo';
   paymentStatus?: 'awaiting_payment' | 'deposit_paid' | 'paid_in_full';
   fulfillmentStatus?: 'awaiting_operations' | 'confirmed';
   currency?: string;
@@ -103,7 +103,7 @@ const bookingHeaderProjection = sql`
   id::text as id,
   draft_id::text as "draftId",
   title,
-  case when booking_kind = 'phuket_planner'
+  case when booking_kind in ('phuket_planner', 'thailand_combo')
     then quote_json || jsonb_build_object('id', quote_id::text)
     else quote_json end as quote,
   constraints_json as constraints,
@@ -286,12 +286,12 @@ export class DemoTripBookingsService {
     const services = await this.loadServices(header.id, tx);
     const status = bookingStatus(services);
     const quote = { ...header.quote, transferTotalEgp: header.quote.transferTotalEgp ?? 0 };
-    if (header.bookingKind === 'phuket_planner') {
+    if (header.bookingKind === 'phuket_planner' || header.bookingKind === 'thailand_combo') {
       const itinerary = header.constraints.itinerary as {
         nights: number;
         answers: { adults: number; childrenAges?: number[] };
       };
-      // Keep the legacy quote envelope readable. Phuket payment amounts use the
+      // Keep the legacy quote envelope readable. Payment amounts use the
       // authoritative minor-unit fields and itemized prices in the frozen snapshot.
       Object.assign(quote, {
         draftId: header.draftId,

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_api_client/helm_api_client.dart';
+import 'package:helm_mobile/discover/destination_overview_screen.dart';
 import 'package:helm_mobile/tabs/discover_tab.dart';
 import 'package:helm_mobile/theme/helm_theme.dart';
 import 'package:http/http.dart' as http;
@@ -1416,7 +1417,7 @@ void main() {
     ),
   ]) {
     testWidgets(
-        'Build my journey from each $group area preselects that area',
+        'Only plannable $group areas can start Build with that area selected',
         (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
@@ -1490,6 +1491,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final plannable = group == 'thailand' ? ['bangkok', 'phuket'] : areas;
       for (final slug in areas) {
         final groupCard = find.byKey(Key('explore-group-$group'));
         expect(groupCard, findsOneWidget);
@@ -1526,6 +1528,13 @@ void main() {
         await tester.pumpAndSettle();
 
         final buildCta = find.byKey(Key('destination-story-build-$slug'));
+        if (!plannable.contains(slug)) {
+          expect(find.byType(DestinationOverviewScreen), findsOneWidget);
+          expect(buildCta, findsNothing);
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+          continue;
+        }
         expect(buildCta, findsOneWidget);
         expect(find.text('Build my journey'), findsOneWidget);
         expect(find.text('Build my trip'), findsNothing);
@@ -1535,7 +1544,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(capturedOrigins.last, slug);
       }
-      expect(capturedOrigins, areas);
+      expect(capturedOrigins, plannable);
     });
   }
 }

@@ -162,7 +162,7 @@ export class PlannerThailandComboService {
 
     try {
       const composed = await this.allInBudget.composeThailandCombo({
-        marketCode: raw.marketCode ?? 'EG',
+        marketCode: raw.marketCode ?? 'EG_OUTBOUND',
         asOfDate: raw.asOfDate ?? bangkokCheckIn,
         displayCurrency: raw.displayCurrency ?? raw.budgetCurrency ?? 'EGP',
         originCode: origin,

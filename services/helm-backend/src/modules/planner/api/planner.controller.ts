@@ -135,6 +135,12 @@ const replaceExperienceBody = expectedVersionBody
   })
   .strict();
 
+const removeExperienceBody = expectedVersionBody
+  .extend({
+    experienceId: z.string().uuid(),
+  })
+  .strict();
+
 const regenerateDayBody = expectedVersionBody
   .extend({
     dayNumber: z.number().int().min(1).max(15),
@@ -461,6 +467,18 @@ export class PlannerController {
   ) {
     const principal = requireUser(user);
     return this.drafts.replaceExperience(principal, id, body);
+  }
+
+  @Post('drafts/:id/remove-experience')
+  @HttpCode(HttpStatus.OK)
+  removeExperience(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(removeExperienceBody))
+    body: z.infer<typeof removeExperienceBody>,
+  ) {
+    const principal = requireUser(user);
+    return this.drafts.removeExperience(principal, id, body);
   }
 
   @Post('drafts/:id/regenerate-day')
