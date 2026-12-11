@@ -3,8 +3,6 @@
 -- publish-phuket-planner-stay.ts. Rates are HELM seed amounts, not live hotel quotes.
 -- Idempotent: a second apply leaves an already published stay in place.
 
-select set_config('catalog.content_write_helper', '1', true);
-
 insert into pricing.currencies (code, name_en, name_ar, minor_units)
 values
   ('THB', 'Thai Baht', 'بات', 2),
@@ -26,6 +24,9 @@ declare
   supplier_id uuid;
   offer_id uuid;
 begin
+  -- psql commits each statement, so the helper has to be set inside this block.
+  perform set_config('catalog.content_write_helper', '1', true);
+
   for spec in
     select *
     from (values
