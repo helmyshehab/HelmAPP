@@ -6,6 +6,7 @@ import 'package:helm_api_client/helm_api_client.dart';
 import '../../auth/traveler_session.dart';
 import '../../theme/helm_tokens.dart';
 import 'phuket_checkout_screen.dart';
+import 'phuket_planner_draft_answers.dart';
 import 'planner_rollout.dart';
 import 'planner_strings.dart';
 import 'phuket_planner_request.dart';
@@ -336,16 +337,10 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
     }
     _plan = _planFromDraftContent(view.content);
     _mode = view.content['mode'] as String? ?? _mode;
-    final answersRaw = view.content['answers'];
-    if (answersRaw is Map) {
-      final destination = answersRaw['destination']?.toString();
-      if (destination == 'phuket') {
-        _answers = _answers.copyWith(
-          originatingAreaSlug: 'phuket',
-          destination: TripDestinationChoice.thailand,
-        );
-      }
-    }
+    _answers = tripAnswersFromPlannerDraftContent(
+      view.content,
+      base: _answers,
+    );
   }
 
   bool get _savedDraftEditable =>
@@ -1251,12 +1246,15 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
       byDay.putIfAbsent(day, () => []).add(stop);
     }
     final days = (plan.nights ?? _answers.nights ?? 1).clamp(1, 14);
+    final flatSchedule = [
+      for (final stops in byDay.values) ...stops,
+    ];
     return [
       for (var day = 1; day <= days; day++)
         if ((byDay[day] ?? const []).isNotEmpty)
           TripPreviewDayView(
             dayNumber: day,
-            title: 'Day $day in Phuket',
+            title: 'Day $day in ${plannerDayCityLabel(day, flatSchedule)}',
             subtitle: 'At your own pace.',
             dateLabel: tripPreviewExactDayDateLabel(context, _answers, day),
             expanded: _expandedDays.contains(day),
@@ -1704,9 +1702,33 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
     });
   }
 
+  String _destinationHeading() {
+    final areas = _answers.selectedAreaSlugs
+        .map((slug) => slug.trim().toLowerCase())
+        .where((slug) => slug.isNotEmpty)
+        .toSet();
+    if (areas.contains('bangkok') && areas.contains('phuket')) {
+      return 'Bangkok → Phuket';
+    }
+    if (areas.contains('bangkok')) return 'Bangkok';
+    return 'Phuket';
+  }
+
+  String _daysHeading() {
+    final areas = _answers.selectedAreaSlugs
+        .map((slug) => slug.trim().toLowerCase())
+        .where((slug) => slug.isNotEmpty)
+        .toSet();
+    if (areas.contains('bangkok') && areas.contains('phuket')) {
+      return 'Your days in Bangkok and Phuket';
+    }
+    if (areas.contains('bangkok')) return 'Your days in Bangkok';
+    return 'Your days in Phuket';
+  }
+
   TripPreviewPresentation _presentation(PlannerGenerateResponse plan) {
     final nights = plan.nights ?? _answers.nights ?? 1;
-    final travelers = _answers.travelerCount ?? _answers.resolvedAdultCount;
+    final travelers = _answers.resolvedTravelerCount;
     final totalMinor = _groupTotalMinor(plan);
     final totalLabel = totalMinor == null
         ? 'Estimate pending'
@@ -1809,13 +1831,14 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
                   'Mock payment · Prices are estimates until Operations confirms.',
             )
           : null,
-      destinationName: 'Phuket',
+      destinationName: _destinationHeading(),
       nightsLabel: '$nights ${nights == 1 ? 'night' : 'nights'}',
-      travelersLabel: '$travelers ${travelers == 1 ? 'traveler' : 'travelers'}',
+      travelersLabel:
+          '$travelers ${travelers == 1 ? 'traveler' : 'travelers'}',
       paceText: paceLabel(_answers.pace),
       interestsLabel: interests.isEmpty ? null : interests,
       onEditPace: _saving ? null : () => _editAnswers(),
-      daysHeading: 'Your days in Phuket',
+      daysHeading: _daysHeading(),
       daysSubtitle:
           tripPreviewDaysSubtitle(interests.isEmpty ? null : interests),
       days: _dayViews(plan),
