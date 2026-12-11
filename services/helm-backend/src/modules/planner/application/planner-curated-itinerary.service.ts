@@ -93,7 +93,11 @@ export class PlannerCuratedItineraryService {
     itinerary: CuratedItinerarySeed,
   ): Promise<CuratedItineraryView> {
     const scope: PlannerDestinationScope =
-      destinationSlug === 'bangkok' ? 'bangkok' : 'phuket';
+      destinationSlug === 'bangkok'
+        ? 'bangkok'
+        : destinationSlug === 'chiang-mai'
+          ? 'chiang-mai'
+          : 'phuket';
     const matrix = transferMatrixForDestination(scope, this.env);
     const stops: ResolvedCuratedStop[] = [];
     for (const stop of itinerary.stops) {

@@ -4,7 +4,7 @@ export const PLANNER_TEMPLATE_VERSION = 'phuket-single-base.v1';
 export const PLANNER_TRANSFER_MATRIX_VERSION = 'phuket-area-transfer-matrix.v1';
 export const PLANNER_SCORING_VERSION = 'score-weights-30-25-20-15-10.v1';
 
-export type PlannerDestinationScope = 'phuket' | 'bangkok';
+export type PlannerDestinationScope = 'phuket' | 'bangkok' | 'chiang-mai';
 export type PlannerDestinationChoice = PlannerDestinationScope | 'help_me_choose';
 export type PlannerDateMode = 'exact' | 'flexible_month' | 'flexible_range';
 export type PlannerBudgetKind = 'target' | 'hard_cap';

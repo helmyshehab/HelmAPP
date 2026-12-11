@@ -43,7 +43,7 @@ const isoDate = z
 
 const plannerGenerateBody = z
   .object({
-    destination: z.enum(['phuket', 'bangkok', 'help_me_choose']),
+    destination: z.enum(['phuket', 'bangkok', 'chiang-mai', 'help_me_choose']),
     dateMode: z.enum(['exact', 'flexible_month', 'flexible_range']),
     checkIn: isoDate.optional(),
     checkOut: isoDate.optional(),

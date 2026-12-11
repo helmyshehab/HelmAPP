@@ -100,10 +100,11 @@ export function normalizePlannerRequest(
   if (
     raw.destination !== 'phuket' &&
     raw.destination !== 'bangkok' &&
+    raw.destination !== 'chiang-mai' &&
     raw.destination !== 'help_me_choose'
   ) {
     throw AppException.validation(
-      'destination must be phuket, bangkok, or help_me_choose for this pilot',
+      'destination must be phuket, bangkok, chiang-mai, or help_me_choose for this pilot',
     );
   }
   if (!Number.isInteger(raw.adults) || raw.adults < 1 || raw.adults > 20) {
@@ -282,7 +283,7 @@ export function normalizePlannerRequest(
   return {
     // help_me_choose without segments stays on the Phuket pilot for flexible dates.
     // Exact-date help_me_choose is expanded to Bangkok→Phuket combo in personalize.
-    destinationScope: raw.destination === 'bangkok' ? 'bangkok' : 'phuket',
+    destinationScope: raw.destination === 'help_me_choose' ? 'phuket' : raw.destination,
     dateMode: raw.dateMode,
     candidateCheckIns,
     nights,

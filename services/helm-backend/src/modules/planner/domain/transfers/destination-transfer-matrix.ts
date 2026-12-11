@@ -2,6 +2,10 @@ import { z } from 'zod';
 import type { PlannerDestinationScope } from '../types';
 import { BANGKOK_AREA_DRIVE_MINUTES, BANGKOK_TRANSFER_MATRIX_VERSION } from './bangkok-area-drive-minutes.v1';
 import {
+  CHIANG_MAI_AREA_DRIVE_MINUTES,
+  CHIANG_MAI_TRANSFER_MATRIX_VERSION,
+} from './chiang-mai-area-drive-minutes.v1';
+import {
   parsePhuketTransferMatrix,
   type PlannerTransferMatrix,
 } from './phuket-area-transfer-matrix.v1';
@@ -25,12 +29,11 @@ export function parseTransferMinutesJson(
 export type DestinationTransferEnv = {
   PLANNER_PHUKET_TRANSFER_MINUTES_JSON?: string;
   PLANNER_BANGKOK_TRANSFER_MINUTES_JSON?: string;
+  PLANNER_CHIANG_MAI_TRANSFER_MINUTES_JSON?: string;
 };
 
 /**
  * Resolve the transfer matrix for a planner destination scope.
- * Phuket keeps PLANNER_PHUKET_TRANSFER_MINUTES_JSON (empty → {} fail-closed).
- * Bangkok uses PLANNER_BANGKOK_TRANSFER_MINUTES_JSON when set, else the in-code OSRM default.
  * When adding a city: add `*-area-drive-minutes.v1.ts`, env override, and a branch here
  * (see docs/ops/destination-expansion-playbook.md).
  */
@@ -46,11 +49,21 @@ export function transferMatrixForDestination(
       ) ?? BANGKOK_AREA_DRIVE_MINUTES
     );
   }
+  if (scope === 'chiang-mai') {
+    return (
+      parseTransferMinutesJson(
+        env.PLANNER_CHIANG_MAI_TRANSFER_MINUTES_JSON,
+        'PLANNER_CHIANG_MAI_TRANSFER_MINUTES_JSON',
+      ) ?? CHIANG_MAI_AREA_DRIVE_MINUTES
+    );
+  }
   return parsePhuketTransferMatrix(env.PLANNER_PHUKET_TRANSFER_MINUTES_JSON);
 }
 
 export function transferMatrixVersionFor(scope: PlannerDestinationScope): string {
-  return scope === 'bangkok' ? BANGKOK_TRANSFER_MATRIX_VERSION : PLANNER_TRANSFER_MATRIX_VERSION;
+  if (scope === 'bangkok') return BANGKOK_TRANSFER_MATRIX_VERSION;
+  if (scope === 'chiang-mai') return CHIANG_MAI_TRANSFER_MATRIX_VERSION;
+  return PLANNER_TRANSFER_MATRIX_VERSION;
 }
 
 export function buildDestinationTransferMatrices(
@@ -59,5 +72,6 @@ export function buildDestinationTransferMatrices(
   return {
     phuket: transferMatrixForDestination('phuket', env),
     bangkok: transferMatrixForDestination('bangkok', env),
+    'chiang-mai': transferMatrixForDestination('chiang-mai', env),
   };
 }

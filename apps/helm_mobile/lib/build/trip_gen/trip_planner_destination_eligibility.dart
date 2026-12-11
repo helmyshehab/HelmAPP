@@ -13,6 +13,7 @@ const Set<String> tripPlannerSupportedDestinationSlugs = {
   'seminyak',
   'bangkok',
   'phuket',
+  'chiang-mai',
   'krabi',
   'koh-phi-phi',
   'pattaya',

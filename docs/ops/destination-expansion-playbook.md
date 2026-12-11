@@ -38,7 +38,7 @@ Clone this checklist when adding a city (or a second city in a country). Pattern
 | Matrices | `domain/transfers/destination-transfer-matrix.ts`, `*-area-drive-minutes.v1.ts` |
 | Seeds / writers | `catalog/domain/*-seed.ts`, `infrastructure/*-seed.writer.ts` |
 | Lifecycle | `catalog/domain/lifecycle.ts` (`quality_hold` included) |
-| Ops loops | `docs/ops/phuket-curated-loop.md`, `bangkok-curated-loop.md`, `thailand-combo-loop.md` |
+| Ops loops | `docs/ops/phuket-curated-loop.md`, `bangkok-curated-loop.md`, `chiang-mai-curated-loop.md`, `thailand-combo-loop.md` |
 | Flutter | `phuket_planner_eligibility.dart`, `phuket_planner_request.dart`, `PhuketTripPreview` (reuse) |
 
 ## Definition of done (single city)

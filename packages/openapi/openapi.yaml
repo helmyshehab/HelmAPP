@@ -6606,7 +6606,7 @@ components:
       properties:
         destination:
           type: string
-          enum: [phuket, bangkok, help_me_choose]
+          enum: [phuket, bangkok, chiang-mai, help_me_choose]
         dateMode:
           type: string
           enum: [exact, flexible_month, flexible_range]
@@ -6816,7 +6816,7 @@ components:
           enum: [validated_complete, validated_incomplete_estimate, no_match]
         destinationScope:
           type: string
-          enum: [phuket, bangkok]
+          enum: [phuket, bangkok, chiang-mai]
         combo:
           type: object
           nullable: true

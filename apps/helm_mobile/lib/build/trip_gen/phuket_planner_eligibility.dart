@@ -11,7 +11,11 @@ bool isPhuketPlannerDraftConstraints(Map<String, dynamic> constraints) {
 }
 
 /// Thailand destinations that use the server planner personalize/generate path.
-const Set<String> thailandPlannerDestinationSlugs = {'phuket', 'bangkok'};
+const Set<String> thailandPlannerDestinationSlugs = {
+  'phuket',
+  'bangkok',
+  'chiang-mai',
+};
 
 /// True when Build answers should enter the server Thailand planner flow
 /// (Phuket or Bangkok single-city personalize, or Bangkok→Phuket combo).

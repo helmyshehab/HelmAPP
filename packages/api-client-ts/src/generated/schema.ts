@@ -3450,7 +3450,7 @@ export interface components {
         };
         PlannerGenerateRequest: {
             /** @enum {string} */
-            destination: "phuket" | "bangkok" | "help_me_choose";
+            destination: "phuket" | "bangkok" | "chiang-mai" | "help_me_choose";
             /** @enum {string} */
             dateMode: "exact" | "flexible_month" | "flexible_range";
             /** Format: date */
@@ -3547,7 +3547,7 @@ export interface components {
             /** @enum {string} */
             outcome: "validated_complete" | "validated_incomplete_estimate" | "no_match";
             /** @enum {string} */
-            destinationScope: "phuket" | "bangkok";
+            destinationScope: "phuket" | "bangkok" | "chiang-mai";
             /** @description Present for Thailand Bangkok→Phuket overnight combo personalize. Includes forced city order, domestic BKK→HKT quote id, and mock open-jaw international leg ids (origin→BKK outbound, HKT→origin return). */
             combo?: ({
                 order?: string[];

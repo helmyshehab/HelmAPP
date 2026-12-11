@@ -51,5 +51,7 @@ Definition of done for the Cairo → Bangkok → Phuket → home traveler path.
 
 - [x] [`destination-expansion-playbook.md`](destination-expansion-playbook.md)
 - [x] [`thailand-pre-expansion-readiness.md`](thailand-pre-expansion-readiness.md)
+- [x] Chiang Mai registry added (areas, CNX, transfer matrix, and planner scope)
 - [ ] Next city inventory (Chiang Mai / Krabi) only after journey readiness stays green
 - [x] Freeze: no Chiang Mai place publish until journey green
+- [ ] Chiang Mai stay, dining or free visit, and traveler walkthrough after the freeze lifts

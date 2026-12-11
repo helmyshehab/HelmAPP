@@ -27,7 +27,11 @@ Map<String, dynamic> buildPhuketPlannerRequestBody(
   final wantsCombo = selected.contains('bangkok') && selected.contains('phuket');
   final destination = surpriseHandoff || isSurprisePhuketPlannerHandoff(answers)
       ? 'help_me_choose'
-      : (wantsCombo || originSlug == 'bangkok' ? 'bangkok' : 'phuket');
+      : wantsCombo || originSlug == 'bangkok' || selected.contains('bangkok')
+          ? 'bangkok'
+          : originSlug == 'chiang-mai' || selected.contains('chiang-mai')
+              ? 'chiang-mai'
+              : 'phuket';
   final adults = answers.resolvedAdultCount;
   final childrenAges = answers.childAges;
   final now = today ?? DateTime.now();
