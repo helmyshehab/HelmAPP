@@ -3,9 +3,21 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { StructuredLogger } from './common/logging/structured-logger';
 import { loadEnv } from './infrastructure/config/env';
+import { applyPendingMigrations } from './infrastructure/db/pending-migrations';
 
 async function bootstrap() {
   const env = loadEnv();
+  if (env.DATABASE_URL) {
+    const migrations = await applyPendingMigrations(env.DATABASE_URL);
+    console.log(JSON.stringify({
+      level: 'info',
+      time: new Date().toISOString(),
+      context: 'migrations',
+      msg: 'pending_migrations_checked',
+      baselined: migrations.baselined.length,
+      applied: migrations.applied,
+    }));
+  }
   const app = await NestFactory.create(AppModule, {
     bufferLogs: true,
   });
