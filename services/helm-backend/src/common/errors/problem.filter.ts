@@ -11,6 +11,7 @@ import type { Request, Response } from 'express';
 import { APP_ENV, type AppEnv } from '../../infrastructure/config/env';
 import { StructuredLogger } from '../logging/structured-logger';
 import { AppException } from './app.exception';
+import { postgresErrorFields } from './postgres-error';
 
 export type ProblemDetails = {
   type: string;
@@ -116,6 +117,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       {
         msg: 'unhandled_exception',
         detail: sanitizeUnhandledDetail(rawDetail),
+        ...postgresErrorFields(exception),
         // Stack traces stay server-side and only outside production.
         ...(isProd || !(exception instanceof Error)
           ? {}
