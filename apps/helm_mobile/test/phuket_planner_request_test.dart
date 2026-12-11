@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_mobile/build/trip_gen/phuket_planner_request.dart';
+import 'package:helm_mobile/build/trip_gen/planner_rollout.dart';
 import 'package:helm_mobile/build/trip_gen/trip_answers.dart';
+import 'package:helm_mobile/geo/geo_city_fixtures.dart';
 
 void main() {
   test('March month selection in December uses the coming year', () {
@@ -103,8 +105,54 @@ void main() {
       ),
     );
     final inclusions = (body['budgetInclusions'] as List).cast<String>();
-    expect(inclusions, containsAll(['flights', 'stays', 'activities', 'transfers']));
+    expect(inclusions,
+        containsAll(['flights', 'stays', 'activities', 'transfers']));
     expect(inclusions, isNot(contains('meals')));
+  });
+
+  test('Bangkok to Phuket keeps Cairo as CAI and drops a cleared city', () {
+    PlannerRollout.phuketAllInBudgetEnabledOverride = true;
+    addTearDown(PlannerRollout.resetOverrides);
+
+    final selected = buildPhuketPlannerRequestBody(
+      TripAnswers(
+        destination: TripDestinationChoice.thailand,
+        originatingAreaSlug: 'bangkok',
+        selectedAreaSlugs: const ['bangkok', 'phuket'],
+        dateMode: TripDateMode.exactDates,
+        exactStartDate: DateTime(2027, 1, 10),
+        exactEndDate: DateTime(2027, 1, 16),
+        nights: 6,
+        adultCount: 2,
+        budgetEgp: 120000,
+        departureCity: 'Cairo, Egypt',
+        departureCityId: seedCairoCityId,
+      ),
+    );
+    expect(selected['departureAirportCode'], 'CAI');
+    expect(selected['checkIn'], '2027-01-10');
+    expect(selected['checkOut'], '2027-01-16');
+    expect(selected['budgetAmountMinor'], 12000000);
+    final segments = selected['segments'] as List<dynamic>;
+    expect(segments.first['destination'], 'bangkok');
+    expect(segments.last['destination'], 'phuket');
+
+    expect(
+      () => buildPhuketPlannerRequestBody(
+        TripAnswers(
+          destination: TripDestinationChoice.thailand,
+          originatingAreaSlug: 'bangkok',
+          selectedAreaSlugs: const ['bangkok', 'phuket'],
+          dateMode: TripDateMode.exactDates,
+          exactStartDate: DateTime(2027, 1, 10),
+          exactEndDate: DateTime(2027, 1, 16),
+          nights: 6,
+          adultCount: 2,
+          budgetEgp: 120000,
+        ),
+      ),
+      throwsStateError,
+    );
   });
 
   test('surprise handoff uses help_me_choose destination', () {
