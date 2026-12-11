@@ -88,25 +88,17 @@ export class AllInBudgetService {
     includeStays: boolean;
     includeTransfers: boolean;
   }): Promise<ThailandComboEstimateResult> {
-    const settings = await this.pricing.getActiveCommercialSettings(
-      args.marketCode,
-      args.asOfDate,
-    );
-    const sourceCurrencies = new Set<string>(['THB', 'EGP']);
-    const fxByCurrency = new Map<string, FxReferenceView>();
-    for (const ccy of sourceCurrencies) {
-      if (ccy === args.displayCurrency) continue;
-      const fx = await this.pricing.getFxReference({
-        baseCurrency: ccy,
-        quoteCurrency: args.displayCurrency,
-        onDate: args.asOfDate,
-      });
-      if (fx) fxByCurrency.set(ccy, fx);
-    }
+    // Same commercial/FX load path as single-city all-in (default market EG_OUTBOUND).
+    const marketCode = args.marketCode === 'EG' ? 'EG_OUTBOUND' : args.marketCode;
+    const { settings, fxByCurrency } = await this.loadFxContext({
+      marketCode,
+      asOfDate: args.asOfDate,
+      displayCurrency: args.displayCurrency,
+    });
     return composeThailandComboAllInEstimate({
       ...args,
       fxByCurrency,
-      commercialSettingsId: settings?.id ?? 'missing-commercial-settings',
+      commercialSettingsId: settings.id,
     });
   }
 }

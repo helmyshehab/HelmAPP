@@ -107,6 +107,11 @@ class _RouteIntentScreenState extends State<RouteIntentScreen> {
       return;
     }
     if (widget.initialAnswers.destination == TripDestinationChoice.thailand &&
+        _intent == TripRouteIntent.helpMeChoose) {
+      // Rules-first flagship: Bangkok → Phuket multi-city.
+      _selectedAreas = {'bangkok', 'phuket'};
+    }
+    if (widget.initialAnswers.destination == TripDestinationChoice.thailand &&
         _intent == TripRouteIntent.chooseAreas &&
         _selectedAreas.length > 2) {
       setState(() => _error = 'Choose up to two areas for Thailand.');
@@ -196,9 +201,13 @@ class _RouteIntentScreenState extends State<RouteIntentScreen> {
             ),
             const SizedBox(height: HelmSpacing.sm),
             Text(
-              'You’re planning a whole trip across the areas you include. '
-              'We’ll place overnight bases and day visits once we know your '
-              'dates and preferences.',
+              widget.initialAnswers.destination == TripDestinationChoice.thailand
+                  ? 'For Thailand, HELM can keep you in one city or build a '
+                      'Bangkok → Phuket multi-city trip. Help me choose picks '
+                      'that flagship route for first-timers.'
+                  : 'You’re planning a whole trip across the areas you include. '
+                      'We’ll place overnight bases and day visits once we know your '
+                      'dates and preferences.',
               style: TextStyle(
                 color: scheme.onSurfaceVariant,
                 fontFamily: HelmFonts.outfit,

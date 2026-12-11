@@ -398,18 +398,27 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         (_answers.destination == TripDestinationChoice.ubud ||
             _answers.destination == TripDestinationChoice.thailand) &&
         _answers.routeIntent == null) {
-      final group = destinationGroupById(_answers.destinationGroupId ?? 'bali');
+      final isThailand = _answers.destination == TripDestinationChoice.thailand;
+      final group = destinationGroupById(
+        isThailand ? 'thailand' : (_answers.destinationGroupId ?? 'bali'),
+      );
       final result = await Navigator.of(context).push<TripAnswers>(
         MaterialPageRoute<TripAnswers>(
           settings: const RouteSettings(name: 'route-intent'),
           builder: (_) => RouteIntentScreen(
             initialAnswers: _answers.copyWith(
-              destinationGroupId: _answers.destinationGroupId ?? 'bali',
-              originatingAreaSlug: _answers.originatingAreaSlug ?? 'ubud',
+              destinationGroupId: isThailand
+                  ? 'thailand'
+                  : (_answers.destinationGroupId ?? 'bali'),
+              originatingAreaSlug: _answers.originatingAreaSlug ??
+                  (isThailand ? 'bangkok' : 'ubud'),
             ),
-            eligibleAreaSlugs: group?.memberSlugs ?? const ['ubud'],
+            eligibleAreaSlugs: isThailand
+                ? (group?.plannableMemberSlugs.toList() ??
+                    const ['bangkok', 'phuket'])
+                : (group?.memberSlugs ?? const ['ubud']),
             apiClient: widget.apiClient,
-            groupLabel: group?.labelEn ?? 'Bali',
+            groupLabel: group?.labelEn ?? (isThailand ? 'Thailand' : 'Bali'),
           ),
         ),
       );

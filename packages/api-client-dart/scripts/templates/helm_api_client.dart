@@ -233,10 +233,17 @@ class PlannerDraftMutationResult {
   PlannerDraftMutationResult({
     required this.view,
     required this.conflict,
+    this.estimateDeltaGroupTotalMinor,
+    this.previousGroupTotalMinor,
+    this.nextGroupTotalMinor,
   });
 
   final PlannerManagedDraftView view;
   final bool conflict;
+  /// Signed minor-unit change vs the draft estimate before this mutation.
+  final int? estimateDeltaGroupTotalMinor;
+  final int? previousGroupTotalMinor;
+  final int? nextGroupTotalMinor;
 }
 
 class PlannerDraftRefreshPreview {
@@ -1188,9 +1195,18 @@ class HelmApiClient {
   }
 
   PlannerDraftMutationResult _plannerMutationFromJson(Map<String, dynamic> json) {
+    int? asInt(Object? value) {
+      if (value is int) return value;
+      if (value is num) return value.toInt();
+      return null;
+    }
+
     return PlannerDraftMutationResult(
       view: _plannerManagedDraftFromJson(json),
       conflict: json['conflict'] as bool? ?? false,
+      estimateDeltaGroupTotalMinor: asInt(json['estimateDeltaGroupTotalMinor']),
+      previousGroupTotalMinor: asInt(json['previousGroupTotalMinor']),
+      nextGroupTotalMinor: asInt(json['nextGroupTotalMinor']),
     );
   }
 
@@ -1302,6 +1318,33 @@ class HelmApiClient {
     if (res.statusCode != 200) {
       throw Exception(
         'replacePlannerDraftExperience failed: ${res.statusCode} ${res.body}',
+      );
+    }
+    return _plannerMutationFromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  Future<PlannerDraftMutationResult> removePlannerDraftExperience({
+    required String accessToken,
+    required String draftId,
+    required int expectedPlanVersion,
+    required String experienceId,
+  }) async {
+    final res = await _http.post(
+      _u(
+        '/v1/planner/drafts/${Uri.encodeComponent(draftId)}/remove-experience',
+      ),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'expectedPlanVersion': expectedPlanVersion,
+        'experienceId': experienceId,
+      }),
+    );
+    if (res.statusCode != 200) {
+      throw Exception(
+        'removePlannerDraftExperience failed: ${res.statusCode} ${res.body}',
       );
     }
     return _plannerMutationFromJson(jsonDecode(res.body) as Map<String, dynamic>);

@@ -43,6 +43,7 @@ import {
   type CuratedItineraryView,
 } from './planner-curated-itinerary.service';
 import { PlannerGenerateService } from './planner-generate.service';
+import { recommendThailandMultiCity } from '../domain/thailand-multi-city-recommend';
 import { PlannerThailandComboService } from './planner-thailand-combo.service';
 
 export type PlannerPersonalizeResponse = PlannerGenerateResponse & {
@@ -91,12 +92,13 @@ export class PlannerPersonalizeService {
       throw AppException.notFound('Personalized planner is not enabled');
     }
 
-    if (raw.segments && raw.segments.length > 0) {
+    const comboRequest = expandHelpMeChooseToThailandCombo(raw);
+    if (comboRequest.segments && comboRequest.segments.length > 0) {
       const thailandCombo = this.moduleRef.get(PlannerThailandComboService, { strict: false });
-      const comboPlan = await thailandCombo.assemble(raw);
+      const comboPlan = await thailandCombo.assemble(comboRequest);
       const fingerprint = fingerprintNormalizedRequest(
         normalizePlannerRequest(
-          { ...raw, destination: 'bangkok', nights: comboPlan.nights, segments: undefined },
+          { ...comboRequest, destination: 'bangkok', nights: comboPlan.nights, segments: undefined },
           {
             allInMockBudget: this.env.PLANNER_ALL_IN_MOCK_BUDGET_ENABLED,
             liveItineraryPilot: false,
@@ -112,7 +114,7 @@ export class PlannerPersonalizeService {
         principal,
         opts.clientRequestKey,
         comboPlan,
-        raw,
+        comboRequest,
         fingerprint,
       );
     }
@@ -614,4 +616,32 @@ function mergeLimitations(
   extra: PlannerLimitation[],
 ): PlannerGenerateResponse {
   return { ...response, limitations: [...response.limitations, ...extra] };
+}
+
+/**
+ * Rules-first help-me-choose: exact-date Thailand trips with 2+ nights become
+ * the flagship Bangkok→Phuket combo. Flexible/single-night stays on Phuket pilot.
+ */
+function expandHelpMeChooseToThailandCombo(raw: PlannerGenerateRequest): PlannerGenerateRequest {
+  if (raw.segments && raw.segments.length > 0) return raw;
+  if (raw.destination !== 'help_me_choose') return raw;
+  if (raw.dateMode !== 'exact' || !raw.checkIn) return raw;
+
+  let nights = raw.nights ?? null;
+  if (nights == null && raw.checkOut) {
+    const start = Date.parse(`${raw.checkIn}T00:00:00Z`);
+    const end = Date.parse(`${raw.checkOut}T00:00:00Z`);
+    if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
+      nights = Math.round((end - start) / 86_400_000);
+    }
+  }
+  if (nights == null || nights < 2) return raw;
+
+  const rec = recommendThailandMultiCity(nights);
+  return {
+    ...raw,
+    destination: 'bangkok',
+    nights: rec.segments.reduce((sum, s) => sum + s.nights, 0),
+    segments: rec.segments,
+  };
 }

@@ -215,7 +215,10 @@ export class HotelLiveQuotesService {
     input: HotelQuoteDates,
     selectedPlaceId?: string,
     party: HotelQuoteParty = HOTEL_QUOTE_SUPPORTED_PARTY,
-    opts?: ProviderSearchOptions,
+    opts?: ProviderSearchOptions & {
+      /** Planner destination scope/slug. Defaults to phuket for legacy pilot callers. */
+      destinationSlug?: string;
+    },
   ): Promise<HotelLiveSearchResult> {
     if (opts?.signal?.aborted || (opts?.deadlineAt != null && Date.now() >= opts.deadlineAt)) {
       return emptyResult(party, 'no_results');
@@ -230,7 +233,11 @@ export class HotelLiveQuotesService {
       return emptyResult(party, 'not_configured');
     }
 
-    const destination = await this.planner.resolvePhuketDestinationId();
+    const destinationSlug = (opts?.destinationSlug ?? 'phuket').trim().toLowerCase() || 'phuket';
+    const destination =
+      destinationSlug === 'phuket'
+        ? await this.planner.resolvePhuketDestinationId()
+        : await this.planner.resolveDestinationIdBySlug(destinationSlug);
     const candidates = destination ? await this.planner.listEligibleStayCandidates(destination) : [];
     const eligibleMapped = [...new Set(candidates
       .filter((stay) =>
@@ -253,7 +260,7 @@ export class HotelLiveQuotesService {
       timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit',
     }).format(now);
     if (dates[0]!.checkIn < today) {
-      throw AppException.validation('Check-in must be today or later in Phuket');
+      throw AppException.validation('Check-in must be today or later in Thailand');
     }
 
     if (eligibleMapped.length === 0) {
@@ -312,7 +319,9 @@ export class HotelLiveQuotesService {
     const dates = hotelQuoteDatesFromNormalized(args.normalized);
     if (!dates) return emptyResult(party, 'no_results');
     try {
-      return await this.search(dates, args.selectedPlaceId, party);
+      return await this.search(dates, args.selectedPlaceId, party, {
+        destinationSlug: args.normalized.destinationScope,
+      });
     } catch (error) {
       if (error instanceof AppException && error.code === 'CONFLICT') {
         // Quota or mapping conflict — surface as no priced observation.

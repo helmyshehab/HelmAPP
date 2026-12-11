@@ -70,7 +70,9 @@ const destinationGroupDefinitions = <DestinationGroupDefinition>[
     kind: DestinationGroupKind.country,
     countryCode: 'TH',
     memberSlugs: ['bangkok', 'phuket', 'krabi', 'koh-phi-phi', 'pattaya'],
-    plannableMemberSlugs: {'bangkok', 'phuket', 'krabi', 'koh-phi-phi', 'pattaya'},
+    // Journey freeze: only Bangkok + Phuket are traveler-plannable until
+    // persona smoke + commercial loop are green (thailand-journey-readiness.md).
+    plannableMemberSlugs: {'bangkok', 'phuket'},
   ),
 ];
 

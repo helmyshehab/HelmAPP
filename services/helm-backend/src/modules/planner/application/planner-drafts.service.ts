@@ -29,7 +29,10 @@ import type {
   StayCandidate,
 } from '../domain/types';
 import { PlannerDraftsRepository, type PlannerDraftRow } from '../infrastructure/planner-drafts.repository';
-import { PlannerPreviewRepository } from '../infrastructure/planner-preview.repository';
+import {
+  PlannerPreviewRepository,
+  type PlannerPreviewRow,
+} from '../infrastructure/planner-preview.repository';
 import { PlannerQuotaRepository } from '../infrastructure/planner-quota.repository';
 import { PlannerRepository } from '../infrastructure/planner.repository';
 import { ItineraryScheduleValidator } from './itinerary-schedule.validator';
@@ -70,6 +73,10 @@ export type PlannerDraftView = {
 
 export type PlannerDraftMutationResponse = PlannerDraftView & {
   conflict?: boolean;
+  /** Signed minor-unit delta vs the draft estimate before this mutation (display currency). */
+  estimateDeltaGroupTotalMinor?: number | null;
+  previousGroupTotalMinor?: number | null;
+  nextGroupTotalMinor?: number | null;
 };
 
 /** Fresh revalidation for an unchanged draft — does not mutate the saved row. */
@@ -144,6 +151,12 @@ export class PlannerDraftsService {
     }
     if (plan.outcome === 'no_match') {
       throw AppException.validation('Cannot save a planner preview with no matching itinerary');
+    }
+
+    // Thailand combo previews already composed open-jaw + dual-city schedules.
+    // Persist without single-city reassembly (fail closed if estimate missing).
+    if (request.segments && request.segments.length > 0) {
+      return this.saveThailandComboFromPreview(principal, args, preview, plan, request, mode);
     }
 
     const normalized = normalizePlannerRequest(request, {
@@ -268,6 +281,81 @@ export class PlannerDraftsService {
     return this.buildDraftView(principal, row.id, row);
   }
 
+  private async saveThailandComboFromPreview(
+    principal: AuthPrincipal,
+    args: {
+      previewToken: string;
+      clientRequestKey?: string;
+      expected?: Record<string, unknown>;
+      title?: string;
+    },
+    preview: PlannerPreviewRow,
+    plan: PlannerGenerateResponse,
+    request: PlannerGenerateRequest,
+    mode: PhuketPlannerConstraintsV1['mode'],
+  ): Promise<PlannerDraftView> {
+    const estimate = plan.estimate as EstimateResult | null | undefined;
+    if (!estimate || !plan.selected) {
+      throw AppException.validation('Thailand combo preview is missing a priced estimate');
+    }
+    const tokenHash = createHash('sha256').update(args.previewToken).digest('hex');
+    const checkIn = plan.selectedCheckIn!;
+    const checkOut =
+      plan.selectedCheckOut ?? checkOutFrom(checkIn, plan.nights ?? request.nights ?? 1);
+    const constraints: Record<string, unknown> = {
+      phuket: buildPhuketConstraints({
+        saveFingerprint: preview.requestFingerprint,
+        mode,
+        request,
+        plan,
+        estimateSummary: publicEstimateSummary(
+          estimate,
+          plan.hardBudgetFit,
+          plan.supplierConfirmationRequired,
+          estimateHonestyFromPlan(plan),
+        ),
+        planning: null,
+      }),
+      thailandCombo: {
+        kind: 'thailand_combo_v1',
+        order: ['bangkok', 'phuket'],
+        segments: request.segments,
+      },
+    };
+    const row = await this.drafts.saveFromPreview({
+      userId: principal.userId,
+      clientRequestKey: args.clientRequestKey,
+      requestFingerprint: preview.requestFingerprint,
+      destinationId: plan.selected.destinationId,
+      plannerSource: 'phuket_deterministic',
+      title: args.title ?? 'Bangkok → Phuket trip',
+      selectedCheckIn: checkIn,
+      selectedCheckOut: checkOut,
+      plannerVersions: plan.versions,
+      constraints,
+      estimate: {
+        calculationVersion: estimate.calculationVersion,
+        commercialSettingsId: estimate.commercialSettingsId,
+        fxReferenceId: estimate.fxReferenceId,
+        displayCurrency: estimate.displayCurrency,
+        normalizedInputs: estimate.normalizedInputs as unknown as Record<string, unknown>,
+        selectedInventory: estimate.selectedInventory,
+        rateVersions: estimate.rateVersions,
+        lineItems: estimate.lineItems,
+        totals: estimate.totals as unknown as Record<string, unknown>,
+        completeness: estimate.completeness as unknown as Record<string, unknown>,
+        availability: estimate.availability as unknown as Record<string, unknown>,
+        quoteExpiresAt: estimate.quoteExpiresAt,
+        isComplete: estimate.completeness.isComplete,
+        hardBudgetEligible: estimate.completeness.hardBudgetEligible,
+        createdBy: principal.userId,
+      },
+      schedule: plan.schedule ?? [],
+      previewTokenHash: tokenHash,
+    });
+    return this.buildDraftView(principal, row.id, row);
+  }
+
   async getPlannerDraft(principal: AuthPrincipal, draftId: string): Promise<PlannerDraftView> {
     if (!this.env.PLANNER_PERSONALIZATION_ENABLED && !this.env.PLANNER_DETERMINISTIC_ENABLED) {
       throw AppException.notFound('Planner drafts are not enabled');
@@ -353,6 +441,31 @@ export class PlannerDraftsService {
         checkIn: ctx.checkIn,
         stay: ctx.stay,
         experiences,
+        baseLimitations: ctx.baseLimitations,
+        generationMode: 'deterministic',
+      });
+    });
+  }
+
+  async removeExperience(
+    principal: AuthPrincipal,
+    draftId: string,
+    body: { expectedPlanVersion: number; experienceId: string },
+  ): Promise<PlannerDraftMutationResponse> {
+    return this.replaceInventory(principal, draftId, body.expectedPlanVersion, async (ctx) => {
+      const remaining = ctx.selectedExperiences.filter((e) => e.experienceId !== body.experienceId);
+      if (remaining.length === ctx.selectedExperiences.length) {
+        throw AppException.validation('Experience is not part of this draft');
+      }
+      if (remaining.length === 0) {
+        throw AppException.validation('Draft must keep at least one experience');
+      }
+      return this.assembly.assemble({
+        destinationId: ctx.destinationId,
+        normalized: ctx.normalized,
+        checkIn: ctx.checkIn,
+        stay: ctx.stay,
+        experiences: remaining,
         baseLimitations: ctx.baseLimitations,
         generationMode: 'deterministic',
       });
@@ -714,19 +827,23 @@ export class PlannerDraftsService {
     }
 
     const ctx = await this.buildEditContext(row, phuket);
+    const previousGroupTotalMinor = readEstimateGroupTotalMinor(
+      (phuket as { estimateSummary?: Record<string, unknown> | null }).estimateSummary,
+    );
     const assembled = await assemble(ctx);
     if (assembled.response.outcome === 'no_match' || !assembled.estimate) {
       throw AppException.validation('Replaced selections failed validation or pricing');
     }
 
     const estimate = assembled.estimate;
+    const nextGroupTotalMinor = Number(estimate.totals?.groupTotalMinor);
     const estimateSummary = publicEstimateSummary(
       estimate,
       assembled.response.hardBudgetFit,
       assembled.response.supplierConfirmationRequired,
       estimateHonestyFromPlan(assembled.response),
     );
-    return this.commitAssembledUpdate({
+    const committed = await this.commitAssembledUpdate({
       principal,
       draftId,
       expectedPlanVersion,
@@ -742,6 +859,16 @@ export class PlannerDraftsService {
       },
       estimateSummary,
     });
+    if (committed.conflict) return committed;
+    const prev = previousGroupTotalMinor;
+    const next = Number.isFinite(nextGroupTotalMinor) ? nextGroupTotalMinor : null;
+    return {
+      ...committed,
+      previousGroupTotalMinor: prev,
+      nextGroupTotalMinor: next,
+      estimateDeltaGroupTotalMinor:
+        prev != null && next != null ? next - prev : null,
+    };
   }
 
   private async commitAssembledUpdate(args: {
@@ -1140,4 +1267,16 @@ function stripVolatileEstimate(estimate: EstimateResult): Omit<EstimateResult, '
     inventory.providerEvidence = evidence;
   }
   return { ...rest, selectedInventory: inventory };
+}
+
+function readEstimateGroupTotalMinor(summary: Record<string, unknown> | null | undefined): number | null {
+  if (!summary) return null;
+  const direct = summary.groupTotalMinor;
+  if (typeof direct === 'number' && Number.isFinite(direct)) return direct;
+  const totals = summary.totals;
+  if (totals && typeof totals === 'object' && totals !== null) {
+    const nested = (totals as Record<string, unknown>).groupTotalMinor;
+    if (typeof nested === 'number' && Number.isFinite(nested)) return nested;
+  }
+  return null;
 }

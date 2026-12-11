@@ -14,9 +14,10 @@ import 'package:helm_mobile/build/trip_gen/trip_preview_editorial.dart';
 import 'package:helm_mobile/build/trip_gen/trip_preview_shell.dart';
 
 class _Catalog extends Fake implements HelmApiClient {
-  _Catalog({this.extraBangkokHotel = false});
+  _Catalog({this.extraBangkokHotel = false, this.includePublishedKrabi = false});
 
   final bool extraBangkokHotel;
+  final bool includePublishedKrabi;
   @override
   Future<Map<String, dynamic>> listDestinations({
     String? country,
@@ -26,9 +27,13 @@ class _Catalog extends Fake implements HelmApiClient {
     int? offset,
   }) async =>
       {
-        'total': 2,
+        'total': includePublishedKrabi ? 3 : 2,
         'items': [
-          for (final area in ['bangkok', 'phuket'])
+          for (final area in [
+            'bangkok',
+            'phuket',
+            if (includePublishedKrabi) 'krabi',
+          ])
             {'id': area, 'slug': area, 'nameEn': area},
         ],
       };
@@ -216,7 +221,7 @@ void main() {
     expect(restored.dayStopSlugs.first, ['bangkok-tour']);
     expect(restored.supportsDemoQuote, isFalse);
   });
-  testWidgets('Thailand route picker offers only published members',
+  testWidgets('Thailand route picker offers only published, plannable members',
       (tester) async {
     expect(
         tripDestinationChoiceForSlug('phuket'), TripDestinationChoice.thailand);
@@ -225,13 +230,15 @@ void main() {
         initialAnswers: answers,
         eligibleAreaSlugs: const ['bangkok', 'phuket', 'krabi'],
         groupLabel: 'Thailand',
-        apiClient: _Catalog(),
+        apiClient: _Catalog(includePublishedKrabi: true),
       ),
     ));
     await tester.pumpAndSettle();
     expect(
         find.text('Where in Thailand would you like to go?'), findsOneWidget);
-    expect(find.byKey(const Key('route-intent-area-phuket')), findsOneWidget);
+    final phuket = find.byKey(const Key('route-intent-area-phuket'));
+    await tester.scrollUntilVisible(phuket, 120);
+    expect(phuket, findsOneWidget);
     expect(find.byKey(const Key('route-intent-area-krabi')), findsNothing);
   });
 

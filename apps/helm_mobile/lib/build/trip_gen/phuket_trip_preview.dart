@@ -910,8 +910,25 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
       return;
     }
     if (!mounted) return;
-    setState(() => _applyManagedView(result.view));
+    final difference = result.estimateDeltaGroupTotalMinor;
+    setState(() {
+      _applyManagedView(result.view);
+      if (difference != null) {
+        final diffLabel = difference == 0
+            ? 'Same total as before this edit.'
+            : difference > 0
+                ? 'EGP ${_formatEstimateMinor(difference)} more after this edit.'
+                : 'EGP ${_formatEstimateMinor(-difference)} less after this edit.';
+        final diffLabelAr = difference == 0
+            ? 'الإجمالي يساوي السعر قبل هذا التعديل.'
+            : '${_formatEstimateMinor(difference.abs())} ج.م ${difference > 0 ? 'أكثر' : 'أقل'} بعد هذا التعديل.';
+        _statusBanner = PlannerStrings.bilingual(diffLabel, diffLabelAr);
+      }
+    });
     widget.onDraftsChanged?.call();
+    if (difference != null && mounted) {
+      _scrollToPriceBreakdown();
+    }
   }
 
   Future<void> _replaceStayFromSelection() async {
@@ -1001,6 +1018,54 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
         _showSnack(
           'Could not regenerate this day. Try again.',
           key: const Key('trip-preview-regenerate-day-error'),
+          error: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _mutating = false);
+    }
+  }
+
+  int get _experienceStopCount {
+    final schedule = _plan?.schedule ?? const [];
+    return schedule.where((stop) => stop['role'] == 'experience').length;
+  }
+
+  Future<void> _removeExperienceOnStop(Map<String, dynamic> stop) async {
+    final draftId = _draftId;
+    final session = widget.auth.session;
+    if (draftId == null || session == null || !_savedDraftEditable) return;
+    final experienceId = stop['experienceId'] as String?;
+    if (experienceId == null) return;
+    if (_experienceStopCount <= 1) {
+      _showSnack(
+        PlannerStrings.bilingual(
+          'Keep at least one experience on this trip.',
+          'أبقِ تجربة واحدة واحدة على الأقل في هذه الرحلة.',
+        ),
+        key: const Key('trip-preview-remove-experience-blocked'),
+        error: true,
+      );
+      return;
+    }
+    setState(() => _mutating = true);
+    try {
+      final result = await widget.apiClient.removePlannerDraftExperience(
+        accessToken: session.accessToken,
+        draftId: draftId,
+        expectedPlanVersion: _planVersion,
+        experienceId: experienceId,
+      );
+      if (!mounted) return;
+      await _handleMutation(result);
+    } catch (_) {
+      if (mounted) {
+        _showSnack(
+          PlannerStrings.bilingual(
+            PlannerStrings.removeExperienceErrorEn,
+            PlannerStrings.removeExperienceErrorAr,
+          ),
+          key: const Key('trip-preview-remove-experience-error'),
           error: true,
         );
       }
@@ -1237,6 +1302,13 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
             key: Key('trip-stop-replace-experience-$slug'),
             label: 'Replace experience',
             onSelected: () => _replaceExperienceOnStop(stop),
+          ),
+        );
+        actions.add(
+          TripPreviewStopActionView(
+            key: Key('trip-stop-remove-experience-$slug'),
+            label: PlannerStrings.removeExperienceEn,
+            onSelected: () => _removeExperienceOnStop(stop),
           ),
         );
       }

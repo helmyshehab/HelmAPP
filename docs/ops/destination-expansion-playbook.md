@@ -2,13 +2,17 @@
 
 Clone this checklist when adding a city (or a second city in a country). Pattern proven on **Phuket** then **Bangkok**, with **Thailand combo** as the country product.
 
+**Scale rule for 20+ countries:** one destination pipeline, destination-keyed registries, published-only APIs, no per-country Flutter forks. Unlock inventory only after the prior country’s traveler journey (Discover → Build → live hotels honesty → edit/reprice → pay → ops confirm) stays green.
+
 ## Principles
 
 - Thin verified inventory first; never invent pins, hours, prices, or ratings.
 - Fail-closed publish bars (`dining` / `activity` / `nightlife`).
 - Traveler APIs stay **published-only**.
-- Destination-keyed registries (airports, transfer matrices) — extend maps, do not special-case UI for each city.
+- Destination-keyed registries (airports, transfer matrices, hotel live mappings) — extend maps, do not special-case UI for each city.
 - Country combos are a separate product layer (see Thailand combo); generalize only after a second country needs the same shape.
+- Live hotels before live flights/transfers; AI kill switch off only with published-ID allowlist harness.
+- Registry-only unlocks (airports/areas) may land ahead of inventory; never publish thin empty cities.
 
 ## Ordered steps
 
@@ -52,3 +56,24 @@ Clone this checklist when adding a city (or a second city in a country). Pattern
 - [ ] Mock open-jaw estimate legs + explicit limitations
 - [ ] Flutter exact dates for combo
 - [ ] Combo ops proof green
+- [ ] Combo checkout `booking_kind` + staff confirm; Trip Mode locked until confirmed
+- [ ] Persona smoke (nights/pax/budget) as merge gate
+
+## Before the next country (expansion readiness)
+
+- [ ] Prior flagship city pair journey green (Thailand: Bangkok↔Phuket)
+- [ ] Live hotel mapping path works for that country’s published stays (`destinationSlug` on hotel search)
+- [ ] AI allowlist golden tests still fail closed on hallucinated aliases
+- [ ] Flutter edit/reprice reuses planner draft mutations (no catalog-only fork)
+- [ ] Playbook steps 1–9 completed for the new city **before** Discover/Build eligibility expands
+- [ ] No new Discover chrome without design approval
+
+## Multi-country architecture checklist
+
+| Concern | Do | Don’t |
+|--------|----|-------|
+| Planner scope | Add slug to destination registry + OpenAPI enum when plannable | Hardcode country UI branches |
+| Live hotels | Map published place UUIDs → SerpAPI tokens; pass `destinationSlug` | Share Phuket-only resolve forever |
+| AI | Shortlist aliases only; kill switch default on in prod | Let models invent venues |
+| Flutter | Reuse `PhuketTripPreview` / eligibility helpers keyed by slug | Copy-paste city preview screens |
+| Checkout | Extend `booking_kind` + service seed; gate Trip Mode on confirm | Unlock Trip Mode on deposit alone |
