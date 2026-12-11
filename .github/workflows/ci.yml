@@ -525,6 +525,10 @@ jobs:
             --dart-define=HELM_API_BASE_URL=https://helm-staging-api-ujqa.onrender.com \
             --dart-define=HELM_SUPABASE_URL="$HELM_SUPABASE_URL" \
             --dart-define=HELM_SUPABASE_ANON_KEY="$HELM_SUPABASE_ANON_KEY" \
+            --dart-define=HELM_PHUKET_PLANNER_ENABLED=true \
+            --dart-define=HELM_PHUKET_PERSONALIZATION_ENABLED=true \
+            --dart-define=HELM_PHUKET_ALL_IN_BUDGET_ENABLED=true \
+            --dart-define=HELM_PHUKET_BOOKING_CHECKOUT_ENABLED=true \
             --dart-define=HELM_GIT_SHA="${GITHUB_SHA}"
       # Attempt-unique name avoids "0 artifacts" races on upload visibility and
       # "2 artifacts" collisions when a main run is re-run (prior attempt retained).
