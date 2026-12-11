@@ -104,13 +104,33 @@ export async function seedPlannerPhuketFixtures(
       (${ids.areaPatongId}::uuid, ${ids.cityId}::uuid, 'patong', 'Patong', 'باتونغ')
   `;
 
+  // Migrations may already publish Phuket for planner readiness; reuse that row.
+  const existingPhuket = await client`
+    select id::text as id
+    from catalog.destinations
+    where slug = 'phuket'
+    limit 1
+  `;
+  if (existingPhuket[0]?.id) {
+    ids.destId = String(existingPhuket[0].id);
+  } else {
+    await client`
+      insert into catalog.destinations (id, slug, name_en, name_ar, country_code, lifecycle_status)
+      values (${ids.destId}::uuid, 'phuket', 'Phuket', 'بوكيت', 'TH', 'draft')
+    `;
+    await advanceLifecycle(client, 'catalog.destinations', ids.destId);
+  }
   await client`
     insert into catalog.destinations (id, slug, name_en, name_ar, country_code, lifecycle_status)
-    values
-      (${ids.destId}::uuid, 'phuket', 'Phuket', 'بوكيت', 'TH', 'draft'),
-      (${ids.unpublishedAncestorId}::uuid, ${'phuket-draft-anc-' + ids.unpublishedAncestorId.slice(0, 6)}, 'Draft Anc', 'مسودة', 'TH', 'draft')
+    values (
+      ${ids.unpublishedAncestorId}::uuid,
+      ${'phuket-draft-anc-' + ids.unpublishedAncestorId.slice(0, 6)},
+      'Draft Anc',
+      'مسودة',
+      'TH',
+      'draft'
+    )
   `;
-  await advanceLifecycle(client, 'catalog.destinations', ids.destId);
 
   await client`
     insert into catalog.tags (id, slug, name_en, name_ar, category, is_active)
