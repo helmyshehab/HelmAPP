@@ -256,19 +256,24 @@ test('Prompt 5 planner integration: generate, filters, serviceDate, stale eligib
     });
 
     await t.test('unknown mandatory accessibility excludes and explains verification', async () => {
-      // Strip accessibility facts from every published stay — Patong was added for
-      // all-in transfer tradeoffs and must not silently satisfy wheelchair needs.
-      const wheelchairAmenities = JSON.stringify([
-        'accessibility:wheelchair',
-        'safety:verified',
-        'min_age:0',
-      ]);
+      // Strip accessibility facts from every Phuket stay under this destination —
+      // fixture hotels plus migration planner stays must not silently satisfy wheelchair needs.
       const unknownAmenities = JSON.stringify(['safety:verified', 'min_age:0']);
+      const previousAmenities = await client!`
+        select pad.place_id::text as place_id, pad.amenities
+        from catalog.place_accommodation_details pad
+        join catalog.places p on p.id = pad.place_id
+        where p.destination_id = ${ids.destId}::uuid
+          and p.category = 'accommodation'
+      `;
       try {
         await client!`
-          update catalog.place_accommodation_details
+          update catalog.place_accommodation_details pad
           set amenities = ${unknownAmenities}::jsonb
-          where place_id in (${ids.hotelId}::uuid, ${ids.patongHotelId}::uuid)
+          from catalog.places p
+          where pad.place_id = p.id
+            and p.destination_id = ${ids.destId}::uuid
+            and p.category = 'accommodation'
         `;
         const res = await planner.generate({
           destination: 'phuket',
@@ -287,11 +292,13 @@ test('Prompt 5 planner integration: generate, filters, serviceDate, stale eligib
           ),
         );
       } finally {
-        await client!`
-          update catalog.place_accommodation_details
-          set amenities = ${wheelchairAmenities}::jsonb
-          where place_id in (${ids.hotelId}::uuid, ${ids.patongHotelId}::uuid)
-        `;
+        for (const row of previousAmenities as Array<{ place_id: string; amenities: unknown }>) {
+          await client!`
+            update catalog.place_accommodation_details
+            set amenities = ${JSON.stringify(row.amenities)}::jsonb
+            where place_id = ${row.place_id}::uuid
+          `;
+        }
       }
     });
 

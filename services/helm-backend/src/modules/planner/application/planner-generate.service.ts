@@ -43,6 +43,7 @@ import type {
   PlannerScheduleStop,
   StayCandidate,
 } from '../domain/types';
+import { noEligibleStayMessage } from '../domain/no-eligible-stay';
 import {
   PLANNER_SCORING_VERSION,
   PLANNER_TEMPLATE_VERSION,
@@ -370,7 +371,7 @@ export class PlannerGenerateService {
               : [
                   {
                     code: 'no_eligible_stay',
-                    message: 'No eligible single-unit Phuket stay matched mandatory constraints',
+                    message: noEligibleStayMessage(normalized.destinationScope),
                   },
                 ],
           aiProviderCalls,
