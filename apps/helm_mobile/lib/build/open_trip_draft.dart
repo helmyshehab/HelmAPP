@@ -3,6 +3,7 @@ import 'package:helm_api_client/helm_api_client.dart';
 
 import '../auth/traveler_session.dart';
 import 'draft_editor_screen.dart';
+import 'trip_gen/phuket_planner_draft_answers.dart';
 import 'trip_gen/phuket_planner_eligibility.dart';
 import 'trip_gen/phuket_trip_preview.dart';
 import 'trip_gen/thailand_trip_preview.dart';
@@ -27,12 +28,17 @@ Future<void> openTripDraft({
 }) async {
   if (isPhuketPlannerDraftConstraints(draft.constraints)) {
     final snapshot = tryParseUbudTripPreviewDraft(draft.constraints);
-    final answers = snapshot?.answers ??
-        const TripAnswers(destination: TripDestinationChoice.thailand);
+    final restored = tripAnswersFromPlannerDraftContent(
+      draft.constraints['phuket'] is Map
+          ? Map<String, dynamic>.from(draft.constraints['phuket'] as Map)
+          : Map<String, dynamic>.from(draft.constraints),
+      base: snapshot?.answers ??
+          const TripAnswers(destination: TripDestinationChoice.thailand),
+    );
     await Navigator.of(context).push<void>(MaterialPageRoute(
       settings: const RouteSettings(name: tripPreviewRouteName),
       builder: (_) => PhuketTripPreview(
-        answers: answers.copyWith(originatingAreaSlug: 'phuket'),
+        answers: restored,
         apiClient: apiClient,
         auth: auth,
         draftId: draft.id,
