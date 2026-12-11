@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
 import '../../geo/country_names.dart';
@@ -57,20 +58,56 @@ class DepartureCityPicker extends StatefulWidget {
 
 class _DepartureCityPickerState extends State<DepartureCityPicker> {
   late final TextEditingController _query;
+  late final Map<Type, Action<Intent>> _optionActions;
   Timer? _debounce;
   List<GeoCityHit> _results = const [];
   Map<String, String> _countryNames = const {};
   bool _loading = false;
   String? _lookupError;
   int _requestId = 0;
+  int _highlighted = 0;
+  late String _committedQuery;
+
+  static const Map<ShortcutActivator, Intent> _optionShortcuts =
+      <ShortcutActivator, Intent>{
+    SingleActivator(LogicalKeyboardKey.arrowUp):
+        AutocompletePreviousOptionIntent(),
+    SingleActivator(LogicalKeyboardKey.arrowDown):
+        AutocompleteNextOptionIntent(),
+    SingleActivator(LogicalKeyboardKey.enter): _CommitHighlightedIntent(),
+  };
+
+  bool get _hasSelection =>
+      widget.selectedId != null && widget.selectedId!.isNotEmpty;
+
+  bool get _optionsOpen => _results.isNotEmpty && !_hasSelection;
 
   @override
   void initState() {
     super.initState();
-    _query = TextEditingController(
-      text: widget.selectedId == null ? (widget.selectedLabel ?? '') : '',
-    );
+    _committedQuery =
+        widget.selectedId == null ? (widget.selectedLabel ?? '') : '';
+    _query = TextEditingController(text: _committedQuery);
     _query.addListener(_onQueryEdited);
+    _optionActions = <Type, Action<Intent>>{
+      AutocompletePreviousOptionIntent:
+          _WhenEnabledAction<AutocompletePreviousOptionIntent>(
+        onInvoke: (_) => _moveHighlight(-1),
+        isEnabledCallback: () => _optionsOpen,
+      ),
+      AutocompleteNextOptionIntent:
+          _WhenEnabledAction<AutocompleteNextOptionIntent>(
+        onInvoke: (_) => _moveHighlight(1),
+        isEnabledCallback: () => _optionsOpen,
+      ),
+      _CommitHighlightedIntent: _WhenEnabledAction<_CommitHighlightedIntent>(
+        onInvoke: (_) {
+          _commitHighlighted();
+          return null;
+        },
+        isEnabledCallback: () => _optionsOpen,
+      ),
+    };
     unawaited(_loadCountryNames());
     if ((widget.selectedId == null || widget.selectedId!.isEmpty) &&
         (_query.text.trim().isNotEmpty)) {
@@ -81,16 +118,27 @@ class _DepartureCityPickerState extends State<DepartureCityPicker> {
   @override
   void didUpdateWidget(DepartureCityPicker oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.selectedId != oldWidget.selectedId &&
-        widget.selectedId != null &&
-        widget.selectedId!.isNotEmpty) {
+    if (widget.selectedId != oldWidget.selectedId && _hasSelection) {
       // Keep search text independent once a city is selected.
       return;
     }
-    if (widget.selectedId == null &&
+    final nextLabel = widget.selectedLabel ?? '';
+    final oldLabel = oldWidget.selectedLabel ?? '';
+    final selectionCleared =
+        (oldWidget.selectedId != null && oldWidget.selectedId!.isNotEmpty) &&
+            !_hasSelection;
+    if (selectionCleared) {
+      // An edit already updated the query. Do not wipe it when the id clears.
+      return;
+    }
+    if (!_hasSelection &&
         widget.selectedLabel != oldWidget.selectedLabel &&
-        _query.text != (widget.selectedLabel ?? '')) {
-      _query.text = widget.selectedLabel ?? '';
+        (_query.text.isEmpty || _query.text == oldLabel) &&
+        _query.text != nextLabel) {
+      _committedQuery = nextLabel;
+      _query.removeListener(_onQueryEdited);
+      _query.text = nextLabel;
+      _query.addListener(_onQueryEdited);
     }
   }
 
@@ -110,14 +158,18 @@ class _DepartureCityPickerState extends State<DepartureCityPicker> {
 
   void _onQueryEdited() {
     final text = _query.text;
-    if (widget.selectedId != null && widget.selectedId!.isNotEmpty) {
+    if (text == _committedQuery) return;
+    _committedQuery = text;
+    if (_hasSelection) {
       widget.onSelectionChanged(null);
     }
     _debounce?.cancel();
     final trimmed = text.trim();
     if (trimmed.isEmpty) {
+      _requestId++;
       setState(() {
         _results = const [];
+        _highlighted = 0;
         _lookupError = null;
         _loading = false;
       });
@@ -128,6 +180,23 @@ class _DepartureCityPickerState extends State<DepartureCityPicker> {
     });
   }
 
+  Object? _moveHighlight(int delta) {
+    if (!_optionsOpen) return null;
+    setState(() {
+      final count = _results.length;
+      _highlighted = (_highlighted + delta) % count;
+      if (_highlighted < 0) _highlighted += count;
+    });
+    return null;
+  }
+
+  void _commitHighlighted() {
+    if (!_optionsOpen) return;
+    final index =
+        _highlighted < 0 || _highlighted >= _results.length ? 0 : _highlighted;
+    _select(_results[index]);
+  }
+
   Future<void> _search(String q) async {
     final id = ++_requestId;
     setState(() {
@@ -136,14 +205,19 @@ class _DepartureCityPickerState extends State<DepartureCityPicker> {
     });
     try {
       final response = await widget.apiClient.listGeoCities(q: q);
-      if (!mounted || id != _requestId) return;
+      if (!mounted || id != _requestId || _hasSelection) return;
+      if (q != _query.text.trim()) return;
+      final hits = parseActiveGeoCities(response, _countryNames);
+      final highlight =
+          hits.isEmpty || _highlighted >= hits.length ? 0 : _highlighted;
       setState(() {
-        _results = parseActiveGeoCities(response, _countryNames);
+        _results = hits;
+        _highlighted = highlight;
         _loading = false;
         _lookupError = null;
       });
     } catch (_) {
-      if (!mounted || id != _requestId) return;
+      if (!mounted || id != _requestId || _hasSelection) return;
       setState(() {
         _results = const [];
         _loading = false;
@@ -154,12 +228,19 @@ class _DepartureCityPickerState extends State<DepartureCityPicker> {
 
   void _select(GeoCityHit hit) {
     _debounce?.cancel();
+    _requestId++;
     _query.removeListener(_onQueryEdited);
-    _query.text = hit.nameEn;
+    _committedQuery = hit.nameEn;
+    _query.value = TextEditingValue(
+      text: hit.nameEn,
+      selection: TextSelection.collapsed(offset: hit.nameEn.length),
+    );
     _query.addListener(_onQueryEdited);
     setState(() {
       _results = const [];
+      _highlighted = 0;
       _lookupError = null;
+      _loading = false;
     });
     widget.onSelectionChanged(
       DepartureCitySelection(
@@ -173,79 +254,108 @@ class _DepartureCityPickerState extends State<DepartureCityPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final selected = widget.selectedId != null &&
-        widget.selectedId!.isNotEmpty &&
-        (widget.selectedLabel?.trim().isNotEmpty ?? false);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(
-          key: DepartureCityPicker.fieldKey,
-          controller: _query,
-          decoration: InputDecoration(
-            labelText: 'Departure city',
-            border: const OutlineInputBorder(),
-            helperText: widget.helperText,
-            errorText: widget.errorText,
-            suffixIcon: _loading
-                ? const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                : null,
-          ),
-        ),
-        if (selected) ...[
-          const SizedBox(height: HelmSpacing.sm),
-          Text(
-            'Selected: ${widget.selectedLabel}',
-            key: DepartureCityPicker.selectedKey,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
-        if (_lookupError != null) ...[
-          const SizedBox(height: HelmSpacing.sm),
-          Text(
-            _lookupError!,
-            key: DepartureCityPicker.errorKey,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-        ] else if (_query.text.trim().isNotEmpty &&
-            !selected &&
-            !_loading &&
-            _results.isEmpty) ...[
-          const SizedBox(height: HelmSpacing.sm),
-          Text(
-            'No matching active cities in the catalog.',
-            key: DepartureCityPicker.emptyKey,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ] else if (_results.isNotEmpty && !selected) ...[
-          const SizedBox(height: HelmSpacing.sm),
-          Material(
-            key: DepartureCityPicker.resultsKey,
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(HelmRadius.md),
-            child: Column(
-              children: [
-                for (final hit in _results)
-                  ListTile(
-                    key: Key('trip-departure-city-option-${hit.id}'),
-                    title: Text(hit.nameEn),
-                    subtitle: Text(hit.countryLabel),
-                    onTap: () => _select(hit),
-                  ),
-              ],
+    final selected =
+        _hasSelection && (widget.selectedLabel?.trim().isNotEmpty ?? false);
+    return Shortcuts(
+      shortcuts: _optionShortcuts,
+      child: Actions(
+        actions: _optionActions,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              key: DepartureCityPicker.fieldKey,
+              controller: _query,
+              onSubmitted: (_) => _commitHighlighted(),
+              decoration: InputDecoration(
+                labelText: 'Departure city',
+                border: const OutlineInputBorder(),
+                helperText: widget.helperText,
+                errorText: widget.errorText,
+                suffixIcon: _loading
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : null,
+              ),
             ),
-          ),
-        ],
-      ],
+            if (selected) ...[
+              const SizedBox(height: HelmSpacing.sm),
+              Text(
+                'Selected: ${widget.selectedLabel}',
+                key: DepartureCityPicker.selectedKey,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+            if (_lookupError != null) ...[
+              const SizedBox(height: HelmSpacing.sm),
+              Text(
+                _lookupError!,
+                key: DepartureCityPicker.errorKey,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ] else if (_query.text.trim().isNotEmpty &&
+                !selected &&
+                !_loading &&
+                _results.isEmpty) ...[
+              const SizedBox(height: HelmSpacing.sm),
+              Text(
+                'No matching active cities in the catalog.',
+                key: DepartureCityPicker.emptyKey,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ] else if (_results.isNotEmpty && !selected) ...[
+              const SizedBox(height: HelmSpacing.sm),
+              TextFieldTapRegion(
+                child: Material(
+                  key: DepartureCityPicker.resultsKey,
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(HelmRadius.md),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < _results.length; i++)
+                        ListTile(
+                          key: Key(
+                              'trip-departure-city-option-${_results[i].id}'),
+                          selected: i == _highlighted,
+                          title: Text(_results[i].nameEn),
+                          subtitle: Text(_results[i].countryLabel),
+                          onTap: () => _select(_results[i]),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
+}
+
+class _CommitHighlightedIntent extends Intent {
+  const _CommitHighlightedIntent();
+}
+
+class _WhenEnabledAction<T extends Intent> extends CallbackAction<T> {
+  _WhenEnabledAction({
+    required super.onInvoke,
+    required this.isEnabledCallback,
+  });
+
+  final bool Function() isEnabledCallback;
+
+  @override
+  bool isEnabled(T intent) => isEnabledCallback();
+
+  @override
+  bool consumesKey(T intent) => isEnabled(intent);
 }
 
 class GeoCityHit {
@@ -284,8 +394,8 @@ List<GeoCityHit> parseActiveGeoCities(
     if (id == null || id.isEmpty || nameEn == null || nameEn.isEmpty) {
       continue;
     }
-    final countryLabel =
-        countryNames[countryCode] ?? (countryCode.isEmpty ? 'Unknown' : countryCode);
+    final countryLabel = countryNames[countryCode] ??
+        (countryCode.isEmpty ? 'Unknown' : countryCode);
     out.add(
       GeoCityHit(
         id: id,
