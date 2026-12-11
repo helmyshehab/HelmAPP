@@ -16,13 +16,13 @@ on conflict do nothing;
 do $$
 declare
   spec record;
-  dest_id uuid;
-  city_id uuid;
-  area_id uuid;
-  place_id uuid;
-  unit_id uuid;
-  supplier_id uuid;
-  offer_id uuid;
+  v_dest_id uuid;
+  v_city_id uuid;
+  v_area_id uuid;
+  v_place_id uuid;
+  v_unit_id uuid;
+  v_supplier_id uuid;
+  v_offer_id uuid;
 begin
   -- psql commits each statement, so the helper has to be set inside this block.
   perform set_config('catalog.content_write_helper', '1', true);
@@ -64,39 +64,39 @@ begin
     )
   loop
     select d.id, c.id, a.id
-      into dest_id, city_id, area_id
+      into v_dest_id, v_city_id, v_area_id
     from catalog.destinations d
     join geo.cities c on c.country_code = d.country_code and c.slug = spec.city_slug
     join geo.areas a on a.city_id = c.id and a.slug = spec.area_slug
     where d.slug = spec.dest_slug
     limit 1;
 
-    if dest_id is null or city_id is null or area_id is null then
+    if v_dest_id is null or v_city_id is null or v_area_id is null then
       raise exception 'planner stay seed missing % / % / %', spec.dest_slug, spec.city_slug, spec.area_slug;
     end if;
 
-    select id into place_id
+    select id into v_place_id
     from catalog.places
     where external_key = spec.external_key
     limit 1;
 
-    if place_id is null then
+    if v_place_id is null then
       insert into catalog.places (
         destination_id, city_id, area_id, category, slug, name_en, name_ar,
         short_description_en, short_description_ar,
         external_key, latitude, longitude, lifecycle_status, is_featured
       ) values (
-        dest_id, city_id, area_id, 'accommodation', spec.place_slug,
+        v_dest_id, v_city_id, v_area_id, 'accommodation', spec.place_slug,
         spec.name_en, spec.name_ar, spec.short_en, spec.short_ar,
         spec.external_key, spec.latitude, spec.longitude, 'draft', true
       )
-      returning id into place_id;
+      returning id into v_place_id;
     end if;
 
     insert into catalog.place_accommodation_details (
       place_id, accommodation_type, amenities, check_in_time, check_out_time
     ) values (
-      place_id,
+      v_place_id,
       'hotel',
       '["accessibility:wheelchair","safety:verified","min_age:0","wifi"]'::jsonb,
       '15:00',
@@ -110,72 +110,72 @@ begin
 
     update catalog.places
     set lifecycle_status = 'pending_verification'
-    where id = place_id and lifecycle_status = 'draft';
+    where id = v_place_id and lifecycle_status = 'draft';
 
     update catalog.places
     set lifecycle_status = 'verified'
-    where id = place_id and lifecycle_status = 'pending_verification';
+    where id = v_place_id and lifecycle_status = 'pending_verification';
 
     update catalog.places
     set lifecycle_status = 'approved'
-    where id = place_id and lifecycle_status = 'verified';
+    where id = v_place_id and lifecycle_status = 'verified';
 
     update catalog.places
     set lifecycle_status = 'published',
         published_at = coalesce(published_at, now())
-    where id = place_id and lifecycle_status = 'approved';
+    where id = v_place_id and lifecycle_status = 'approved';
 
-    select id into unit_id
+    select id into v_unit_id
     from catalog.accommodation_units
-    where place_id = place_id and slug = 'deluxe'
+    where place_id = v_place_id and slug = 'deluxe'
     limit 1;
 
-    if unit_id is null then
+    if v_unit_id is null then
       insert into catalog.accommodation_units (
         place_id, slug, name_en, name_ar, unit_kind, max_occupancy, max_adults, max_children
       ) values (
-        place_id, 'deluxe', 'Deluxe', 'ديلوكس', 'room', 3, 2, 1
+        v_place_id, 'deluxe', 'Deluxe', 'ديلوكس', 'room', 3, 2, 1
       )
-      returning id into unit_id;
+      returning id into v_unit_id;
     end if;
 
     insert into pricing.suppliers (code, name_en)
     values (spec.supplier_code, spec.supplier_name)
     on conflict (code) do nothing;
 
-    select id into supplier_id from pricing.suppliers where code = spec.supplier_code limit 1;
+    select id into v_supplier_id from pricing.suppliers where code = spec.supplier_code limit 1;
 
-    select id into offer_id
+    select id into v_offer_id
     from pricing.offers
-    where accommodation_unit_id = unit_id and code = spec.offer_code
+    where accommodation_unit_id = v_unit_id and code = spec.offer_code
     limit 1;
 
-    if offer_id is null then
+    if v_offer_id is null then
       insert into pricing.offers (
         subject_kind, accommodation_unit_id, supplier_id, code, name_en,
         availability_status, is_active
       ) values (
-        'accommodation_unit', unit_id, supplier_id, spec.offer_code, spec.name_en, 'available', true
+        'accommodation_unit', v_unit_id, v_supplier_id, spec.offer_code, spec.name_en, 'available', true
       )
-      returning id into offer_id;
+      returning id into v_offer_id;
     else
       update pricing.offers
       set is_active = true, availability_status = 'available'
-      where id = offer_id;
+      where id = v_offer_id;
     end if;
 
     if not exists (
-      select 1 from pricing.offer_rate_versions where offer_id = offer_id
+      select 1 from pricing.offer_rate_versions rates where rates.offer_id = v_offer_id
     ) then
       insert into pricing.offer_rate_versions (
         offer_id, version_no, price_component, party_basis, occupancy_code, price_unit,
         amount_kind, amount, currency, tax_inclusion, effective_from, effective_until, verification_status
       ) values
-        (offer_id, 1, 'base', 'unit', '2a', 'per_night',
+        (v_offer_id, 1, 'base', 'unit', '2a', 'per_night',
          'supplier_provided', spec.nightly_thb, 'THB', 'exclusive', '2026-01-01', null, 'manual_verified'),
-        (offer_id, 1, 'base', 'unit', '2a1c', 'per_night',
+        (v_offer_id, 1, 'base', 'unit', '2a1c', 'per_night',
          'supplier_provided', spec.nightly_thb, 'THB', 'exclusive', '2026-01-01', null, 'manual_verified'),
-        (offer_id, 1, 'cleaning_fee', 'unit', 'any', 'per_stay',
+        (v_offer_id, 1, 'cleaning_fee', 'unit', 'any', 'per_stay',
          'supplier_provided', 400, 'THB', 'exclusive', '2026-01-01', null, 'manual_verified');
     end if;
   end loop;
