@@ -50,3 +50,9 @@ The airfare subtotal was $1,638. The lowest after-tax hotel quotes checked were 
 The Bangkok flight lands before the first hotel check-in and requires a confirmed room-access arrangement or a different arrival. Same-date airport transfers, the Krabi–Phuket connection, and one scheduled activity are still needed to confirm a full trip against EGP 120,000. The three-city planner uses mock package totals and mock deposits. The local test confirmed draft save and reopen, mock deposit, and staff confirmation of all 12 services.
 
 No production catalog was updated. Refresh rates and verify exact room and seller terms before use in a payable package.
+
+## Other Krabi catalog entries
+
+Reviewed the 66 staged entries beyond accommodation. Published Lae Lay Grill, Gecko Cabane, Khaothong Hill café, and Ya’s evening Thai cooking class in the test catalog. The Khaothong Hill sunset lead uses the same venue, so it has no duplicate listing. The remaining 62 staging entries still need applicable fields such as a current venue pin or hours, an exact operator or market schedule, or a confirmed entry price. The Grotto is limited to Rayavadee guests during the March test dates. [Rayavadee dining terms](https://www.rayavadee.com/en/the-grotto.php)
+
+The cooking school publishes a Monday–Saturday 18:00–21:00 class at THB 1,400 per person with pickup from Ao Nang hotels. This is a supplier-published rate. Availability on the travel date and the pickup surcharge from Krabi Town still need confirmation. [Ya’s evening class](https://yacookeryschool.com/shop/program-d/)

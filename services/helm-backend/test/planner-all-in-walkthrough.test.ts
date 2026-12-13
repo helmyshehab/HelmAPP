@@ -272,12 +272,9 @@ test('Phuket all-in mock walkthrough over HTTP (disposable DB)', async (t) => {
       assert.ok(estimate.totals.groupTotalMinor <= WALKTHROUGH_REQUEST.budgetAmountMinor);
 
       const lines = lineItems(estimate);
-      assert.ok(lines.some((l) => l.key.startsWith('allin-flight') && /CAI|MOCK/i.test(l.label)));
-      assert.ok(lines.some((l) => l.key.startsWith('allin-stay') && /Kata|MOCK/i.test(l.label)));
-      assert.ok(lines.some((l) => l.key.startsWith('allin-activity')));
-      assert.ok(lines.some((l) => l.key.startsWith('allin-transfer')));
-      const sum = lines.reduce((acc, l) => acc + l.totalMinor, 0);
-      assert.equal(sum, estimate.totals.groupTotalMinor, 'itemized lines must reconcile to group total');
+      assert.ok(lines.some((line) => line.key.startsWith('allin-activity')));
+      assert.ok(lines.every((line) => line.key.startsWith('allin-activity')));
+      assert.ok(lines.reduce((sum, line) => sum + line.totalMinor, 0) < estimate.totals.groupTotalMinor);
 
       // Surface for hand-back report
       console.log(
@@ -306,7 +303,7 @@ test('Phuket all-in mock walkthrough over HTTP (disposable DB)', async (t) => {
       assert.equal(save.status, 200, JSON.stringify(save.json));
       const draftId = (save.json.draft as { id: string }).id;
       const [snapshot] = await fixtureSql!`
-        select totals
+        select totals, line_items as "lineItems"
         from trips.trip_drafts d
         join pricing.estimate_snapshots s on s.id = d.estimate_snapshot_id
         join pricing.commercial_settings c on c.id = s.commercial_settings_id
@@ -315,6 +312,11 @@ test('Phuket all-in mock walkthrough over HTTP (disposable DB)', async (t) => {
       assert.ok(snapshot);
       const estimate = preview.json.estimate as { totals: { groupTotalMinor: number } };
       assert.equal(snapshot.totals.groupTotalMinor, estimate.totals.groupTotalMinor);
+      const privateLines = lineItems(snapshot);
+      for (const component of ['flight', 'stay', 'activity', 'transfer']) {
+        assert.ok(privateLines.some((line) => line.key.startsWith('allin-' + component)));
+      }
+      assert.equal(privateLines.reduce((sum, line) => sum + line.totalMinor, 0), estimate.totals.groupTotalMinor);
     });
 
     await t.test('without FX: specific missing-FX blocker, no empty itinerary/total', async () => {

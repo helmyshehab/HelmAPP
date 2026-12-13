@@ -96,7 +96,12 @@ async function main() {
   if (!databaseUrl) throw new Error('DATABASE_URL is required');
 
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-  const curatedPath = path.join(repoRoot, 'data/imports/thailand/bangkok/dining-seed.v1.json');
+  const krabi = process.argv.includes('--krabi');
+  if (krabi && !['localhost', '127.0.0.1', '[::1]'].includes(new URL(databaseUrl).hostname)) {
+    throw new Error('Krabi dining verification requires a local database');
+  }
+  const city = krabi ? 'krabi' : 'bangkok';
+  const curatedPath = path.join(repoRoot, 'data/imports/thailand', city, 'dining-seed.v1.json');
   const migrations = [
     'supabase/migrations/20261210140000_curated_dining.sql',
     'supabase/migrations/20261211120000_bangkok_traveler_areas.sql',
@@ -107,7 +112,7 @@ async function main() {
   const db = drizzle(client);
 
   try {
-    for (const relative of migrations) {
+    for (const relative of krabi ? [] : migrations) {
       await client.unsafe(readFileSync(path.join(repoRoot, relative), 'utf8'));
       console.log(`migration: ensured ${path.basename(relative)}`);
     }
@@ -130,13 +135,14 @@ async function main() {
       select p.slug, p.lifecycle_status as lifecycle, p.category
       from catalog.places p
       where p.category in ('restaurant', 'cafe')
-        and p.external_key like 'manual:bangkok:%'
+        and p.external_key like ${'manual:' + city + ':%'}
       order by p.category, p.slug
     `);
     console.log('report:');
     for (const row of report) {
       console.log(`  ${row.slug}\t${row.lifecycle}\t${row.readiness}`);
     }
+    if (krabi && report.some(({ lifecycle }) => lifecycle !== 'published')) process.exitCode = 1;
     console.log('db:');
     for (const row of rows as unknown as Array<{ slug: string; lifecycle: string; category: string }>) {
       console.log(`  ${row.category}\t${row.slug}\t${row.lifecycle}`);

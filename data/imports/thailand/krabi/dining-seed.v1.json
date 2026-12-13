@@ -1,0 +1,152 @@
+{
+  "formatVersion": "helm.dining.seed.v1",
+  "sourceLabel": "Krabi verified dining",
+  "venues": [
+    {
+      "destinationSlug": "krabi",
+      "countryCode": "TH",
+      "citySlug": "krabi",
+      "category": "restaurant",
+      "venueKind": "restaurant",
+      "publicationStatus": "pending_review",
+      "lastVerifiedAt": "2026-12-13",
+      "externalKey": "manual:krabi:lae-lay-grill",
+      "slug": "lae-lay-grill",
+      "nameEn": "Lae Lay Grill",
+      "nameAr": "لاي لاي غريل",
+      "areaSlug": "ao-nang",
+      "latitude": 8.038869,
+      "longitude": 98.821649,
+      "addressText": "89 Moo 3, Ao Nang, Mueang Krabi 81000",
+      "openingHours": {
+        "daily": {
+          "start": "11:00",
+          "end": "22:00"
+        }
+      },
+      "cuisineTypes": [
+        "Thai",
+        "Seafood"
+      ],
+      "mealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "tags": [
+        "seafood"
+      ],
+      "websiteUrl": "https://www.laelaygrill.com/Booknow/",
+      "sources": [
+        {
+          "sourceType": "official_website",
+          "name": "Lae Lay Grill hours and location",
+          "url": "https://www.laelaygrill.com/Booknow/",
+          "collectedAt": "2026-12-13",
+          "verificationStatus": "verified"
+        }
+      ]
+    },
+    {
+      "destinationSlug": "krabi",
+      "countryCode": "TH",
+      "citySlug": "krabi",
+      "category": "restaurant",
+      "venueKind": "restaurant",
+      "publicationStatus": "pending_review",
+      "lastVerifiedAt": "2026-12-13",
+      "externalKey": "manual:krabi:gecko-cabane",
+      "slug": "gecko-cabane",
+      "nameEn": "Gecko Cabane",
+      "nameAr": "جيكو كابان",
+      "areaSlug": "krabi-town",
+      "latitude": 8.061436,
+      "longitude": 98.915598,
+      "addressText": "1/36–37 Soi Ruamjit, Maharat Road, Krabi Town 81000",
+      "openingHours": {
+        "daily": {
+          "start": "12:00",
+          "end": "22:00"
+        }
+      },
+      "cuisineTypes": [
+        "French",
+        "Thai"
+      ],
+      "mealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "dietaryOptions": [
+        "vegetarian"
+      ],
+      "websiteUrl": "https://geckocabanerestaurant.com/en",
+      "sources": [
+        {
+          "sourceType": "official_website",
+          "name": "Gecko Cabane address, map and last kitchen order",
+          "url": "https://geckocabanerestaurant.com/en",
+          "collectedAt": "2026-12-13",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Gecko Cabane daily opening hours",
+          "url": "https://geckocabanerestaurant.com/fr/restaurant-francais-krabi",
+          "collectedAt": "2026-12-13",
+          "verificationStatus": "verified"
+        }
+      ]
+    },
+    {
+      "externalKey": "manual:krabi:khaothong-hill",
+      "destinationSlug": "krabi",
+      "countryCode": "TH",
+      "citySlug": "krabi",
+      "areaSlug": "khao-thong",
+      "category": "cafe",
+      "venueKind": "hybrid",
+      "slug": "khaothong-hill",
+      "nameEn": "Khaothong Hill",
+      "nameAr": "خاو ثونغ هيل",
+      "latitude": 8.1728056,
+      "longitude": 98.7526111,
+      "addressText": "135 Moo 2, Khao Thong, Mueang Krabi 81000",
+      "openingHours": {
+        "daily": {
+          "start": "11:00",
+          "end": "20:00"
+        }
+      },
+      "tags": [
+        "coffee",
+        "ocean_view",
+        "sunset"
+      ],
+      "publicationStatus": "pending_review",
+      "lastVerifiedAt": "2026-12-13",
+      "sources": [
+        {
+          "sourceType": "official_website",
+          "name": "Tourism Authority of Thailand, Khaothong Hill address",
+          "url": "https://www.thailandtravel.or.jp/khaothonghill/",
+          "collectedAt": "2026-12-13",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Tourism Authority of Thailand, Khaothong Hill hours",
+          "url": "https://tourismthailand.my/ebook/Travel_With_Care_ENG.pdf#page=34",
+          "collectedAt": "2026-12-13",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "maps_listing",
+          "name": "Khaothong Hill location coordinates",
+          "url": "https://www.wikidata.org/wiki/Q136747106",
+          "collectedAt": "2026-12-13",
+          "verificationStatus": "verified"
+        }
+      ]
+    }
+  ]
+}

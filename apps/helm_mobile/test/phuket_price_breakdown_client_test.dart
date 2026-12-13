@@ -72,8 +72,7 @@ void main() {
   test(
     'generated Dart client merges hydrated draft line items when content omits them',
     () async {
-      final draftResponse =
-          _loadFixture('phuket_june_draft_get_response.json');
+      final draftResponse = _loadFixture('phuket_june_draft_get_response.json');
       final contentSummary =
           (draftResponse['content'] as Map)['estimateSummary'] as Map;
       expect(contentSummary.containsKey('lineItems'), isFalse);
@@ -108,7 +107,7 @@ void main() {
   );
 
   testWidgets(
-    'June generate fixture shows itemized EGP breakdown that reconciles to total',
+    'June preview shows the trip total and excludes staff-only prices',
     (tester) async {
       PlannerRollout.phuketPlannerEnabledOverride = true;
       PlannerRollout.phuketLiveItineraryEnabledOverride = true;
@@ -163,19 +162,22 @@ void main() {
 
       await tester.tap(find.text('View budget'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('trip-preview-all-in-itemized')), findsOneWidget);
-      expect(find.textContaining('Price breakdown'), findsOneWidget);
+      expect(find.byKey(const Key('trip-preview-all-in-itemized')),
+          findsOneWidget);
+      expect(find.textContaining('Activity prices'), findsOneWidget);
       expect(
         find.textContaining('Live hotel · Syama Mansion Patong'),
-        findsOneWidget,
+        findsNothing,
       );
-      expect(find.textContaining('EGP 18,716.21'), findsOneWidget);
-      expect(find.textContaining('Live flight · Air Arabia'), findsOneWidget);
-      expect(find.textContaining('EGP 70,657.73'), findsOneWidget);
-      expect(find.textContaining('Pilot outbound airport transfer'), findsOneWidget);
-      expect(find.textContaining('EGP 1,428.88'), findsOneWidget);
-      expect(find.textContaining('Pilot return airport transfer'), findsOneWidget);
-      expect(find.textContaining('EGP 1,190.74'), findsOneWidget);
+      expect(find.textContaining('EGP 18,716.21'), findsNothing);
+      expect(find.textContaining('Live flight · Air Arabia'), findsNothing);
+      expect(find.textContaining('EGP 70,657.73'), findsNothing);
+      expect(
+          find.textContaining('Pilot outbound airport transfer'), findsNothing);
+      expect(find.textContaining('EGP 1,428.88'), findsNothing);
+      expect(
+          find.textContaining('Pilot return airport transfer'), findsNothing);
+      expect(find.textContaining('EGP 1,190.74'), findsNothing);
       expect(find.textContaining('Phi Phi'), findsOneWidget);
       expect(find.textContaining('EGP 8,890.84'), findsOneWidget);
       expect(find.textContaining('James Bond'), findsOneWidget);
@@ -184,15 +186,14 @@ void main() {
   );
 
   testWidgets(
-    'reopening June draft via hydrated GET shows the same itemized EGP lines',
+    'reopening June draft keeps activity prices and hides staff-only prices',
     (tester) async {
       PlannerRollout.phuketPlannerEnabledOverride = true;
       PlannerRollout.phuketLiveItineraryEnabledOverride = true;
       PlannerRollout.phuketBookingCheckoutEnabledOverride = true;
       PlannerRollout.phuketPersonalizationEnabledOverride = true;
 
-      final draftResponse =
-          _loadFixture('phuket_june_draft_get_response.json');
+      final draftResponse = _loadFixture('phuket_june_draft_get_response.json');
       final client = HelmApiClient(
         baseUrl: 'https://api.test',
         httpClient: MockClient((request) async {
@@ -231,9 +232,11 @@ void main() {
       expect(find.text('EGP 107,711.30'), findsWidgets);
       await tester.tap(find.text('Details'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('trip-preview-all-in-itemized')), findsOneWidget);
-      expect(find.textContaining('EGP 70,657.73'), findsOneWidget);
-      expect(find.textContaining('EGP 18,716.21'), findsOneWidget);
+      expect(find.byKey(const Key('trip-preview-all-in-itemized')),
+          findsOneWidget);
+      expect(find.textContaining('EGP 70,657.73'), findsNothing);
+      expect(find.textContaining('EGP 18,716.21'), findsNothing);
+      expect(find.textContaining('EGP 8,890.84'), findsOneWidget);
     },
   );
 }

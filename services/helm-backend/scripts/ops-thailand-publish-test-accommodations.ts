@@ -111,6 +111,7 @@ const krabiAreas = [
   ['railay', 'Railay', 'رايلاي'],
   ['klong-muang', 'Klong Muang', 'كلونغ موانغ'],
   ['tubkaek', 'Tubkaek', 'توب كايك'],
+  ['khao-thong', 'Khao Thong', 'خاو ثونغ'],
 ] as const;
 
 async function prepareKrabi(db: ReturnType<typeof drizzle<typeof schema>>, importer: CatalogImportWriter) {

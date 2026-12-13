@@ -124,7 +124,8 @@ void main() {
       ),
     );
     expect(body['departureAirportCode'], 'CAI');
-    expect(body['budgetInclusions'], containsAll(['flights', 'stays', 'activities', 'transfers']));
+    expect(body['budgetInclusions'],
+        containsAll(['flights', 'stays', 'activities', 'transfers']));
   });
 
   test('all-in flag defaults off', () {
@@ -132,7 +133,7 @@ void main() {
   });
 
   testWidgets(
-    'questionnaire completion shows itemized all-in preview automatically',
+    'questionnaire completion shows total and activity prices automatically',
     (tester) async {
       PlannerRollout.phuketPlannerEnabledOverride = true;
       PlannerRollout.phuketAllInBudgetEnabledOverride = true;
@@ -212,11 +213,14 @@ void main() {
 
       await tester.tap(find.text('Details'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('MOCK CAI'), findsWidgets);
-      expect(find.textContaining('airport transfers'), findsWidgets);
-      expect(find.byKey(const Key('trip-preview-all-in-itemized')), findsOneWidget);
-      expect(find.byKey(const Key('trip-preview-synthetic-pricing')), findsWidgets);
-      expect(find.byKey(const Key('trip-preview-selection-reason')), findsOneWidget);
+      expect(find.textContaining('MOCK CAI'), findsNothing);
+      expect(find.textContaining('airport transfers'), findsNothing);
+      expect(find.byKey(const Key('trip-preview-all-in-itemized')),
+          findsOneWidget);
+      expect(find.byKey(const Key('trip-preview-synthetic-pricing')),
+          findsWidgets);
+      expect(find.byKey(const Key('trip-preview-selection-reason')),
+          findsOneWidget);
       expect(find.textContaining('Requested check-in checked'), findsWidgets);
     },
   );
@@ -323,13 +327,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('No approved FX rate from THB to EGP'), findsWidgets);
+      expect(find.textContaining('No approved FX rate from THB to EGP'),
+          findsWidgets);
       expect(find.textContaining('Day 1 in Phuket'), findsNothing);
-      expect(find.byKey(const Key('trip-preview-all-in-itemized')), findsNothing);
+      expect(
+          find.byKey(const Key('trip-preview-all-in-itemized')), findsNothing);
 
       await tester.tap(find.text('Details'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('trip-preview-all-in-no-match')), findsOneWidget);
+      expect(find.byKey(const Key('trip-preview-all-in-no-match')),
+          findsOneWidget);
     },
   );
 
@@ -425,7 +432,8 @@ void main() {
 
       await tester.tap(find.text('Details'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('trip-preview-all-in-no-match')), findsOneWidget);
+      expect(find.byKey(const Key('trip-preview-all-in-no-match')),
+          findsOneWidget);
     },
   );
 }

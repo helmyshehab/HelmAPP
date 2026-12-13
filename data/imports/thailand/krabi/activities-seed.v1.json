@@ -1,0 +1,121 @@
+{
+  "formatVersion": "helm.activity.seed.v1",
+  "sourceLabel": "Krabi verified activities",
+  "activities": [
+    {
+      "externalKey": "manual:krabi:yas-thai-cooking-class",
+      "destinationSlug": "krabi",
+      "countryCode": "TH",
+      "citySlug": "krabi",
+      "areaSlug": "ao-nang",
+      "placeCategory": "activity",
+      "placeSlug": "yas-krabi-cookery-school",
+      "experienceSlug": "yas-evening-thai-cooking-class",
+      "activityKind": "cultural",
+      "nameEn": "Ya’s Krabi Cookery School",
+      "nameAr": "مدرسة يا للطهي في كرابي",
+      "experienceNameEn": "Evening Thai cooking class",
+      "experienceNameAr": "درس طهي تايلاندي مسائي",
+      "latitude": 8.0465904,
+      "longitude": 98.8524402,
+      "officialWebsiteUrl": "https://yacookeryschool.com/",
+      "bookingUrl": "https://yacookeryschool.com/shop/program-d/",
+      "openingHours": {
+        "weekly": {
+          "sun": {
+            "closed": true
+          },
+          "mon": {
+            "windows": [
+              {
+                "start": "18:00",
+                "end": "21:00"
+              }
+            ]
+          },
+          "tue": {
+            "windows": [
+              {
+                "start": "18:00",
+                "end": "21:00"
+              }
+            ]
+          },
+          "wed": {
+            "windows": [
+              {
+                "start": "18:00",
+                "end": "21:00"
+              }
+            ]
+          },
+          "thu": {
+            "windows": [
+              {
+                "start": "18:00",
+                "end": "21:00"
+              }
+            ]
+          },
+          "fri": {
+            "windows": [
+              {
+                "start": "18:00",
+                "end": "21:00"
+              }
+            ]
+          },
+          "sat": {
+            "windows": [
+              {
+                "start": "18:00",
+                "end": "21:00"
+              }
+            ]
+          }
+        }
+      },
+      "durationMinutes": 180,
+      "publicationStatus": "pending_review",
+      "tags": [
+        "cultural"
+      ],
+      "inclusions": [
+        "Hotel pickup and drop-off in Ao Nang",
+        "Recipe book"
+      ],
+      "transportRequirement": "included_transfer",
+      "sources": [
+        {
+          "sourceType": "official_website",
+          "name": "Recipe, class hours, price, pickup and cancellation terms",
+          "url": "https://yacookeryschool.com/shop/program-d/",
+          "collectedAt": "2026-12-13",
+          "verificationStatus": "verified"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Ya’s Cookery School location",
+          "url": "https://yacookeryschool.com/",
+          "collectedAt": "2026-12-13",
+          "verificationStatus": "verified"
+        }
+      ],
+      "offers": [
+        {
+          "supplierCode": "krabi-yas-cookery",
+          "supplierNameEn": "Ya’s Krabi Cookery School",
+          "code": "yas-evening-class-adult",
+          "nameEn": "Evening Thai cooking class",
+          "priceUnit": "per_person",
+          "partyBasis": "adult",
+          "amountKind": "supplier_provided",
+          "amount": 1400,
+          "currency": "THB",
+          "sourceUrl": "https://yacookeryschool.com/shop/program-d/",
+          "effectiveFrom": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
