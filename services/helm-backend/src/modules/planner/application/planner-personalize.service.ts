@@ -12,6 +12,7 @@ import {
   filterStayCandidates,
 } from '../domain/hard-filters';
 import { normalizePlannerRequest } from '../domain/normalize';
+import { validateThailandComboSegments } from '../domain/thailand-combo';
 import {
   PLANNING_CONTRACT_VERSION,
   PLANNING_MAX_REGENERATIONS,
@@ -95,28 +96,36 @@ export class PlannerPersonalizeService {
     const comboRequest = expandHelpMeChooseToThailandCombo(raw);
     if (comboRequest.segments && comboRequest.segments.length > 0) {
       const thailandCombo = this.moduleRef.get(PlannerThailandComboService, { strict: false });
-      const comboPlan = await thailandCombo.assemble(comboRequest);
-      const fingerprint = fingerprintNormalizedRequest(
+      const combo = validateThailandComboSegments(comboRequest.segments);
+      const normalizedFingerprint = fingerprintNormalizedRequest(
         normalizePlannerRequest(
-          { ...comboRequest, destination: 'bangkok', nights: comboPlan.nights, segments: undefined },
+          { ...comboRequest, destination: 'bangkok', nights: combo.totalNights, segments: undefined },
           {
             allInMockBudget: this.env.PLANNER_ALL_IN_MOCK_BUDGET_ENABLED,
             liveItineraryPilot: false,
           },
         ),
       );
-      return this.attachPreview(
-        {
-          ...comboPlan,
-          mode: 'deterministic_fallback',
-          combo: comboPlan.combo,
-        },
-        principal,
-        opts.clientRequestKey,
-        comboPlan,
-        comboRequest,
-        fingerprint,
-      );
+      const fingerprint = createHash('sha256').update(JSON.stringify([
+        normalizedFingerprint, combo.segments, comboRequest.thailandComboChoice ?? 'base',
+        this.env.PLANNER_THAILAND_LIVE_COMBO_ENABLED,
+      ])).digest('hex');
+      if (opts.clientRequestKey) {
+        const claim = await this.previews.claimOrAwait({
+          userId: principal.userId, clientRequestKey: opts.clientRequestKey, requestFingerprint: fingerprint,
+        });
+        if (claim.kind === 'replay') return this.replayPreview(claim.row, principal);
+      }
+      try {
+        const comboPlan = await thailandCombo.assemble(comboRequest);
+        return await this.attachPreview({ ...comboPlan, mode: 'deterministic_fallback' },
+          principal, opts.clientRequestKey, comboPlan, comboRequest, fingerprint);
+      } catch (error) {
+        if (opts.clientRequestKey) {
+          await this.previews.failClaim({ userId: principal.userId, clientRequestKey: opts.clientRequestKey });
+        }
+        throw error;
+      }
     }
 
     const normalized = normalizePlannerRequest(raw, {
@@ -554,9 +563,11 @@ export class PlannerPersonalizeService {
     }
     const token = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
     const tokenHash = createHash('sha256').update(token).digest('hex');
-    const expiresAt = new Date(
+    const quoteExpiry = plan.estimate?.quoteExpiresAt;
+    const expiresAt = new Date(Math.min(
       Date.now() + this.env.PLANNER_PREVIEW_TTL_SECONDS * 1000,
-    ).toISOString();
+      typeof quoteExpiry === 'string' ? Date.parse(quoteExpiry) : Infinity,
+    )).toISOString();
     const result = await this.previews.createReady({
       userId: principal.userId,
       tokenHash,

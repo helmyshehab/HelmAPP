@@ -11,6 +11,7 @@ export type HotelQuoteKeyParts = {
   currency: string;
   /** Supplier property identity. Different room mappings must not share a quote. */
   propertyToken?: string;
+  providerContext?: string;
 };
 
 export type FlightQuoteKeyParts = {
@@ -37,6 +38,7 @@ export function hotelQuoteEvidenceKey(parts: HotelQuoteKeyParts): string {
     `c${parts.children}`,
     parts.currency.toUpperCase(),
     ...(parts.propertyToken ? [parts.propertyToken] : []),
+    ...(parts.providerContext ? [parts.providerContext] : []),
   ].join('|');
 }
 

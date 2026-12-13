@@ -108,6 +108,10 @@ export class TripDraftsRepository {
       const draft = drafts[0];
       if (!draft) return null;
       if (!draft.matches) throw AppException.conflict('The saved draft changed. Save your selections and request a new quote.');
+      if (draft.constraints && typeof draft.constraints === 'object' &&
+          'kind' in draft.constraints && draft.constraints.kind === 'thailand_expansion_demo_v1') {
+        throw AppException.conflict('Sample Thailand itineraries are unavailable for checkout');
+      }
       const price = calculateUbudDraftQuote(draft.constraints);
       const rows = await tx.execute<{ quote: TripDraftQuote }>(sql`
         insert into trips.trip_draft_quotes as q (

@@ -1,0 +1,32 @@
+{
+  "HLM-HKT-HTL-018": {
+    "canonicalName": "Novotel Phuket Vintage Park Resort",
+    "address": "89 Rat U Thit 200 Pee Rd, Patong Beach Kathu, 83150 Phuket, Thailand",
+    "coordinates": {
+      "latitude": 7.898676,
+      "longitude": 98.300442
+    },
+    "sourceUrl": "https://all.accor.com/hotel/8099/index.en.shtml",
+    "verifiedOn": "2026-12-13"
+  },
+  "HLM-HKT-HTL-023": {
+    "canonicalName": "Avista Grande Karon Resort & Spa Phuket - MGallery Collection",
+    "address": "38 Soi Luang Phor Chuan Soi 1, Karon District, Amphur Muang, Phuket 83100, Thailand",
+    "coordinates": {
+      "latitude": 7.831347,
+      "longitude": 98.296693
+    },
+    "sourceUrl": "https://all.accor.com/hotel/A224/index.en.shtml",
+    "verifiedOn": "2026-12-13"
+  },
+  "HLM-HKT-HTL-025": {
+    "canonicalName": "The Naka Phuket, a member of Design Hotels",
+    "address": "1/18, 1/20 Moo 6 Kamala, Kathu, Phuket 83150 Thailand",
+    "coordinates": {
+      "latitude": 7.9257333333,
+      "longitude": 98.2669833333
+    },
+    "sourceUrl": "https://www.thenakaphuket.com/island-resort-map/",
+    "verifiedOn": "2026-12-13"
+  }
+}

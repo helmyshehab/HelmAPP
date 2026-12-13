@@ -1,3 +1,7 @@
+import { previewThailandExpansion, priceThailandExpansionDemo, thailandExpansionRequest } from '../domain/thailand-expansion-preview';
+import { PlannerRepository } from '../infrastructure/planner.repository';
+import { TravelerTripPricingInterceptor } from '../../../common/http/traveler-trip-pricing.interceptor';
+import { UseInterceptors } from '@nestjs/common';
 import type { EstimateResult } from '../../pricing/domain/estimate-types';
 import {
   Body,
@@ -91,6 +95,7 @@ const plannerGenerateBody = z
       .transform((v) => v.toUpperCase())
       .optional(),
     clientRequestKey: z.string().min(8).max(128).optional(),
+    thailandComboChoice: z.enum(['base', 'flight_upgrade', 'hotel_upgrade', 'activity_add']).optional(),
     segments: z
       .array(
         z
@@ -168,6 +173,7 @@ function requireUser(user: AuthPrincipal | undefined): AuthPrincipal {
 }
 
 @Controller('planner')
+@UseInterceptors(TravelerTripPricingInterceptor)
 export class PlannerController {
   constructor(
     @Inject(PlannerGenerateService) private readonly planner: PlannerGenerateService,
@@ -180,6 +186,7 @@ export class PlannerController {
     @Inject(PhuketLiveQuotePilotService) private readonly liveQuotePilot: PhuketLiveQuotePilotService,
     @Inject(LiveItinerarySearchOrchestrator)
     private readonly liveSearch: LiveItinerarySearchOrchestrator,
+    @Inject(PlannerRepository) private readonly plannerRepository: PlannerRepository,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -374,6 +381,26 @@ export class PlannerController {
     return this.planner.generate(request, {}, { principal, clientRequestKey });
   }
 
+  @Post('thailand/route-preview')
+  @HttpCode(HttpStatus.OK)
+  async thailandRoutePreview(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Body(new ZodValidationPipe(thailandExpansionRequest))
+    body: z.infer<typeof thailandExpansionRequest>,
+  ) {
+    requireUser(user);
+    if (this.env.PLANNER_THAILAND_EXPANSION_PREVIEW_ENABLED !== 'true') {
+      throw AppException.notFound('Thailand expansion preview is disabled');
+    }
+    if (body.mockPricing && this.env.NODE_ENV === 'production') {
+      throw AppException.notFound('Thailand mock pricing is available in test environments only');
+    }
+    const plan = previewThailandExpansion(body, await this.plannerRepository.listThailandStagedTransferEstimates());
+    if (!body.mockPricing) return plan;
+    const { airportTransfers, lines: _lines, ...demo } = priceThailandExpansionDemo(plan, body.adults, body.mockPricing);
+    return { ...demo, airportTransfers: airportTransfers.map(({ road: _road, ...transfer }) => transfer) };
+  }
+
   @Post('personalize')
   @HttpCode(HttpStatus.OK)
   async personalize(
@@ -403,6 +430,7 @@ export class PlannerController {
         completeness: estimate.completeness,
         availability: estimate.availability,
         quoteExpiresAt: estimate.quoteExpiresAt,
+        hotels: result.estimate.hotels,
         lineItems: estimate.lineItems.map((line) => ({
           key: line.key,
           kind: line.kind,

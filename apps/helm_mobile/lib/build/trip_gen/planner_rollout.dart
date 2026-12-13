@@ -5,6 +5,9 @@ import 'package:flutter/foundation.dart';
 /// Production builds leave these off unless explicitly passed via
 /// `--dart-define=HELM_PHUKET_PLANNER_ENABLED=true`.
 abstract final class PlannerRollout {
+  static const isThailandExpansionDemoEnabled =
+      bool.fromEnvironment('HELM_THAILAND_EXPANSION_DEMO_ENABLED');
+
   static const bool _phuketPlannerCompileTime = bool.fromEnvironment(
     'HELM_PHUKET_PLANNER_ENABLED',
     defaultValue: false,

@@ -1136,6 +1136,24 @@ class HelmApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> previewThailandExpansion({
+    required String accessToken,
+    required Map<String, dynamic> body,
+  }) async {
+    final response = await _http.post(
+      _u('/v1/planner/thailand/route-preview'),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(body),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Thailand preview failed: ${response.statusCode}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
   /// Prompt 6 personalized Phuket planner (requires server personalization flag).
   Future<PlannerPersonalizeResponse> personalizePlannerItinerary({
     required String accessToken,

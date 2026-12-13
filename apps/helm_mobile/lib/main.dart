@@ -301,14 +301,15 @@ class _HelmShellState extends State<HelmShell> {
   ) async {
     if (widget.auth.session == null || _tripModeRoute != null) return;
     if (booking.status != 'confirmed') return;
-    final isPhuket = booking.bookingKind == 'phuket_planner';
+    final isPhuket = booking.bookingKind == 'phuket_planner' || booking.bookingKind == 'thailand_combo';
     final itinerary =
         isPhuket ? phuketBookingTripModeDays(booking.constraints) : null;
     if (isPhuket ? itinerary!.isEmpty : snapshot == null) return;
     final trip = isPhuket ? null : planFromUbudTripPreviewDraft(snapshot!);
     final route = MaterialPageRoute<void>(
       builder: (_) => TripDemoModeScreen(
-        destinationName: trip?.destinationName ?? 'Phuket',
+        destinationName: trip?.destinationName ??
+            (booking.bookingKind == 'thailand_combo' ? 'Thailand' : 'Phuket'),
         days: trip == null
             ? const []
             : demoBookingDays(trip, snapshot!.includedActivitySlugs),

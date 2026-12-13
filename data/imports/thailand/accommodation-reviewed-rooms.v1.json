@@ -1,0 +1,596 @@
+{
+  "HLM-BKK-APT-003": {
+    "slug": "citadines-sukhumvit-16-bangkok",
+    "nameAr": "سيتادين سوخومفيت 16 بانكوك",
+    "room": "Studio Executive",
+    "roomAr": "استوديو تنفيذي",
+    "source": "https://www.discoverasr.com/en/citadines/thailand/citadines-sukhumvit-16-bangkok/studio-executive",
+    "area": "sukhumvit",
+    "kind": "apartment"
+  },
+  "HLM-BKK-APT-005": {
+    "slug": "somerset-sukhumvit-71-bangkok",
+    "nameAr": "سومرست سوخومفيت 71 بانكوك",
+    "room": "Studio Deluxe",
+    "roomAr": "استوديو ديلوكس",
+    "source": "https://www.discoverasr.com/en/somerset-serviced-residence/thailand/somerset-sukhumvit-71-bangkok/studio-deluxe",
+    "area": "sukhumvit",
+    "kind": "apartment"
+  },
+  "HLM-BKK-APT-006": {
+    "slug": "somerset-maison-asoke-bangkok",
+    "nameAr": "سومرست ميزون أسوك بانكوك",
+    "room": "Studio Deluxe",
+    "roomAr": "استوديو ديلوكس",
+    "source": "https://www.discoverasr.com/en/somerset-serviced-residence/thailand/somerset-maison-asoke-bangkok/studio-deluxe",
+    "area": "sukhumvit",
+    "kind": "apartment"
+  },
+  "HLM-BKK-APT-008": {
+    "slug": "shama-lakeview-asoke-bangkok",
+    "nameAr": "شاما ليك فيو أسوك بانكوك",
+    "room": "Studio",
+    "roomAr": "استوديو",
+    "source": "https://www.shama.com/lakeview-asoke/accommodation/studio",
+    "area": "sukhumvit",
+    "kind": "apartment"
+  },
+  "HLM-BKK-APT-009": {
+    "slug": "oakwood-suites-bangkok",
+    "nameAr": "أوكوود سويتس بانكوك",
+    "room": "Studio Executive",
+    "roomAr": "استوديو تنفيذي",
+    "source": "https://www.discoverasr.com/en/oakwood/thailand/oakwood-suites-bangkok/download-brochure",
+    "area": "sukhumvit",
+    "kind": "apartment"
+  },
+  "HLM-BKK-APT-010": {
+    "slug": "sathorn-vista-bangkok-marriott-executive-apartments",
+    "nameAr": "ساثورن فيستا بانكوك ماريوت للشقق الفندقية",
+    "room": "One Bedroom Premium Suite",
+    "roomAr": "جناح بريميوم بغرفة نوم واحدة",
+    "source": "https://www.marriott.com/en-us/hotels/bkkea-sathorn-vista-bangkok-marriott-executive-apartments/rooms/",
+    "area": null,
+    "kind": "apartment"
+  },
+  "HLM-BKK-HTL-006": {
+    "slug": "asai-bangkok-chinatown",
+    "nameAr": "أساي بانكوك تشاينا تاون",
+    "room": "Comfy Queen",
+    "roomAr": "غرفة كومفي بسرير كوين",
+    "source": "https://www.dusit.com/asai-bangkok-chinatown/accommodation/comfy/",
+    "area": null,
+    "kind": "hotel"
+  },
+  "HLM-BKK-HTL-007": {
+    "slug": "asai-bangkok-sathorn",
+    "nameAr": "أساي بانكوك ساثورن",
+    "room": "Cosy City",
+    "roomAr": "غرفة كوزي سيتي",
+    "source": "https://www.dusit.com/asai-bangkok-sathorn/accommodation/cosy-city/",
+    "area": "silom",
+    "kind": "hotel"
+  },
+  "HLM-BKK-HTL-010": {
+    "slug": "the-quarter-ari-by-uhg",
+    "nameAr": "ذا كوارتر آري",
+    "room": "Superior Room",
+    "roomAr": "غرفة سوبيريور",
+    "source": "https://www.quarterari.com/bangkok-accommodation.php",
+    "area": null,
+    "kind": "hotel"
+  },
+  "HLM-BKK-HTL-011": {
+    "slug": "the-quarter-silom",
+    "nameAr": "ذا كوارتر سيلوم",
+    "room": "Superior Room with Balcony",
+    "roomAr": "غرفة سوبيريور بشرفة",
+    "source": "https://www.quartersilom.com/bangkok-accommodation.php",
+    "area": "silom",
+    "kind": "hotel"
+  },
+  "HLM-BKK-HTL-014": {
+    "slug": "nishitetsu-hotel-croom-bangkok-silom",
+    "nameAr": "فندق نيشيتتسو كروم بانكوك سيلوم",
+    "room": "Standard Double",
+    "roomAr": "غرفة قياسية مزدوجة",
+    "source": "https://nnr-h.com/croom/datas/files/2024/08/19/20268716e295bdde43eee5db202e76d236bfd0a7.pdf#page=3",
+    "area": "silom",
+    "kind": "hotel"
+  },
+  "HLM-BKK-HTL-015": {
+    "slug": "centre-point-plus-hotel-silom",
+    "nameAr": "سنتر بوينت بلس سيلوم",
+    "room": "Deluxe Room",
+    "roomAr": "غرفة ديلوكس",
+    "source": "https://www.centrepointsilom.com/accommodation/deluxe-room/",
+    "area": "silom",
+    "kind": "hotel"
+  },
+  "HLM-BKK-HTL-016": {
+    "slug": "mercure-bangkok-sukhumvit-11",
+    "nameAr": "ميركيور بانكوك سوخومفيت 11",
+    "room": "Deluxe King Room",
+    "roomAr": "غرفة ديلوكس بسرير كينغ",
+    "source": "https://www.mercurebangkoksukhumvit11.com/bangkok-hotel-rooms-suites/deluxe-room/",
+    "area": "sukhumvit",
+    "kind": "hotel"
+  },
+  "HLM-BKK-HTL-017": {
+    "slug": "holiday-inn-bangkok-sukhumvit",
+    "nameAr": "هوليداي إن بانكوك سوخومفيت",
+    "room": "Standard Room",
+    "roomAr": "غرفة قياسية",
+    "source": "https://www.holidayinn.com/hotels/us/en/bangkok/bkkhi/hoteldetail",
+    "area": "sukhumvit",
+    "kind": "hotel"
+  },
+  "HLM-BKK-HTL-018": {
+    "slug": "daraya-boutique-hotel",
+    "nameAr": "دارايا بوتيك هوتيل",
+    "room": "Deluxe Room",
+    "roomAr": "غرفة ديلوكس",
+    "source": "https://www.darayahotel.com/ourroom.php",
+    "area": null,
+    "kind": "hotel"
+  },
+  "HLM-BKK-HTL-019": {
+    "slug": "tints-of-blue-hotel",
+    "nameAr": "تينتس أوف بلو",
+    "room": "Studio Deluxe",
+    "roomAr": "استوديو ديلوكس",
+    "source": "https://www.tintsofblue.com/rooms/",
+    "area": "sukhumvit",
+    "kind": "hotel"
+  },
+  "HLM-BKK-HTL-020": {
+    "slug": "ayathorn-bangkok",
+    "nameAr": "أياتورن بانكوك",
+    "room": "Superior King Room",
+    "roomAr": "غرفة سوبيريور بسرير كينغ",
+    "source": "https://ayathorn-bangkok.com/",
+    "area": "rattanakosin",
+    "kind": "hotel"
+  },
+  "HLM-BKK-HTL-021": {
+    "slug": "the-moment-hotel-bangkok",
+    "nameAr": "فندق ذا مومنت بانكوك",
+    "room": "Superior King Room",
+    "roomAr": "غرفة سوبيريور بسرير كينغ",
+    "source": "https://www.themomentbkk.com/en/product.html",
+    "area": null,
+    "kind": "hotel"
+  },
+  "HLM-BKK-HTL-022": {
+    "slug": "novotel-bangkok-sukhumvit-20",
+    "nameAr": "نوفوتيل بانكوك سوخومفيت 20",
+    "room": "Superior Room",
+    "roomAr": "غرفة سوبيريور",
+    "source": "https://www.novotelbangkoksukhumvit20.com/rooms-suites/superior-room/",
+    "area": "sukhumvit",
+    "kind": "hotel"
+  },
+  "HLM-BKK-HTL-023": {
+    "slug": "moxy-bangkok-ratchaprasong",
+    "nameAr": "موكسي بانكوك راتشابراسونغ",
+    "room": "Queen Room",
+    "roomAr": "غرفة بسرير كوين",
+    "source": "https://www.marriott.com/en-us/hotels/bkkox-moxy-bangkok-ratchaprasong/rooms/",
+    "area": null,
+    "kind": "hotel"
+  },
+  "HLM-BKK-HTL-024": {
+    "slug": "eastin-grand-hotel-sathorn",
+    "nameAr": "إيستين غراند ساثورن",
+    "room": "Superior Sky Room",
+    "roomAr": "غرفة سوبيريور سكاي",
+    "source": "https://www.eastinhotelsresidences.com/eastingrandsathornbangkok/accommodation/superior-sky",
+    "area": null,
+    "kind": "hotel"
+  },
+  "HLM-BKK-HTL-025": {
+    "slug": "anantara-riverside-bangkok-resort",
+    "nameAr": "منتجع أنانتارا ريفرسايد بانكوك",
+    "room": "Deluxe Room",
+    "roomAr": "غرفة ديلوكس",
+    "source": "https://www.anantara.com/en/riverside-bangkok/rooms/deluxe-room",
+    "area": "riverside",
+    "kind": "resort"
+  },
+  "HLM-HKT-APT-004": {
+    "slug": "byd-lofts-phuket",
+    "nameAr": "بي واي دي لوفتس بوكيت",
+    "room": "One-Bedroom Suite",
+    "roomAr": "جناح بغرفة نوم واحدة",
+    "source": "https://bydlofts.com/",
+    "area": "patong",
+    "kind": "apartment"
+  },
+  "HLM-HKT-APT-005": {
+    "slug": "the-woods-natural-park-resort-phuket",
+    "nameAr": "منتجع ذا وودز ناتشورال بارك بوكيت",
+    "room": "Grand Deluxe Room",
+    "roomAr": "غرفة غراند ديلوكس",
+    "source": "https://www.thewoodsnaturalparkresortphuket.com/accommodaion.php",
+    "area": "kamala",
+    "kind": "resort"
+  },
+  "HLM-HKT-APT-007": {
+    "slug": "diamond-resort-phuket",
+    "nameAr": "منتجع دايموند بوكيت",
+    "room": "Deluxe Suite Double",
+    "roomAr": "جناح ديلوكس مزدوج",
+    "source": "https://diamondresortphuket.com/rooms/",
+    "area": "choeng-thale",
+    "kind": "apartment"
+  },
+  "HLM-HKT-APT-010": {
+    "slug": "homa-cherngtalay",
+    "nameAr": "هوما تشيرنغتالاي",
+    "room": "Studio Classic",
+    "roomAr": "استوديو كلاسيك",
+    "source": "https://www.homa.co/studio-hct",
+    "area": "choeng-thale",
+    "kind": "apartment"
+  },
+  "HLM-HKT-HTL-002": {
+    "slug": "peranakan-boutique-hotel",
+    "nameAr": "بيراناكان بوتيك هوتيل",
+    "room": "Deluxe Balcony",
+    "roomAr": "غرفة ديلوكس بشرفة",
+    "source": "https://www.peranakanhotels.com/rooms",
+    "area": "phuket-town",
+    "kind": "hotel"
+  },
+  "HLM-HKT-HTL-003": {
+    "slug": "proud-phuket-hotel",
+    "nameAr": "فندق براود بوكيت",
+    "room": "Superior Pool View",
+    "roomAr": "غرفة سوبيريور مطلة على المسبح",
+    "source": "https://www.proudphuket.com/accomodations",
+    "area": null,
+    "kind": "hotel"
+  },
+  "HLM-HKT-HTL-004": {
+    "slug": "the-memory-at-on-on-hotel",
+    "nameAr": "فندق ذا ميموري آت أون أون",
+    "room": "Superior Room",
+    "roomAr": "غرفة سوبيريور",
+    "source": "https://www.thememoryhotel.com/en/room/artist",
+    "area": "phuket-town",
+    "kind": "hotel"
+  },
+  "HLM-HKT-HTL-011": {
+    "slug": "aurico-kata-resort-and-spa",
+    "nameAr": "منتجع وسبا أوريكو كاتا",
+    "room": "Aurico Superior Over the Pool",
+    "roomAr": "غرفة أوريكو سوبيريور مطلة على المسبح",
+    "source": "https://www.auricokata.com/rooms.html",
+    "area": "kata",
+    "kind": "resort"
+  },
+  "HLM-HKT-HTL-013": {
+    "slug": "the-sis-kata",
+    "nameAr": "ذا سيس كاتا",
+    "room": "SIS on the Hill",
+    "roomAr": "غرفة سيس أون ذا هيل",
+    "source": "https://www.thesiskata.com/living-in-style/sis-on-the-hill/",
+    "area": "kata",
+    "kind": "resort"
+  },
+  "HLM-HKT-HTL-015": {
+    "slug": "novotel-phuket-kata-avista-resort-and-spa",
+    "nameAr": "منتجع وسبا نوفوتيل بوكيت كاتا أفيستا",
+    "room": "Superior King Room with Garden View",
+    "roomAr": "غرفة سوبيريور بسرير كينغ وإطلالة على الحديقة",
+    "source": "https://all.accor.com/hotel/A206/index.en.shtml",
+    "area": "kata",
+    "kind": "resort"
+  },
+  "HLM-HKT-HTL-017": {
+    "slug": "the-nature-phuket",
+    "nameAr": "ذا ناتشر بوكيت",
+    "room": "Deluxe Room",
+    "roomAr": "غرفة ديلوكس",
+    "source": "https://www.thenaturephuket.com/accomodations",
+    "area": "patong",
+    "kind": "resort"
+  },
+  "HLM-HKT-HTL-019": {
+    "slug": "mandarava-resort-and-spa",
+    "nameAr": "منتجع وسبا ماندارافا",
+    "room": "Panoramic Deluxe Room",
+    "roomAr": "غرفة بانوراميك ديلوكس",
+    "source": "https://www.mandaravaresort.com/rooms/panoramic-deluxe-room/",
+    "area": "karon",
+    "kind": "resort"
+  },
+  "HLM-HKT-HTL-020": {
+    "slug": "sunwing-kamala-beach",
+    "nameAr": "سنوينغ كامالا بيتش",
+    "room": "Studio",
+    "roomAr": "استوديو",
+    "source": "https://www.sunwingkamala.com/rooms/studio.html",
+    "area": "kamala",
+    "kind": "resort"
+  },
+  "HLM-HKT-HTL-021": {
+    "slug": "diamond-cliff-resort-and-spa",
+    "nameAr": "منتجع وسبا دايموند كليف",
+    "room": "Super Deluxe",
+    "roomAr": "سوبر ديلوكس",
+    "source": "https://www.diamondcliff.com/accommodation/super-deluxe/",
+    "area": "patong",
+    "kind": "resort"
+  },
+  "HLM-HKT-HTL-022": {
+    "slug": "four-points-phuket-patong-beach-resort",
+    "nameAr": "منتجع فور بوينتس شيراتون بوكيت باتونغ بيتش",
+    "room": "Superior Triple Room",
+    "roomAr": "غرفة سوبيريور ثلاثية",
+    "source": "https://www.marriott.com/en-us/hotels/hktfp-four-points-phuket-patong-beach-resort/rooms/",
+    "area": "patong",
+    "kind": "resort"
+  },
+  "HLM-HKT-HTL-024": {
+    "slug": "phuket-marriott-resort-and-spa-merlin-beach",
+    "nameAr": "منتجع وسبا ماريوت بوكيت ميرلين بيتش",
+    "room": "Larger Guest Room Pool Terrace",
+    "roomAr": "غرفة واسعة بتراس على المسبح",
+    "source": "https://www.marriott.com/en-us/hotels/hktmb-phuket-marriott-resort-and-spa-merlin-beach/rooms/",
+    "area": "patong",
+    "kind": "resort"
+  },
+  "HLM-HKT-HTL-025": {
+    "slug": "the-naka-phuket",
+    "nameAr": "ذا ناكا بوكيت",
+    "room": "One Bedroom Beachfront Pool Villa",
+    "roomAr": "فيلا بغرفة نوم ومسبح على الشاطئ",
+    "source": "https://www.thenakaphuket.com/villas/beachfront-pool-villa-with-1-bedroom/",
+    "area": "kamala",
+    "kind": "resort"
+  },
+  "HLM-HKT-HTL-023": {
+    "slug": "avista-grande-karon",
+    "nameAr": "أفيستا غراند كارون بوكيت",
+    "room": "Deluxe King Room with Mountain View",
+    "roomAr": "غرفة ديلوكس بسرير كينغ وإطلالة على الجبل",
+    "source": "https://all.accor.com/hotel/A224/index.en.shtml",
+    "area": "karon",
+    "kind": "resort"
+  },
+  "krabi_cosi_krabi_ao_nang_beach": {
+    "slug": "cosi-krabi-ao-nang-beach",
+    "nameAr": "كوزي كرابي آو نانغ بيتش",
+    "room": "COSI Room",
+    "roomAr": "غرفة كوزي",
+    "source": "https://b2b.centarahotelsresorts.com/hotel/cosi-krabi-ao-nang-beach",
+    "area": "ao-nang",
+    "kind": "hotel"
+  },
+  "krabi_avani_ao_nang_cliff_krabi_resort": {
+    "slug": "avani-ao-nang-cliff-krabi-resort",
+    "nameAr": "منتجع أفاني آو نانغ كليف كرابي",
+    "room": "Avani Superior Room",
+    "roomAr": "غرفة أفاني سوبيريور",
+    "source": "https://www.avanihotels.com/en/ao-nang-krabi/rooms",
+    "area": "ao-nang",
+    "kind": "resort"
+  },
+  "krabi_hotel_adam_krabi": {
+    "slug": "hotel-adam-krabi",
+    "nameAr": "فندق آدم كرابي",
+    "room": "Deluxe Pool Suite Mountain View",
+    "roomAr": "جناح ديلوكس بمسبح وإطلالة جبلية",
+    "source": "https://hoteladamkrabi.com/rooms/deluxe-pool-suite-mountain-view/",
+    "area": "ao-nang",
+    "kind": "hotel"
+  },
+  "krabi_centara_ao_nang_beach_resort_spa_krabi": {
+    "slug": "centara-ao-nang-beach-resort-spa-krabi",
+    "nameAr": "منتجع وسبا سنتارا آو نانغ بيتش كرابي",
+    "room": "Deluxe Premier",
+    "roomAr": "ديلوكس بريميير",
+    "source": "https://www.centarahotelsresorts.com/sites/centara-global/files/2025-10/Room%20Size%20and%20Total%20Living%20Space%20Guide%202025%20%28Oct%29.pdf#page=5",
+    "area": "ao-nang",
+    "kind": "resort"
+  },
+  "krabi_dusit_thani_krabi_beach_resort": {
+    "slug": "dusit-thani-krabi-beach-resort",
+    "nameAr": "منتجع دوسيت ثاني كرابي بيتش",
+    "room": "Deluxe Premium",
+    "roomAr": "ديلوكس بريميوم",
+    "source": "https://www.dusit.com/dusitthani-krabibeachresort/accommodation/",
+    "area": "klong-muang",
+    "kind": "resort"
+  },
+  "krabi_anana_ecological_resort_krabi": {
+    "slug": "anana-ecological-resort-krabi",
+    "nameAr": "منتجع أنانا البيئي كرابي",
+    "room": "Thai Studio",
+    "roomAr": "استوديو تايلاندي",
+    "source": "https://www.ananakrabi.com/rooms/thai-studio",
+    "area": "ao-nang",
+    "kind": "resort"
+  },
+  "krabi_aonang_fiore_resort": {
+    "slug": "aonang-fiore-resort",
+    "nameAr": "منتجع آو نانغ فيوري",
+    "room": "Deluxe Cottage Double",
+    "roomAr": "كوخ ديلوكس مزدوج",
+    "source": "https://www.aonangfiore.com/",
+    "area": "ao-nang",
+    "kind": "resort"
+  },
+  "krabi_banyan_tree_krabi": {
+    "slug": "banyan-tree-krabi",
+    "nameAr": "بانيان تري كرابي",
+    "room": "Deluxe Pool Suite",
+    "roomAr": "جناح ديلوكس بمسبح",
+    "source": "https://www.banyantree.com/assets/2022-06/mice-bt-krabi.pdf#page=1",
+    "area": "tubkaek",
+    "kind": "resort"
+  },
+  "krabi_kokotel_krabi_ao_nang": {
+    "slug": "kokotel-krabi-ao-nang",
+    "nameAr": "كوكوتيل كرابي آو نانغ",
+    "room": "Koko Couple",
+    "roomAr": "كوكو كابل",
+    "source": "https://www.kokotel.com/krabi-ao-nang/rooms/",
+    "area": "ao-nang",
+    "kind": "hotel"
+  },
+  "krabi_krabi_seabass_hotel": {
+    "slug": "krabi-seabass-hotel",
+    "nameAr": "فندق كرابي سي باس",
+    "room": "Superior Room with Double or Twin Bed",
+    "roomAr": "غرفة سوبيريور بسرير مزدوج أو سريرين",
+    "source": "https://krabiseabasshotel.com/",
+    "area": "krabi-town",
+    "kind": "hotel"
+  },
+  "krabi_railay_phutawan_resort": {
+    "slug": "railay-phutawan-resort",
+    "nameAr": "منتجع رايلاي فوتاوان",
+    "room": "Deluxe Double with Balcony",
+    "roomAr": "غرفة ديلوكس مزدوجة مع شرفة",
+    "source": "https://railayphutawanresort.com/accommodation/",
+    "area": "railay",
+    "kind": "resort"
+  },
+  "krabi_sea_seeker_krabi_resort": {
+    "slug": "sea-seeker-krabi-resort",
+    "nameAr": "منتجع سي سيكر كرابي",
+    "room": "Deluxe Mountain View",
+    "roomAr": "غرفة ديلوكس بإطلالة جبلية",
+    "source": "https://www.seaseekerkrabiresort.com/room/deluxe-mountain-view",
+    "area": "ao-nang",
+    "kind": "resort"
+  },
+  "krabi_sofitel_phokeethara": {
+    "slug": "sofitel-phokeethara",
+    "nameAr": "سوفيتيل كرابي فوكيطرا غولف وسبا",
+    "room": "Superior Room, King Bed and Private Balcony",
+    "roomAr": "غرفة سوبيريور بسرير كينغ وشرفة خاصة",
+    "source": "https://sofitel.accor.com/en/hotels/6184.html",
+    "area": "klong-muang",
+    "kind": "resort"
+  },
+  "krabi_varana_krabi_hotel": {
+    "slug": "varana-krabi-hotel",
+    "nameAr": "فندق فارانا كرابي",
+    "room": "Horizon Garden King",
+    "roomAr": "هورايزون غاردن كينغ",
+    "source": "https://www.varanahotel.com/",
+    "area": "klong-muang",
+    "kind": "hotel"
+  },
+  "krabi_holiday_style_ao_nang_beach_resort": {
+    "slug": "fairfield-by-marriott-krabi-ao-nang-beach",
+    "nameAr": "فيرفيلد باي ماريوت كرابي آو نانغ بيتش",
+    "room": "Garden View Guest Room",
+    "roomAr": "غرفة ضيوف بإطلالة على الحديقة",
+    "source": "https://www.marriott.com/en-us/hotels/kbvaf-fairfield-krabi-ao-nang-beach/overview/",
+    "area": "nopparat-thara",
+    "kind": "hotel"
+  },
+  "krabi_panan_krabi_resort": {
+    "slug": "panan-krabi-resort",
+    "nameAr": "منتجع بانان كرابي",
+    "room": "Deluxe Cliff View Room",
+    "roomAr": "غرفة ديلوكس بإطلالة على المنحدرات",
+    "source": "https://panankrabiresort.com/room/deluxe-cliff-view-room",
+    "area": "ao-nang",
+    "kind": "resort"
+  },
+  "krabi_bluesotel_smart_krabi_ao_nang_beach": {
+    "slug": "bluesotel-smart-krabi-ao-nang-beach",
+    "nameAr": "بلوسوتيل سمارت كرابي آو نانغ بيتش",
+    "room": "Deluxe Room with Balcony",
+    "roomAr": "غرفة ديلوكس مع شرفة",
+    "source": "https://www.bluesotelsmart.com/stay/",
+    "area": "ao-nang",
+    "kind": "hotel"
+  },
+  "krabi_rayavadee": {
+    "slug": "rayavadee",
+    "nameAr": "رايافادي",
+    "room": "Deluxe Pavilion",
+    "roomAr": "جناح ديلوكس",
+    "source": "https://rayavadee.com/en/room-deluxe-pavillion.php",
+    "area": "railay",
+    "kind": "resort"
+  },
+  "krabi_sand_sea_resort": {
+    "slug": "sand-sea-resort",
+    "nameAr": "منتجع ساند سي",
+    "room": "Tropical Chalay",
+    "roomAr": "تروبيكال تشالاي",
+    "source": "https://www.krabisandsea.com/accomodations/",
+    "area": "railay",
+    "kind": "resort"
+  },
+  "krabi_the_lai_thai_luxury_condominiums": {
+    "slug": "the-lai-thai-luxury-condominiums",
+    "nameAr": "لاي تاي للشقق الفاخرة",
+    "room": "Superior Studio",
+    "roomAr": "استوديو سوبيريور",
+    "source": "https://www.laithai-resort.com/krabi/en/rooms.html",
+    "area": "ao-nang",
+    "kind": "apartment"
+  },
+  "krabi_ban_sainai_resort": {
+    "slug": "ban-sainai-resort",
+    "nameAr": "منتجع بان سايناي",
+    "room": "Serene Cottage",
+    "roomAr": "كوخ سيرين",
+    "source": "https://www.bansainairesort.com/wp-content/uploads/2026/09/Fact-Sheet-Ban-Sainai-Resort-2026-with-Serene-Cottage.pdf",
+    "area": "ao-nang",
+    "kind": "resort"
+  },
+  "krabi_holiday_ao_nang_beach_resort_krabi": {
+    "slug": "four-points-by-sheraton-krabi-ao-nang-beach-resort",
+    "nameAr": "منتجع فور بوينتس باي شيراتون كرابي آو نانغ بيتش",
+    "room": "Deluxe Garden View Room with King Bed",
+    "roomAr": "غرفة ديلوكس بسرير كينغ وإطلالة على الحديقة",
+    "source": "https://www.marriott.com/en-us/hotels/kbvan-four-points-krabi-ao-nang-beach-resort/overview/",
+    "area": "nopparat-thara",
+    "kind": "resort"
+  },
+  "krabi_nadivana_serviced_apartments": {
+    "slug": "nadivana-serviced-apartments",
+    "nameAr": "شقق ناديفانا الفندقية",
+    "room": "Studio",
+    "roomAr": "استوديو",
+    "source": "https://www.nadivana.com/",
+    "area": "ao-nang",
+    "kind": "apartment"
+  },
+  "krabi_railay_princess": {
+    "slug": "railay-princess-resort-spa",
+    "nameAr": "منتجع وسبا رايلاي برينسيس",
+    "room": "Superior Room",
+    "roomAr": "غرفة سوبيريور",
+    "source": "https://www.krabi-railayprincess.com/accommodation.php",
+    "area": "railay",
+    "kind": "resort"
+  },
+  "krabi_the_scene_cliff_view_villas": {
+    "slug": "the-scene-cliff-view-villas",
+    "nameAr": "فلل ذا سين كليف فيو",
+    "room": "One Bedroom Villa",
+    "roomAr": "فيلا بغرفة نوم واحدة",
+    "source": "https://www.thescenecliffviewvillas.com/",
+    "area": "ao-nang",
+    "kind": "resort"
+  },
+  "krabi_tubkaak_boutique_resort": {
+    "slug": "the-tubkaak-krabi-boutique-resort",
+    "nameAr": "منتجع توب كايك كرابي البوتيكي",
+    "room": "Superior Room",
+    "roomAr": "غرفة سوبيريور",
+    "source": "https://www.tubkaakresort.com/rooms/",
+    "area": "tubkaek",
+    "kind": "resort"
+  }
+}

@@ -29,7 +29,16 @@ async function main() {
   if (!databaseUrl) throw new Error('DATABASE_URL is required');
 
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-  const seedPath = path.join(repoRoot, 'data/imports/thailand/bangkok/activities-seed.v1.json');
+  const pilot = process.argv.includes('--national-museum-pilot');
+  const krabi = process.argv.includes('--krabi');
+  if (pilot && krabi) throw new Error('Choose one activity publishing scope');
+  if ((pilot || krabi) && !['localhost', '127.0.0.1', '[::1]'].includes(new URL(databaseUrl).hostname)) {
+    throw new Error('The selected scope may only be published on a local database');
+  }
+  const city = krabi ? 'krabi' : 'bangkok';
+  const seedPath = path.join(repoRoot, 'data/imports/thailand', city,
+    pilot ? 'national-museum-pilot.v1.json' : 'activities-seed.v1.json');
+
   const migrations = [
     'supabase/migrations/20261210160000_curated_activities.sql',
     'supabase/migrations/20261211120000_bangkok_traveler_areas.sql',
@@ -39,7 +48,7 @@ async function main() {
   const db = drizzle(client);
 
   try {
-    for (const relative of migrations) {
+    for (const relative of pilot || krabi ? [] : migrations) {
       await client.unsafe(readFileSync(path.join(repoRoot, relative), 'utf8'));
       console.log(`migration: ensured ${path.basename(relative)}`);
     }
@@ -86,6 +95,16 @@ async function main() {
         continue;
       }
 
+      if (krabi && outcome.placeId) {
+        const place = await catalogRepo.getPlaceLifecycle(outcome.placeId);
+        const placeStage = STEPS.indexOf(place?.lifecycleStatus as LifecycleStatus);
+        if (placeStage < 0) throw new Error('The activity venue lifecycle needs review');
+        for (let stage = placeStage + 1; stage < STEPS.length; stage++) {
+          const updated = await catalogRepo.transitionPlace({ id: outcome.placeId,
+            from: STEPS[stage - 1]!, to: STEPS[stage]!, actorId: ACTOR_ID });
+          if (!updated) throw new Error('The activity venue changed during publication');
+        }
+      }
       let life = await provenanceRepo.getExperience(experienceId);
       let from = String(life?.lifecycleStatus ?? 'pending_verification') as LifecycleStatus;
       const slug = String(life?.slug ?? outcome.experienceSlug);
@@ -138,7 +157,7 @@ async function main() {
       from catalog.experiences e
       join catalog.places p on p.id = e.venue_place_id
       where p.destination_id in (
-        select id from catalog.destinations where slug = 'bangkok' or slug like 'bangkok-%'
+        select id from catalog.destinations where slug = ${city} or slug like ${city + '-%'}
       )
       order by e.slug
     `);
@@ -146,6 +165,7 @@ async function main() {
     for (const row of report) {
       console.log(`  ${row.slug}\t${row.lifecycle}\t${row.readiness}`);
     }
+    if (krabi && report.some(({ lifecycle }) => lifecycle !== 'published')) process.exitCode = 1;
     console.log('db:');
     for (const row of rows as unknown as Array<{ slug: string; lifecycle: string }>) {
       console.log(`  ${row.slug}\t${row.lifecycle}`);

@@ -158,7 +158,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(generateCalls, 1);
-      expect(quoteCalls, liveEnabled ? 1 : 0);
+      expect(quoteCalls, 0);
       expect(find.byKey(const Key('trip-preview')), findsOneWidget);
       expect(find.textContaining('1,200'), findsWidgets);
       expect(find.textContaining('16,950'), findsNothing);
@@ -166,16 +166,9 @@ void main() {
       await tester.tap(find.text('Details'));
       await tester.pumpAndSettle();
       final check = find.byKey(const Key('trip-preview-check-hotel-quote'));
-      if (liveEnabled) {
-        expect(quoteCalls, 1);
-        expect(check, findsNothing);
-        expect(find.text('Easy Planet Phuket Patong'), findsOneWidget);
-        expect(find.textContaining('USD 118.00'), findsOneWidget);
-        expect(find.textContaining('Supplier confirmation required.'),
-            findsWidgets);
-      } else {
-        expect(check, findsNothing);
-      }
+      expect(check, findsNothing);
+      expect(find.textContaining('USD 118.00'), findsNothing);
+      expect(find.byKey(const Key('trip-preview-personal-spending')), findsOneWidget);
       expect(find.textContaining('1,200'), findsWidgets);
       auth.dispose();
     });

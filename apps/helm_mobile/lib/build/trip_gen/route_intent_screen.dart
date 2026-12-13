@@ -1,3 +1,4 @@
+import 'planner_rollout.dart';
 import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
@@ -106,19 +107,25 @@ class _RouteIntentScreenState extends State<RouteIntentScreen> {
       setState(() => _error = 'Select at least one area to include.');
       return;
     }
+    final demoRecommendation = widget.initialAnswers.destination == TripDestinationChoice.thailand &&
+        _intent == TripRouteIntent.helpMeChoose && PlannerRollout.isThailandExpansionDemoEnabled;
     if (widget.initialAnswers.destination == TripDestinationChoice.thailand &&
         _intent == TripRouteIntent.helpMeChoose) {
-      // Rules-first flagship: Bangkok → Phuket multi-city.
-      _selectedAreas = {'bangkok', 'phuket'};
+      _selectedAreas = {
+        'bangkok',
+        if (PlannerRollout.isThailandExpansionDemoEnabled) 'krabi',
+        'phuket',
+      };
     }
+    final maxCities = PlannerRollout.isThailandExpansionDemoEnabled ? 3 : 2;
     if (widget.initialAnswers.destination == TripDestinationChoice.thailand &&
         _intent == TripRouteIntent.chooseAreas &&
-        _selectedAreas.length > 2) {
-      setState(() => _error = 'Choose up to two areas for Thailand.');
+        _selectedAreas.length > maxCities) {
+      setState(() => _error = 'Choose up to $maxCities areas for Thailand.');
       return;
     }
     final areas = normalizeSelectedAreaSlugs(
-      intent: _intent,
+      intent: demoRecommendation ? TripRouteIntent.chooseAreas : _intent,
       originatingAreaSlug: _originating,
       selected: _selectedAreas,
       eligibleSlugs: eligible,
@@ -146,7 +153,12 @@ class _RouteIntentScreenState extends State<RouteIntentScreen> {
     return FutureBuilder<List<String>>(
       future: publishedAreas,
       builder: (context, snapshot) {
-        final areas = snapshot.data;
+        final published = snapshot.data;
+        final areas = published == null ? null : [
+          ...published,
+          if (PlannerRollout.isThailandExpansionDemoEnabled &&
+              !published.contains('krabi')) 'krabi',
+        ];
         if (areas != null && areas.contains(_originating)) {
           return _buildPicker(context, areas);
         }
@@ -202,9 +214,9 @@ class _RouteIntentScreenState extends State<RouteIntentScreen> {
             const SizedBox(height: HelmSpacing.sm),
             Text(
               widget.initialAnswers.destination == TripDestinationChoice.thailand
-                  ? 'For Thailand, HELM can keep you in one city or build a '
-                      'Bangkok → Phuket multi-city trip. Help me choose picks '
-                      'that flagship route for first-timers.'
+                  ? (PlannerRollout.isThailandExpansionDemoEnabled
+                      ? 'Try a sample route through Bangkok, Krabi, and Phuket.'
+                      : 'Choose one city or a Bangkok → Phuket trip.')
                   : 'You’re planning a whole trip across the areas you include. '
                       'We’ll place overnight bases and day visits once we know your '
                       'dates and preferences.',

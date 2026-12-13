@@ -4,7 +4,8 @@
  */
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import type { PlannerGenerateResponse } from '../src/modules/planner/domain/types.ts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -359,6 +360,18 @@ test('live select walkthrough: alternate → save → deposit → Operations →
     assert.notEqual(alternateTotal, primaryTotal, 'fixture must yield different totals');
 
     const evidence = nestApp.get(PlannerLiveQuoteEvidenceRepository);
+    const { PlannerPreviewRepository } = await import('../src/modules/planner/infrastructure/planner-preview.repository.ts');
+    const previews = nestApp.get(PlannerPreviewRepository);
+    async function readStoredPlan(response: Record<string, unknown>): Promise<PlannerGenerateResponse> {
+      const previewToken = String(response.previewToken);
+      const tokenHash = createHash('sha256').update(previewToken).digest('hex');
+      const session = await previews.getValidForOwner(CUSTOMER_ID, tokenHash);
+      assert.ok(session?.payload.plan, 'Expected a private provider-backed preview');
+      return { ...(session.payload.plan as PlannerGenerateResponse), previewToken };
+    }
+    const [primaryPlan, alternatePlan] = await Promise.all([
+      readStoredPlan(primaryGen.json), readStoredPlan(alternateGen.json),
+    ]);
     const sessionId = await evidence.createLiveSearchSession({
       userId: CUSTOMER_ID,
       datesPending: [],
@@ -376,7 +389,7 @@ test('live select walkthrough: alternate → save → deposit → Operations →
       sessionId,
       status: 'complete',
       datesChecked: ['2027-03-16', '2027-03-20'],
-      primaryPlan: primaryGen.json as never,
+      primaryPlan,
       alternateOptions: [
         {
           selectedCheckIn: '2027-03-20',
@@ -387,7 +400,7 @@ test('live select walkthrough: alternate → save → deposit → Operations →
         },
       ],
       alternatePlans: {
-        [selectionKey]: alternateGen.json as never,
+        [selectionKey]: alternatePlan,
       },
       comparisonVisible: true,
     });
@@ -415,7 +428,7 @@ test('live select walkthrough: alternate → save → deposit → Operations →
       previewToken: string;
       estimate: {
         totals: { groupTotalMinor: number };
-        lineItems: Array<{ key: string; label: string; totalMinor: number; currency: string }>;
+        lineItems: Array<{ key: string; kind: string; label: string; totalMinor: number; currency: string }>;
       };
     };
     assert.equal(selectedPlan.selectedCheckIn, '2027-03-20');
@@ -426,7 +439,7 @@ test('live select walkthrough: alternate → save → deposit → Operations →
     const staleWrite = await evidence.updateLiveSearchSession({
       sessionId,
       expectedPrimaryToken: String(primaryGen.json.previewToken),
-      primaryPlan: primaryGen.json as never,
+      primaryPlan,
     });
     assert.equal(staleWrite, false);
     const current = await evidence.getLiveSearchSession({ sessionId, userId: CUSTOMER_ID });
@@ -448,10 +461,13 @@ test('live select walkthrough: alternate → save → deposit → Operations →
       lineItems: typeof selectedPlan.estimate.lineItems;
     };
     assert.equal(summary.groupTotalMinor, alternateTotal);
+    assert.ok(summary.lineItems.every(({ kind }) => kind === 'experience'));
+    assert.ok((alternatePlan.estimate as { lineItems: Array<{ kind: string }> }).lineItems
+      .some(({ kind }) => kind === 'transport'));
     assert.deepEqual(
       summary.lineItems,
-      selectedPlan.estimate.lineItems.map(({ key, label, totalMinor, currency }) => ({
-        key, label, totalMinor, currency,
+      selectedPlan.estimate.lineItems.map(({ key, kind, label, totalMinor, currency }) => ({
+        key, kind, label, totalMinor, currency,
       })),
     );
     assert.equal((reopened.json.content as { selectedCheckIn: string }).selectedCheckIn, '2027-03-20');

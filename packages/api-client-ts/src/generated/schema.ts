@@ -2189,7 +2189,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             /** @enum {string} */
-            bookingKind?: "ubud_demo" | "phuket_planner";
+            bookingKind?: "ubud_demo" | "phuket_planner" | "thailand_combo";
             /** @enum {string} */
             paymentStatus?: "awaiting_payment" | "deposit_paid" | "paid_in_full";
             /** @enum {string} */
@@ -2218,7 +2218,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             /** @enum {string} */
-            bookingKind?: "ubud_demo" | "phuket_planner";
+            bookingKind?: "ubud_demo" | "phuket_planner" | "thailand_combo";
             /** @enum {string} */
             paymentStatus?: "awaiting_payment" | "deposit_paid" | "paid_in_full";
             /** @enum {string} */
@@ -3458,6 +3458,11 @@ export interface components {
             /** Format: date */
             checkOut?: string;
             nights?: number;
+            /**
+             * @description Select a complete live Thailand trip option previously shown by the planner.
+             * @enum {string}
+             */
+            thailandComboChoice?: "base" | "flight_upgrade" | "hotel_upgrade" | "activity_add";
             /** @description Thailand combo overnight segments. When bangkok and phuket are both present, order must be bangkok then phuket (Cairo → Bangkok → Phuket → home). */
             segments?: {
                 /** @enum {string} */
@@ -3653,6 +3658,14 @@ export interface components {
             currency: string;
             previewToken?: string;
             selectionKey: string;
+            hotelNames?: string[];
+            activityNames?: string[];
+            hotels?: {
+                destination: string;
+                name: string;
+                area: string | null;
+                room: string;
+            }[];
         };
         PlannerLiveSearchPoll: {
             liveSearch: components["schemas"]["PlannerLiveSearchStatus"];

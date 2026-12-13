@@ -82,12 +82,18 @@ const envSchema = z.object({
    * Default off. Requires PLANNER_DETERMINISTIC_ENABLED and HOTEL_LIVE_QUOTES_ENABLED.
    */
   PLANNER_LIVE_ITINERARY_ENABLED: z.enum(['true', 'false']).default('false'),
+  PLANNER_THAILAND_LOCAL_AI_MODEL: z.string().regex(/^[A-Za-z0-9._:-]+$/).max(100).optional(),
+  PLANNER_THAILAND_EXPANSION_PREVIEW_ENABLED: z.enum(['true', 'false']).default('false'),
+  PLANNER_THAILAND_EXPANSION_MOCK_CHECKOUT_ENABLED: z.enum(['true', 'false']).default('false'),
+  PLANNER_THAILAND_LIVE_COMBO_ENABLED: z.enum(['true', 'false']).default('false'),
   PLANNER_AIR_ARABIA_VERIFIED_FARES_JSON: z.string().max(32768).optional(),
+  PLANNER_AIR_ARABIA_VERIFIED_ONE_WAY_FARES_JSON: z.string().max(32768).optional(),
   PLANNER_AIR_ARABIA_PILOT_FARE_JSON: z.string().max(1024).optional(),
   PLANNER_PREFERRED_AIRLINES_ENABLED: z.enum(['true', 'false']).default('false'),
   PLANNER_FLIGHT_QUOTE_MAX_CALLS_PER_MONTH: z.coerce.number().int().min(1).max(10_000).default(30),
   /** Per-search SerpAPI request budget for multi-combination flight checks. Default 8. */
   PLANNER_FLIGHT_QUOTE_MAX_REQUESTS_PER_SEARCH: z.coerce.number().int().min(1).max(50).default(8),
+  SERPAPI_KEY: z.string().min(1).optional(),
   HOTEL_LIVE_QUOTE_SERPAPI_KEY: z.string().min(1).optional(),
   HOTEL_LIVE_QUOTE_MAPPINGS_JSON: z.string().max(32_768).optional(),
   /** Monthly SerpAPI attempt budget (includes retries). Default 200. */

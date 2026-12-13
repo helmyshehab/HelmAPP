@@ -5,6 +5,7 @@
 const STAFF_PREFIXES = [
   "/destinations",
   "/places",
+  "/accommodation-candidates",
   "/packages",
   "/import",
   "/demo-bookings",

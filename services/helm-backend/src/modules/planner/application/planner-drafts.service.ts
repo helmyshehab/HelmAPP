@@ -298,6 +298,10 @@ export class PlannerDraftsService {
     if (!estimate || !plan.selected) {
       throw AppException.validation('Thailand combo preview is missing a priced estimate');
     }
+    const liveCombo = estimate.calculationVersion === 'thailand-live-combo-v1';
+    if (liveCombo && (!estimate.quoteExpiresAt || Date.parse(estimate.quoteExpiresAt) <= Date.now())) {
+      throw AppException.conflict('The live Thailand quote expired. Search again for current prices.');
+    }
     const tokenHash = createHash('sha256').update(args.previewToken).digest('hex');
     const checkIn = plan.selectedCheckIn!;
     const checkOut =
@@ -320,6 +324,7 @@ export class PlannerDraftsService {
         kind: 'thailand_combo_v1',
         order: ['bangkok', 'phuket'],
         segments: request.segments,
+        ...(liveCombo ? { quoteExpiresAt: estimate.quoteExpiresAt } : {}),
       },
     };
     const row = await this.drafts.saveFromPreview({
@@ -782,6 +787,9 @@ export class PlannerDraftsService {
     row: PlannerDraftRow,
     phuket: PhuketPlannerConstraintsV1,
   ): Promise<Awaited<ReturnType<PlannerAssemblyService['assembleWithSchedule']>>> {
+    if (row.constraints.thailandCombo) {
+      throw AppException.conflict('Regenerate this two-city trip to update the itinerary.');
+    }
     const ctx = await this.buildEditContext(row, phuket);
     const reuseEvidence = await this.loadProviderEvidence(row.estimateSnapshotId);
     return this.assembly.assembleWithSchedule({
@@ -826,6 +834,9 @@ export class PlannerDraftsService {
       return { ...view, conflict: true };
     }
 
+    if (row.constraints.thailandCombo) {
+      throw AppException.conflict('Regenerate this two-city trip to update the itinerary.');
+    }
     const ctx = await this.buildEditContext(row, phuket);
     const previousGroupTotalMinor = readEstimateGroupTotalMinor(
       (phuket as { estimateSummary?: Record<string, unknown> | null }).estimateSummary,
@@ -1057,6 +1068,11 @@ export class PlannerDraftsService {
     phuket: PhuketPlannerConstraintsV1 | null,
   ): Promise<boolean> {
     if (!phuket?.selected) return true;
+    const combo = row.constraints.thailandCombo as { quoteExpiresAt?: string } | undefined;
+    if (combo) {
+      const expires = Date.parse(combo.quoteExpiresAt ?? '');
+      return !Number.isFinite(expires) || expires <= Date.now() + 60_000;
+    }
     const destinationId = row.destinationId ?? phuket.selected.destinationId;
     const stayRaw = await this.plannerRepo.listEligibleStayCandidates(
       destinationId,
@@ -1194,6 +1210,7 @@ export function publicEstimateSummary(
     missingCodes: (estimate.completeness.missing ?? []).map((m) => m.code),
     inclusionNotes: [],
     lineItems: publicEstimateLines(estimate.lineItems),
+    hotels: (estimate as EstimateResult & { hotels?: unknown }).hotels,
     ...(honesty.syntheticPricing === true ? { syntheticPricing: true } : {}),
     ...(honesty.liveBudgetVerified !== undefined
       ? { liveBudgetVerified: honesty.liveBudgetVerified }

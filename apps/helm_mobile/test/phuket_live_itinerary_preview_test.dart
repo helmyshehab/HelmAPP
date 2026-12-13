@@ -230,7 +230,7 @@ void main() {
   });
 
   testWidgets(
-    'questionnaire completion shows live itinerary itemized EGP total automatically',
+    'questionnaire completion shows live itinerary EGP total and permitted prices automatically',
     (tester) async {
       PlannerRollout.phuketPlannerEnabledOverride = true;
       PlannerRollout.phuketLiveItineraryEnabledOverride = true;
@@ -320,20 +320,114 @@ void main() {
       expect(find.byKey(const Key('trip-preview-live-selection')), findsOneWidget);
       expect(find.byKey(const Key('trip-preview-transfer-fit-assumed')), findsNothing);
       expect(find.byKey(const Key('trip-preview-all-in-itemized')), findsOneWidget);
-      expect(find.textContaining('Price breakdown').hitTestable(), findsOneWidget);
+      expect(find.textContaining('Activity prices'), findsOneWidget);
       expect(
-        find.text('Live hotel · Syama Mansion Patong · EGP 9,300.30').hitTestable(),
-        findsOneWidget,
+        find.textContaining('EGP 9,300.30'),
+        findsNothing,
       );
       expect(find.textContaining('airport_to_hotel'), findsWidgets);
-      expect(find.textContaining('Live flight'), findsWidgets);
-      expect(find.textContaining('Pilot outbound'), findsWidgets);
-      expect(find.textContaining('Sunset Cruise'), findsWidgets);
+      expect(find.textContaining('Flight · Air Arabia'), findsWidgets);
+      expect(find.textContaining('airport_to_hotel'), findsWidgets);
+      expect(find.textContaining('Sunset Cruise (adult) · EGP 5,400'), findsWidgets);
+      expect(find.byKey(const Key('trip-preview-personal-spending')), findsOneWidget);
     },
   );
 
+  testWidgets('Bangkok and Phuket does not reprice the full trip as one hotel',
+      (tester) async {
+    PlannerRollout.phuketPlannerEnabledOverride = true;
+    PlannerRollout.phuketPersonalizationEnabledOverride = true;
+    PlannerRollout.phuketLiveItineraryEnabledOverride = true;
+    PlannerRollout.phuketHotelQuotesEnabledOverride = true;
+    var singleHotelCalls = 0;
+    var personalized = false;
+    final client = HelmApiClient(
+      baseUrl: 'https://api.test',
+      httpClient: MockClient((request) async {
+        final path = request.url.path;
+        if (path == '/v1/customer/profile/bootstrap') {
+          return _json({
+            'userId': _userId,
+            'accountStatus': 'active',
+            'preferredLocale': 'en',
+            'preferredCurrency': 'EGP',
+            'accountCreated': false,
+            'profileCreated': false,
+          });
+        }
+        if (path == '/v1/planner/personalize') {
+          personalized = true;
+          final requestBody = jsonDecode(request.body) as Map<String, dynamic>;
+          final segments = requestBody['segments'] as List<dynamic>;
+          expect(segments.map((entry) => entry['nights']), [3, 3]);
+          final plan = _liveBody(complete: true)
+            ..remove('hotelObservation')
+            ..['destinationScope'] = 'bangkok'
+            ..['selectedCheckOut'] = '2027-03-22'
+            ..['nights'] = 6;
+          (plan['estimate'] as Map<String, dynamic>)['hotels'] = [
+            {'destination': 'Bangkok', 'name': 'Riverside Hotel',
+              'area': 'rattanakosin', 'room': 'standard-double'},
+            {'destination': 'Phuket', 'name': 'Patong Hotel',
+              'area': 'patong', 'room': 'standard-twin'},
+          ];
+          plan['alternateOptions'] = [
+            {'selectionKey': 'thailand:hotel_upgrade',
+              'selectedCheckIn': '2027-03-16', 'selectedCheckOut': '2027-03-22',
+              'totalMinor': 8647500, 'currency': 'EGP', 'hotels': [
+                {'destination': 'Bangkok', 'name': 'City Park Hotel',
+                  'area': 'sukhumvit', 'room': 'deluxe-double'},
+                {'destination': 'Phuket', 'name': 'Patong Hotel',
+                  'area': 'patong', 'room': 'standard-twin'},
+              ]},
+          ];
+          return _json(plan);
+        }
+        if (path == '/v1/planner/selected-hotel-quote') {
+          singleHotelCalls++;
+          return _json({});
+        }
+        if (path == '/v1/trips/requests') return _json({'items': []});
+        return http.Response('Unexpected $path', 500);
+      }),
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: PhuketTripPreview(
+        answers: TripAnswers(
+          destination: TripDestinationChoice.thailand,
+          originatingAreaSlug: 'bangkok',
+          selectedAreaSlugs: const ['bangkok', 'phuket'],
+          budgetEgp: 150000,
+          nights: 6,
+          adultCount: 2,
+          travelerCount: 2,
+          departureCity: 'Cairo',
+          dateMode: TripDateMode.exactDates,
+          exactStartDate: DateTime(2027, 3, 16),
+          exactEndDate: DateTime(2027, 3, 22),
+        ),
+        apiClient: client,
+        auth: FakeTravelerAuth(
+          initial: const TravelerSession(userId: _userId, accessToken: 'tok'),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(personalized, isTrue);
+    expect(find.byKey(const Key('trip-preview')), findsOneWidget);
+    expect(singleHotelCalls, 0);
+    expect(find.byKey(const Key('trip-preview-check-hotel-quote')), findsNothing);
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Riverside Hotel · rattanakosin · standard double'), findsOneWidget);
+    expect(find.textContaining('City Park Hotel · sukhumvit · deluxe double'), findsOneWidget);
+    expect(find.textContaining('+EGP 3,000'), findsOneWidget);
+    expect(find.textContaining('EGP 86,475'), findsNothing);
+  });
+
   testWidgets(
-    'missing drive duration shows transfer prices and blocks checkout',
+    'missing drive duration shows transfer details and blocks checkout',
     (tester) async {
       PlannerRollout.phuketPlannerEnabledOverride = true;
       PlannerRollout.phuketLiveItineraryEnabledOverride = true;
@@ -411,7 +505,7 @@ void main() {
       );
       await tester.tap(find.text('Details'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Pilot outbound'), findsWidgets);
+      expect(find.textContaining('airport_to_hotel'), findsWidgets);
       final paymentButton = tester.widget<FilledButton>(
         find.byKey(const Key('trip-preview-proceed-payment')),
       );
@@ -493,8 +587,8 @@ void main() {
     await tester.tap(find.text('Details'));
     await tester.pumpAndSettle();
     expect(find.textContaining('missing_fx'), findsWidgets);
-    expect(find.textContaining('Pilot outbound'), findsWidgets);
-    expect(find.textContaining('price missing'), findsWidgets);
+    expect(find.textContaining('airport_to_hotel'), findsWidgets);
+    expect(find.textContaining('EGP 9,300.30'), findsNothing);
   });
 
   testWidgets('missing activity rate shows priced items and specific gap', (tester) async {
@@ -570,8 +664,8 @@ void main() {
     await tester.tap(find.text('Details'));
     await tester.pumpAndSettle();
     expect(find.textContaining('missing_activity_rate'), findsWidgets);
-    expect(find.textContaining('Live hotel'), findsWidgets);
-    expect(find.textContaining('Live flight'), findsWidgets);
+    expect(find.textContaining('Hotel · Syama Mansion Patong'), findsWidgets);
+    expect(find.textContaining('Flight · Air Arabia'), findsWidgets);
     expect(find.textContaining('Sunset Cruise'), findsWidgets);
     expect(find.textContaining('price missing'), findsWidgets);
   });

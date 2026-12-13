@@ -40,13 +40,13 @@ test('duration boundary and two-stop options never become verified quotes', asyn
   const checkOut = '2027-03-20';
   const okOutbound = {
     flights: [segment('CAI', 'HKT', '2027-03-15 22:00', '2027-03-16 10:00', 'XX100')],
-    total_duration: 1200,
+    total_duration: 1320,
     price: 700,
     departure_token: 'out_ok',
   };
   const overlongOutbound = {
     flights: [segment('CAI', 'HKT', '2027-03-15 21:00', '2027-03-16 17:01', 'XX199')],
-    total_duration: 1201,
+    total_duration: 1321,
     price: 650,
     departure_token: 'out_overlong',
   };
@@ -62,7 +62,7 @@ test('duration boundary and two-stop options never become verified quotes', asyn
   };
   const inbound = {
     flights: [segment('HKT', 'CAI', '2027-03-20 17:00', '2027-03-20 23:00', 'XX200')],
-    total_duration: 1200,
+    total_duration: 1320,
     price: 900,
     booking_token: 'book_ok',
   };
@@ -93,7 +93,7 @@ test('duration boundary and two-stop options never become verified quotes', asyn
         search_metadata: { status: 'Success' },
         search_parameters: params,
         best_flights: [
-          { ...inbound, total_duration: 1201, booking_token: 'book_inbound_overlong', price: 100 },
+          { ...inbound, total_duration: 1321, booking_token: 'book_inbound_overlong', price: 100 },
           inbound,
         ],
       });
@@ -115,11 +115,11 @@ test('duration boundary and two-stop options never become verified quotes', asyn
   const result = await new SerpApiRoundTripQuotesService(baseEnv()).search({
     origin: 'CAI', destination: 'HKT', checkIn, checkOut,
   });
-  assert.equal(sawMaxDuration, '1200');
+  assert.equal(sawMaxDuration, '1320');
   assert.equal(result.status, 'observed');
   assert.equal(result.quote?.seller, 'Boundary Seller');
-  assert.equal(result.quote?.outboundDurationMinutes, 1200);
-  assert.equal(result.quote?.inboundDurationMinutes, 1200);
+  assert.equal(result.quote?.outboundDurationMinutes, 1320);
+  assert.equal(result.quote?.inboundDurationMinutes, 1320);
   assert.equal(result.quote?.baggageEvidence, '1st checked bag up to 20 kg free');
 });
 

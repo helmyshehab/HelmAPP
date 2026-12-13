@@ -337,11 +337,10 @@ test('live walkthrough: generate preview → mock checkout → deposit → Admin
     const acceptedTotal = (preview.json.estimate as { totals: { groupTotalMinor: number } })
       .totals.groupTotalMinor;
     assert.ok(acceptedTotal > 0);
-    const flightLine = ((preview.json.estimate as { lineItems: Array<{ key: string; sourceAmount?: string }> })
-      .lineItems)
-      .find((line) => line.key.startsWith('live-flight-'));
-    assert.ok(flightLine);
-    assert.equal(Number(flightLine!.sourceAmount), AIR_ARABIA_FIXTURE_USD_MINOR / 100);
+    const travelerLines = (preview.json.estimate as { lineItems: Array<{ key: string; kind?: string }> }).lineItems;
+    assert.ok(travelerLines.length > 0);
+    assert.ok(travelerLines.every((line) => line.kind === 'experience'));
+    assert.equal((preview.json.flightObservation as { quote: { totalMinor?: number } }).quote.totalMinor, undefined);
 
     const prepare = (key: string) => httpJson(baseUrl, 'POST', '/v1/planner/checkout/prepare', customerToken, {
       clientRequestKey: key,
@@ -416,6 +415,18 @@ test('live walkthrough: generate preview → mock checkout → deposit → Admin
       (staffAfterPay.json.items as Array<{ totalMinor: number }>)[0]!.totalMinor,
       acceptedTotal,
     );
+
+    const staffQuote = (staffAfterPay.json.items as Array<{
+      quote: { lineItems: Array<{ key: string; totalMinor: number }> };
+    }>)[0]!.quote;
+    const staffFlight = staffQuote.lineItems.find((line) => line.key.startsWith('live-flight-'));
+    assert.ok(staffFlight && staffFlight.totalMinor > 0);
+    assert.ok(staffQuote.lineItems.some((line) => line.key.startsWith('live-hotel-')));
+    assert.ok(staffQuote.lineItems.some((line) => line.key.startsWith('live-transfer-')));
+    const customerBooking = await httpJson(baseUrl, 'GET', '/v1/trips/demo-bookings/' + bookingId, customerToken);
+    assert.equal(customerBooking.status, 200);
+    const customerQuote = customerBooking.json.quote as { lineItems: Array<{ key: string }> };
+    assert.ok(customerQuote.lineItems.every((line) => line.key !== staffFlight.key));
 
     await fixtureSql`
       update planner.provider_call_counters

@@ -1,3 +1,4 @@
+import type { TransferEstimate } from '../domain/thailand-expansion-preview';
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import {
@@ -71,6 +72,15 @@ function deriveRestrictionFacts(
 @Injectable()
 export class PlannerRepository {
   constructor(@Inject(DRIZZLE) private readonly db: DrizzleClient) {}
+
+  async listThailandStagedTransferEstimates(): Promise<TransferEstimate[]> {
+    const rows = await this.db.execute<{ payload: TransferEstimate }>(sql`
+      select payload from planner.thailand_expansion_seed
+      where version = 'thailand-expansion-v1' and kind = 'airport_transfer'
+    `);
+    return rows.map(({ payload }) => payload);
+  }
+
 
   /**
    * Resolve a Thailand planner destination id (published ancestry required).
@@ -422,6 +432,20 @@ export class PlannerRepository {
     );
   }
 
+  async listApprovedAccommodationMappings(destinationId: string) {
+    const rows = await this.db.execute<{ placeId: string; mappingKey: string; metadata: unknown }>(sql`
+      select p.id::text as "placeId", m.mapping_key as "mappingKey", m.provider_metadata as metadata
+      from catalog.intake_identity_mappings m
+      join catalog.places p on p.id = m.place_id
+      where p.destination_id = ${destinationId}::uuid
+        and p.category = 'accommodation' and p.lifecycle_status = 'published'
+        and catalog.destination_ancestry_is_public(p.destination_id)
+        and m.supplier_code = 'serpapi-google-hotels' and m.approved
+        and m.approved_at is not null and m.approved_by is not null
+      order by m.approved_at desc, m.id
+    `);
+    return rows;
+  }
   async listEligibleStayCandidates(destinationId: string, unitId?: string): Promise<StayCandidate[]> {
     const rows = await this.db.execute(sql`
       select

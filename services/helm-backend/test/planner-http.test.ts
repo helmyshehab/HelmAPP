@@ -232,7 +232,7 @@ test('planner HTTP: flag, auth, generate with zero AI provider calls', async (t)
         };
         const inbound = {
           flights: [flight('HKT', 'CAI', checkOut + ' 17:00', checkOut + ' 23:00')],
-          total_duration: 1200, price: 840, booking_token: 'fixture_booking',
+          total_duration: 1320, price: 840, booking_token: 'fixture_booking',
         };
         if (params.booking_token) {
           assert.equal(params.booking_token, 'fixture_booking');
@@ -253,10 +253,10 @@ test('planner HTTP: flag, auth, generate with zero AI provider calls', async (t)
           });
         }
         assert.equal(params.stops, '2');
-        assert.equal(params.max_duration, '1200');
+        assert.equal(params.max_duration, '1320');
         assert.equal(params.sort_by, '2');
         const options = params.departure_token ? [{
-          ...inbound, price: 100, total_duration: 1201, booking_token: 'fixture_overlong',
+          ...inbound, price: 100, total_duration: 1321, booking_token: 'fixture_overlong',
         }, inbound] : params.outbound_date === checkIn ? [] : [
           { ...outbound, price: 99, flights: [...outbound.flights, ...outbound.flights, ...outbound.flights] },
           outbound,
@@ -271,20 +271,22 @@ test('planner HTTP: flag, auth, generate with zero AI provider calls', async (t)
         assert.equal(providerCalls, 0);
         const result = await httpJson(baseUrl, 'POST', endpoint, customerToken, body);
         assert.equal(result.status, 200);
-        assert.equal((result.json.hotel as { totalMinor: number }).totalMinor, 20000);
+        assert.ok(result.json.hotel);
+        assert.ok(!('totalMinor' in (result.json.hotel as object)));
         const flight = result.json.flight as {
           quote: {
-            totalMinor: number;
+            seller: string;
             checkedBagsPerAdult: number;
             baggageEvidence: string;
             inboundDurationMinutes: number;
           };
           requests: number;
         };
-        assert.equal(flight.quote.totalMinor, 85000);
+        assert.equal(flight.quote.seller, 'Fixture Lowest With Bag');
+        assert.ok(!('totalMinor' in flight.quote));
         assert.equal(flight.quote.checkedBagsPerAdult, 1);
         assert.equal(flight.quote.baggageEvidence, '2 free checked bags');
-        assert.equal(flight.quote.inboundDurationMinutes, 1200);
+        assert.equal(flight.quote.inboundDurationMinutes, 1320);
         assert.equal(flight.requests, 4);
         assert.equal(providerCalls, 5);
         assert.equal(result.json.liveBudgetVerified, false);
@@ -391,21 +393,17 @@ test('planner HTTP: flag, auth, generate with zero AI provider calls', async (t)
         );
         const completeEstimate = complete.json.estimate as {
           totals: { groupTotalMinor: number; currency: string };
-          lineItems: Array<{ key: string; pricingBasis?: { areaRateId?: string } }>;
+          lineItems: Array<{ key: string; kind: string }>;
         };
         assert.equal(completeEstimate.totals.groupTotalMinor, 5_497_500);
         assert.equal(completeEstimate.totals.currency, 'EGP');
         assert.equal(complete.json.transferFitAssumed, false);
         assert.ok(typeof complete.json.previewToken === 'string');
         assert.ok((complete.json.previewToken as string).length >= 32);
-        assert.equal(
-          completeEstimate.lineItems.filter((line) => line.key.startsWith('live-transfer-')).length,
-          2,
-        );
-        assert.ok(completeEstimate.lineItems
-          .filter((line) => line.key.startsWith('live-transfer-'))
-          .every((line) => line.pricingBasis?.areaRateId));
+        assert.ok(completeEstimate.lineItems.every((line) => line.kind === 'experience'));
         const refs = complete.json.transferReferences as Array<{ pickupLocal: string | null }>;
+        assert.equal(refs.length, 2);
+        assert.ok(refs.every((ref) => !('totalMinor' in ref) && !('amountMinor' in ref)));
         assert.equal(refs[0]?.pickupLocal, `${checkIn} 11:00`);
         assert.equal(refs[1]?.pickupLocal, `${checkOut} 12:45`);
 

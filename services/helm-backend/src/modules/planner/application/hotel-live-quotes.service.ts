@@ -9,11 +9,21 @@ import { LIVE_PILOT_EVIDENCE_TTL_MINUTES } from '../domain/quotes/compose-live-p
 import type { NormalizedPlannerRequest } from '../domain/types';
 import { PlannerLiveQuoteEvidenceRepository } from '../infrastructure/planner-live-quote-evidence.repository';
 import { PlannerRepository } from '../infrastructure/planner.repository';
+import { providerToken } from '../../catalog/domain/accommodation-enrichment';
 
 const mappingSchema = z.record(z.string().uuid(), z.object({
   name: z.string().min(1).max(200),
   token: z.string().regex(/^[A-Za-z0-9_-]{1,512}$/),
 }).strict());
+const providerMapping = z.object({
+  name: z.string().min(1).max(200), token: providerToken,
+  market: z.string().regex(/^[a-z]{2}$/), mode: z.enum(['hotel', 'vacation_rental']),
+});
+export type LiveHotelMapping = z.infer<typeof providerMapping>;
+export function hotelProviderContext(mapping: LiveHotelMapping): string | undefined {
+  return mapping.market === 'us' && mapping.mode === 'hotel' ? undefined : mapping.market + ':' + mapping.mode;
+}
+
 const responseSchema = z.object({
   name: z.string(),
   property_token: z.string(),
@@ -23,6 +33,8 @@ const responseSchema = z.object({
     adults: z.coerce.number(),
     children: z.coerce.number(),
     currency: z.string(),
+    gl: z.string().optional(),
+    vacation_rentals: z.coerce.string().optional(),
   }),
   total_rate: z.object({
     extracted_after_taxes_fees: z.number().positive().max(1_000_000).optional(),
@@ -53,6 +65,7 @@ export type HotelLiveQuote = {
   checkIn: string;
   checkOut: string;
   totalMinor: number | null;
+  observedAt?: string;
   currency: 'USD';
   status: HotelQuoteStatus;
   supplierConfirmationRequired: true;
@@ -188,18 +201,28 @@ export class HotelLiveQuotesService {
     );
   }
 
-  mappedPlaceIds(): ReadonlySet<string> {
-    return new Set(Object.keys(this.readMapping() ?? {}));
-  }
-
-  /** Supplier property token for a mapped place, when the pilot mapping is configured. */
-  mappedPropertyToken(placeId: string): string | null {
-    return this.readMapping()?.[placeId]?.token ?? null;
+  async loadMappings(destinationId: string): Promise<Record<string, LiveHotelMapping>> {
+    const mappings: Record<string, LiveHotelMapping> = {};
+    if (!this.env.SERPAPI_KEY && !this.env.HOTEL_LIVE_QUOTE_SERPAPI_KEY) return mappings;
+    for (const [id, entry] of Object.entries(this.readMapping() ?? {})) {
+      mappings[id] = { ...entry, market: 'us', mode: 'hotel' };
+    }
+    const prefix = 'serpapi:google_hotels:';
+    const linked = new Set<string>();
+    for (const row of await this.planner.listApprovedAccommodationMappings(destinationId)) {
+      if (linked.has(row.placeId) || !row.mappingKey.startsWith(prefix)) continue;
+      const metadata = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
+      const parsed = providerMapping.safeParse({ ...metadata, token: row.mappingKey.slice(prefix.length) });
+      if (!parsed.success) continue;
+      mappings[row.placeId] = parsed.data;
+      linked.add(row.placeId);
+    }
+    return mappings;
   }
 
   private readMapping() {
     const configured = this.env.HOTEL_LIVE_QUOTE_MAPPINGS_JSON;
-    if (!this.env.HOTEL_LIVE_QUOTE_SERPAPI_KEY || !configured) return null;
+    if (!configured) return null;
     let raw: unknown;
     try {
       raw = JSON.parse(configured);
@@ -218,6 +241,7 @@ export class HotelLiveQuotesService {
     opts?: ProviderSearchOptions & {
       /** Planner destination scope/slug. Defaults to phuket for legacy pilot callers. */
       destinationSlug?: string;
+      maxEvidenceAgeMinutes?: number;
     },
   ): Promise<HotelLiveSearchResult> {
     if (opts?.signal?.aborted || (opts?.deadlineAt != null && Date.now() >= opts.deadlineAt)) {
@@ -227,9 +251,8 @@ export class HotelLiveQuotesService {
       return emptyResult(party, 'unsupported_party');
     }
 
-    const key = this.env.HOTEL_LIVE_QUOTE_SERPAPI_KEY;
-    const mapping = this.readMapping();
-    if (!key || !mapping) {
+    const key = this.env.SERPAPI_KEY ?? this.env.HOTEL_LIVE_QUOTE_SERPAPI_KEY;
+    if (!key) {
       return emptyResult(party, 'not_configured');
     }
 
@@ -238,7 +261,10 @@ export class HotelLiveQuotesService {
       destinationSlug === 'phuket'
         ? await this.planner.resolvePhuketDestinationId()
         : await this.planner.resolveDestinationIdBySlug(destinationSlug);
-    const candidates = destination ? await this.planner.listEligibleStayCandidates(destination) : [];
+    if (!destination) return emptyResult(party, 'no_results');
+    const mapping = await this.loadMappings(destination);
+    if (!Object.keys(mapping).length) return emptyResult(party, 'not_configured');
+    const candidates = await this.planner.listEligibleStayCandidates(destination);
     const eligibleMapped = [...new Set(candidates
       .filter((stay) =>
         stay.maxOccupancy >= party.adults + party.children &&
@@ -274,9 +300,10 @@ export class HotelLiveQuotesService {
 
     const dedupeKey = JSON.stringify({
       dates,
-      ids: eligibleMapped,
+      ids: eligibleMapped.map((id) => [id, mapping[id]]),
       party,
       selectedPlaceId: selectedPlaceId ?? null,
+      maxEvidenceAgeMinutes: opts?.maxEvidenceAgeMinutes ?? null,
     });
     const existing = this.inFlight.get(dedupeKey);
     if (existing) return existing;
@@ -294,6 +321,7 @@ export class HotelLiveQuotesService {
       signal: opts?.signal,
       deadlineAt: opts?.deadlineAt,
       onProviderCall: opts?.onProviderCall,
+      maxEvidenceAgeMinutes: opts?.maxEvidenceAgeMinutes,
     }).finally(() => {
       this.inFlight.delete(dedupeKey);
     });
@@ -335,7 +363,7 @@ export class HotelLiveQuotesService {
 
   private async executeSearch(args: {
     key: string;
-    mapping: Record<string, { name: string; token: string }>;
+    mapping: Record<string, LiveHotelMapping>;
     ids: string[];
     nameByPlace: Map<string, string>;
     dates: Array<{ checkIn: string; checkOut: string }>;
@@ -346,6 +374,7 @@ export class HotelLiveQuotesService {
     signal?: AbortSignal;
     deadlineAt?: number;
     onProviderCall?: () => void;
+    maxEvidenceAgeMinutes?: number;
   }): Promise<HotelLiveSearchResult> {
     const attemptsPerSlot = 1 + this.maxRetries;
     const plannedAttempts = args.ids.length * args.dates.length * attemptsPerSlot;
@@ -425,11 +454,11 @@ export class HotelLiveQuotesService {
 
   private async quoteWithRetries(
     placeId: string,
-    hotel: { name: string; token: string },
+    hotel: LiveHotelMapping,
     dates: { checkIn: string; checkOut: string },
     key: string,
     party: HotelQuoteParty,
-    opts: ProviderSearchOptions,
+    opts: ProviderSearchOptions & { maxEvidenceAgeMinutes?: number },
   ): Promise<Omit<HotelLiveQuote, 'hotelName' | 'currency' | 'supplierConfirmationRequired'>> {
     const maxAttempts = 1 + this.maxRetries;
     let last: Omit<HotelLiveQuote, 'hotelName' | 'currency' | 'supplierConfirmationRequired'> | null = null;
@@ -455,11 +484,12 @@ export class HotelLiveQuotesService {
 
   private async quoteOnce(
     placeId: string,
-    hotel: { name: string; token: string },
+    hotel: LiveHotelMapping,
     dates: { checkIn: string; checkOut: string },
     key: string,
     party: HotelQuoteParty,
-    { signal, deadlineAt, onProviderCall }: ProviderSearchOptions,
+    { signal, deadlineAt, onProviderCall, maxEvidenceAgeMinutes }:
+      ProviderSearchOptions & { maxEvidenceAgeMinutes?: number },
   ): Promise<Omit<HotelLiveQuote, 'hotelName' | 'currency' | 'supplierConfirmationRequired'>> {
     const unavailable = (
       status: HotelQuoteStatus,
@@ -474,6 +504,7 @@ export class HotelLiveQuotesService {
       children: party.children,
       currency: 'USD',
       propertyToken: hotel.token,
+      providerContext: hotelProviderContext(hotel),
     });
     const legacyKey = hotelQuoteEvidenceKey({
       placeId,
@@ -486,15 +517,18 @@ export class HotelLiveQuotesService {
     if (this.evidence) {
       const cached =
         (await this.evidence.getFreshEvidence(quoteKey)) ??
-        (await this.evidence.getFreshEvidence(legacyKey));
+        (hotelProviderContext(hotel) == null ? await this.evidence.getFreshEvidence(legacyKey) : null);
       const sameRoom =
         cached?.propertyToken == null || cached.propertyToken === hotel.token;
       const sameStay =
         (cached?.placeId == null || cached.placeId === placeId) &&
         (cached?.checkIn == null || cached.checkIn === dates.checkIn) &&
         (cached?.checkOut == null || cached.checkOut === dates.checkOut);
+      const observedAt = typeof cached?.observedAt === 'string' ? cached.observedAt : undefined;
+      const fresh = maxEvidenceAgeMinutes == null || Boolean(observedAt &&
+        Date.parse(observedAt) <= Date.now() && Date.parse(observedAt) + maxEvidenceAgeMinutes * 60_000 > Date.now());
       if (
-        cached &&
+        cached && fresh &&
         sameRoom &&
         sameStay &&
         typeof cached.totalMinor === 'number' &&
@@ -505,6 +539,7 @@ export class HotelLiveQuotesService {
           ...dates,
           status: 'priced',
           totalMinor: cached.totalMinor as number,
+          ...(observedAt ? { observedAt } : {}),
         };
       }
     }
@@ -521,8 +556,10 @@ export class HotelLiveQuotesService {
       adults: String(party.adults),
       children: String(party.children),
       currency: 'USD',
-      gl: 'us',
+      gl: hotel.market,
       hl: 'en',
+      ...(hotel.mode === 'vacation_rental' ? { vacation_rentals: 'true' } : {}),
+      ...(maxEvidenceAgeMinutes == null ? {} : { no_cache: 'true' }),
       api_key: key,
     }).toString();
     try {
@@ -549,7 +586,9 @@ export class HotelLiveQuotesService {
         params.check_out_date !== dates.checkOut ||
         params.adults !== party.adults ||
         params.children !== party.children ||
-        params.currency !== 'USD'
+        params.currency !== 'USD' ||
+        (params.gl != null && params.gl !== hotel.market) ||
+        (hotel.mode === 'vacation_rental' && params.vacation_rentals !== 'true')
       ) {
         return unavailable('unverified_quote');
       }
@@ -560,6 +599,7 @@ export class HotelLiveQuotesService {
         ...dates,
         status: 'priced' as const,
         totalMinor: Math.round(total * 100),
+        observedAt: new Date().toISOString(),
       };
       if (this.evidence) {
         const ttlMinutes = Math.max(

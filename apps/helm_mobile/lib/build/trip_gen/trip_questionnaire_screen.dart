@@ -1,3 +1,5 @@
+import 'planner_rollout.dart';
+import 'thailand_expansion_demo_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
@@ -531,6 +533,38 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
 
     // Rules-based route calculation stays separate from UI so a future AI
     // planner can replace buildSuggestedRoute without changing this handoff.
+    if (PlannerRollout.isThailandExpansionDemoEnabled &&
+        answers.destination == TripDestinationChoice.thailand) {
+      final cities = thailandDemoCities(answers);
+      if (cities.contains('krabi')) {
+        if (answers.selectedAreaSlugs.any((city) => !cities.contains(city))) {
+          setState(() => _stepError = 'Choose Bangkok, Krabi, or Phuket for this sample route.');
+          return;
+        }
+        final date = answers.exactStartDate;
+        final nights = answers.nights;
+        if (answers.dateMode != TripDateMode.exactDates || date == null ||
+            nights == null || nights < cities.length || nights > 14) {
+          setState(() => _stepError =
+              'Choose exact dates and at least one night per city (up to 14 nights).');
+          return;
+        }
+        if (widget.auth.session == null) {
+          setState(() => _stepError = 'Sign in to save a Thailand trip preview.');
+          return;
+        }
+        await Navigator.of(context).push<void>(MaterialPageRoute(
+          settings: const RouteSettings(name: tripPreviewRouteName),
+          builder: (_) => ThailandExpansionDemoScreen(
+            apiClient: widget.apiClient, auth: widget.auth,
+            request: thailandDemoRequest(answers, cities, date, nights),
+            onOpenTrips: widget.onOpenTrips,
+            onDraftsChanged: widget.onDraftsChanged,
+          ),
+        ));
+        return;
+      }
+    }
     if (isPhuketPlannerBuild(answers)) {
       final comboGate = thailandComboExactDatesGateMessage(answers);
       if (comboGate != null) {

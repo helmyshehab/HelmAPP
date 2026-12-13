@@ -8,8 +8,8 @@ import { LIVE_PILOT_EVIDENCE_TTL_MINUTES } from '../domain/quotes/compose-live-p
 import type { ProviderSearchOptions } from '../domain/quotes/live-search-metrics';
 import { PlannerLiveQuoteEvidenceRepository } from '../infrastructure/planner-live-quote-evidence.repository';
 
-/** Pilot ceiling: 20 hours including layovers, validated in HELM after SerpApi discovery. */
-export const MAX_LEG_MINUTES = 20 * 60;
+/** Maximum permitted elapsed time, including connections. */
+export const MAX_LEG_MINUTES = 22 * 60;
 const preferredAirlineCodes = 'G9,QR,MS';
 const preferredFlightNumber = /^(G9|QR|MS)\s*\d/i;
 const firstIncludedBag =
@@ -287,7 +287,7 @@ export class SerpApiRoundTripQuotesService {
     if (opts?.signal?.aborted || (opts?.deadlineAt != null && Date.now() >= opts.deadlineAt)) {
       return { status: 'provider_unavailable', quote: null, requests: 0 };
     }
-    const key = this.env.HOTEL_LIVE_QUOTE_SERPAPI_KEY;
+    const key = this.env.SERPAPI_KEY ?? this.env.HOTEL_LIVE_QUOTE_SERPAPI_KEY;
     if (!key) return { status: 'provider_unavailable', quote: null, requests: 0 };
     const searchCap = this.env.PLANNER_FLIGHT_QUOTE_MAX_REQUESTS_PER_SEARCH;
     const preferredAirlines = this.env.PLANNER_PREFERRED_AIRLINES_ENABLED === 'true';

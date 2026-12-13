@@ -26,6 +26,7 @@ const scheduleStopSchema = z.object({
 
 export const plannerEstimateLineSchema = z.object({
   key: z.string(),
+  kind: z.string().optional(),
   label: z.string(),
   currency: z.string().length(3),
   totalMinor: z.number().int().nullable(),
@@ -43,6 +44,7 @@ export const plannerEstimateSummarySchema = z.object({
   missingCodes: z.array(z.string()).default([]),
   inclusionNotes: z.array(z.string()).default([]),
   lineItems: z.array(plannerEstimateLineSchema).optional(),
+  hotels: z.array(z.object({ destination: z.string(), name: z.string(), area: z.string().nullable(), room: z.string() })).optional(),
   /** True when labeled synthetic/mock quotes priced the trip. */
   syntheticPricing: z.boolean().optional(),
   /** False until live flights + transfers can verify an all-in total. */
