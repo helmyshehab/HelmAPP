@@ -1,3 +1,4 @@
+import { travelerPrices } from '../../../common/http/traveler-trip-pricing.interceptor';
 import {
   Body,
   Controller,
@@ -48,7 +49,9 @@ export class TripDraftsController {
 
   @Get()
   list(@CurrentUser() user: AuthPrincipal | undefined) {
-    return this.tripDrafts.list(requireUser(user));
+    return this.tripDrafts.list(requireUser(user)).then(({ items }) => ({
+      items: items.map((item) => item.constraints.phuket ? travelerPrices(item) : item),
+    }));
   }
 
   @Post()
@@ -94,7 +97,8 @@ export class TripDraftsController {
     @Param('id') id: string,
   ) {
     assertUuid(id);
-    return this.tripDrafts.get(requireUser(user), id);
+    return this.tripDrafts.get(requireUser(user), id)
+      .then((item) => item.constraints.phuket ? travelerPrices(item) : item);
   }
 
   @Delete(':id')

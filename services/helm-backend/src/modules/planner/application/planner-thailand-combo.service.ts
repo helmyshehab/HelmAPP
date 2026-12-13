@@ -1,4 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { APP_ENV, type AppEnv } from '../../../infrastructure/config/env';
+import type { HotelLiveQuote } from './hotel-live-quotes.service';
+import type { ThailandFlightQuote } from './serpapi-thailand-flights.service';
+import { PlannerThailandLiveComboService } from './planner-thailand-live-combo.service';
 import { AppException } from '../../../common/errors/app.exception';
 import type {
   PlannerGenerateRequest,
@@ -34,6 +38,16 @@ export type ThailandComboGenerateResult = PlannerGenerateResponse & {
       returnQuoteId: string | null;
     };
     segmentOutcomes: Array<{ destination: 'bangkok' | 'phuket'; outcome: string; nights: number }>;
+    live?: {
+      status: 'verified' | 'incomplete';
+      legs: Array<{ from: string; to: string; verified: ThailandFlightQuote | null;
+        observed: ThailandFlightQuote | null; providerAvailable: boolean }>;
+      cities: Array<{ destination: 'bangkok' | 'phuket'; nights: number; hotels: HotelLiveQuote[] }>;
+      checkedHotelCount: number;
+      flightUpgrade: { flights: ThailandFlightQuote[]; differenceMinor: number; currency: string } | null;
+      hotelUpgrade: { bangkok: HotelLiveQuote; phuket: HotelLiveQuote; totalMinor: number;
+        differenceMinor: number; currency: string } | null;
+    };
   };
 };
 
@@ -46,9 +60,17 @@ export class PlannerThailandComboService {
   constructor(
     @Inject(PlannerGenerateService) private readonly plannerGenerate: PlannerGenerateService,
     @Inject(AllInBudgetService) private readonly allInBudget: AllInBudgetService,
+    @Optional() @Inject(PlannerThailandLiveComboService) private readonly live?: PlannerThailandLiveComboService,
+    @Optional() @Inject(APP_ENV) private readonly env?: AppEnv,
   ) {}
 
   async assemble(raw: PlannerGenerateRequest): Promise<ThailandComboGenerateResult> {
+    if (this.env?.PLANNER_THAILAND_LIVE_COMBO_ENABLED === 'true') {
+      if (!this.live || this.env.HOTEL_LIVE_QUOTES_ENABLED !== 'true') {
+        throw AppException.conflict('Live Thailand hotel quoting is not configured');
+      }
+      return this.live.assemble(raw);
+    }
     const combo = validateThailandComboSegments(raw.segments);
     if (!raw.checkIn) {
       throw AppException.validation('thailand combo requires exact checkIn for the Bangkok segment start');

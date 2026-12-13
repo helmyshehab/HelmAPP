@@ -1,0 +1,337 @@
+import { travelerPrices } from '../src/common/http/traveler-trip-pricing.interceptor.ts';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { PlannerThailandLiveComboService } from '../src/modules/planner/application/planner-thailand-live-combo.service.ts';
+import {
+  SerpApiThailandFlightsService, type ThailandFlightQuote,
+} from '../src/modules/planner/application/serpapi-thailand-flights.service.ts';
+import type { PlannerGenerateRequest, StayCandidate } from '../src/modules/planner/domain/types.ts';
+
+const raw: PlannerGenerateRequest = {
+  destination: 'bangkok', dateMode: 'exact', checkIn: '2027-03-16', checkOut: '2027-03-22',
+  departureAirportCode: 'CAI', adults: 2, budgetCurrency: 'USD', budgetKind: 'hard_cap',
+  budgetAmountMinor: 100_000, interests: ['food', 'nature'],
+  segments: [{ destination: 'bangkok', nights: 2 }, { destination: 'phuket', nights: 4 }],
+};
+
+function staying(id: string, city: string): StayCandidate {
+  return {
+    placeId: id, placeSlug: id, placeNameEn: id, destinationId: city,
+    areaId: city, areaSlug: city, unitId: id, unitSlug: id, unitKind: 'room',
+    maxOccupancy: 2, maxAdults: 2, maxChildren: 0, offerId: null, offerAvailability: 'available',
+    tags: [], ratingValue: null, isFeatured: false, checkInTime: '15:00', checkOutTime: '11:00',
+    dietaryOptions: [], suitableFor: [], accessibilityFacts: [], safetyFacts: [],
+    minAgeYears: null, ageFactKnown: false, accessibilityFactKnown: false, safetyFactKnown: false,
+    dietaryFactKnown: false,
+  };
+}
+
+function fixture({
+  missingBag = false, missingBangkok = false, noActivity = false, quotaExhausted = false,
+  hotelCap = 8, unschedulable = [] as string[], paidActivityHotel = null as string | null, staleQuote = false, localAi = false, returnMinutes = 720,
+} = {}) {
+  const requests: string[] = [];
+  const places = {
+    bangkok: [staying('bkk-base', 'bangkok'), staying('bkk-upgrade', 'bangkok'), staying('outside', 'bangkok')],
+    phuket: [staying('hkt-base', 'phuket')],
+  };
+  const slots: Record<string, [string, string, number]> = {
+    'CAI-BKK': ['2027-03-15 19:00', '2027-03-16 09:00', 1100],
+    'BKK-HKT': ['2027-03-18 13:00', '2027-03-18 14:20', 80],
+    'HKT-CAI': ['2027-03-22 15:30', '2027-03-22 17:30', returnMinutes],
+  };
+  const dependencies = [
+    {
+      generate: async (request: PlannerGenerateRequest, _hooks: unknown, options: {
+        comboSegment: { unitId: string; paidActivities: number; experienceId?: string };
+      }) => {
+        const id = options.comboSegment.unitId;
+        const experienceId = options.comboSegment.experienceId ?? request.destination + '-tour';
+        const museum = experienceId === 'museum';
+        requests.push('plan:' + id);
+        if (unschedulable.includes(id)) return { outcome: 'no_match' };
+        const activity = Boolean(options.comboSegment.paidActivities) && !noActivity &&
+          (paidActivityHotel == null || id === paidActivityHotel);
+        return {
+          outcome: 'validated_complete',
+          selected: { destinationId: request.destination, placeId: id, accommodationUnitId: id,
+            experiences: activity ? [{ experienceId, offerId: 'rate',
+              placeId: 'tour', serviceDate: request.checkIn }] : [] },
+          schedule: activity ? [{ dayNumber: 2, role: 'experience', startLocal: '12:00', endLocal: '14:00',
+            durationMinutes: 120, experienceId, offerId: 'rate', label: museum ? 'Bangkok National Museum' : 'Market tour' }] : [],
+          estimate: { commercialSettingsId: 'settings',
+            normalizedInputs: { stay: {}, nights: [], experiences: [] }, selectedInventory: {},
+            lineItems: activity ? [{ key: 'activity', kind: 'experience', label: museum ? 'Bangkok National Museum' : 'Market tour',
+              currency: 'USD', totalMinor: museum ? 2000 : 10_000 }] : [],
+          },
+        };
+      },
+    },
+    {
+      resolveDestinationIdBySlug: async (city: string) => city,
+      listEligibleStayCandidates: async (city: keyof typeof places) => places[city],
+      listEligibleExperienceCandidates: async () => [{ experienceSlug: 'bangkok-national-museum', experienceId: 'museum' }],
+      listAirportAreaTransferRates: async () => ['airport_to_hotel', 'hotel_to_airport'].map((direction) => ({
+        direction, totalMinor: 3000, currency: 'USD', driveMinutes: 35, areaRateId: direction,
+      })),
+    },
+    { getFxReference: async () => localAi ? { rate: '0.03' } : null },
+    {
+      search: async (leg: { from: string; to: string }) => {
+        const key = leg.from + '-' + leg.to;
+        requests.push('flight:' + key);
+        const [departureLocal, arrivalLocal, durationMinutes] = slots[key]!;
+        const observedAt = new Date(Date.now() - (staleQuote ? 9.5 * 60_000 : 0)).toISOString();
+        if (quotaExhausted && key === 'BKK-HKT') {
+          return { checked: [], providerAvailable: true, quotaExhausted: true };
+        }
+        const quote: ThailandFlightQuote = {
+          currency: 'USD', seller: 'Seller', totalMinor: 10_000, observedAt,
+          baggageEvidence: missingBag && leg.from === 'BKK' ? null : '2 free checked bags',
+          durationMinutes, flights: [{ ...leg, departureLocal, arrivalLocal, flightNumber: 'XY 123' }],
+        };
+        return { checked: key === 'CAI-BKK' ? [
+          quote, { ...quote, totalMinor: 14_000, durationMinutes: 1000,
+            flights: [{ ...quote.flights[0]!, flightNumber: 'XY 456' }] },
+        ] : [quote], providerAvailable: true };
+      },
+    },
+    {
+      maxHotels: hotelCap,
+      loadMappings: async () => Object.fromEntries(
+        (missingBangkok ? ['hkt-base'] : ['bkk-base', 'bkk-upgrade', 'hkt-base']).map((id) => [id, {}]),
+      ),
+      isSupportedParty: () => true,
+      search: async (dates: { checkIn: string; checkOut: string }, id: string) => {
+        requests.push('hotel:' + id + ':' + dates.checkIn + ':' + dates.checkOut);
+        const prices: Record<string, number> = { 'bkk-base': 20_000, 'bkk-upgrade': 30_000, 'hkt-base': 18_000 };
+        return { cheapestChecked: { ...dates, placeId: id, hotelName: id, totalMinor: prices[id],
+          currency: 'USD', status: 'priced', supplierConfirmationRequired: true } };
+      },
+    },
+    { PLANNER_LIVE_SEARCH_DEADLINE_MS: 45_000, PLANNER_THAILAND_LOCAL_AI_MODEL: localAi ? 'test-model' : undefined },
+  ] as unknown as ConstructorParameters<typeof PlannerThailandLiveComboService>;
+  return { service: new PlannerThailandLiveComboService(...dependencies), requests };
+}
+
+test('live combo prices three flights first, reserves four transfers and a paid activity, and compares the full totals', async () => {
+  const { service, requests } = fixture();
+  const plan = await service.assemble(raw);
+  assert.deepEqual(requests.slice(0, 3), ['flight:CAI-BKK', 'flight:BKK-HKT', 'flight:HKT-CAI']);
+  assert.ok(!requests.some((r) => r.startsWith('hotel:outside')));
+  assert.ok(requests.includes('hotel:bkk-base:2027-03-16:2027-03-18'));
+  assert.ok(requests.includes('hotel:hkt-base:2027-03-18:2027-03-22'));
+  assert.equal(plan.outcome, 'validated_complete');
+  assert.equal(plan.liveBudgetVerified, true);
+  assert.equal(plan.syntheticPricing, false);
+  assert.equal((plan.estimate?.totals as { groupTotalMinor: number }).groupTotalMinor, 90_000);
+  assert.equal(plan.combo.live?.hotelUpgrade?.differenceMinor, 10_000);
+  assert.equal(plan.combo.live?.flightUpgrade?.differenceMinor, 4_000);
+  assert.ok(plan.schedule?.some((stop) => stop.dayNumber === 3 && stop.label.includes('Bangkok → Phuket')));
+  const lines = plan.estimate?.lineItems as { key: string }[];
+  assert.equal(lines.filter((line) => line.key.startsWith('live-transfer')).length, 4);
+});
+
+test('domestic checked baggage is required and observed prices remain diagnostic', async () => {
+  const { service } = fixture({ missingBag: true });
+  const plan = await service.assemble(raw);
+  assert.equal(plan.outcome, 'no_match');
+  assert.equal(plan.estimate, null);
+  assert.equal(plan.combo.live?.legs[1]?.observed?.totalMinor, 10_000);
+  assert.equal(plan.combo.live?.legs[1]?.verified, null);
+  assert.ok(plan.combo.live?.legs[0]?.verified);
+  const exhausted = await fixture({ quotaExhausted: true }).service.assemble(raw);
+  assert.equal(exhausted.blockingConstraints[0]?.code, 'thailand_live_flight_quota_exhausted');
+  assert.equal(plan.blockingConstraints[0]?.code, 'thailand_live_flights_unverified');
+});
+
+test('budget cannot pass without both mapped city stays and a scheduled paid activity', async () => {
+  const { service: missingCity } = fixture({ missingBangkok: true });
+  const city = await missingCity.assemble(raw);
+  assert.equal(city.outcome, 'no_match');
+  assert.ok(city.blockingConstraints.some(({ code }) => code === 'thailand_live_stays_incomplete'));
+  const { service: noActivity } = fixture({ noActivity: true });
+  const incomplete = await noActivity.assemble(raw);
+  assert.equal(incomplete.outcome, 'no_match');
+  assert.ok(incomplete.blockingConstraints.some(({ code }) => code === 'thailand_live_costs_incomplete'));
+  const { service } = fixture();
+  const tooExpensive = await service.assemble({ ...raw, budgetAmountMinor: 89_999 });
+  assert.equal(tooExpensive.outcome, 'no_match');
+  assert.ok(tooExpensive.blockingConstraints.some(({ code }) => code === 'thailand_live_budget_exceeded'));
+});
+
+test('the quote cap skips unschedulable stays and keeps a hotel with a priced activity', async () => {
+  const skipped = fixture({ hotelCap: 1, unschedulable: ['bkk-base'] });
+  const plan = await skipped.service.assemble(raw);
+  assert.equal(plan.outcome, 'validated_complete');
+  assert.ok(!skipped.requests.some((request) => request.startsWith('hotel:bkk-base:')));
+  assert.ok(skipped.requests.some((request) => request.startsWith('hotel:bkk-upgrade:')));
+
+  const withActivity = fixture({ hotelCap: 1, paidActivityHotel: 'bkk-upgrade' });
+  const paid = await withActivity.service.assemble(raw);
+  assert.equal(paid.outcome, 'validated_complete');
+  assert.equal(paid.selected?.placeId, 'bkk-upgrade');
+  assert.ok(!withActivity.requests.some((request) => request.startsWith('hotel:bkk-base:')));
+});
+
+test('a live quote about to expire cannot be used to prepare checkout', async () => {
+  const { service } = fixture({ staleQuote: true });
+  const plan = await service.assemble(raw);
+  assert.equal(plan.outcome, 'no_match');
+  assert.equal(plan.combo.live?.status, 'incomplete');
+  assert.equal(plan.estimate, null);
+  assert.ok(plan.blockingConstraints.some(({ code }) => code === 'thailand_live_quote_expired'));
+});
+
+test('selected hotel and flight upgrades reassemble a complete trip and enforce the same cap', async () => {
+  const { service } = fixture();
+  const hotel = await service.assemble({ ...raw, thailandComboChoice: 'hotel_upgrade' });
+  assert.equal(hotel.selected?.placeId, 'bkk-upgrade');
+  assert.equal((hotel.estimate?.totals as { groupTotalMinor: number }).groupTotalMinor, 100_000);
+  const flights = await service.assemble({ ...raw, thailandComboChoice: 'flight_upgrade' });
+  assert.equal((flights.estimate?.totals as { groupTotalMinor: number }).groupTotalMinor, 94_000);
+  assert.ok(flights.alternateOptions?.some((option) => option.selectionKey === 'thailand:base'));
+  assert.equal(flights.combo.live?.legs[0]?.verified?.flights[0]?.flightNumber, 'XY 456');
+  assert.equal(flights.combo.live?.legs[0]?.verified?.totalMinor, 14_000);
+  const noFastUpgrade = await service.assemble({ ...raw, budgetAmountMinor: 93_999 });
+  assert.equal(noFastUpgrade.outcome, 'validated_complete');
+  assert.equal(noFastUpgrade.combo.live?.flightUpgrade, null);
+  assert.ok(noFastUpgrade.limitations.some(({ code }) => code === 'thailand_flight_upgrade_unavailable'));
+  await assert.rejects(
+    service.assemble({ ...raw, budgetAmountMinor: 99_999, thailandComboChoice: 'hotel_upgrade' }),
+    { code: 'CONFLICT', detail: /no longer available/ },
+  );
+});
+
+test('local AI suggests the museum from priced, scheduled, baggage-verified options and excludes personal transport from the booked total', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, 'http://127.0.0.1:11434/api/chat');
+    const body = JSON.parse(String(init.body));
+    const input = JSON.parse(body.messages[1].content);
+    assert.ok(input.candidates.every((candidate: { totalMinor: number }) => candidate.totalMinor <= 100_000));
+    assert.ok(input.candidates[0].activities.includes('Bangkok National Museum'));
+    return new Response(JSON.stringify({ message: { content: '{"candidateIndex":0}' } }), { status: 200 });
+  });
+  const plan = await fixture({ localAi: true }).service.assemble(raw);
+  assert.equal(plan.outcome, 'validated_complete');
+  assert.equal(plan.aiProviderCalls, 1);
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.ok(plan.selectionReason?.includes('National Museum saves USD 80.00'));
+  const lines = plan.estimate?.lineItems as { key: string; totalMinor: number }[];
+  assert.ok(!lines.some((line) => line.key === 'live-activity-transport-bangkok-museum'));
+  assert.ok(plan.combo.live?.legs.every(({ verified }) => verified && verified.durationMinutes <= 1320));
+});
+
+test('invalid model output leaves the same deterministic museum option and total intact', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () =>
+    new Response(JSON.stringify({ message: { content: '{"candidateIndex":999,"totalMinor":1}' } })));
+  const plan = await fixture({ localAi: true }).service.assemble(raw);
+  assert.equal(plan.outcome, 'validated_complete');
+  assert.equal(plan.aiProviderCalls, 1);
+  assert.ok(plan.selectionReason?.startsWith('Lowest total within budget'));
+  assert.equal((plan.estimate?.totals as { groupTotalMinor: number }).groupTotalMinor, 82_000);
+});
+
+
+test('the live combo accepts a 22-hour leg and excludes longer legs', async () => {
+  const eligible = await fixture({ returnMinutes: 1320 }).service.assemble(raw);
+  assert.equal(eligible.liveBudgetVerified, true);
+  assert.equal(eligible.combo.live?.legs[2]?.verified?.durationMinutes, 1320);
+  const tooLong = await fixture({ returnMinutes: 1321 }).service.assemble(raw);
+  assert.equal(tooLong.outcome, 'no_match');
+  assert.equal(tooLong.combo.live?.legs[2]?.verified, null);
+});
+
+test('Cairo via Sharjah applies Air Arabia’s allowance to direct seller fares without conflicting baggage terms', async (t) => {
+  const legs = [
+    { departure_airport: { id: 'HKT', time: '2027-03-22 08:00' },
+      arrival_airport: { id: 'SHJ', time: '2027-03-22 11:30' }, flight_number: 'G9 700' },
+    { departure_airport: { id: 'SHJ', time: '2027-03-22 13:00' },
+      arrival_airport: { id: 'CAI', time: '2027-03-22 22:05' }, flight_number: 'G9 620' },
+  ];
+  const selected = { flights: legs, total_duration: 720, price: 530, booking_token: 'air-arabia' };
+  const direct = { book_with: 'Air Arabia', option_title: 'Basic', price: 540 };
+  t.mock.method(globalThis, 'fetch', async (url: URL) => Response.json({
+    search_metadata: { status: 'Success' },
+    search_parameters: { currency: 'USD', adults: 2 },
+    best_flights: url.searchParams.has('booking_token') ? [] : [selected],
+    selected_flights: [selected],
+    booking_options: [
+      direct,
+      { ...direct, option_title: 'Value', price: 570 },
+      { ...direct, book_with: 'Online agent', price: 500 },
+      { ...direct, option_title: undefined, price: 510, baggage_prices: ['1 free carry-on'] },
+      { ...direct, price: 520, baggage_prices: ['1st checked bag: $40'] },
+      { ...direct, price: 525, baggage_prices: ['No checked baggage'] },
+    ].map((together) => ({ together })),
+  }));
+  const directQuote = {
+    sourceUrl: 'https://reservations.airarabia.com/service-app/ibe/reservation.html',
+    observedAt: new Date().toISOString(), adults: 2, currency: 'USD', totalMinor: 53_000,
+    fareName: 'Basic + two checked bags', checkedBagsPerAdult: 1,
+    flights: legs.map((segment) => ({
+      from: segment.departure_airport.id, to: segment.arrival_airport.id,
+      departureLocal: segment.departure_airport.time, arrivalLocal: segment.arrival_airport.time,
+      flightNumber: segment.flight_number,
+    })),
+  };
+  const deps = [
+    { SERPAPI_KEY: 'fixture', PLANNER_FLIGHT_QUOTE_MAX_REQUESTS_PER_SEARCH: 2,
+      PLANNER_AIR_ARABIA_VERIFIED_ONE_WAY_FARES_JSON: JSON.stringify([
+        directQuote,
+        { ...directQuote, totalMinor: 40_000, observedAt: '2020-01-01T00:00:00.000Z' },
+        { ...directQuote, totalMinor: 42_000, flights: [{ ...directQuote.flights[0]!, flightNumber: 'G9 701' }, directQuote.flights[1]!] },
+      ]) },
+
+    { getFreshEvidence: async () => null, reserveCapacity: async () => ({}),
+      consumeReservation: async () => {}, putEvidence: async () => {} },
+  ] as unknown as ConstructorParameters<typeof SerpApiThailandFlightsService>;
+  const result = await new SerpApiThailandFlightsService(...deps).search(
+    { from: 'HKT', to: 'CAI', departures: ['2027-03-22'] }, Date.now() + 10_000,
+  );
+  assert.deepEqual(result.checked.filter(({ baggageEvidence }) => baggageEvidence).map(({ totalMinor }) => totalMinor),
+    [53_000, 54_000, 57_000, 51_000]);
+  assert.match(result.checked[0]?.baggageEvidence ?? '', /booking quote/);
+  assert.match(result.checked[1]?.baggageEvidence ?? '', /Basic.*one checked bag per adult/);
+});
+
+
+test('paid activity add and removal keep the same two hotels and enforce the trip cap', async () => {
+  const { service } = fixture();
+  const base = await service.assemble(raw);
+  const add = base.alternateOptions?.find(({ selectionKey }) => selectionKey === 'thailand:activity_add');
+  assert.equal(add?.totalMinor, 100_000);
+  const updated = await service.assemble({ ...raw, thailandComboChoice: 'activity_add' });
+  assert.deepEqual(updated.estimate?.hotels, base.estimate?.hotels);
+  assert.equal(updated.selected?.experiences.length, 2);
+  const remove = updated.alternateOptions?.find(({ selectionKey }) => selectionKey === 'thailand:base');
+  assert.equal(remove?.totalMinor, 90_000);
+  assert.deepEqual((await service.assemble({ ...raw, thailandComboChoice: 'base' })).selected,
+    base.selected);
+  await assert.rejects(service.assemble({
+    ...raw, budgetAmountMinor: 99_999, thailandComboChoice: 'activity_add',
+  }), { code: 'CONFLICT' });
+});
+
+test('traveler price projection keeps totals and activity prices while preserving staff costs', () => {
+  const lineItems = [
+    { key: 'live-flight-0', kind: 'transport', totalMinor: 123, currency: 'EGP' },
+    { key: 'experience.museum', kind: 'experience', totalMinor: 555, currency: 'EGP' },
+    { key: 'live-hotel-bangkok', kind: 'accommodation_night', totalMinor: 456, currency: 'EGP' },
+  ];
+  const response = {
+    estimate: { lineItems, totals: { groupTotalMinor: 1134 } },
+    hotelObservation: { hotelName: 'Hotel', amountMinor: 456 },
+    flightObservation: { quote: { seller: 'Air Arabia', totalMinor: 123 } },
+    transferReferences: [{ totalMinor: 200, direction: 'airport_to_hotel' }],
+    frozenPreview: { priceLines: lineItems },
+  };
+  assert.deepEqual(travelerPrices(response), {
+    estimate: { lineItems: [lineItems[1]], totals: { groupTotalMinor: 1134 } },
+    hotelObservation: { hotelName: 'Hotel' },
+    flightObservation: { quote: { seller: 'Air Arabia' } },
+    transferReferences: [{ direction: 'airport_to_hotel' }],
+    frozenPreview: { priceLines: [lineItems[1]] },
+  });
+  assert.equal(response.frozenPreview.priceLines.length, 3);
+});

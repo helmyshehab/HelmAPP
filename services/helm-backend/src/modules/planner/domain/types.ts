@@ -55,6 +55,7 @@ export type PlannerGenerateRequest = {
    * overnight order must be bangkok then phuket (Cairo → Bangkok → Phuket → home).
    */
   segments?: PlannerTripSegment[];
+  thailandComboChoice?: 'base' | 'flight_upgrade' | 'hotel_upgrade' | 'activity_add';
   /** 1–12 when dateMode is flexible_month */
   preferredMonth?: number;
   preferredYear?: number;
@@ -220,6 +221,9 @@ export type PlannerGenerateResponse = {
     currency: string;
     previewToken?: string;
     selectionKey: string;
+    hotelNames?: string[];
+    activityNames?: string[];
+    hotels?: Array<{ destination: string; name: string; area: string | null; room: string }>;
   }>;
 };
 

@@ -1,0 +1,1144 @@
+{
+  "records": [
+    {
+      "id": "krabi_cosi_krabi_ao_nang_beach",
+      "name": "COSI Krabi Ao Nang Beach",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 30,
+        "max": 55,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.centarahotelsresorts.com/ar/media/35386/download#page=7",
+        "https://prod.centarahotelsresorts.com/cosihotels/CZKA/contact"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://prod.centarahotelsresorts.com/cosihotels/CZKA/contact",
+        "fields": {
+          "address": "1125 Moo 2, Soi Ao Nang 15, Ao Nang, Mueang Krabi 81180",
+          "coordinates": {
+            "lat": 8.033575,
+            "lng": 98.828397
+          }
+        },
+        "checkedOn": "2026-12-13"
+      },
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "budget",
+      "target_nightly_usd": [
+        30,
+        55
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1"
+    },
+    {
+      "id": "krabi_kokotel_krabi_ao_nang",
+      "name": "Kokotel Krabi Ao Nang",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 35,
+        "max": 60,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.kokotel.com/krabi-ao-nang/",
+        "https://www.kokotel.com/krabi-ao-nang/location/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "budget",
+      "target_nightly_usd": [
+        35,
+        60
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1",
+      "officialIdentity": {
+        "url": "https://www.kokotel.com/krabi-ao-nang/location/",
+        "fields": {
+          "address": "143 Moo 2, Ao Nang, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_krabi_seabass_hotel",
+      "name": "Krabi SeaBass Hotel",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "krabi-town",
+      "price": {
+        "min": 30,
+        "max": 50,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.krabiseabasshotel.com/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "budget",
+      "target_nightly_usd": [
+        30,
+        50
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1",
+      "officialIdentity": {
+        "url": "https://www.krabiseabasshotel.com/",
+        "fields": {
+          "address": "273/55 Uttarakit Road, Paknam, Mueang Krabi 81000",
+          "coordinates": {
+            "lat": 8.0702856,
+            "lng": 98.9151951
+          }
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_sea_seeker_krabi_resort",
+      "name": "Sea Seeker Krabi Resort",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 55,
+        "max": 90,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.seaseekerkrabiresort.com/contact"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "core",
+      "target_nightly_usd": [
+        55,
+        90
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1",
+      "officialIdentity": {
+        "url": "https://www.seaseekerkrabiresort.com/contact",
+        "fields": {
+          "address": "963 Moo 2, Ao Nang, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_panan_krabi_resort",
+      "name": "Panan Krabi Resort",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 70,
+        "max": 110,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://panankrabiresort.com/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://panankrabiresort.com/",
+        "fields": {
+          "address": "945 Moo 2, Ao Nang, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      },
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "core",
+      "target_nightly_usd": [
+        70,
+        110
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1"
+    },
+    {
+      "id": "krabi_bluesotel_smart_krabi_ao_nang_beach",
+      "name": "BlueSotel SMART Krabi Ao Nang Beach",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 65,
+        "max": 105,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.bluesotelsmart.com/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "core",
+      "target_nightly_usd": [
+        65,
+        105
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1",
+      "officialIdentity": {
+        "url": "https://www.bluesotelsmart.com/",
+        "fields": {
+          "address": "1077 Ao Nang Soi 15, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_holiday_style_ao_nang_beach_resort",
+      "name": "Holiday Style Ao Nang Beach Resort",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "nopparat-thara",
+      "price": {
+        "min": 55,
+        "max": 90,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://holidaystyleresortkrabi.com/asset_theme/pdf/face-sheet-hldst.pdf",
+        "https://www.holidaystyleresortkrabi.com/contactus",
+        "https://www.marriott.com/en-us/hotels/kbvaf-fairfield-krabi-ao-nang-beach/overview/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.marriott.com/en-us/hotels/kbvaf-fairfield-krabi-ao-nang-beach/overview/",
+        "fields": {
+          "address": "123/3 Moo 3, Ao Nang, Mueang Krabi 81180",
+          "coordinates": {
+            "lat": 8.0416587,
+            "lng": 98.8143275
+          }
+        },
+        "checkedOn": "2026-12-13"
+      },
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "core",
+      "target_nightly_usd": [
+        55,
+        90
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1"
+    },
+    {
+      "id": "krabi_the_scene_cliff_view_villas",
+      "name": "The Scene Cliff View Villas",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 65,
+        "max": 110,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.thescenecliffviewvillas.com/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "core",
+      "target_nightly_usd": [
+        65,
+        110
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1",
+      "officialIdentity": {
+        "url": "https://www.thescenecliffviewvillas.com/",
+        "fields": {
+          "address": "907 Moo 2, Ao Nang, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_avani_ao_nang_cliff_krabi_resort",
+      "name": "Avani Ao Nang Cliff Krabi Resort",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 75,
+        "max": 120,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.avanihotels.com/en/ao-nang-krabi"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.avanihotels.com/en/ao-nang-krabi",
+        "fields": {
+          "address": "328 Moo 2, Ao Nang, Krabi 81180",
+          "coordinates": {
+            "lat": 8.0329127,
+            "lng": 98.8255752
+          }
+        },
+        "checkedOn": "2026-12-13"
+      },
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "core",
+      "target_nightly_usd": [
+        75,
+        120
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1"
+    },
+    {
+      "id": "krabi_ban_sainai_resort",
+      "name": "Ban Sainai Resort",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 75,
+        "max": 120,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.bansainairesort.com/",
+        "https://mail.bansainairesort.com/contact.html"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://mail.bansainairesort.com/contact.html",
+        "fields": {
+          "address": "550 Soi Ao Nang 11/1, Moo 2, Ao Nang, Mueang Krabi 81180",
+          "coordinates": {
+            "lat": 8.031892,
+            "lng": 98.833682
+          }
+        },
+        "checkedOn": "2026-12-13"
+      },
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "core",
+      "target_nightly_usd": [
+        75,
+        120
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1"
+    },
+    {
+      "id": "krabi_hotel_adam_krabi",
+      "name": "Hotel Adam Krabi",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 130,
+        "max": 230,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://hoteladamkrabi.com/",
+        "https://hoteladamkrabi.com/hotel-adam-krabi-location/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "premium",
+      "target_nightly_usd": [
+        130,
+        230
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1",
+      "officialIdentity": {
+        "url": "https://hoteladamkrabi.com/hotel-adam-krabi-location/",
+        "fields": {
+          "address": "916 Moo 2, Ao Nang, Mueang Krabi 81180",
+          "coordinates": {
+            "lat": 8.0322096,
+            "lng": 98.8285196
+          }
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_railay_phutawan_resort",
+      "name": "Railay Phutawan Resort",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "railay",
+      "price": {
+        "min": 75,
+        "max": 130,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://railayphutawanresort.com/contact-railay/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "premium",
+      "target_nightly_usd": [
+        75,
+        130
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1",
+      "officialIdentity": {
+        "url": "https://railayphutawanresort.com/contact-railay/",
+        "fields": {
+          "address": "516 Moo 2, Ao Nang, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_sand_sea_resort",
+      "name": "Sand Sea Resort",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "railay",
+      "price": {
+        "min": 85,
+        "max": 160,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.krabisandsea.com/wp-content/uploads/2026/02/FAQ_Sand_Sea_Resort.pdf#page=2",
+        "https://www.krabisandsea.com/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "premium",
+      "target_nightly_usd": [
+        85,
+        160
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1",
+      "officialIdentity": {
+        "url": "https://www.krabisandsea.com/",
+        "fields": {
+          "address": "39 Moo 2, Railay Beach, Ao Nang, Mueang Krabi 81000"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_dusit_thani_krabi_beach_resort",
+      "name": "Dusit Thani Krabi Beach Resort",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "klong-muang",
+      "price": {
+        "min": 150,
+        "max": 260,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.dusit.com/dusitthani-krabibeachresort/attractions/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.dusit.com/dusitthani-krabibeachresort/attractions/",
+        "fields": {
+          "address": "155 Moo 2, Nong Thale, 81180 Muang, Krabi",
+          "coordinates": {
+            "lat": 8.053717,
+            "lng": 98.756316
+          }
+        },
+        "checkedOn": "2026-12-13"
+      },
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "luxury",
+      "target_nightly_usd": [
+        150,
+        260
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1"
+    },
+    {
+      "id": "krabi_varana_krabi_hotel",
+      "name": "VARANA Krabi Hotel",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "klong-muang",
+      "price": {
+        "min": 140,
+        "max": 250,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.varanahotel.com/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "luxury",
+      "target_nightly_usd": [
+        140,
+        250
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1",
+      "officialIdentity": {
+        "url": "https://www.varanahotel.com/",
+        "fields": {
+          "address": "258 Moo 3, Nong Thale, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_rayavadee",
+      "name": "Rayavadee",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "railay",
+      "price": {
+        "min": 450,
+        "max": 1000,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.rayavadee.com/en/getting-here.php",
+        "https://www.rayavadee.com/en/contact.php"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.rayavadee.com/en/contact.php",
+        "fields": {
+          "address": "214 Moo 2, Ao Nang, Mueang Krabi 81000"
+        },
+        "checkedOn": "2026-12-13"
+      },
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "luxury",
+      "target_nightly_usd": [
+        450,
+        1000
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1"
+    },
+    {
+      "id": "krabi_banyan_tree_krabi",
+      "name": "Banyan Tree Krabi",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "tubkaek",
+      "price": {
+        "min": 400,
+        "max": 900,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.banyantree.com/thailand/krabi"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.banyantree.com/thailand/krabi",
+        "fields": {
+          "address": "279 Moo 3, Nong Thale, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      },
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "luxury",
+      "target_nightly_usd": [
+        400,
+        900
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1"
+    },
+    {
+      "id": "krabi_centara_ao_nang_beach_resort_spa_krabi",
+      "name": "Centara Ao Nang Beach Resort & Spa Krabi",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 110,
+        "max": 190,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.thaihotelsouth.org/member-hotels/",
+        "https://www.centarahotelsresorts.com/centara/CNK/contact"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "premium",
+      "target_nightly_usd": [
+        110,
+        190
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1",
+      "officialIdentity": {
+        "url": "https://www.centarahotelsresorts.com/centara/CNK/contact",
+        "fields": {
+          "address": "981 Moo 2, Ao Nang, Mueang Krabi 81180",
+          "coordinates": {
+            "lat": 8.0296484063681,
+            "lng": 98.825888897623
+          }
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_holiday_ao_nang_beach_resort_krabi",
+      "name": "Holiday Ao Nang Beach Resort Krabi",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "nopparat-thara",
+      "price": {
+        "min": 85,
+        "max": 150,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://holidayresortkrabi.com/contactus?locale=en_US",
+        "https://www.marriott.com/en-us/hotels/kbvan-four-points-krabi-ao-nang-beach-resort/overview/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "premium",
+      "target_nightly_usd": [
+        85,
+        150
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1",
+      "officialIdentity": {
+        "url": "https://www.marriott.com/en-us/hotels/kbvan-four-points-krabi-ao-nang-beach-resort/overview/",
+        "fields": {
+          "address": "123 Moo 3, Ao Nang, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_anana_ecological_resort_krabi",
+      "name": "Anana Ecological Resort Krabi",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 75,
+        "max": 130,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.ananakrabi.com/",
+        "https://www.ananakrabi.com/contact"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.ananakrabi.com/contact",
+        "fields": {
+          "address": "1004 Soi Suan Tu Rian, Ao Nang, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      },
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "premium",
+      "target_nightly_usd": [
+        75,
+        130
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1"
+    },
+    {
+      "id": "krabi_aonang_fiore_resort",
+      "name": "Aonang Fiore Resort",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 60,
+        "max": 110,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.aonangfiore.com/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "target_tier": "core",
+      "target_nightly_usd": [
+        60,
+        110
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1",
+      "officialIdentity": {
+        "url": "https://www.aonangfiore.com/",
+        "fields": {
+          "address": "764 Moo 2, Ao Nang, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_the_lai_thai_luxury_condominiums",
+      "name": "The Lai Thai Luxury Condominiums",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 45,
+        "max": 100,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.laithai-resort.com/krabi/en/",
+        "https://www.laithai-resort.com/krabi/en/contact-us.html"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "country": "Thailand",
+      "candidate_type": "managed_apartment_candidate",
+      "target_tier": "core",
+      "target_nightly_usd": [
+        45,
+        100
+      ],
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1",
+      "officialIdentity": {
+        "url": "https://www.laithai-resort.com/krabi/en/contact-us.html",
+        "fields": {
+          "address": "25/1 Moo 2, Ao Nang, Mueang Krabi 81180",
+          "coordinates": {
+            "lat": 8.0337151,
+            "lng": 98.8281371
+          }
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_sofitel_phokeethara",
+      "name": "Sofitel Krabi Phokeethara Golf & Spa Resort",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "klong-muang",
+      "price": null,
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.thaihotelsouth.org/member-hotels/",
+        "https://all.accor.com/hotel/6184/index.en.shtml"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://all.accor.com/hotel/6184/index.en.shtml",
+        "fields": {
+          "address": "200 Moo 3, Nong Thale, Mueang Krabi 81180",
+          "coordinates": {
+            "lat": 8.063054,
+            "lng": 98.746089
+          }
+        },
+        "checkedOn": "2026-12-13"
+      },
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1"
+    },
+    {
+      "id": "krabi_railay_princess",
+      "name": "Railay Princess Resort & Spa",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "railay",
+      "price": null,
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.thaihotelsouth.org/member-hotels/",
+        "https://www.krabi-railayprincess.com/contactus.php",
+        "https://mapcarta.com/W400697562"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.krabi-railayprincess.com/contactus.php",
+        "fields": {
+          "address": "145/1 Moo 2, Ao Nang, Mueang Krabi 81180",
+          "coordinates": {
+            "lat": 8.01067,
+            "lng": 98.84097
+          }
+        },
+        "checkedOn": "2026-12-13"
+      },
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1"
+    },
+    {
+      "id": "krabi_tubkaak_boutique_resort",
+      "name": "The Tubkaak Krabi Boutique Resort",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "tubkaek",
+      "price": null,
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.tubkaakresort.com/contact/",
+        "https://fromto.travel/en/thailand/the-tubkaak-krabi-boutique-resort-sha-extra-plus-tab-kaek-beach"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "officialIdentity": {
+        "url": "https://www.tubkaakresort.com/contact/",
+        "fields": {
+          "address": "123 Moo 3, Tubkaak Beach, Nong Thale, Mueang Krabi 81180",
+          "coordinates": {
+            "lat": 8.0918,
+            "lng": 98.74819
+          }
+        },
+        "checkedOn": "2026-12-13"
+      },
+      "serpapi_verified": false,
+      "monthly_rates": null,
+      "country": "Thailand",
+      "candidate_type": "hotel_or_resort",
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1"
+    },
+    {
+      "id": "krabi_nadivana_serviced_apartments",
+      "name": "Nadivana Serviced Apartments",
+      "city": "Krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": null,
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.nadivana.com/",
+        "https://www.thailandee.com/en/accommodation-thailand/nadivana-serviced-apartment-krabi-4847",
+        "https://mapcarta.com/26576788"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "officialIdentity": {
+        "url": "https://www.thailandee.com/en/accommodation-thailand/nadivana-serviced-apartment-krabi-4847",
+        "fields": {
+          "address": "159 Moo 4, Ao Nang, Mueang Krabi 81000",
+          "coordinates": {
+            "lat": 8.0572,
+            "lng": 98.81401
+          }
+        },
+        "checkedOn": "2026-12-13"
+      },
+      "serpapi_verified": false,
+      "monthly_rates": null,
+      "country": "Thailand",
+      "candidate_type": "managed_apartment_candidate",
+      "is_published": false,
+      "verified_data": {},
+      "importVersion": "thailand-expansion-v1"
+    }
+  ]
+}

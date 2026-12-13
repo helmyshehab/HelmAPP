@@ -1,0 +1,104 @@
+{
+  "formatVersion": "helm.activity.seed.v1",
+  "sourceLabel": "Bangkok National Museum local trip pilot",
+  "activities": [
+    {
+      "externalKey": "pilot:bkk-national-museum",
+      "destinationSlug": "bangkok",
+      "countryCode": "TH",
+      "citySlug": "bangkok",
+      "areaSlug": "rattanakosin",
+      "placeCategory": "attraction",
+      "placeSlug": "bangkok-national-museum",
+      "experienceSlug": "bangkok-national-museum",
+      "activityKind": "paid_attraction",
+      "nameEn": "Bangkok National Museum",
+      "nameAr": "متحف بانكوك الوطني",
+      "shortDescriptionEn": "Thai art and history at the former Front Palace.",
+      "latitude": 13.757438,
+      "longitude": 100.492313,
+      "addressText": "4 Na Phra That Road, Phra Nakhon, Bangkok",
+      "officialWebsiteUrl": "https://www.finearts.go.th/museumbangkok/",
+      "openingHours": {
+        "weekly": {
+          "sun": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "16:00"
+              }
+            ]
+          },
+          "mon": {
+            "closed": true
+          },
+          "tue": {
+            "closed": true
+          },
+          "wed": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "16:00"
+              }
+            ]
+          },
+          "thu": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "16:00"
+              }
+            ]
+          },
+          "fri": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "16:00"
+              }
+            ]
+          },
+          "sat": {
+            "windows": [
+              {
+                "start": "09:00",
+                "end": "16:00"
+              }
+            ]
+          }
+        }
+      },
+      "durationMinutes": 90,
+      "transportRequirement": "self_arranged",
+      "tags": [
+        "cultural"
+      ],
+      "publicationStatus": "pending_review",
+      "sources": [
+        {
+          "sourceType": "official_website",
+          "name": "Tourism Authority of Thailand",
+          "url": "https://www.tourismthailand.org/Attraction/national-museum",
+          "collectedAt": "2026-12-13",
+          "verificationStatus": "verified"
+        }
+      ],
+      "offers": [
+        {
+          "supplierCode": "bangkok-national-museum",
+          "supplierNameEn": "Bangkok National Museum",
+          "code": "bkk-national-museum-international-adult",
+          "nameEn": "Bangkok National Museum international adult admission",
+          "priceUnit": "per_person",
+          "partyBasis": "adult",
+          "amountKind": "supplier_provided",
+          "amount": 200,
+          "currency": "THB",
+          "sourceUrl": "https://www.tourismthailand.org/Attraction/national-museum",
+          "effectiveFrom": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}

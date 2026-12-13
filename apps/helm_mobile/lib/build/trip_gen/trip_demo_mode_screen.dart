@@ -49,11 +49,16 @@ List<TripModeDayRead> phuketBookingTripModeDays(
   final itinerary = constraints['itinerary'];
   if (itinerary is! Map || itinerary['schedule'] is! List) return const [];
   final days = <int, List<TripModeStopRead>>{};
+  final cities = <int, String>{};
   for (final stop in itinerary['schedule'] as List) {
     if (stop is! Map) continue;
     final day = stop['dayNumber'];
     final label = stop['label'];
     if (day is! int || day < 1 || label is! String || label.isEmpty) continue;
+    final area = stop['areaSlug'];
+    if (area is String && const {'bangkok', 'krabi', 'phuket'}.contains(area)) {
+      cities[day] = area[0].toUpperCase() + area.substring(1);
+    }
     final start = stop['startLocal'];
     final end = stop['endLocal'];
     days.putIfAbsent(day, () => []).add(TripModeStopRead(
@@ -63,7 +68,10 @@ List<TripModeDayRead> phuketBookingTripModeDays(
   }
   return [
     for (final day in days.keys.toList()..sort())
-      TripModeDayRead(title: 'Day $day in Phuket', stops: days[day]!),
+      TripModeDayRead(
+        title: 'Day $day in ${cities[day] ?? (constraints['bookingKind'] == 'thailand_combo' ? 'Thailand' : 'Phuket')}',
+        stops: days[day]!,
+      ),
   ];
 }
 

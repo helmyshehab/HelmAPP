@@ -1,3 +1,5 @@
+import 'trip_gen/planner_rollout.dart';
+import 'trip_gen/thailand_expansion_demo_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
@@ -26,6 +28,25 @@ Future<void> openTripDraft({
   VoidCallback? onDraftsChanged,
   ValueChanged<TripAnswers>? onAnswersChanged,
 }) async {
+  if (draft.constraints['kind'] == thailandExpansionDemoDraftKind) {
+    final request = draft.constraints['request'];
+    if (!PlannerRollout.isThailandExpansionDemoEnabled || request is! Map) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This sample trip is available in the Thailand test build.')),
+      );
+      return;
+    }
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      settings: const RouteSettings(name: tripPreviewRouteName),
+      builder: (_) => ThailandExpansionDemoScreen(
+        apiClient: apiClient, auth: auth, draftId: draft.id,
+        request: Map<String, dynamic>.from(request),
+        onOpenTrips: onOpenTrips,
+        onDraftsChanged: onDraftsChanged,
+      ),
+    ));
+    return;
+  }
   if (isPhuketPlannerDraftConstraints(draft.constraints)) {
     final snapshot = tryParseUbudTripPreviewDraft(draft.constraints);
     final restored = tripAnswersFromPlannerDraftContent(

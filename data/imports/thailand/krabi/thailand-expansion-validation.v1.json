@@ -1,0 +1,1702 @@
+{
+  "version": "thailand-expansion-v1",
+  "places": [
+    {
+      "id": "krabi_cosi_krabi_ao_nang_beach",
+      "officialIdentity": "https://www.centarahotelsresorts.com/ar/media/35386/download#page=7",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_kokotel_krabi_ao_nang",
+      "officialIdentity": "https://www.kokotel.com/krabi-ao-nang/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_krabi_seabass_hotel",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_sea_seeker_krabi_resort",
+      "officialIdentity": "https://www.seaseekerkrabiresort.com/contact",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_panan_krabi_resort",
+      "officialIdentity": "https://panankrabiresort.com/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_bluesotel_smart_krabi_ao_nang_beach",
+      "officialIdentity": "https://www.bluesotelsmart.com/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_holiday_style_ao_nang_beach_resort",
+      "officialIdentity": "https://holidaystyleresortkrabi.com/asset_theme/pdf/face-sheet-hldst.pdf",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_the_scene_cliff_view_villas",
+      "officialIdentity": "https://www.thescenecliffviewvillas.com/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_avani_ao_nang_cliff_krabi_resort",
+      "officialIdentity": "https://www.avanihotels.com/en/ao-nang-krabi",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_ban_sainai_resort",
+      "officialIdentity": "https://www.bansainairesort.com/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_hotel_adam_krabi",
+      "officialIdentity": "https://hoteladamkrabi.com/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_railay_phutawan_resort",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_sand_sea_resort",
+      "officialIdentity": "https://www.krabisandsea.com/wp-content/uploads/2026/02/FAQ_Sand_Sea_Resort.pdf#page=2",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_dusit_thani_krabi_beach_resort",
+      "officialIdentity": "https://www.dusit.com/dusitthani-krabibeachresort/attractions/",
+      "publish": false,
+      "missing": [
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_varana_krabi_hotel",
+      "officialIdentity": "https://www.varanahotel.com/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_rayavadee",
+      "officialIdentity": "https://www.rayavadee.com/en/getting-here.php",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_banyan_tree_krabi",
+      "officialIdentity": "https://www.banyantree.com/thailand/krabi",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_centara_ao_nang_beach_resort_spa_krabi",
+      "officialIdentity": "https://www.thaihotelsouth.org/member-hotels/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_holiday_ao_nang_beach_resort_krabi",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_anana_ecological_resort_krabi",
+      "officialIdentity": "https://www.ananakrabi.com/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_aonang_fiore_resort",
+      "officialIdentity": "https://www.aonangfiore.com/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies",
+        "current_halal_certificate"
+      ]
+    },
+    {
+      "id": "krabi_the_lai_thai_luxury_condominiums",
+      "officialIdentity": "https://www.laithai-resort.com/krabi/en/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_hong_islands_tour",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_railay_beach",
+      "officialIdentity": "https://www.thailandtourismdirectory.go.th/en/attraction/1805",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_four_islands_tour",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_phi_phi_and_maya_bay_tour",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_phra_nang_cave_beach",
+      "officialIdentity": "https://www.tourismthailand.org/Trip-Planner/Suggestion-Detail/ao-railay-railay-bay-tham-phra-nang-beach-phra-nang-cave-beach-thale-waek-separated-sea-ko-po-da-khao-khanap-nam-viewpoint-tha-pom-khlang-cave",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_khaothong_hill_sunset",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_emerald_pool_and_hot_springs_tour",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_tiger_cave_temple",
+      "officialIdentity": "https://www.tourismthailand.org/Articles/krabi-embrace-the-charm-of-nature-relax-and-unwind",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_dragon_crest_mountain",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_ao_thalane_kayaking",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_din_daeng_doi_sunrise",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_seven_islands_sunset_tour",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_railay_rock_climbing",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_klong_root_kayaking",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_ao_nang_landmark_night_market",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_private_longtail_tour",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_ao_nang_beach_sunset",
+      "officialIdentity": "https://www.tourismthailand.org/Destinations/Provinces/Krabi/344",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_ethical_elephant_observation",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_thai_cooking_class",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_klong_muang_beach",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_atv_adventure",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_discover_scuba_diving",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_krabi_walking_street",
+      "officialIdentity": "https://www.tourismthailand.org/Destinations/Provinces/Krabi/344",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_monkey_trail",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_pai_plong_beach",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_khao_khanab_nam_cave_boat_trip",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_nopparat_thara_beach",
+      "officialIdentity": "https://www.tourismthailand.org/Destinations/Provinces/Krabi/344",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_tubkaek_beach",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_thai_massage_and_spa",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_muay_thai_training",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_stand_up_paddleboarding",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_private_sunset_cruise",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_kodam_kitchen",
+      "officialIdentity": "https://kodamkitchen.com/menu/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_ruen_mai_restaurant",
+      "officialIdentity": "https://tourismproduct.tourismthailand.org/api/v1/files/documents/d3d55c14-a3f0-4248-b220-2e29a7c5dd98.pdf#page=126",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_umberto_s_cuisine",
+      "officialIdentity": "https://umbertorestaurant.com/menu/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_tong_talay_seafood_buffet",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_krua_thara",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_gaia_kitchen_bar",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_nong_thai_restaurant",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_family_thai_food_seafood",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_kanabnam_view_seafood",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_gecko_cabane",
+      "officialIdentity": "https://geckocabanerestaurant.com/en",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_the_last_fisherman_bar",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_lae_lay_grill",
+      "officialIdentity": "https://www.laelaygrill.com/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_the_grotto",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_the_beach_club_krabi",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_kuan_nom_saow",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_khaothong_hill",
+      "officialIdentity": "https://tourismthailand.my/ebook/Travel_With_Care_ENG.pdf#page=34",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_din_daeng_doi",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_c_more_mount_bar",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_baan_ton_mai_cafe",
+      "officialIdentity": "https://www.aonang.go.th/storage/uploads/177820981331.pdf#page=4",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_much_mellow",
+      "officialIdentity": "https://linktr.ee/muchandmellow",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_may_mark_s_house",
+      "officialIdentity": "https://www.aonang.go.th/storage/uploads/177820984869.pdf#page=1",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_bamboo_beach_club_krabi",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_boogie_bar",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_full_moon_bar_and_restaurant",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_center_point",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_soi_rca",
+      "officialIdentity": null,
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "official_identity"
+      ]
+    },
+    {
+      "id": "krabi_sofitel_phokeethara",
+      "officialIdentity": "https://www.thaihotelsouth.org/member-hotels/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_railay_princess",
+      "officialIdentity": "https://www.thaihotelsouth.org/member-hotels/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_nongnooch_restaurant",
+      "officialIdentity": "https://www.krabifrontbayresort.com/facilities/nongnooch-restaurant/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "current_halal_certificate"
+      ]
+    },
+    {
+      "id": "krabi_ruankloymai_restaurant",
+      "officialIdentity": "https://www.krabi-tourism.com/post/halal-restaurants-in-krabi-have-been-assessed-conforming-to-the-requirement-of-halal-food-services",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "current_halal_certificate"
+      ]
+    },
+    {
+      "id": "krabi_emerald_pool",
+      "officialIdentity": "https://www.tourismthailand.org/Attraction/sa-morakot-emerald-pool",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_ko_klang_community",
+      "officialIdentity": "https://www.tourismthailand.org/Articles/krabi-embrace-the-charm-of-nature-relax-and-unwind",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_chao_fah_night_market",
+      "officialIdentity": "https://www.tourismthailand.org/Destinations/Provinces/Krabi/344",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_pansook",
+      "officialIdentity": "https://tourismthailand.my/ebook/Travel_With_Care_ENG.pdf#page=8",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_tubkaak_boutique_resort",
+      "officialIdentity": "https://www.tubkaakresort.com/contact/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_nadivana_serviced_apartments",
+      "officialIdentity": "https://www.nadivana.com/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours",
+        "verified_room_rates",
+        "serpapi_property_token",
+        "verified_policies"
+      ]
+    },
+    {
+      "id": "krabi_the_arundina",
+      "officialIdentity": "https://www.tubkaakresort.com/sitemap/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    },
+    {
+      "id": "krabi_di_mare",
+      "officialIdentity": "https://www.tubkaakresort.com/sitemap/",
+      "publish": false,
+      "missing": [
+        "coordinates",
+        "rating",
+        "review_count",
+        "opening_hours"
+      ]
+    }
+  ],
+  "transfers": [
+    {
+      "id": "HKT-nai-yang",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 45000,
+      "roundTripMinor": 90000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "HKT-mai-khao",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 50000,
+      "roundTripMinor": 100000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "HKT-nai-thon",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 55000,
+      "roundTripMinor": 110000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "HKT-bang-tao",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 65000,
+      "roundTripMinor": 130000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "HKT-surin",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 70000,
+      "roundTripMinor": 140000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "HKT-kamala",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 75000,
+      "roundTripMinor": 150000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "HKT-patong",
+      "status": "user_baseline",
+      "oneWayMinor": 85000,
+      "roundTripMinor": 170000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "HKT-kalim",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 85000,
+      "roundTripMinor": 170000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "HKT-phuket-town",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 85000,
+      "roundTripMinor": 170000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "HKT-karon",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 95000,
+      "roundTripMinor": 190000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "HKT-kata",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 100000,
+      "roundTripMinor": 200000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "HKT-chalong",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 100000,
+      "roundTripMinor": 200000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "HKT-rawai",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 110000,
+      "roundTripMinor": 220000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "HKT-nai-harn",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 115000,
+      "roundTripMinor": 230000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "HKT-cape-panwa",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 115000,
+      "roundTripMinor": 230000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "BKK-asok-nana",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 75000,
+      "roundTripMinor": 150000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "BKK-phrom-phong",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 75000,
+      "roundTripMinor": 150000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "BKK-thonglor-ekkamai",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 70000,
+      "roundTripMinor": 140000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "BKK-siam",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 80000,
+      "roundTripMinor": 160000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "BKK-pratunam",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 75000,
+      "roundTripMinor": 150000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "BKK-silom-sathorn",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 85000,
+      "roundTripMinor": 170000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "BKK-riverside",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 95000,
+      "roundTripMinor": 190000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "BKK-chinatown",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 85000,
+      "roundTripMinor": 170000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "BKK-old-town",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 90000,
+      "roundTripMinor": 180000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "BKK-ratchada",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 70000,
+      "roundTripMinor": 140000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "BKK-ari-chatuchak",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 80000,
+      "roundTripMinor": 160000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "BKK-on-nut",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 65000,
+      "roundTripMinor": 130000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "DMK-asok-nana",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 75000,
+      "roundTripMinor": 150000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "DMK-phrom-phong",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 80000,
+      "roundTripMinor": 160000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "DMK-thonglor-ekkamai",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 85000,
+      "roundTripMinor": 170000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "DMK-siam",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 70000,
+      "roundTripMinor": 140000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "DMK-pratunam",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 70000,
+      "roundTripMinor": 140000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "DMK-silom-sathorn",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 80000,
+      "roundTripMinor": 160000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "DMK-riverside",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 90000,
+      "roundTripMinor": 180000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "DMK-chinatown",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 80000,
+      "roundTripMinor": 160000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "DMK-old-town",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 80000,
+      "roundTripMinor": 160000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "DMK-ratchada",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 60000,
+      "roundTripMinor": 120000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "DMK-ari-chatuchak",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 50000,
+      "roundTripMinor": 100000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "DMK-on-nut",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 90000,
+      "roundTripMinor": 180000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "KBV-krabi-town",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 50000,
+      "roundTripMinor": 100000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "KBV-ao-nang",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 75000,
+      "roundTripMinor": 150000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "KBV-nopparat-thara",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 75000,
+      "roundTripMinor": 150000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "KBV-ao-nam-mao",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 70000,
+      "roundTripMinor": 140000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "KBV-klong-muang",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 95000,
+      "roundTripMinor": 190000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "KBV-tubkaek",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 110000,
+      "roundTripMinor": 220000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    },
+    {
+      "id": "KBV-railay",
+      "status": "estimate_pending_supplier",
+      "oneWayMinor": 100000,
+      "roundTripMinor": 200000,
+      "currency": "THB",
+      "missing": [
+        "confirmed_supplier_cost",
+        "vehicle_and_luggage_capacity",
+        "schedule_and_duration"
+      ]
+    }
+  ],
+  "serpApiRequests": 0,
+  "canonicalRelationships": {
+    "krabi_khaothong_hill_sunset": "krabi_khaothong_hill",
+    "krabi_din_daeng_doi_sunrise": "krabi_din_daeng_doi"
+  }
+}

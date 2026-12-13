@@ -32,8 +32,8 @@ export type AuditListItem = {
 export class AuditService {
   constructor(@Optional() @Inject(DRIZZLE) private readonly db?: DrizzleClient) {}
 
-  async record(event: AuditWrite): Promise<void> {
-    if (!this.db) return;
+  async record(event: AuditWrite, executor: Pick<DrizzleClient, 'execute'> | undefined = this.db): Promise<void> {
+    if (!executor) return;
     const after = event.after ? { ...event.after } : null;
     const before = event.before ? { ...event.before } : null;
     scrubSecrets(after);
@@ -43,15 +43,15 @@ export class AuditService {
     } else if (event.reason) {
       // attach reason without inventing entity payload
     }
-    await this.db.execute(sql`
+    await executor.execute(sql`
       insert into ops.audit_events (actor_user_id, action, entity_type, entity_id, before_json, after_json)
       values (
         ${event.actorUserId ?? null}::uuid,
         ${event.action},
         ${event.entityType},
         ${event.entityId ?? null}::uuid,
-        ${before ? JSON.stringify(before) : null}::jsonb,
-        ${after ? JSON.stringify(after) : event.reason ? JSON.stringify({ reason: event.reason }) : null}::jsonb
+        ${before ? JSON.stringify(before) : null}::text::jsonb,
+        ${after ? JSON.stringify(after) : event.reason ? JSON.stringify({ reason: event.reason }) : null}::text::jsonb
       )
     `);
   }

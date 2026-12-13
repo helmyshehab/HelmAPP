@@ -1,0 +1,3623 @@
+{
+  "version": "thailand-expansion-v1",
+  "source": "helm_thailand_seed2.json",
+  "assumptions": {
+    "hotel_target_usd": [
+      220,
+      260
+    ],
+    "hotel_target_nights": 3,
+    "occupancy": 2,
+    "prices_verified": false
+  },
+  "transfers": [
+    {
+      "id": "HKT-nai-yang",
+      "airport": "HKT",
+      "city": "phuket",
+      "zone": "nai-yang",
+      "aliases": [],
+      "oneWayMinor": 45000,
+      "roundTripMinor": 90000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "HKT-mai-khao",
+      "airport": "HKT",
+      "city": "phuket",
+      "zone": "mai-khao",
+      "aliases": [],
+      "oneWayMinor": 50000,
+      "roundTripMinor": 100000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "HKT-nai-thon",
+      "airport": "HKT",
+      "city": "phuket",
+      "zone": "nai-thon",
+      "aliases": [],
+      "oneWayMinor": 55000,
+      "roundTripMinor": 110000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "HKT-bang-tao",
+      "airport": "HKT",
+      "city": "phuket",
+      "zone": "bang-tao",
+      "aliases": [
+        "laguna"
+      ],
+      "oneWayMinor": 65000,
+      "roundTripMinor": 130000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "HKT-surin",
+      "airport": "HKT",
+      "city": "phuket",
+      "zone": "surin",
+      "aliases": [],
+      "oneWayMinor": 70000,
+      "roundTripMinor": 140000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "HKT-kamala",
+      "airport": "HKT",
+      "city": "phuket",
+      "zone": "kamala",
+      "aliases": [],
+      "oneWayMinor": 75000,
+      "roundTripMinor": 150000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "HKT-patong",
+      "airport": "HKT",
+      "city": "phuket",
+      "zone": "patong",
+      "aliases": [
+        "patong-beach"
+      ],
+      "oneWayMinor": 85000,
+      "roundTripMinor": 170000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "user_baseline",
+      "boatRequired": false
+    },
+    {
+      "id": "HKT-kalim",
+      "airport": "HKT",
+      "city": "phuket",
+      "zone": "kalim",
+      "aliases": [],
+      "oneWayMinor": 85000,
+      "roundTripMinor": 170000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "HKT-phuket-town",
+      "airport": "HKT",
+      "city": "phuket",
+      "zone": "phuket-town",
+      "aliases": [],
+      "oneWayMinor": 85000,
+      "roundTripMinor": 170000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "HKT-karon",
+      "airport": "HKT",
+      "city": "phuket",
+      "zone": "karon",
+      "aliases": [],
+      "oneWayMinor": 95000,
+      "roundTripMinor": 190000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "HKT-kata",
+      "airport": "HKT",
+      "city": "phuket",
+      "zone": "kata",
+      "aliases": [
+        "kata-noi"
+      ],
+      "oneWayMinor": 100000,
+      "roundTripMinor": 200000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "HKT-chalong",
+      "airport": "HKT",
+      "city": "phuket",
+      "zone": "chalong",
+      "aliases": [],
+      "oneWayMinor": 100000,
+      "roundTripMinor": 200000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "HKT-rawai",
+      "airport": "HKT",
+      "city": "phuket",
+      "zone": "rawai",
+      "aliases": [],
+      "oneWayMinor": 110000,
+      "roundTripMinor": 220000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "HKT-nai-harn",
+      "airport": "HKT",
+      "city": "phuket",
+      "zone": "nai-harn",
+      "aliases": [],
+      "oneWayMinor": 115000,
+      "roundTripMinor": 230000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "HKT-cape-panwa",
+      "airport": "HKT",
+      "city": "phuket",
+      "zone": "cape-panwa",
+      "aliases": [],
+      "oneWayMinor": 115000,
+      "roundTripMinor": 230000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "BKK-asok-nana",
+      "airport": "BKK",
+      "city": "bangkok",
+      "zone": "asok-nana",
+      "aliases": [
+        "asok",
+        "nana"
+      ],
+      "oneWayMinor": 75000,
+      "roundTripMinor": 150000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "BKK-phrom-phong",
+      "airport": "BKK",
+      "city": "bangkok",
+      "zone": "phrom-phong",
+      "aliases": [],
+      "oneWayMinor": 75000,
+      "roundTripMinor": 150000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "BKK-thonglor-ekkamai",
+      "airport": "BKK",
+      "city": "bangkok",
+      "zone": "thonglor-ekkamai",
+      "aliases": [],
+      "oneWayMinor": 70000,
+      "roundTripMinor": 140000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "BKK-siam",
+      "airport": "BKK",
+      "city": "bangkok",
+      "zone": "siam",
+      "aliases": [],
+      "oneWayMinor": 80000,
+      "roundTripMinor": 160000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "BKK-pratunam",
+      "airport": "BKK",
+      "city": "bangkok",
+      "zone": "pratunam",
+      "aliases": [],
+      "oneWayMinor": 75000,
+      "roundTripMinor": 150000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "BKK-silom-sathorn",
+      "airport": "BKK",
+      "city": "bangkok",
+      "zone": "silom-sathorn",
+      "aliases": [
+        "silom",
+        "sathorn"
+      ],
+      "oneWayMinor": 85000,
+      "roundTripMinor": 170000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "BKK-riverside",
+      "airport": "BKK",
+      "city": "bangkok",
+      "zone": "riverside",
+      "aliases": [],
+      "oneWayMinor": 95000,
+      "roundTripMinor": 190000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "BKK-chinatown",
+      "airport": "BKK",
+      "city": "bangkok",
+      "zone": "chinatown",
+      "aliases": [],
+      "oneWayMinor": 85000,
+      "roundTripMinor": 170000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "BKK-old-town",
+      "airport": "BKK",
+      "city": "bangkok",
+      "zone": "old-town",
+      "aliases": [],
+      "oneWayMinor": 90000,
+      "roundTripMinor": 180000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "BKK-ratchada",
+      "airport": "BKK",
+      "city": "bangkok",
+      "zone": "ratchada",
+      "aliases": [],
+      "oneWayMinor": 70000,
+      "roundTripMinor": 140000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "BKK-ari-chatuchak",
+      "airport": "BKK",
+      "city": "bangkok",
+      "zone": "ari-chatuchak",
+      "aliases": [],
+      "oneWayMinor": 80000,
+      "roundTripMinor": 160000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "BKK-on-nut",
+      "airport": "BKK",
+      "city": "bangkok",
+      "zone": "on-nut",
+      "aliases": [],
+      "oneWayMinor": 65000,
+      "roundTripMinor": 130000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "DMK-asok-nana",
+      "airport": "DMK",
+      "city": "bangkok",
+      "zone": "asok-nana",
+      "aliases": [
+        "asok",
+        "nana"
+      ],
+      "oneWayMinor": 75000,
+      "roundTripMinor": 150000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "DMK-phrom-phong",
+      "airport": "DMK",
+      "city": "bangkok",
+      "zone": "phrom-phong",
+      "aliases": [],
+      "oneWayMinor": 80000,
+      "roundTripMinor": 160000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "DMK-thonglor-ekkamai",
+      "airport": "DMK",
+      "city": "bangkok",
+      "zone": "thonglor-ekkamai",
+      "aliases": [],
+      "oneWayMinor": 85000,
+      "roundTripMinor": 170000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "DMK-siam",
+      "airport": "DMK",
+      "city": "bangkok",
+      "zone": "siam",
+      "aliases": [],
+      "oneWayMinor": 70000,
+      "roundTripMinor": 140000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "DMK-pratunam",
+      "airport": "DMK",
+      "city": "bangkok",
+      "zone": "pratunam",
+      "aliases": [],
+      "oneWayMinor": 70000,
+      "roundTripMinor": 140000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "DMK-silom-sathorn",
+      "airport": "DMK",
+      "city": "bangkok",
+      "zone": "silom-sathorn",
+      "aliases": [
+        "silom",
+        "sathorn"
+      ],
+      "oneWayMinor": 80000,
+      "roundTripMinor": 160000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "DMK-riverside",
+      "airport": "DMK",
+      "city": "bangkok",
+      "zone": "riverside",
+      "aliases": [],
+      "oneWayMinor": 90000,
+      "roundTripMinor": 180000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "DMK-chinatown",
+      "airport": "DMK",
+      "city": "bangkok",
+      "zone": "chinatown",
+      "aliases": [],
+      "oneWayMinor": 80000,
+      "roundTripMinor": 160000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "DMK-old-town",
+      "airport": "DMK",
+      "city": "bangkok",
+      "zone": "old-town",
+      "aliases": [],
+      "oneWayMinor": 80000,
+      "roundTripMinor": 160000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "DMK-ratchada",
+      "airport": "DMK",
+      "city": "bangkok",
+      "zone": "ratchada",
+      "aliases": [],
+      "oneWayMinor": 60000,
+      "roundTripMinor": 120000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "DMK-ari-chatuchak",
+      "airport": "DMK",
+      "city": "bangkok",
+      "zone": "ari-chatuchak",
+      "aliases": [],
+      "oneWayMinor": 50000,
+      "roundTripMinor": 100000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "DMK-on-nut",
+      "airport": "DMK",
+      "city": "bangkok",
+      "zone": "on-nut",
+      "aliases": [],
+      "oneWayMinor": 90000,
+      "roundTripMinor": 180000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "KBV-krabi-town",
+      "airport": "KBV",
+      "city": "krabi",
+      "zone": "krabi-town",
+      "aliases": [],
+      "oneWayMinor": 50000,
+      "roundTripMinor": 100000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "KBV-ao-nang",
+      "airport": "KBV",
+      "city": "krabi",
+      "zone": "ao-nang",
+      "aliases": [
+        "aonang"
+      ],
+      "oneWayMinor": 75000,
+      "roundTripMinor": 150000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "KBV-nopparat-thara",
+      "airport": "KBV",
+      "city": "krabi",
+      "zone": "nopparat-thara",
+      "aliases": [],
+      "oneWayMinor": 75000,
+      "roundTripMinor": 150000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "KBV-ao-nam-mao",
+      "airport": "KBV",
+      "city": "krabi",
+      "zone": "ao-nam-mao",
+      "aliases": [],
+      "oneWayMinor": 70000,
+      "roundTripMinor": 140000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "KBV-klong-muang",
+      "airport": "KBV",
+      "city": "krabi",
+      "zone": "klong-muang",
+      "aliases": [],
+      "oneWayMinor": 95000,
+      "roundTripMinor": 190000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "KBV-tubkaek",
+      "airport": "KBV",
+      "city": "krabi",
+      "zone": "tubkaek",
+      "aliases": [],
+      "oneWayMinor": 110000,
+      "roundTripMinor": 220000,
+      "currency": "THB",
+      "unit": "vehicle",
+      "passengerCapacityReference": 2,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": false
+    },
+    {
+      "id": "KBV-railay",
+      "airport": "KBV",
+      "city": "krabi",
+      "zone": "railay",
+      "aliases": [],
+      "oneWayMinor": 100000,
+      "roundTripMinor": 200000,
+      "currency": "THB",
+      "unit": "combined_car_and_boat_for_two",
+      "passengerCapacityReference": null,
+      "luggageCapacity": null,
+      "tollsIncluded": null,
+      "durationMinutes": null,
+      "supplierCostMinor": null,
+      "sellingPriceMinor": null,
+      "sourceUrl": null,
+      "verifiedAt": null,
+      "status": "estimate_pending_supplier",
+      "boatRequired": true
+    }
+  ],
+  "places": [
+    {
+      "id": "krabi_cosi_krabi_ao_nang_beach",
+      "name": "COSI Krabi Ao Nang Beach",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 30,
+        "max": 55,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.centarahotelsresorts.com/ar/media/35386/download#page=7",
+        "https://prod.centarahotelsresorts.com/cosihotels/CZKA/contact"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://prod.centarahotelsresorts.com/cosihotels/CZKA/contact",
+        "fields": {
+          "address": "1125 Moo 2, Soi Ao Nang 15, Ao Nang, Mueang Krabi 81180",
+          "coordinates": {
+            "lat": 8.033575,
+            "lng": 98.828397
+          }
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_kokotel_krabi_ao_nang",
+      "name": "Kokotel Krabi Ao Nang",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 35,
+        "max": 60,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.kokotel.com/krabi-ao-nang/",
+        "https://www.kokotel.com/krabi-ao-nang/location/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.kokotel.com/krabi-ao-nang/location/",
+        "fields": {
+          "address": "143 Moo 2, Ao Nang, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_krabi_seabass_hotel",
+      "name": "Krabi SeaBass Hotel",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "krabi-town",
+      "price": {
+        "min": 30,
+        "max": 50,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.krabiseabasshotel.com/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.krabiseabasshotel.com/",
+        "fields": {
+          "address": "273/55 Uttarakit Road, Paknam, Mueang Krabi 81000",
+          "coordinates": {
+            "lat": 8.0702856,
+            "lng": 98.9151951
+          }
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_sea_seeker_krabi_resort",
+      "name": "Sea Seeker Krabi Resort",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 55,
+        "max": 90,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.seaseekerkrabiresort.com/contact"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.seaseekerkrabiresort.com/contact",
+        "fields": {
+          "address": "963 Moo 2, Ao Nang, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_panan_krabi_resort",
+      "name": "Panan Krabi Resort",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 70,
+        "max": 110,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://panankrabiresort.com/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://panankrabiresort.com/",
+        "fields": {
+          "address": "945 Moo 2, Ao Nang, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_bluesotel_smart_krabi_ao_nang_beach",
+      "name": "BlueSotel SMART Krabi Ao Nang Beach",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 65,
+        "max": 105,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.bluesotelsmart.com/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.bluesotelsmart.com/",
+        "fields": {
+          "address": "1077 Ao Nang Soi 15, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_holiday_style_ao_nang_beach_resort",
+      "name": "Holiday Style Ao Nang Beach Resort",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "nopparat-thara",
+      "price": {
+        "min": 55,
+        "max": 90,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://holidaystyleresortkrabi.com/asset_theme/pdf/face-sheet-hldst.pdf",
+        "https://www.holidaystyleresortkrabi.com/contactus",
+        "https://www.marriott.com/en-us/hotels/kbvaf-fairfield-krabi-ao-nang-beach/overview/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.marriott.com/en-us/hotels/kbvaf-fairfield-krabi-ao-nang-beach/overview/",
+        "fields": {
+          "address": "123/3 Moo 3, Ao Nang, Mueang Krabi 81180",
+          "coordinates": {
+            "lat": 8.0416587,
+            "lng": 98.8143275
+          }
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_the_scene_cliff_view_villas",
+      "name": "The Scene Cliff View Villas",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 65,
+        "max": 110,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.thescenecliffviewvillas.com/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.thescenecliffviewvillas.com/",
+        "fields": {
+          "address": "907 Moo 2, Ao Nang, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_avani_ao_nang_cliff_krabi_resort",
+      "name": "Avani Ao Nang Cliff Krabi Resort",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 75,
+        "max": 120,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.avanihotels.com/en/ao-nang-krabi"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.avanihotels.com/en/ao-nang-krabi",
+        "fields": {
+          "address": "328 Moo 2, Ao Nang, Krabi 81180",
+          "coordinates": {
+            "lat": 8.0329127,
+            "lng": 98.8255752
+          }
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_ban_sainai_resort",
+      "name": "Ban Sainai Resort",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 75,
+        "max": 120,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.bansainairesort.com/",
+        "https://mail.bansainairesort.com/contact.html"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://mail.bansainairesort.com/contact.html",
+        "fields": {
+          "address": "550 Soi Ao Nang 11/1, Moo 2, Ao Nang, Mueang Krabi 81180",
+          "coordinates": {
+            "lat": 8.031892,
+            "lng": 98.833682
+          }
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_hotel_adam_krabi",
+      "name": "Hotel Adam Krabi",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 130,
+        "max": 230,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://hoteladamkrabi.com/",
+        "https://hoteladamkrabi.com/hotel-adam-krabi-location/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://hoteladamkrabi.com/hotel-adam-krabi-location/",
+        "fields": {
+          "address": "916 Moo 2, Ao Nang, Mueang Krabi 81180",
+          "coordinates": {
+            "lat": 8.0322096,
+            "lng": 98.8285196
+          }
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_railay_phutawan_resort",
+      "name": "Railay Phutawan Resort",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "railay",
+      "price": {
+        "min": 75,
+        "max": 130,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://railayphutawanresort.com/contact-railay/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://railayphutawanresort.com/contact-railay/",
+        "fields": {
+          "address": "516 Moo 2, Ao Nang, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_sand_sea_resort",
+      "name": "Sand Sea Resort",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "railay",
+      "price": {
+        "min": 85,
+        "max": 160,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.krabisandsea.com/wp-content/uploads/2026/02/FAQ_Sand_Sea_Resort.pdf#page=2",
+        "https://www.krabisandsea.com/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.krabisandsea.com/",
+        "fields": {
+          "address": "39 Moo 2, Railay Beach, Ao Nang, Mueang Krabi 81000"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_dusit_thani_krabi_beach_resort",
+      "name": "Dusit Thani Krabi Beach Resort",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "klong-muang",
+      "price": {
+        "min": 150,
+        "max": 260,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.dusit.com/dusitthani-krabibeachresort/attractions/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.dusit.com/dusitthani-krabibeachresort/attractions/",
+        "fields": {
+          "address": "155 Moo 2, Nong Thale, 81180 Muang, Krabi",
+          "coordinates": {
+            "lat": 8.053717,
+            "lng": 98.756316
+          }
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_varana_krabi_hotel",
+      "name": "VARANA Krabi Hotel",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "klong-muang",
+      "price": {
+        "min": 140,
+        "max": 250,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.varanahotel.com/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.varanahotel.com/",
+        "fields": {
+          "address": "258 Moo 3, Nong Thale, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_rayavadee",
+      "name": "Rayavadee",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "railay",
+      "price": {
+        "min": 450,
+        "max": 1000,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.rayavadee.com/en/getting-here.php",
+        "https://www.rayavadee.com/en/contact.php"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.rayavadee.com/en/contact.php",
+        "fields": {
+          "address": "214 Moo 2, Ao Nang, Mueang Krabi 81000"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_banyan_tree_krabi",
+      "name": "Banyan Tree Krabi",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "tubkaek",
+      "price": {
+        "min": 400,
+        "max": 900,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.banyantree.com/thailand/krabi"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.banyantree.com/thailand/krabi",
+        "fields": {
+          "address": "279 Moo 3, Nong Thale, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_centara_ao_nang_beach_resort_spa_krabi",
+      "name": "Centara Ao Nang Beach Resort & Spa Krabi",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 110,
+        "max": 190,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.thaihotelsouth.org/member-hotels/",
+        "https://www.centarahotelsresorts.com/centara/CNK/contact"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.centarahotelsresorts.com/centara/CNK/contact",
+        "fields": {
+          "address": "981 Moo 2, Ao Nang, Mueang Krabi 81180",
+          "coordinates": {
+            "lat": 8.0296484063681,
+            "lng": 98.825888897623
+          }
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_holiday_ao_nang_beach_resort_krabi",
+      "name": "Holiday Ao Nang Beach Resort Krabi",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "nopparat-thara",
+      "price": {
+        "min": 85,
+        "max": 150,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://holidayresortkrabi.com/contactus?locale=en_US",
+        "https://www.marriott.com/en-us/hotels/kbvan-four-points-krabi-ao-nang-beach-resort/overview/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.marriott.com/en-us/hotels/kbvan-four-points-krabi-ao-nang-beach-resort/overview/",
+        "fields": {
+          "address": "123 Moo 3, Ao Nang, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_anana_ecological_resort_krabi",
+      "name": "Anana Ecological Resort Krabi",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 75,
+        "max": 130,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.ananakrabi.com/",
+        "https://www.ananakrabi.com/contact"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.ananakrabi.com/contact",
+        "fields": {
+          "address": "1004 Soi Suan Tu Rian, Ao Nang, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_aonang_fiore_resort",
+      "name": "Aonang Fiore Resort",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 60,
+        "max": 110,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.aonangfiore.com/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.aonangfiore.com/",
+        "fields": {
+          "address": "764 Moo 2, Ao Nang, Mueang Krabi 81180"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_the_lai_thai_luxury_condominiums",
+      "name": "The Lai Thai Luxury Condominiums",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": {
+        "min": 45,
+        "max": 100,
+        "currency": "USD",
+        "unit": "room_night_two_adults",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.laithai-resort.com/krabi/en/",
+        "https://www.laithai-resort.com/krabi/en/contact-us.html"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "property_type": "to_verify",
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.laithai-resort.com/krabi/en/contact-us.html",
+        "fields": {
+          "address": "25/1 Moo 2, Ao Nang, Mueang Krabi 81180",
+          "coordinates": {
+            "lat": 8.0337151,
+            "lng": 98.8281371
+          }
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_hong_islands_tour",
+      "name": "Hong Islands tour",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 1200,
+        "max": 2500,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 1,
+      "tier": "S",
+      "duration_minutes": 420,
+      "operator_required": true
+    },
+    {
+      "id": "krabi_railay_beach",
+      "name": "Railay Beach",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 200,
+        "max": 200,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.thailandtourismdirectory.go.th/en/attraction/1805"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 2,
+      "tier": "S",
+      "duration_minutes": 300,
+      "operator_required": false,
+      "officialIdentity": {
+        "url": "https://www.thailandtourismdirectory.go.th/en/attraction/1805",
+        "fields": {
+          "boatAccessRequired": true
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_four_islands_tour",
+      "name": "Four Islands tour",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 900,
+        "max": 1800,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 3,
+      "tier": "S",
+      "duration_minutes": 360,
+      "operator_required": true
+    },
+    {
+      "id": "krabi_phi_phi_and_maya_bay_tour",
+      "name": "Phi Phi and Maya Bay tour",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 1800,
+        "max": 3000,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 4,
+      "tier": "S",
+      "duration_minutes": 510,
+      "operator_required": true
+    },
+    {
+      "id": "krabi_phra_nang_cave_beach",
+      "name": "Phra Nang Cave Beach",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 0,
+        "max": 0,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.tourismthailand.org/Trip-Planner/Suggestion-Detail/ao-railay-railay-bay-tham-phra-nang-beach-phra-nang-cave-beach-thale-waek-separated-sea-ko-po-da-khao-khanap-nam-viewpoint-tha-pom-khlang-cave"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 5,
+      "tier": "S",
+      "duration_minutes": 120,
+      "operator_required": false,
+      "officialIdentity": {
+        "url": "https://www.tourismthailand.org/Trip-Planner/Suggestion-Detail/ao-railay-railay-bay-tham-phra-nang-beach-phra-nang-cave-beach-thale-waek-separated-sea-ko-po-da-khao-khanap-nam-viewpoint-tha-pom-khlang-cave",
+        "fields": {
+          "visitWith": "krabi_railay_beach"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_khaothong_hill_sunset",
+      "name": "Khaothong Hill sunset",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 200,
+        "max": 600,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 6,
+      "tier": "S",
+      "duration_minutes": 120,
+      "operator_required": false,
+      "canonicalPlaceId": "krabi_khaothong_hill",
+      "recordKind": "experience_at_place"
+    },
+    {
+      "id": "krabi_emerald_pool_and_hot_springs_tour",
+      "name": "Emerald Pool and hot springs tour",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 900,
+        "max": 1800,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 7,
+      "tier": "S",
+      "duration_minutes": 360,
+      "operator_required": true
+    },
+    {
+      "id": "krabi_tiger_cave_temple",
+      "name": "Tiger Cave Temple",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 0,
+        "max": 0,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.tourismthailand.org/Articles/krabi-embrace-the-charm-of-nature-relax-and-unwind"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 8,
+      "tier": "S",
+      "duration_minutes": 150,
+      "operator_required": false,
+      "officialIdentity": {
+        "url": "https://www.tourismthailand.org/Articles/krabi-embrace-the-charm-of-nature-relax-and-unwind",
+        "fields": {},
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_dragon_crest_mountain",
+      "name": "Dragon Crest Mountain",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 200,
+        "max": 400,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 9,
+      "tier": "A",
+      "duration_minutes": 270,
+      "operator_required": false
+    },
+    {
+      "id": "krabi_ao_thalane_kayaking",
+      "name": "Ao Thalane kayaking",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 700,
+        "max": 1400,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 10,
+      "tier": "A",
+      "duration_minutes": 210,
+      "operator_required": true
+    },
+    {
+      "id": "krabi_din_daeng_doi_sunrise",
+      "name": "Din Daeng Doi sunrise",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 50,
+        "max": 100,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 11,
+      "tier": "A",
+      "duration_minutes": 90,
+      "operator_required": false,
+      "canonicalPlaceId": "krabi_din_daeng_doi",
+      "recordKind": "experience_at_place"
+    },
+    {
+      "id": "krabi_seven_islands_sunset_tour",
+      "name": "Seven Islands sunset tour",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 1200,
+        "max": 2000,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 12,
+      "tier": "A",
+      "duration_minutes": 390,
+      "operator_required": true
+    },
+    {
+      "id": "krabi_railay_rock_climbing",
+      "name": "Railay rock climbing",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 1200,
+        "max": 2000,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 13,
+      "tier": "A",
+      "duration_minutes": 240,
+      "operator_required": true
+    },
+    {
+      "id": "krabi_klong_root_kayaking",
+      "name": "Klong Root kayaking",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 300,
+        "max": 700,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 14,
+      "tier": "A",
+      "duration_minutes": 150,
+      "operator_required": true
+    },
+    {
+      "id": "krabi_ao_nang_landmark_night_market",
+      "name": "Ao Nang Landmark Night Market",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 150,
+        "max": 400,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 15,
+      "tier": "A",
+      "duration_minutes": 120,
+      "operator_required": false
+    },
+    {
+      "id": "krabi_private_longtail_tour",
+      "name": "Private longtail tour",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 3000,
+        "max": 6000,
+        "currency": "THB",
+        "unit": "boat",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 16,
+      "tier": "A",
+      "duration_minutes": 300,
+      "operator_required": true
+    },
+    {
+      "id": "krabi_ao_nang_beach_sunset",
+      "name": "Ao Nang Beach sunset",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 0,
+        "max": 0,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.tourismthailand.org/Destinations/Provinces/Krabi/344"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 17,
+      "tier": "A",
+      "duration_minutes": 60,
+      "operator_required": false,
+      "officialIdentity": {
+        "url": "https://www.tourismthailand.org/Destinations/Provinces/Krabi/344",
+        "fields": {},
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_ethical_elephant_observation",
+      "name": "Ethical elephant observation",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 1500,
+        "max": 3000,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 18,
+      "tier": "A",
+      "duration_minutes": 180,
+      "operator_required": true
+    },
+    {
+      "id": "krabi_thai_cooking_class",
+      "name": "Thai cooking class",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 1000,
+        "max": 1800,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 19,
+      "tier": "A",
+      "duration_minutes": 210,
+      "operator_required": true
+    },
+    {
+      "id": "krabi_klong_muang_beach",
+      "name": "Klong Muang Beach",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 0,
+        "max": 0,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 20,
+      "tier": "A",
+      "duration_minutes": 150,
+      "operator_required": false
+    },
+    {
+      "id": "krabi_atv_adventure",
+      "name": "ATV adventure",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 900,
+        "max": 1800,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 21,
+      "tier": "B",
+      "duration_minutes": 90,
+      "operator_required": true
+    },
+    {
+      "id": "krabi_discover_scuba_diving",
+      "name": "Discover scuba diving",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 3500,
+        "max": 5000,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 22,
+      "tier": "B",
+      "duration_minutes": 360,
+      "operator_required": true
+    },
+    {
+      "id": "krabi_krabi_walking_street",
+      "name": "Krabi Walking Street",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 150,
+        "max": 400,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.tourismthailand.org/Destinations/Provinces/Krabi/344"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 23,
+      "tier": "B",
+      "duration_minutes": 120,
+      "operator_required": false,
+      "officialIdentity": {
+        "url": "https://www.tourismthailand.org/Destinations/Provinces/Krabi/344",
+        "fields": {
+          "openingScheduleSourceNote": "Tourism authority lists Fridays through Sundays 17:00–22:00. Recheck holiday changes."
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_monkey_trail",
+      "name": "Monkey Trail",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 0,
+        "max": 0,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 24,
+      "tier": "B",
+      "duration_minutes": 30,
+      "operator_required": false
+    },
+    {
+      "id": "krabi_pai_plong_beach",
+      "name": "Pai Plong Beach",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 0,
+        "max": 0,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 25,
+      "tier": "B",
+      "duration_minutes": 90,
+      "operator_required": false
+    },
+    {
+      "id": "krabi_khao_khanab_nam_cave_boat_trip",
+      "name": "Khao Khanab Nam cave boat trip",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 300,
+        "max": 600,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 26,
+      "tier": "B",
+      "duration_minutes": 120,
+      "operator_required": false
+    },
+    {
+      "id": "krabi_nopparat_thara_beach",
+      "name": "Nopparat Thara Beach",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 0,
+        "max": 0,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.tourismthailand.org/Destinations/Provinces/Krabi/344"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 27,
+      "tier": "B",
+      "duration_minutes": 90,
+      "operator_required": false,
+      "officialIdentity": {
+        "url": "https://www.tourismthailand.org/Destinations/Provinces/Krabi/344",
+        "fields": {},
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_tubkaek_beach",
+      "name": "Tubkaek Beach",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 0,
+        "max": 0,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 28,
+      "tier": "B",
+      "duration_minutes": 120,
+      "operator_required": false
+    },
+    {
+      "id": "krabi_thai_massage_and_spa",
+      "name": "Thai massage and spa",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 300,
+        "max": 1500,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 29,
+      "tier": "B",
+      "duration_minutes": 90,
+      "operator_required": true
+    },
+    {
+      "id": "krabi_muay_thai_training",
+      "name": "Muay Thai training",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 400,
+        "max": 800,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 30,
+      "tier": "B",
+      "duration_minutes": 90,
+      "operator_required": true
+    },
+    {
+      "id": "krabi_stand_up_paddleboarding",
+      "name": "Stand-up paddleboarding",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 400,
+        "max": 900,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 31,
+      "tier": "B",
+      "duration_minutes": 90,
+      "operator_required": true
+    },
+    {
+      "id": "krabi_private_sunset_cruise",
+      "name": "Private sunset cruise",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": {
+        "min": 3000,
+        "max": 6000,
+        "currency": "THB",
+        "unit": "boat",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "editorial_rank": 32,
+      "tier": "B",
+      "duration_minutes": 210,
+      "operator_required": true
+    },
+    {
+      "id": "krabi_kodam_kitchen",
+      "name": "Kodam Kitchen",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": null,
+      "price": {
+        "min": 250,
+        "max": 600,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://kodamkitchen.com/menu/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown",
+      "officialIdentity": {
+        "url": "https://kodamkitchen.com/menu/",
+        "fields": {
+          "address": "155/7 Khlong Hang Road, Ao Nang, Mueang Krabi, Krabi 81180",
+          "menuUrl": "https://kodamkitchen.com/menu/"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_ruen_mai_restaurant",
+      "name": "Ruen Mai Restaurant",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": null,
+      "price": {
+        "min": 300,
+        "max": 800,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://tourismproduct.tourismthailand.org/api/v1/files/documents/d3d55c14-a3f0-4248-b220-2e29a7c5dd98.pdf#page=126"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown",
+      "officialIdentity": {
+        "url": "https://tourismproduct.tourismthailand.org/api/v1/files/documents/d3d55c14-a3f0-4248-b220-2e29a7c5dd98.pdf#page=126",
+        "fields": {
+          "address": "117 Moo 3, Sai Thai, Mueang Krabi, Krabi 81000"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_umberto_s_cuisine",
+      "name": "Umberto’s Cuisine",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": null,
+      "price": {
+        "min": 350,
+        "max": 800,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://umbertorestaurant.com/menu/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown",
+      "officialIdentity": {
+        "url": "https://umbertorestaurant.com/menu/",
+        "fields": {
+          "cuisine": [
+            "Italian"
+          ],
+          "menuUrl": "https://umbertorestaurant.com/menu/"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_tong_talay_seafood_buffet",
+      "name": "Tong Talay Seafood Buffet",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": null,
+      "price": {
+        "min": 400,
+        "max": 800,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown"
+    },
+    {
+      "id": "krabi_krua_thara",
+      "name": "Krua Thara",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": null,
+      "price": {
+        "min": 450,
+        "max": 1000,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown"
+    },
+    {
+      "id": "krabi_gaia_kitchen_bar",
+      "name": "GAIA Kitchen & Bar",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": null,
+      "price": {
+        "min": 400,
+        "max": 900,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown"
+    },
+    {
+      "id": "krabi_nong_thai_restaurant",
+      "name": "Nong Thai Restaurant",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": null,
+      "price": {
+        "min": 150,
+        "max": 350,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown"
+    },
+    {
+      "id": "krabi_family_thai_food_seafood",
+      "name": "Family Thai Food & Seafood",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": null,
+      "price": {
+        "min": 150,
+        "max": 400,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown"
+    },
+    {
+      "id": "krabi_kanabnam_view_seafood",
+      "name": "Kanabnam View Seafood",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": null,
+      "price": {
+        "min": 350,
+        "max": 900,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown"
+    },
+    {
+      "id": "krabi_gecko_cabane",
+      "name": "Gecko Cabane",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": null,
+      "price": {
+        "min": 700,
+        "max": 1600,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://geckocabanerestaurant.com/en"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown",
+      "officialIdentity": {
+        "url": "https://geckocabanerestaurant.com/en",
+        "fields": {
+          "cuisine": [
+            "French",
+            "Thai"
+          ],
+          "address": "1/36–37 Soi Ruamjit, Krabi"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_the_last_fisherman_bar",
+      "name": "The Last Fisherman Bar",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": null,
+      "price": {
+        "min": 500,
+        "max": 1500,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown"
+    },
+    {
+      "id": "krabi_lae_lay_grill",
+      "name": "Lae Lay Grill",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": null,
+      "price": {
+        "min": 800,
+        "max": 2000,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.laelaygrill.com/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown",
+      "officialIdentity": {
+        "url": "https://www.laelaygrill.com/",
+        "fields": {
+          "address": "89 Moo 3, Ao Nang, Mueang Krabi, Krabi 81000",
+          "publishedHoursLocal": "11:00–22:00 daily"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_the_grotto",
+      "name": "The Grotto",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": null,
+      "price": {
+        "min": 1500,
+        "max": 4000,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown"
+    },
+    {
+      "id": "krabi_the_beach_club_krabi",
+      "name": "The Beach Club Krabi",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": null,
+      "price": {
+        "min": 500,
+        "max": 1500,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown"
+    },
+    {
+      "id": "krabi_kuan_nom_saow",
+      "name": "Kuan Nom Saow",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": null,
+      "price": {
+        "min": 200,
+        "max": 500,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown"
+    },
+    {
+      "id": "krabi_khaothong_hill",
+      "name": "Khaothong Hill",
+      "city": "krabi",
+      "category": "cafe",
+      "zone": null,
+      "price": {
+        "min": 200,
+        "max": 600,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://tourismthailand.my/ebook/Travel_With_Care_ENG.pdf#page=34"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown",
+      "officialIdentity": {
+        "url": "https://tourismthailand.my/ebook/Travel_With_Care_ENG.pdf#page=34",
+        "fields": {
+          "viewpoint": true
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_din_daeng_doi",
+      "name": "Din Daeng Doi",
+      "city": "krabi",
+      "category": "cafe",
+      "zone": null,
+      "price": {
+        "min": 100,
+        "max": 250,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown"
+    },
+    {
+      "id": "krabi_c_more_mount_bar",
+      "name": "C’MORE Mount Bar",
+      "city": "krabi",
+      "category": "cafe",
+      "zone": null,
+      "price": {
+        "min": 100,
+        "max": 300,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown"
+    },
+    {
+      "id": "krabi_baan_ton_mai_cafe",
+      "name": "Baan Ton Mai Cafe",
+      "city": "krabi",
+      "category": "cafe",
+      "zone": null,
+      "price": {
+        "min": 150,
+        "max": 350,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.aonang.go.th/storage/uploads/177820981331.pdf#page=4"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown",
+      "officialIdentity": {
+        "url": "https://www.aonang.go.th/storage/uploads/177820981331.pdf#page=4",
+        "fields": {
+          "address": "218 Moo 6, local road 6024, Krabi",
+          "sourceScope": "Municipal identity listing; current opening hours still pending."
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_much_mellow",
+      "name": "Much & Mellow",
+      "city": "krabi",
+      "category": "cafe",
+      "zone": null,
+      "price": {
+        "min": 150,
+        "max": 400,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://linktr.ee/muchandmellow"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown",
+      "officialIdentity": {
+        "url": "https://linktr.ee/muchandmellow",
+        "fields": {
+          "sourceScope": "Operator profile for Krabi Town café; address and hours pending."
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_may_mark_s_house",
+      "name": "May & Mark’s House",
+      "city": "krabi",
+      "category": "cafe",
+      "zone": null,
+      "price": {
+        "min": 150,
+        "max": 350,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.aonang.go.th/storage/uploads/177820984869.pdf#page=1"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown",
+      "officialIdentity": {
+        "url": "https://www.aonang.go.th/storage/uploads/177820984869.pdf#page=1",
+        "fields": {
+          "address": "Soi Maharat 10, Pak Nam, Mueang Krabi",
+          "sourceScope": "Municipal identity listing; current opening hours still pending."
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_bamboo_beach_club_krabi",
+      "name": "Bamboo Beach Club Krabi",
+      "city": "krabi",
+      "category": "nightlife",
+      "zone": null,
+      "price": {
+        "min": 400,
+        "max": 1200,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown"
+    },
+    {
+      "id": "krabi_boogie_bar",
+      "name": "Boogie Bar",
+      "city": "krabi",
+      "category": "nightlife",
+      "zone": null,
+      "price": {
+        "min": 250,
+        "max": 700,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown"
+    },
+    {
+      "id": "krabi_full_moon_bar_and_restaurant",
+      "name": "Full Moon Bar and Restaurant",
+      "city": "krabi",
+      "category": "nightlife",
+      "zone": null,
+      "price": {
+        "min": 250,
+        "max": 700,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown"
+    },
+    {
+      "id": "krabi_center_point",
+      "name": "Center Point",
+      "city": "krabi",
+      "category": "nightlife",
+      "zone": null,
+      "price": {
+        "min": 300,
+        "max": 900,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown"
+    },
+    {
+      "id": "krabi_soi_rca",
+      "name": "Soi RCA",
+      "city": "krabi",
+      "category": "nightlife",
+      "zone": null,
+      "price": {
+        "min": 300,
+        "max": 800,
+        "currency": "THB",
+        "unit": "person",
+        "status": "unverified_estimate"
+      },
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "halal_status": "unknown"
+    },
+    {
+      "id": "krabi_sofitel_phokeethara",
+      "name": "Sofitel Krabi Phokeethara Golf & Spa Resort",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "klong-muang",
+      "price": null,
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.thaihotelsouth.org/member-hotels/",
+        "https://all.accor.com/hotel/6184/index.en.shtml"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://all.accor.com/hotel/6184/index.en.shtml",
+        "fields": {
+          "address": "200 Moo 3, Nong Thale, Mueang Krabi 81180",
+          "coordinates": {
+            "lat": 8.063054,
+            "lng": 98.746089
+          }
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_railay_princess",
+      "name": "Railay Princess Resort & Spa",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "railay",
+      "price": null,
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.thaihotelsouth.org/member-hotels/",
+        "https://www.krabi-railayprincess.com/contactus.php",
+        "https://mapcarta.com/W400697562"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "serpapi_verified": false,
+      "monthly_rates": null,
+      "officialIdentity": {
+        "url": "https://www.krabi-railayprincess.com/contactus.php",
+        "fields": {
+          "address": "145/1 Moo 2, Ao Nang, Mueang Krabi 81180",
+          "coordinates": {
+            "lat": 8.01067,
+            "lng": 98.84097
+          }
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_nongnooch_restaurant",
+      "name": "Nongnooch Restaurant",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": "krabi-town",
+      "price": null,
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.krabifrontbayresort.com/facilities/nongnooch-restaurant/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "officialIdentity": {
+        "url": "https://www.krabifrontbayresort.com/facilities/nongnooch-restaurant/",
+        "fields": {
+          "halalStatus": "operator_reports_certification",
+          "certificateExpiry": null
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_ruankloymai_restaurant",
+      "name": "Ruankloymai Restaurant",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": "ao-nang",
+      "price": null,
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.krabi-tourism.com/post/halal-restaurants-in-krabi-have-been-assessed-conforming-to-the-requirement-of-halal-food-services"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "officialIdentity": {
+        "url": "https://www.krabi-tourism.com/post/halal-restaurants-in-krabi-have-been-assessed-conforming-to-the-requirement-of-halal-food-services",
+        "fields": {
+          "halalStatus": "previous_assessment_listed",
+          "certificateExpiry": null
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_emerald_pool",
+      "name": "Emerald Pool (Sa Morakot)",
+      "city": "krabi",
+      "category": "activity",
+      "zone": null,
+      "price": null,
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.tourismthailand.org/Attraction/sa-morakot-emerald-pool"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "officialIdentity": {
+        "url": "https://www.tourismthailand.org/Attraction/sa-morakot-emerald-pool",
+        "fields": {
+          "kind": "physical_attraction",
+          "admissionThb": {
+            "internationalAdult": 400,
+            "internationalChild": 200
+          },
+          "relatedTour": "krabi_emerald_pool_and_hot_springs_tour"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_ko_klang_community",
+      "name": "Ko Klang Community",
+      "city": "krabi",
+      "category": "activity",
+      "zone": "krabi-town",
+      "price": null,
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.tourismthailand.org/Articles/krabi-embrace-the-charm-of-nature-relax-and-unwind"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "officialIdentity": {
+        "url": "https://www.tourismthailand.org/Articles/krabi-embrace-the-charm-of-nature-relax-and-unwind",
+        "fields": {
+          "kind": "community_visit"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_chao_fah_night_market",
+      "name": "Chao Fah Pier Night Market",
+      "city": "krabi",
+      "category": "nightlife",
+      "zone": "krabi-town",
+      "price": null,
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.tourismthailand.org/Destinations/Provinces/Krabi/344"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "officialIdentity": {
+        "url": "https://www.tourismthailand.org/Destinations/Provinces/Krabi/344",
+        "fields": {
+          "kind": "market"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_pansook",
+      "name": "Pansook Refill Café",
+      "city": "krabi",
+      "category": "cafe",
+      "zone": null,
+      "price": null,
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://tourismthailand.my/ebook/Travel_With_Care_ENG.pdf#page=8"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "officialIdentity": {
+        "url": "https://tourismthailand.my/ebook/Travel_With_Care_ENG.pdf#page=8",
+        "fields": {
+          "kind": "refill_cafe"
+        },
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_tubkaak_boutique_resort",
+      "name": "The Tubkaak Krabi Boutique Resort",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "tubkaek",
+      "price": null,
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.tubkaakresort.com/contact/",
+        "https://fromto.travel/en/thailand/the-tubkaak-krabi-boutique-resort-sha-extra-plus-tab-kaek-beach"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "officialIdentity": {
+        "url": "https://www.tubkaakresort.com/contact/",
+        "fields": {
+          "address": "123 Moo 3, Tubkaak Beach, Nong Thale, Mueang Krabi 81180",
+          "coordinates": {
+            "lat": 8.0918,
+            "lng": 98.74819
+          }
+        },
+        "checkedOn": "2026-12-13"
+      },
+      "serpapi_verified": false,
+      "monthly_rates": null
+    },
+    {
+      "id": "krabi_nadivana_serviced_apartments",
+      "name": "Nadivana Serviced Apartments",
+      "city": "krabi",
+      "category": "accommodation",
+      "zone": "ao-nang",
+      "price": null,
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.nadivana.com/",
+        "https://www.thailandee.com/en/accommodation-thailand/nadivana-serviced-apartment-krabi-4847",
+        "https://mapcarta.com/26576788"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "officialIdentity": {
+        "url": "https://www.thailandee.com/en/accommodation-thailand/nadivana-serviced-apartment-krabi-4847",
+        "fields": {
+          "address": "159 Moo 4, Ao Nang, Mueang Krabi 81000",
+          "coordinates": {
+            "lat": 8.0572,
+            "lng": 98.81401
+          }
+        },
+        "checkedOn": "2026-12-13"
+      },
+      "serpapi_verified": false,
+      "monthly_rates": null
+    },
+    {
+      "id": "krabi_the_arundina",
+      "name": "The Arundina",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": "tubkaek",
+      "price": null,
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.tubkaakresort.com/sitemap/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "officialIdentity": {
+        "url": "https://www.tubkaakresort.com/sitemap/",
+        "fields": {},
+        "checkedOn": "2026-12-13"
+      }
+    },
+    {
+      "id": "krabi_di_mare",
+      "name": "Di Mare",
+      "city": "krabi",
+      "category": "restaurant",
+      "zone": "tubkaek",
+      "price": null,
+      "status": "needs_verification",
+      "publish": false,
+      "source_urls": [
+        "https://www.tubkaakresort.com/sitemap/"
+      ],
+      "rating": null,
+      "review_count": null,
+      "coordinates": null,
+      "opening_hours": null,
+      "officialIdentity": {
+        "url": "https://www.tubkaakresort.com/sitemap/",
+        "fields": {},
+        "checkedOn": "2026-12-13"
+      }
+    }
+  ],
+  "boatReferences": [
+    {
+      "operator": "Ao Nang Travel & Tour",
+      "sourceUrl": "https://www.aonangtravel.co.th/en",
+      "checkedOn": "2026-12-13",
+      "scheduleStatus": "pending_confirmation",
+      "bookingAvailability": null
+    }
+  ]
+}

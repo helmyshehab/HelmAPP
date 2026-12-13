@@ -437,8 +437,10 @@ export class DemoTripBookingsService {
       if (!current) throw AppException.notFound('Demo booking service not found');
 
       if (input.status === 'confirmed') {
-        const details = parseServiceDetails(current.kind, input.details ?? current.details);
-        const detailsJson = JSON.stringify(details);
+        const { label, ...savedDetails } = current.details ?? {};
+        const sampleLabel = typeof label === 'string' && label.startsWith('Sample ') ? label : undefined;
+        const details = parseServiceDetails(current.kind, input.details ?? (sampleLabel ? savedDetails : current.details));
+        const detailsJson = JSON.stringify(sampleLabel ? { ...details, label: sampleLabel } : details);
         const sameConfirmed =
           current.status === 'confirmed'
           && JSON.stringify(current.details ?? {}) === detailsJson;

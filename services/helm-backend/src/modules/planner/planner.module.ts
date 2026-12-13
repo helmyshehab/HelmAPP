@@ -11,6 +11,8 @@ import { PlannerGenerateService } from './application/planner-generate.service';
 import { PlannerCuratedItineraryService } from './application/planner-curated-itinerary.service';
 import { PlannerPersonalizeService } from './application/planner-personalize.service';
 import { PlannerThailandComboService } from './application/planner-thailand-combo.service';
+import { PlannerThailandLiveComboService } from './application/planner-thailand-live-combo.service';
+import { SerpApiThailandFlightsService } from './application/serpapi-thailand-flights.service';
 import { LiveItineraryBudgetService } from './application/live-itinerary-budget.service';
 import { LiveItinerarySearchOrchestrator } from './application/live-itinerary-search.orchestrator';
 import { PhuketLiveQuotePilotService } from './application/phuket-live-quote-pilot.service';
@@ -47,6 +49,8 @@ import { PlannerRepository } from './infrastructure/planner.repository';
     PlannerAssemblyService,
     PlannerCuratedItineraryService,
     PlannerThailandComboService,
+    PlannerThailandLiveComboService,
+    SerpApiThailandFlightsService,
     PlannerPersonalizeService,
     PlannerDraftsService,
     {

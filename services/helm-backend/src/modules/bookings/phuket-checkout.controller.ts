@@ -1,3 +1,5 @@
+import { TravelerTripPricingInterceptor } from '../../common/http/traveler-trip-pricing.interceptor';
+import { UseInterceptors } from '@nestjs/common';
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
@@ -41,6 +43,7 @@ const payBalanceBody = z
   .strict();
 
 @Controller('planner/checkout')
+@UseInterceptors(TravelerTripPricingInterceptor)
 export class PhuketCheckoutController {
   constructor(
     @Inject(PhuketCheckoutService) private readonly checkout: PhuketCheckoutService,

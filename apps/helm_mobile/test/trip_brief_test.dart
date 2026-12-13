@@ -6,6 +6,7 @@ import 'package:helm_api_client/helm_api_client.dart';
 import 'package:helm_mobile/auth/fake_traveler_auth.dart';
 import 'package:helm_mobile/auth/traveler_session.dart';
 import 'package:helm_mobile/build/trip_gen/trip_preview_draft.dart';
+import 'package:helm_mobile/build/trip_gen/trip_demo_mode_screen.dart';
 import 'package:helm_mobile/tabs/trip_brief.dart';
 import 'package:helm_mobile/tabs/trips_tab.dart';
 import 'package:http/http.dart' as http;
@@ -118,6 +119,31 @@ DemoTripBooking _booking({
 }
 
 void main() {
+  test('sample Thailand Trip Mode stays locked until confirmation', () {
+    final constraints = <String, dynamic>{
+      'kind': 'phuket_planner_request_v1',
+      'bookingKind': 'thailand_combo',
+      'expansionDemo': true,
+      'itinerary': {
+        'selectedCheckIn': '2027-03-16',
+        'selectedCheckOut': '2027-03-25',
+        'schedule': [
+          {'dayNumber': 1, 'label': 'Arrival', 'areaSlug': 'bangkok'},
+          {'dayNumber': 4, 'label': 'Arrival', 'areaSlug': 'krabi'},
+          {'dayNumber': 7, 'label': 'Arrival', 'areaSlug': 'phuket'},
+        ],
+      },
+    };
+    final waiting = buildTripBrief(_booking(status: 'pending_confirmation',
+      bookingKind: 'thailand_combo', constraints: constraints, paymentStatus: 'deposit_paid'));
+    final confirmed = buildTripBrief(_booking(status: 'confirmed',
+      bookingKind: 'thailand_combo', constraints: constraints, paymentStatus: 'deposit_paid'));
+    expect(waiting.tripModeState, TripBriefTripModeState.preparing);
+    expect(confirmed.tripModeState, TripBriefTripModeState.open);
+    expect(phuketBookingTripModeDays(constraints).map((day) => day.title),
+      ['Day 1 in Bangkok', 'Day 4 in Krabi', 'Day 7 in Phuket']);
+  });
+
   test(
       'pending confirmation without traveler action explains Helm is handling it',
       () {

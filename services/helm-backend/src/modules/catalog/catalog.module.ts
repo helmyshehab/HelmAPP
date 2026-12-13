@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { AccommodationCandidateReviewController } from './api/accommodation-candidate-review.controller';
+import { AccommodationCandidateReviewService } from './application/accommodation-candidate-review.service';
 import { CatalogAdminController } from './api/catalog-admin.controller';
 import { CatalogEnrichmentController } from './api/catalog-enrichment.controller';
 import { CatalogIntakeController } from './api/catalog-intake.controller';
@@ -20,12 +22,14 @@ import { CatalogRepository } from './infrastructure/catalog.repository';
     CatalogAdminController,
     CatalogProvenanceController,
     CatalogIntakeController,
+    AccommodationCandidateReviewController,
     CatalogEnrichmentController,
   ],
   providers: [
     CatalogRepository,
     CatalogProvenanceRepository,
     CatalogIntakeRepository,
+    AccommodationCandidateReviewService,
     CatalogEnrichmentRepository,
     CatalogQueryService,
     CatalogAdminService,

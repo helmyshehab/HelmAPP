@@ -54,6 +54,7 @@ test('only mapped eligible hotels are queried and only verified after-tax totals
   const planner = {
     resolvePhuketDestinationId: async () => 'phuket',
     resolveDestinationIdBySlug: async (slug: string) => (slug === 'phuket' ? 'phuket' : null),
+    listApprovedAccommodationMappings: async () => [],
     listEligibleStayCandidates: async () => [
       ...ids.map((placeId) => ({
         placeId,
@@ -112,6 +113,7 @@ test('bangkok destinationSlug queries bangkok mapped stays', async (t) => {
   const planner = {
     resolvePhuketDestinationId: async () => 'phuket',
     resolveDestinationIdBySlug: async (slug: string) => (slug === 'bangkok' ? 'bangkok-dest' : null),
+    listApprovedAccommodationMappings: async () => [],
     listEligibleStayCandidates: async (destinationId: string) => {
       assert.equal(destinationId, 'bangkok-dest');
       return [
@@ -157,6 +159,7 @@ test('unsupported parties spend no provider quota', async (t) => {
   const planner = {
     resolvePhuketDestinationId: async () => 'phuket',
     resolveDestinationIdBySlug: async () => 'phuket',
+    listApprovedAccommodationMappings: async () => [],
     listEligibleStayCandidates: async () => [],
   } as unknown as PlannerRepository;
   const environment = baseEnv({
@@ -184,6 +187,7 @@ test('retries count toward the configurable call cap', async (t) => {
   const planner = {
     resolvePhuketDestinationId: async () => 'phuket',
     resolveDestinationIdBySlug: async (slug: string) => (slug === 'phuket' ? 'phuket' : null),
+    listApprovedAccommodationMappings: async () => [],
     listEligibleStayCandidates: async () => [{
       placeId: id, placeNameEn: 'Hotel One', maxOccupancy: 2, maxAdults: 2, offerAvailability: 'available',
     }],
@@ -222,6 +226,7 @@ test('duplicate in-flight searches share one provider spend', async (t) => {
   const planner = {
     resolvePhuketDestinationId: async () => 'phuket',
     resolveDestinationIdBySlug: async (slug: string) => (slug === 'phuket' ? 'phuket' : null),
+    listApprovedAccommodationMappings: async () => [],
     listEligibleStayCandidates: async () => [{
       placeId: id, placeNameEn: 'Hotel One', maxOccupancy: 2, maxAdults: 2, offerAvailability: 'available',
     }],
@@ -267,6 +272,7 @@ test('timeouts are distinct from generic provider errors', async (t) => {
   const planner = {
     resolvePhuketDestinationId: async () => 'phuket',
     resolveDestinationIdBySlug: async (slug: string) => (slug === 'phuket' ? 'phuket' : null),
+    listApprovedAccommodationMappings: async () => [],
     listEligibleStayCandidates: async () => [{
       placeId: id, placeNameEn: 'Hotel One', maxOccupancy: 2, maxAdults: 2, offerAvailability: 'available',
     }],
@@ -289,4 +295,42 @@ test('timeouts are distinct from generic provider errors', async (t) => {
   });
   assert.equal(result.quotes[0]?.status, 'timeout');
   assert.equal(result.status, 'no_results');
+});
+
+test('the approved catalog mapping controls the live property and market for an eligible stay', async (t) => {
+  const place = 'a0000000-0000-4000-8000-000000000001';
+  const ineligible = 'a0000000-0000-4000-8000-000000000002';
+  const planner = {
+    resolveDestinationIdBySlug: async () => 'bangkok',
+    listApprovedAccommodationMappings: async () => [
+      { placeId: place, mappingKey: 'serpapi:google_hotels:approved',
+        metadata: { name: 'Mapped Residence', market: 'eg', mode: 'vacation_rental' } },
+      { placeId: ineligible, mappingKey: 'serpapi:google_hotels:ineligible',
+        metadata: { name: 'Unavailable Residence', market: 'eg', mode: 'hotel' } },
+    ],
+    listEligibleStayCandidates: async () => [
+      { placeId: place, placeNameEn: 'Mapped Residence', maxOccupancy: 2, maxAdults: 2, offerAvailability: 'available' },
+    ],
+  } as unknown as PlannerRepository;
+  const env = baseEnv({ SERPAPI_KEY: 'fixture-key', HOTEL_LIVE_QUOTE_MAPPINGS_JSON: JSON.stringify({
+    [place]: { name: 'Legacy Name', token: 'legacy' },
+  }) });
+  const supplier = t.mock.method(globalThis, 'fetch', async (url: URL) => {
+    const params = url.searchParams;
+    assert.equal(params.get('property_token'), 'approved');
+    assert.equal(params.get('q'), 'Mapped Residence');
+    assert.equal(params.get('gl'), 'eg');
+    assert.equal(params.get('vacation_rentals'), 'true');
+    return Response.json({
+      name: 'Mapped Residence', property_token: 'approved', search_parameters: Object.fromEntries(params),
+      total_rate: { extracted_after_taxes_fees: 165 },
+    });
+  });
+  const year = new Date().getUTCFullYear() + 1;
+  const result = await new HotelLiveQuotesService(planner, env).search({
+    mode: 'fixed', checkIn: year + '-03-16', checkOut: year + '-03-19',
+  }, undefined, undefined, { destinationSlug: 'bangkok' });
+  assert.equal(supplier.mock.callCount(), 1);
+  assert.equal(result.cheapestChecked?.placeId, place);
+  assert.equal(result.cheapestChecked?.totalMinor, 16500);
 });

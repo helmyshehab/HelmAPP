@@ -9,7 +9,7 @@ import 'booking_timeline.dart';
 
 List<String> tripBookingPaymentLines(DemoTripBooking booking) {
   final total = booking.totalMinor;
-  if (booking.bookingKind != 'phuket_planner' || total == null) return const [];
+  if (!_isPlannerBooking(booking) || total == null) return const [];
   final currency = booking.currency ?? 'EGP';
   String money(int minor) => '$currency ${(minor / 100).toStringAsFixed(2)}';
   final paid = booking.amountPaidMinor;
@@ -141,11 +141,11 @@ TripBrief buildTripBrief(
       booking.services.any((service) => service.status == 'needs_attention');
   final tripReady = booking.status == 'confirmed';
   final canViewItinerary = tripReady &&
-      (booking.bookingKind == 'phuket_planner'
+      (_isPlannerBooking(booking)
           ? phuketBookingTripModeDays(booking.constraints).isNotEmpty
           : resolved != null);
 
-  final canPayBalance = booking.bookingKind == 'phuket_planner' &&
+  final canPayBalance = _isPlannerBooking(booking) &&
       booking.paymentStatus == 'deposit_paid' &&
       tripReady &&
       (booking.balanceMinor ?? 0) > 0 &&
@@ -249,6 +249,9 @@ String tripBriefPrimaryActionLabel(
 }
 
 String tripBriefServiceLabel(DemoBookingService service) {
+  if (service.details['label'] case final String label when label.startsWith('Sample ')) {
+    return label;
+  }
   switch (service.kind) {
     case 'flights':
       return 'Flights';
@@ -429,6 +432,8 @@ String? _destinationLabel(
   TripPreviewPlan? plan,
 ) {
   if (plan != null) return plan.destinationName;
+  if (booking.constraints['expansionDemo'] == true) return 'Thailand sample trip';
+  if (booking.bookingKind == 'thailand_combo') return 'Thailand';
   if (snapshot != null) {
     return destinationChoiceLabel(snapshot.answers.destination);
   }
@@ -443,6 +448,14 @@ String? _datesLabel(
   DemoTripBooking booking,
   TripPreviewDraftSnapshot? snapshot,
 ) {
+  final itinerary = booking.constraints['itinerary'];
+  if (_isPlannerBooking(booking) && itinerary is Map) {
+    final start = DateTime.tryParse(itinerary['selectedCheckIn']?.toString() ?? '');
+    final end = DateTime.tryParse(itinerary['selectedCheckOut']?.toString() ?? '');
+    if (start != null && end != null) {
+      return '${formatTripBriefDateOnly(start)} – ${formatTripBriefDateOnly(end)}';
+    }
+  }
   final answers = snapshot?.answers;
   if (answers != null) {
     switch (answers.dateMode) {
@@ -681,3 +694,7 @@ String _formatTime(DateTime date) {
   final hour12 = hour % 12 == 0 ? 12 : hour % 12;
   return '$hour12:$minute $period';
 }
+
+
+bool _isPlannerBooking(DemoTripBooking booking) =>
+    booking.bookingKind == 'phuket_planner' || booking.bookingKind == 'thailand_combo';

@@ -29,6 +29,8 @@ const statusLabels = {
 } as const;
 
 function serviceTitle(service: DemoBookingService): string {
+  const pendingLabel = service.details.label;
+  if (typeof pendingLabel === "string" && pendingLabel.startsWith("Sample ")) return pendingLabel;
   if (service.kind === "activity") {
     const name = typeof service.details.activityName === "string"
       ? service.details.activityName
@@ -449,13 +451,14 @@ export function BookingConfirmations({
               ? "Trip ready"
               : "Booking in progress"}
         </p>
-        {display.bookingKind === "phuket_planner" ? <p>
+        {(display.bookingKind === "phuket_planner" || display.bookingKind === "thailand_combo") ? <p>
           Quote total {((display.totalMinor ?? 0) / 100).toFixed(2)} {display.currency}
         </p> : <p>
           Quote total {display.quote.totalEgp} {display.quote.currency} ·{" "}
           {display.quote.travelerCount} travelers · {display.quote.nights} nights
         </p>}
         {error && <p role="alert" className={styles.errorBox}>{error}</p>}
+        <BookingPriceBreakdown quote={display.quote} />
         <h3 className={styles.title}>Confirm services</h3>
         <ul>
           {display.services.map((service) => {
@@ -493,5 +496,32 @@ export function BookingConfirmations({
         </ul>
       </section>
     </div>
+  );
+}
+
+
+function BookingPriceBreakdown({ quote }: { quote: object }) {
+  if (!("lineItems" in quote) || !Array.isArray(quote.lineItems)) return null;
+  const lines = quote.lineItems.filter((item): item is {
+    key: string; label: string; totalMinor: number | null; currency: string;
+  } => item !== null && typeof item === "object" && typeof item.key === "string" &&
+    typeof item.label === "string" && typeof item.currency === "string" &&
+    (item.totalMinor === null || Number.isSafeInteger(item.totalMinor)));
+  if (lines.length === 0) return null;
+
+  return (
+    <details>
+      <summary>Itemized booking prices</summary>
+      <dl>
+        {lines.map((line) => (
+          <div key={line.key}>
+            <dt>{line.label}</dt>
+            <dd>{line.totalMinor == null ? "Pending" :
+              new Intl.NumberFormat("en", { style: "currency", currency: line.currency })
+                .format(line.totalMinor / 100)}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }

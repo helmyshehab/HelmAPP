@@ -1,3 +1,4 @@
+import { TravelerTripPricingInterceptor } from '../../common/http/traveler-trip-pricing.interceptor';
 import {
   Body,
   Controller,
@@ -36,6 +37,7 @@ const updateServiceBody = z.object({
 const uuidParam = z.string().uuid();
 
 @Controller('trips/demo-bookings')
+@UseInterceptors(TravelerTripPricingInterceptor)
 export class DemoTripBookingsController {
   constructor(@Inject(DemoTripBookingsService) private readonly bookings: DemoTripBookingsService) {}
 

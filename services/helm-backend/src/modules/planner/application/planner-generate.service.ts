@@ -1,3 +1,4 @@
+import { isNightlifeTagged } from '../domain/nightlife-preferences';
 import { isDeepStrictEqual } from 'node:util';
 import { Inject, Injectable } from '@nestjs/common';
 import { AppException } from '../../../common/errors/app.exception';
@@ -61,6 +62,8 @@ import { AllInBudgetService } from './all-in-budget.service';
 import {
   HOTEL_QUOTE_SUPPORTED_PARTY,
   HotelLiveQuotesService,
+  hotelProviderContext,
+  type LiveHotelMapping,
   type HotelLiveSearchResult,
 } from './hotel-live-quotes.service';
 import { ItineraryScheduleValidator } from './itinerary-schedule.validator';
@@ -287,11 +290,13 @@ export class PlannerGenerateService {
       clientRequestKey?: string;
       /** When true, live orchestrator waits for all dates (baseline / tests). */
       awaitFullComparison?: boolean;
+      /** Price and pack one preselected hotel for the multi-city planner. */
+      comboSegment?: { unitId: string; paidActivities: 0 | 1; experienceId?: string };
     } = {},
   ): Promise<PlannerGenerateResponse> {
     const aiProviderCalls = 0;
-    const liveItinerary = this.liveItineraryEnabled();
-    const allIn = this.env.PLANNER_ALL_IN_MOCK_BUDGET_ENABLED && !liveItinerary;
+    const liveItinerary = !opts.comboSegment && this.liveItineraryEnabled();
+    const allIn = !opts.comboSegment && this.env.PLANNER_ALL_IN_MOCK_BUDGET_ENABLED && !liveItinerary;
     const rankedBudgetMode = allIn || liveItinerary;
     const normalized = normalizePlannerRequest(raw, {
       allInMockBudget: allIn,
@@ -299,6 +304,7 @@ export class PlannerGenerateService {
     });
     const baseLimitations: PlannerLimitation[] = [...normalized.limitations];
     const finish = (response: PlannerGenerateResponse) =>
+      opts.comboSegment ? Promise.resolve(response) :
       this.finalizeResponse(response, normalized, allIn, liveItinerary, {
         principal: opts.principal,
         clientRequestKey: opts.clientRequestKey,
@@ -339,11 +345,15 @@ export class PlannerGenerateService {
         }));
     }
 
-    const stayRaw = await this.plannerRepo.listEligibleStayCandidates(destinationId);
-    const expRaw = await this.plannerRepo.listEligibleExperienceCandidates(destinationId);
+    const stayRaw = await this.plannerRepo.listEligibleStayCandidates(destinationId, opts.comboSegment?.unitId);
+    const expRaw = opts.comboSegment?.paidActivities === 0 ? [] :
+      await this.plannerRepo.listEligibleExperienceCandidates(
+        destinationId, opts.comboSegment?.experienceId ? [opts.comboSegment.experienceId] : undefined,
+      );
 
     const stayFiltered = filterStayCandidates(stayRaw, normalized);
-    const expFiltered = filterExperienceCandidates(expRaw, normalized);
+    const pricedExperiences = opts.comboSegment ? expRaw.filter((item) => !isNightlifeTagged(item)) : expRaw;
+    const expFiltered = filterExperienceCandidates(pricedExperiences, normalized);
     baseLimitations.push(...stayFiltered.limitations, ...expFiltered.limitations);
 
     const stayAccepted = boundStayOfferAlternatives(stayFiltered.accepted);
@@ -385,7 +395,8 @@ export class PlannerGenerateService {
       ])),
       freeAttractions: await this.plannerRepo.listFreeAttractionVisits(destinationId),
     };
-    const mappedLiveHotels = liveItinerary ? this.hotelQuotes.mappedPlaceIds() : new Set<string>();
+    const liveHotelMappings = liveItinerary ? await this.hotelQuotes.loadMappings(destinationId) : {};
+    const mappedLiveHotels = new Set(Object.keys(liveHotelMappings));
     const hasEligibleMappedStay = stayAccepted.some((stay) => mappedLiveHotels.has(stay.placeId));
     const dateLimit = rankedBudgetMode
       ? normalized.candidateCheckIns.length
@@ -406,6 +417,7 @@ export class PlannerGenerateService {
         stayAccepted,
         checkIns: candidateCheckIns,
         mappedLiveHotels,
+        liveHotelMappings,
       });
       const result = await this.liveSearchOrchestrator.search({
         normalized,
@@ -501,7 +513,8 @@ export class PlannerGenerateService {
         const rankedExps = cappedExperienceCandidates(
           rankExperienceCandidates(eligibleForStay, normalized.interestTags, stay.areaSlug),
         );
-        const maxStops = Math.max(1, normalized.stopsPerDay * Math.min(normalized.nights, 3));
+        const maxStops = opts.comboSegment?.paidActivities ??
+          Math.max(1, normalized.stopsPerDay * Math.min(normalized.nights, 3));
 
         const experienceCombos = buildExperienceOfferCombos(
           rankedExps,
@@ -984,6 +997,7 @@ export class PlannerGenerateService {
     stayAccepted: StayCandidate[];
     checkIns: string[];
     mappedLiveHotels: ReadonlySet<string>;
+    liveHotelMappings: Record<string, LiveHotelMapping>;
   }): Promise<PlannedDateLookups[]> {
     const partySupported =
       args.normalized.adults === HOTEL_QUOTE_SUPPORTED_PARTY.adults &&
@@ -1022,8 +1036,9 @@ export class PlannerGenerateService {
           })
         : [];
       const hotelPlans = stays.flatMap((stay) => {
-        const propertyToken = this.hotelQuotes.mappedPropertyToken(stay.placeId);
-        if (!propertyToken) return [];
+        const mapping = args.liveHotelMappings[stay.placeId];
+        if (!mapping) return [];
+        const providerContext = hotelProviderContext(mapping);
         const identity = {
           placeId: stay.placeId,
           checkIn,
@@ -1032,10 +1047,8 @@ export class PlannerGenerateService {
           children: args.normalized.childCount,
           currency: 'USD',
         };
-        return [{
-          key: hotelQuoteEvidenceKey({ ...identity, propertyToken }),
-          legacyKey: hotelQuoteEvidenceKey(identity),
-        }];
+        const key = hotelQuoteEvidenceKey({ ...identity, propertyToken: mapping.token, providerContext });
+        return [{ key, legacyKey: providerContext ? key : hotelQuoteEvidenceKey(identity) }];
       });
       const hotelKeys = hotelPlans.map((plan) => plan.key);
       const hotelLegacyKeys = hotelPlans.map((plan) => plan.legacyKey);

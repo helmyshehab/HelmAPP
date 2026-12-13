@@ -4182,7 +4182,7 @@ components:
           type: object
           additionalProperties: true
         createdAt: {type: string, format: date-time}
-        bookingKind: {type: string, enum: [ubud_demo, phuket_planner]}
+        bookingKind: {type: string, enum: [ubud_demo, phuket_planner, thailand_combo]}
         paymentStatus: {type: string, enum: [awaiting_payment, deposit_paid, paid_in_full]}
         fulfillmentStatus: {type: string, enum: [awaiting_operations, confirmed]}
         currency: {type: string}
@@ -4210,7 +4210,7 @@ components:
           type: object
           additionalProperties: true
         createdAt: {type: string, format: date-time}
-        bookingKind: {type: string, enum: [ubud_demo, phuket_planner]}
+        bookingKind: {type: string, enum: [ubud_demo, phuket_planner, thailand_combo]}
         paymentStatus: {type: string, enum: [awaiting_payment, deposit_paid, paid_in_full]}
         fulfillmentStatus: {type: string, enum: [awaiting_operations, confirmed]}
         currency: {type: string}
@@ -6620,6 +6620,10 @@ components:
           type: integer
           minimum: 1
           maximum: 14
+        thailandComboChoice:
+          type: string
+          enum: [base, flight_upgrade, hotel_upgrade, activity_add]
+          description: Select a complete live Thailand trip option previously shown by the planner.
         segments:
           type: array
           minItems: 2
@@ -6996,6 +7000,22 @@ components:
         currency: { type: string }
         previewToken: { type: string }
         selectionKey: { type: string }
+        hotelNames:
+          type: array
+          items: { type: string }
+        activityNames:
+          type: array
+          items: { type: string }
+        hotels:
+          type: array
+          items:
+            type: object
+            required: [destination, name, area, room]
+            properties:
+              destination: { type: string }
+              name: { type: string }
+              area: { type: string, nullable: true }
+              room: { type: string }
     PlannerLiveSearchPoll:
       type: object
       additionalProperties: false

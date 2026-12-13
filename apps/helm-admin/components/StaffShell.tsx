@@ -9,6 +9,7 @@ const NAV = [
   { href: "/destinations", label: "Destinations" },
   { href: "/countries", label: "Countries" },
   { href: "/places", label: "Places" },
+  { href: "/accommodation-candidates", label: "Accommodation" },
   { href: "/packages", label: "Packages" },
   { href: "/import", label: "Import" },
   { href: "/demo-bookings", label: "Bookings" },

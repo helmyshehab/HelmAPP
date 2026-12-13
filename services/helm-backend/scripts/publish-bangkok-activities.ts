@@ -29,7 +29,13 @@ async function main() {
   if (!databaseUrl) throw new Error('DATABASE_URL is required');
 
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-  const seedPath = path.join(repoRoot, 'data/imports/thailand/bangkok/activities-seed.v1.json');
+  const pilot = process.argv.includes('--national-museum-pilot');
+  if (pilot && !['localhost', '127.0.0.1', '[::1]'].includes(new URL(databaseUrl).hostname)) {
+    throw new Error('The museum pilot may only be published on a local database');
+  }
+  const seedPath = path.join(repoRoot, 'data/imports/thailand/bangkok',
+    pilot ? 'national-museum-pilot.v1.json' : 'activities-seed.v1.json');
+
   const migrations = [
     'supabase/migrations/20261210160000_curated_activities.sql',
     'supabase/migrations/20261211120000_bangkok_traveler_areas.sql',
@@ -39,7 +45,7 @@ async function main() {
   const db = drizzle(client);
 
   try {
-    for (const relative of migrations) {
+    for (const relative of pilot ? [] : migrations) {
       await client.unsafe(readFileSync(path.join(repoRoot, relative), 'utf8'));
       console.log(`migration: ensured ${path.basename(relative)}`);
     }
