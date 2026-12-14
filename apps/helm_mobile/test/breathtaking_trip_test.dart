@@ -261,7 +261,7 @@ void main() {
       expect(find.descendant(of: previewScreen, matching: find.text(city)),
           findsOneWidget);
     }
-    final share = find.widgetWithText(FilledButton, 'Share postcard');
+    final share = find.text('Share postcard');
     await tester.scrollUntilVisible(share, 250,
         scrollable: find.descendant(
             of: previewScreen, matching: find.byType(Scrollable)));
