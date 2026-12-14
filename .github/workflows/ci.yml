@@ -466,6 +466,16 @@ jobs:
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
 
+      - name: Bangkok–Krabi–Phuket checkout and Trip Mode walkthroughs
+        timeout-minutes: 5
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          SUPABASE_JWT_SECRET: test-only-helm-jwt-secret-min-32-chars!!
+        run: |
+          set -euo pipefail
+          pnpm --filter @helm/helm-backend exec node --import tsx scripts/ops-thailand-expansion-demo-walkthrough.ts
+          pnpm --filter @helm/helm-backend exec node --import tsx scripts/ops-thailand-expansion-live-quotes.ts
+
   # Single shared Flutter web preview → staging API + Supabase anon.
   # Runs only after green CI on main. Hosting: GitHub Pages ($0).
   deploy-flutter-web-preview:
