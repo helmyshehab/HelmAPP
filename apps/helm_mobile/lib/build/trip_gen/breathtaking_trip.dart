@@ -36,7 +36,9 @@ class BreathtakingTrip {
       final city = day['city'];
       if (date is! String ||
           DateTime.tryParse(date) == null ||
-          !const {'bangkok', 'krabi', 'phuket'}.contains(city)) continue;
+          !const {'bangkok', 'krabi', 'phuket'}.contains(city)) {
+        continue;
+      }
       final original = tripRows(day['stops']).map((stop) {
         if (stop['prepaid'] != true) return stop;
         final service = booking.services

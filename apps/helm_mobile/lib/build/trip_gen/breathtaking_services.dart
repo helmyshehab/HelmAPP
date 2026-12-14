@@ -37,8 +37,9 @@ class BreathtakingServices {
               ? network.get(uri, headers: headers)
               : network.post(uri, headers: headers, body: jsonEncode(body)))
           .timeout(timeout);
-      if (res.statusCode < 200 || res.statusCode >= 300)
+      if (res.statusCode < 200 || res.statusCode >= 300) {
         throw StateError('Trip Mode data is unavailable');
+      }
       return Map<String, dynamic>.from(jsonDecode(res.body) as Map);
     } finally {
       if (client == null) network.close();
@@ -115,8 +116,9 @@ class BreathtakingServices {
       final bytes = BytesBuilder(copy: false);
       await for (final part
           in response.stream.timeout(const Duration(seconds: 15))) {
-        if (bytes.length + part.length > maxBytes)
+        if (bytes.length + part.length > maxBytes) {
           throw StateError('Voucher exceeds the offline size limit');
+        }
         bytes.add(part);
       }
       if (bytes.isEmpty) throw StateError('Voucher is empty');

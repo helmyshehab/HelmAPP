@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -145,8 +144,9 @@ void main() {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
         (call) async {
       if (call.method == 'loadArrivalPhoto') return pixel;
-      if (call.method == 'shareTripPostcard')
+      if (call.method == 'shareTripPostcard') {
         shares.add(call.arguments as Uint8List);
+      }
       return null;
     });
     final confirmed = booking();
@@ -511,13 +511,14 @@ void main() {
       expect(body['date'], '2027-03-20');
       final mode = body['mode'] as String;
       requests.add(mode);
-      if (mode == 'detour')
+      if (mode == 'detour') {
         return http.Response(
             jsonEncode({
               'status': 'no_fit',
               'reason': 'There is no room without moving an existing stop.',
             }),
             201);
+      }
       return http.Response(
           jsonEncode({
             'status': 'ready',
@@ -1171,7 +1172,7 @@ void main() {
     final network = MockClient((request) async {
       if (!online) throw StateError('offline');
       final path = request.url.path;
-      if (path.endsWith('/chat'))
+      if (path.endsWith('/chat')) {
         return http.Response(
             jsonEncode({
               'source': 'ollama',
@@ -1181,13 +1182,14 @@ void main() {
               'note': 'Check hours.',
             }),
             201);
+      }
       if (path.contains('/weather/')) {
         return http.Response(
             jsonEncode(
                 {'status': 'forecast', 'low': 24, 'high': 30, 'rain': 70}),
             200);
       }
-      if (path.endsWith('/document'))
+      if (path.endsWith('/document')) {
         return http.Response(
             jsonEncode({
               'url': 'https://example.test/voucher.pdf',
@@ -1196,6 +1198,7 @@ void main() {
               'contentType': 'application/pdf',
             }),
             200);
+      }
       if (path == '/voucher.pdf') return http.Response('%PDF-1.4 mock', 200);
       return http.Response('{}', 404);
     });

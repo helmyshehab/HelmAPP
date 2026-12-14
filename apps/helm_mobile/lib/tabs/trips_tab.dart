@@ -70,8 +70,11 @@ class _TripsTabState extends State<TripsTab> {
       _bookings = const [];
       _loading = session != null;
       _failed = false;
-      _offlineVouchers = session == null ? null : BreathtakingServices.savedVouchers(session.userId);
-      _offlineCards = session == null ? null : OfflineTripCard.load(session.userId);
+      _offlineVouchers = session == null
+          ? null
+          : BreathtakingServices.savedVouchers(session.userId);
+      _offlineCards =
+          session == null ? null : OfflineTripCard.load(session.userId);
     });
     if (session == null) return;
     try {
@@ -109,9 +112,11 @@ class _TripsTabState extends State<TripsTab> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        if (_loading) const LinearProgressIndicator()
+        if (_loading)
+          const LinearProgressIndicator()
         else if (_failed)
-          OutlinedButton(onPressed: _load, child: const Text('Retry loading trips'))
+          OutlinedButton(
+              onPressed: _load, child: const Text('Retry loading trips'))
         else if (_bookings.isEmpty)
           Text(PlannerStrings.bilingual(
             'No paid trips yet. Saved drafts stay under Build → Your journeys.',
@@ -138,8 +143,10 @@ class _TripsTabState extends State<TripsTab> {
                   leading: const Icon(Icons.badge_outlined),
                   title: Text(card.title),
                   subtitle: const Text('Offline trip card'),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => TripCardPage(card: card, account: session.userId, saved: true),
+                  onTap: () =>
+                      Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => TripCardPage(
+                        card: card, account: session.userId, saved: true),
                   )),
                 ),
             ]);
@@ -151,24 +158,31 @@ class _TripsTabState extends State<TripsTab> {
           builder: (context, snapshot) {
             final vouchers = snapshot.data ?? const [];
             if (vouchers.isEmpty) return const SizedBox.shrink();
-            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const ListTile(title: Text('Saved vouchers')),
-              for (final voucher in vouchers)
-                ListTile(
-                  leading: const Icon(Icons.offline_pin_outlined),
-                  title: Text(voucher['name'] as String),
-                  subtitle: const Text('Available offline'),
-                  onTap: () async {
-                    try {
-                      await BreathtakingServices(_api, session.accessToken)
-                          .openVoucher(voucher['key'] as String, voucher['type'] as String?);
-                    } catch (_) {
-                      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('This offline voucher could not be opened.')));
-                    }
-                  },
-                ),
-            ]);
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const ListTile(title: Text('Saved vouchers')),
+                  for (final voucher in vouchers)
+                    ListTile(
+                      leading: const Icon(Icons.offline_pin_outlined),
+                      title: Text(voucher['name'] as String),
+                      subtitle: const Text('Available offline'),
+                      onTap: () async {
+                        try {
+                          await BreathtakingServices(_api, session.accessToken)
+                              .openVoucher(voucher['key'] as String,
+                                  voucher['type'] as String?);
+                        } catch (_) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text(
+                                        'This offline voucher could not be opened.')));
+                          }
+                        }
+                      },
+                    ),
+                ]);
           },
         ),
       ],

@@ -22,24 +22,26 @@ class TripDetour {
       'endLocal',
       'leaveBy'
     ]) {
-      if (data[field] is! String || (data[field] as String).isEmpty)
+      if (data[field] is! String || (data[field] as String).isEmpty) {
         return null;
+      }
     }
     if (DateTime.tryParse(data['fixedAt'] as String) == null) return null;
     final clock = RegExp(r'^(?:[01]\d|2[0-3]):[0-5]\d$');
     if (['startLocal', 'endLocal', 'leaveBy']
-        .any((key) => !clock.hasMatch(data[key] as String))) return null;
-    if ([
-      'lowMinor',
-      'highMinor',
-      'walkMinutes',
-      'bufferMinutes'
-    ].any((key) => data[key] is! int || (data[key] as int) <= 0)) return null;
+        .any((key) => !clock.hasMatch(data[key] as String))) {
+      return null;
+    }
+    if (['lowMinor', 'highMinor', 'walkMinutes', 'bufferMinutes']
+        .any((key) => data[key] is! int || (data[key] as int) <= 0)) {
+      return null;
+    }
     if ((data['lowMinor'] as int) > (data['highMinor'] as int) ||
         (data['startLocal'] as String).compareTo(data['endLocal'] as String) >=
             0 ||
-        (data['endLocal'] as String).compareTo(data['leaveBy'] as String) > 0)
+        (data['endLocal'] as String).compareTo(data['leaveBy'] as String) > 0) {
       return null;
+    }
     return TripDetour(data);
   }
 
@@ -107,7 +109,9 @@ class TripDetour {
         .add(Duration(minutes: walkMinutes));
     if (end
         .add(Duration(minutes: bufferMinutes))
-        .isAfter(DateTime.parse(data['fixedAt'] as String))) return null;
+        .isAfter(DateTime.parse(data['fixedAt'] as String))) {
+      return null;
+    }
     final proposed = <TripStop>[];
     for (final item in stops) {
       final itemStart =
@@ -123,7 +127,9 @@ class TripDetour {
       }
       if (BreathtakingDay.locked(item) ||
           visited(item) ||
-          !removed.contains(item['label'])) return null;
+          !removed.contains(item['label'])) {
+        return null;
+      }
     }
     proposed.add(stop);
     return proposed

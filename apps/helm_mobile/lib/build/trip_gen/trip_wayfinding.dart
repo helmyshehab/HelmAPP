@@ -34,7 +34,9 @@ class PickupDriver {
   static PickupDriver? fromService(DemoBookingService? service) {
     if (service == null ||
         service.kind != 'transfers' ||
-        service.status != 'confirmed') return null;
+        service.status != 'confirmed') {
+      return null;
+    }
     final details = service.details;
     final driver = PickupDriver._(
         _text(details['driverName']),
@@ -105,8 +107,9 @@ class GuidedStop {
         );
 
   static GuidedStop? fromTransfer(DemoBookingService service) {
-    if (service.status != 'confirmed' || service.kind != 'transfers')
+    if (service.status != 'confirmed' || service.kind != 'transfers') {
       return null;
+    }
     final details = service.details;
     final time = _thailandTime(details['pickupAt']);
     final pickup = _text(details['pickup']);
@@ -132,8 +135,9 @@ class GuidedStop {
     List<DemoBookingService> services,
   ) {
     final label = _text(stop['label']);
-    if (label == null || !const {'experience', 'meal'}.contains(stop['role']))
+    if (label == null || !const {'experience', 'meal'}.contains(stop['role'])) {
       return null;
+    }
     if (stop['prepaid'] == true) {
       final booked = services
           .where((item) =>
@@ -295,10 +299,11 @@ Future<void> showNextStop(
                     } catch (_) {
                       // The traveler can still copy the saved instructions.
                     }
-                    if (!opened && context.mounted)
+                    if (!opened && context.mounted) {
                       messenger.showSnackBar(const SnackBar(
                           content: Text(
                               'Maps could not open. You can copy the details.')));
+                    }
                   },
                 )
               else
@@ -309,9 +314,10 @@ Future<void> showNextStop(
                   onPressed: () async {
                     await Clipboard.setData(
                         ClipboardData(text: details.join('\n')));
-                    if (context.mounted)
+                    if (context.mounted) {
                       messenger.showSnackBar(const SnackBar(
                           content: Text('Stop details copied.')));
+                    }
                   }),
               if (next.service != null &&
                   (onVoucher != null ||
@@ -340,10 +346,11 @@ Future<void> showNextStop(
                                 try {
                                   opened = await launch(number);
                                 } catch (_) {}
-                                if (!opened && context.mounted)
+                                if (!opened && context.mounted) {
                                   messenger.showSnackBar(const SnackBar(
                                       content: Text(
                                           'The phone app could not open. You can copy the contact details.')));
+                                }
                               }),
                       if (onSupport != null)
                         ListTile(
@@ -464,8 +471,9 @@ class OfflineTripCard {
         .where((key) => key.startsWith(_prefix(account)))) {
       try {
         final json = jsonDecode(preferences.getString(key) ?? '');
-        if (json is! Map || json['id'] is! String || json['title'] is! String)
+        if (json is! Map || json['id'] is! String || json['title'] is! String) {
           continue;
+        }
         cards.add(OfflineTripCard(
             id: json['id'] as String,
             title: json['title'] as String,
@@ -518,13 +526,15 @@ class TripCardPage extends StatelessWidget {
                   final messenger = ScaffoldMessenger.of(context);
                   try {
                     await card.save(account);
-                    if (context.mounted)
+                    if (context.mounted) {
                       messenger.showSnackBar(const SnackBar(
                           content: Text('Trip card saved to Trips.')));
+                    }
                   } catch (_) {
-                    if (context.mounted)
+                    if (context.mounted) {
                       messenger.showSnackBar(const SnackBar(
                           content: Text('Trip card could not be saved.')));
+                    }
                   }
                 }),
           if (card.driverDestinations.isNotEmpty)

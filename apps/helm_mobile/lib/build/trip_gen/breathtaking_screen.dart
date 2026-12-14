@@ -196,9 +196,10 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
         _message('Booking details are up to date.');
       }
     } catch (_) {
-      if (!quiet)
+      if (!quiet) {
         _message(
             'Booking refresh unavailable. Showing your last saved details.');
+      }
     } finally {
       if (mounted) setState(() => _refreshingBooking = false);
     }
@@ -325,8 +326,9 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
       try {
         final detour = TripDetour.read(
             jsonDecode(preferences.getString(_detourKey(day.date)) ?? 'null'));
-        if (detour != null && detour.matchesBooking(trip.booking))
+        if (detour != null && detour.matchesBooking(trip.booking)) {
           detours[day.date] = detour;
+        }
       } on FormatException {
         // Ignore an unreadable local edit and keep the saved itinerary.
       }
@@ -334,8 +336,9 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
     final saved = <String>{};
     for (final service in trip.booking.services
         .where((service) => service.document.available)) {
-      if (await widget.services.hasVoucher(_voucherKey(service.id)))
+      if (await widget.services.hasVoucher(_voucherKey(service.id))) {
         saved.add(service.id);
+      }
     }
     if (!mounted) return;
     setState(() {
@@ -446,8 +449,9 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
   Future<void> _removeDetour() async {
     final date = day.date;
     final preferences = await SharedPreferences.getInstance();
-    if (await preferences.remove(_detourKey(date)) && mounted)
+    if (await preferences.remove(_detourKey(date)) && mounted) {
       setState(() => _detours.remove(date));
+    }
   }
 
   @override
@@ -458,8 +462,9 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
   }
 
   void _message(String text) {
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    }
   }
 
   Future<void> _enableAlerts() async {
@@ -558,15 +563,16 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
           '${item['name']} · ${item['area'].toString().replaceAll('-', ' ')}',
         if (response['note'] is String) response['note'] as String,
       ].join('\n');
-      if (mounted)
+      if (mounted) {
         setState(() => _chat.add((
               question: question,
               answer: reply,
               date: date,
               ollama: response['source'] == 'ollama'
             )));
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _chat.add((
               question: question,
               answer:
@@ -574,6 +580,7 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
               date: date,
               ollama: false
             )));
+      }
     } finally {
       if (mounted) setState(() => _asking = false);
     }

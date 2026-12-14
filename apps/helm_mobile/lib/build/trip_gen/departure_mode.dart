@@ -64,8 +64,9 @@ class DepartureBoard extends StatelessWidget {
         'flights' || 'domestic_flights' => details['departureAt'],
         _ => null,
       };
-      if (!_onDate(time))
+      if (!_onDate(time)) {
         return <({DemoBookingService service, int order, Object? time})>[];
+      }
       return [
         (
           service: service,

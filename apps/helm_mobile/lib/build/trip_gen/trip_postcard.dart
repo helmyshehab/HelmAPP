@@ -39,8 +39,9 @@ class _TripPostcardState extends State<TripPostcard> {
       _files.putIfAbsent(key, () => widget.store.loadPhoto(key));
 
   void _message(String text) {
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    }
   }
 
   void _clearPreview() {
@@ -91,8 +92,9 @@ class _TripPostcardState extends State<TripPostcard> {
     try {
       await WidgetsBinding.instance.endOfFrame;
       final render = _boundary.currentContext?.findRenderObject();
-      if (render is! RenderRepaintBoundary)
+      if (render is! RenderRepaintBoundary) {
         throw StateError('Postcard unavailable');
+      }
       final image = await render.toImage(
           pixelRatio: (1200 / render.size.width).clamp(1.0, 4.0).toDouble());
       Uint8List? png;
