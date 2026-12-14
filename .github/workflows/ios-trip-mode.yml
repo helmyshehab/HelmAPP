@@ -1,0 +1,32 @@
+name: iOS app build
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/ios-trip-mode.yml"
+      - "apps/helm_mobile/**"
+      - "packages/api-client-dart/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator-build:
+    name: Build unsigned iOS simulator app
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      FLUTTER_VERSION: "3.44.0"
+    defaults:
+      run:
+        working-directory: apps/helm_mobile
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Flutter
+        run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get
+      - run: flutter build ios --simulator --debug --no-codesign

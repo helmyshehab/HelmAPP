@@ -968,7 +968,8 @@ void main() {
       switch (call.method) {
         case 'takeArrivalPhoto':
           cameraOpens++;
-          return cameraOpens == 1 ? pixel : null;
+          if (cameraOpens == 1) return pixel;
+          throw PlatformException(code: 'arrival_camera_permission');
         case 'saveArrivalPhoto':
           files[args!['key'] as String] = args['bytes'] as Uint8List;
           return null;
@@ -1032,6 +1033,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(cameraOpens, 2);
     expect(files.length, 1);
+    expect(
+        find.text('Arrival saved. To take photos, allow Camera in Settings.'),
+        findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(app('traveler'));
