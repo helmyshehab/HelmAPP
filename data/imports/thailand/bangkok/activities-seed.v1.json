@@ -163,7 +163,7 @@
           "priceUnit": "per_person",
           "partyBasis": "adult",
           "amountKind": "supplier_provided",
-          "amount": 50000,
+          "amount": 500,
           "currency": "THB",
           "sourceUrl": "https://www.royalgrandpalace.th/en/buy-ticket",
           "effectiveFrom": "2026-12-10"
@@ -243,9 +243,9 @@
           "priceUnit": "per_person",
           "partyBasis": "adult",
           "amountKind": "supplier_provided",
-          "amount": 10000,
+          "amount": 200,
           "currency": "THB",
-          "sourceUrl": "https://www.am2026thailand.go.th/explore-bangkok/wat-arun",
+          "sourceUrl": "https://www.tourismthailand.org/Attraction/wat-arun-ratchawararam-ratchawaramahawihan",
           "effectiveFrom": "2026-12-10"
         }
       ]

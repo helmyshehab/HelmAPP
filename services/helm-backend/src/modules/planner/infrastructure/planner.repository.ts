@@ -73,6 +73,59 @@ function deriveRestrictionFacts(
 export class PlannerRepository {
   constructor(@Inject(DRIZZLE) private readonly db: DrizzleClient) {}
 
+  async listRankedThailandTourPrices(checkIn: string, checkOut: string) {
+    const rows = await this.db.execute<{ slug: string; date: string; amount: string }>(sql`
+      select distinct on (e.slug, day) e.slug, to_char(day, 'YYYY-MM-DD') as date, r.amount::text as amount
+      from generate_series(${checkIn}::date + 1, ${checkOut}::date - 1, interval '1 day') as days(day)
+      join pricing.offer_rate_versions r on day >= r.effective_from and
+        (r.effective_until is null or day < r.effective_until)
+      join pricing.offers o on o.id = r.offer_id and o.is_active and o.availability_status <> 'unavailable'
+      join catalog.experiences e on e.id = o.experience_id and e.lifecycle_status = 'published'
+      join catalog.places p on p.id = e.venue_place_id and p.lifecycle_status = 'published'
+      join catalog.destinations d on d.id = p.destination_id and d.slug = 'phuket'
+      where catalog.destination_ancestry_is_public(p.destination_id)
+        and o.code = 'phuket-pilot-workbook'
+        and e.slug in ('james-bond-phang-nga-bay-and-hong-island-tour-from-phuket-ong-tour',
+          'phuket-maya-phi-phi-and-bamboo-island-with-buffet-lunch-boo-tour')
+        and r.price_component = 'base' and r.party_basis = 'adult' and r.price_unit = 'per_person'
+        and r.currency = 'THB' and r.amount > 0 and r.verification_status not in ('rejected', 'stale')
+      order by e.slug, day, r.version_no desc
+    `);
+    const prices: Record<string, Record<string, number>> = {};
+    for (const { slug, date, amount } of rows) {
+      (prices[slug] ??= {})[date] = Number(amount);
+    }
+    return prices;
+  }
+
+  async listThailandGateAttractions(destinationId: string, checkIn: string, checkOut: string) {
+    return this.db.execute<{ slug: string; name: string; date: string; adultMinor: number;
+      hours: unknown; minutes: number; priority: number }>(sql`
+      select distinct on (priority.rank, e.slug, day) e.slug, e.name_en as name,
+        to_char(day, 'YYYY-MM-DD') as date, round(r.amount * 100)::int as "adultMinor",
+        profile.opening_hours as hours, profile.duration_minutes as minutes, priority.rank as priority
+      from planner.thailand_live_route_rules route
+      cross join lateral jsonb_to_recordset(route.rules->'gateAttractions')
+        as priority(slug text, offer_code text, rank integer)
+      join catalog.experiences e on e.slug = priority.slug and e.lifecycle_status = 'published'
+      join catalog.places p on p.id = e.venue_place_id and p.lifecycle_status = 'published'
+      join catalog.experience_profiles profile on profile.experience_id = e.id
+      join pricing.offers o on o.experience_id = e.id and o.code = priority.offer_code and o.is_active
+        and o.availability_status <> 'unavailable'
+      join pricing.offer_rate_versions r on r.offer_id = o.id and r.price_component = 'base'
+        and r.party_basis = 'adult' and r.price_unit = 'per_person'
+        and r.amount_kind = 'supplier_provided' and r.currency = 'THB'
+        and r.amount > 0 and r.verification_status = 'manual_verified'
+      join generate_series(${checkIn}::date + 1, ${checkOut}::date - 1, interval '1 day') as days(day)
+        on day >= r.effective_from and (r.effective_until is null or day < r.effective_until)
+      where route.route_key = 'bkk-kbv-hkt' and p.destination_id = ${destinationId}::uuid
+        and catalog.destination_ancestry_is_public(p.destination_id)
+        and profile.is_closed is distinct from true and profile.is_unsafe is distinct from true
+        and profile.duration_minutes > 0 and profile.opening_hours is not null
+      order by priority.rank, e.slug, day, r.version_no desc
+    `);
+  }
+
   async listThailandStagedTransferEstimates(): Promise<TransferEstimate[]> {
     const rows = await this.db.execute<{ payload: TransferEstimate }>(sql`
       select payload from planner.thailand_expansion_seed
@@ -757,6 +810,7 @@ export class PlannerRepository {
         opens: hours.opens,
         closes: hours.closes,
         durationMinutes: duration,
+        openingHoursRaw: row.opening_hours,
       });
     }
     return attractions;
@@ -774,6 +828,7 @@ export class PlannerRepository {
         p.latitude,
         p.longitude,
         p.price_level,
+        p.category,
         d.opening_hours,
         d.recommended_visit_windows,
         d.light_meal_minor,
@@ -814,6 +869,7 @@ export class PlannerRepository {
       cafes.push({
         placeId: str(row.place_id),
         nameEn: str(row.name_en),
+        category: str(row.category),
         areaSlug: str(row.area_slug),
         latitude,
         longitude,

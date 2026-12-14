@@ -1,4 +1,6 @@
 import { previewThailandExpansion, priceThailandExpansionDemo, thailandExpansionRequest } from '../domain/thailand-expansion-preview';
+import { buildThailandExpansionItinerary } from '../application/thailand-expansion-itinerary';
+import { ThailandExpansionLiveService } from '../application/thailand-expansion-live.service';
 import { PlannerRepository } from '../infrastructure/planner.repository';
 import { TravelerTripPricingInterceptor } from '../../../common/http/traveler-trip-pricing.interceptor';
 import { UseInterceptors } from '@nestjs/common';
@@ -188,6 +190,7 @@ export class PlannerController {
     private readonly liveSearch: LiveItinerarySearchOrchestrator,
     @Inject(PlannerRepository) private readonly plannerRepository: PlannerRepository,
     @Inject(APP_ENV) private readonly env: AppEnv,
+    @Inject(ThailandExpansionLiveService) private readonly thailandLive: ThailandExpansionLiveService,
   ) {}
 
   @Get('curated-itineraries/:destinationSlug')
@@ -388,17 +391,25 @@ export class PlannerController {
     @Body(new ZodValidationPipe(thailandExpansionRequest))
     body: z.infer<typeof thailandExpansionRequest>,
   ) {
-    requireUser(user);
+    const principal = requireUser(user);
     if (this.env.PLANNER_THAILAND_EXPANSION_PREVIEW_ENABLED !== 'true') {
       throw AppException.notFound('Thailand expansion preview is disabled');
     }
     if (body.mockPricing && this.env.NODE_ENV === 'production') {
       throw AppException.notFound('Thailand mock pricing is available in test environments only');
     }
+    if (body.mockPricing && body.segments.length === 3 && this.env.PLANNER_THAILAND_EXPANSION_LIVE_QUOTES_ENABLED === 'true') {
+      return this.thailandLive.preview(principal.userId, body);
+    }
     const plan = previewThailandExpansion(body, await this.plannerRepository.listThailandStagedTransferEstimates());
     if (!body.mockPricing) return plan;
-    const { airportTransfers, lines: _lines, ...demo } = priceThailandExpansionDemo(plan, body.adults, body.mockPricing);
-    return { ...demo, airportTransfers: airportTransfers.map(({ road: _road, ...transfer }) => transfer) };
+    const phuket = plan.stays.find(({ city }) => city === 'phuket');
+    const tourPrices = body.mockPricing.rankedActivities && phuket
+      ? await this.plannerRepository.listRankedThailandTourPrices(phuket.checkIn, phuket.checkOut) : undefined;
+    const priced = priceThailandExpansionDemo(plan, body.adults, body.mockPricing, tourPrices);
+    const itinerary = await buildThailandExpansionItinerary(priced, body, this.plannerRepository, this.env);
+    const { airportTransfers, lines: _lines, ...demo } = priced;
+    return { ...demo, itinerary, airportTransfers: airportTransfers.map(({ road: _road, ...transfer }) => transfer) };
   }
 
   @Post('personalize')

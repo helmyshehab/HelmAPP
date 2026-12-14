@@ -11,6 +11,7 @@ const TRANSFER_BUFFER_MINUTES = 15;
 export type NearbyCafe = {
   placeId: string;
   nameEn: string;
+  category?: string;
   areaSlug: string;
   latitude: number;
   longitude: number;

@@ -5,6 +5,9 @@ import 'auth/fake_traveler_auth.dart';
 import 'auth/supabase_traveler_auth.dart';
 import 'auth/traveler_session.dart';
 import 'build/pending_build_handoff.dart';
+import 'build/trip_gen/breathtaking_screen.dart';
+import 'build/trip_gen/breathtaking_services.dart';
+import 'build/trip_gen/breathtaking_trip.dart';
 import 'build/trip_gen/trip_answers.dart';
 import 'build/trip_gen/trip_demo_mode_screen.dart';
 import 'build/trip_gen/trip_preview_draft.dart';
@@ -128,6 +131,11 @@ class _HelmShellState extends State<HelmShell> {
 
   void _onAuthChanged() {
     if (_authGeneration != widget.auth.authGeneration) {
+      final previous = _lastSession;
+      if (previous != null) {
+        BreathtakingServices(widget.apiClient ?? HelmApiClient(baseUrl: ApiConfig.apiBaseUrl), previous.accessToken)
+            .clearAlerts(previous.userId);
+      }
       _authGeneration = widget.auth.authGeneration;
       final route = _tripModeRoute;
       if (route != null && route.isActive) {
@@ -299,15 +307,26 @@ class _HelmShellState extends State<HelmShell> {
     DemoTripBooking booking,
     TripPreviewDraftSnapshot? snapshot,
   ) async {
-    if (widget.auth.session == null || _tripModeRoute != null) return;
+    final session = widget.auth.session;
+    if (session == null || _tripModeRoute != null) return;
     if (booking.status != 'confirmed') return;
+    final breathtaking = BreathtakingTrip.fromBooking(booking);
     final isPhuket = booking.bookingKind == 'phuket_planner' || booking.bookingKind == 'thailand_combo';
     final itinerary =
         isPhuket ? phuketBookingTripModeDays(booking.constraints) : null;
-    if (isPhuket ? itinerary!.isEmpty : snapshot == null) return;
+    if (breathtaking == null && (isPhuket ? itinerary!.isEmpty : snapshot == null)) return;
     final trip = isPhuket ? null : planFromUbudTripPreviewDraft(snapshot!);
     final route = MaterialPageRoute<void>(
-      builder: (_) => TripDemoModeScreen(
+      builder: (_) => breathtaking != null ? BreathtakingScreen(
+        trip: breathtaking, account: session.userId,
+        services: BreathtakingServices(
+          widget.apiClient ?? HelmApiClient(baseUrl: ApiConfig.apiBaseUrl), session.accessToken,
+          currentToken: () {
+            final active = widget.auth.session;
+            return active?.userId == session.userId ? active?.accessToken : null;
+          },
+        ),
+      ) : TripDemoModeScreen(
         destinationName: trip?.destinationName ??
             (booking.bookingKind == 'thailand_combo' ? 'Thailand' : 'Phuket'),
         days: trip == null

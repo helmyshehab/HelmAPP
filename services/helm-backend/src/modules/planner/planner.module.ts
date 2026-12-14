@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_ENV, type AppEnv } from '../../infrastructure/config/env';
 import { PricingModule } from '../pricing/pricing.module';
 import { PlannerController } from './api/planner.controller';
+import { ThailandExpansionSupplierQuotesController } from './api/thailand-expansion-supplier-quotes.controller';
 import { ItineraryScheduleValidator } from './application/itinerary-schedule.validator';
 import { PlannerAssemblyService } from './application/planner-assembly.service';
 import { PlannerDraftsService } from './application/planner-drafts.service';
@@ -11,6 +12,7 @@ import { PlannerGenerateService } from './application/planner-generate.service';
 import { PlannerCuratedItineraryService } from './application/planner-curated-itinerary.service';
 import { PlannerPersonalizeService } from './application/planner-personalize.service';
 import { PlannerThailandComboService } from './application/planner-thailand-combo.service';
+import { ThailandExpansionLiveService } from './application/thailand-expansion-live.service';
 import { PlannerThailandLiveComboService } from './application/planner-thailand-live-combo.service';
 import { SerpApiThailandFlightsService } from './application/serpapi-thailand-flights.service';
 import { LiveItineraryBudgetService } from './application/live-itinerary-budget.service';
@@ -31,7 +33,7 @@ import { PlannerRepository } from './infrastructure/planner.repository';
  */
 @Module({
   imports: [PricingModule],
-  controllers: [PlannerController],
+  controllers: [PlannerController, ThailandExpansionSupplierQuotesController],
   providers: [
     PlannerRepository,
     PlannerPreviewRepository,
@@ -49,6 +51,7 @@ import { PlannerRepository } from './infrastructure/planner.repository';
     PlannerAssemblyService,
     PlannerCuratedItineraryService,
     PlannerThailandComboService,
+    ThailandExpansionLiveService,
     PlannerThailandLiveComboService,
     SerpApiThailandFlightsService,
     PlannerPersonalizeService,
@@ -67,6 +70,7 @@ import { PlannerRepository } from './infrastructure/planner.repository';
     PlannerDraftsService,
     PlannerAssemblyService,
     PlannerRepository,
+    ThailandExpansionLiveService,
     ItineraryScheduleValidator,
   ],
 })

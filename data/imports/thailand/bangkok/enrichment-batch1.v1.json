@@ -183,7 +183,7 @@
           "priceUnit": "per_person",
           "partyBasis": "adult",
           "amountKind": "supplier_provided",
-          "amount": 50000,
+          "amount": 500,
           "currency": "THB",
           "sourceUrl": "https://www.royalgrandpalace.th/en/buy-ticket",
           "effectiveFrom": "2026-12-10"
@@ -274,9 +274,9 @@
           "priceUnit": "per_person",
           "partyBasis": "adult",
           "amountKind": "supplier_provided",
-          "amount": 10000,
+          "amount": 200,
           "currency": "THB",
-          "sourceUrl": "https://www.am2026thailand.go.th/explore-bangkok/wat-arun",
+          "sourceUrl": "https://www.tourismthailand.org/Attraction/wat-arun-ratchawararam-ratchawaramahawihan",
           "effectiveFrom": "2026-12-10"
         }
       ]
@@ -352,7 +352,7 @@
           "priceUnit": "per_person",
           "partyBasis": "adult",
           "amountKind": "supplier_provided",
-          "amount": 30000,
+          "amount": 300,
           "currency": "THB",
           "sourceUrl": "https://www.watpho.com/en/contact/plan",
           "effectiveFrom": "2026-12-10"
@@ -427,7 +427,7 @@
           "priceUnit": "per_person",
           "partyBasis": "adult",
           "amountKind": "supplier_provided",
-          "amount": 25000,
+          "amount": 250,
           "currency": "THB",
           "sourceUrl": "https://jimthompsonhouse.org/visitor-information/",
           "effectiveFrom": "2026-12-10"
@@ -518,7 +518,7 @@
       "placeCategory": "attraction",
       "placeSlug": "golden-mount-wat-saket",
       "experienceSlug": "golden-mount-wat-saket",
-      "activityKind": "free_attraction",
+      "activityKind": "paid_attraction",
       "curationCategories": [
         "must_visit",
         "instagrammable_scenic"
@@ -527,7 +527,7 @@
       "nameAr": "الجبل الذهبي وات ساكيت",
       "shortDescriptionEn": "Hilltop chedi with old-city views. Usual hours 07:00–19:00.",
       "shortDescriptionAr": "تشيدي على تل بإطلالة على المدينة القديمة.",
-      "descriptionEn": "Wat Saket Golden Mount. Usual hours 07:00–19:00 from Bangkok open-hours compilation. Pin 13.75350, 100.50840 from Prated Thai place listing. Admission fee not stored (unverified in this batch).",
+      "descriptionEn": "Wat Saket Golden Mount. Usual hours 07:00–19:00 from Bangkok open-hours compilation. Pin 13.75350, 100.50840 from Prated Thai place listing. Golden Mount summit admission is THB 100 for foreign adults.",
       "descriptionAr": "الساعات المعتادة 07:00–19:00.",
       "latitude": 13.7535,
       "longitude": 100.5084,
@@ -542,10 +542,10 @@
       },
       "durationMinutes": 75,
       "transportRequirement": "self_arranged",
-      "estimatedPriceMinMinor": null,
-      "estimatedPriceMaxMinor": null,
-      "estimatedPriceCurrency": null,
-      "editorialNotes": "Outer precinct treated as free visit for packing until a verified admission fee is captured; chedi/ticketed areas may differ.",
+      "estimatedPriceMinMinor": 10000,
+      "estimatedPriceMaxMinor": 10000,
+      "estimatedPriceCurrency": "THB",
+      "editorialNotes": "The listed ticket covers the Golden Mount summit. The outer precinct has free access.",
       "tags": [
         "cultural"
       ],
@@ -574,13 +574,13 @@
           "supplierCode": "wat-saket",
           "supplierNameEn": "Wat Saket",
           "code": "entry",
-          "nameEn": "Temple precinct visit",
+          "nameEn": "Golden Mount summit admission (foreign adult)",
           "priceUnit": "per_person",
           "partyBasis": "adult",
-          "amountKind": "explicit_free",
-          "amount": 0,
+          "amountKind": "supplier_provided",
+          "amount": 100,
           "currency": "THB",
-          "sourceUrl": "https://thailandlifetools.com/bangkok/open-now/",
+          "sourceUrl": "https://www.tourismthailand.org/Attraction/wat-saket-and-the-golden-mount",
           "effectiveFrom": "2026-12-10"
         }
       ]
@@ -838,7 +838,7 @@
           "priceUnit": "per_person",
           "partyBasis": "adult",
           "amountKind": "supplier_provided",
-          "amount": 100000,
+          "amount": 1000,
           "currency": "THB",
           "sourceUrl": "https://www.kingpowermahanakhon.co.th/experience/mahanakhon-skywalk",
           "effectiveFrom": "2026-12-10"
@@ -965,7 +965,7 @@
           "priceUnit": "per_person",
           "partyBasis": "adult",
           "amountKind": "supplier_provided",
-          "amount": 10000,
+          "amount": 100,
           "currency": "THB",
           "sourceUrl": "https://museumsiam.org/museumsiam-visit.php",
           "effectiveFrom": "2026-12-10"

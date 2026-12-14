@@ -19,6 +19,8 @@ import { normalizePlannerRequest } from '../planner/domain/normalize';
 import { filterExperienceCandidates, filterStayCandidates } from '../planner/domain/hard-filters';
 import type { PlannerGenerateRequest } from '../planner/domain/types';
 import { PlannerAssemblyService } from '../planner/application/planner-assembly.service';
+import { buildThailandExpansionItinerary, type EstimatedSpendingAbroad } from '../planner/application/thailand-expansion-itinerary';
+import { ThailandExpansionLiveService } from '../planner/application/thailand-expansion-live.service';
 import type { LivePilotProviderEvidence } from '../planner/domain/quotes/compose-live-pilot-estimate';
 import {
   publicEstimateSummary,
@@ -29,7 +31,10 @@ import { splitDepositBalance } from './domain/phuket-deposit';
 import { DemoTripBookingsService } from './demo-trip-bookings.service';
 
 type CheckoutItinerary = Pick<PhuketPlannerDraftContent,
-  'selectedCheckIn' | 'selectedCheckOut' | 'nights' | 'answers' | 'schedule' | 'limitations' | 'estimateSummary'>;
+  'selectedCheckIn' | 'selectedCheckOut' | 'nights' | 'answers' | 'schedule' | 'limitations' | 'estimateSummary'> & {
+  estimatedSpendingAbroad?: EstimatedSpendingAbroad;
+  tripMode?: Pick<NonNullable<Awaited<ReturnType<typeof buildThailandExpansionItinerary>>>, 'days' | 'flexibleDays'>;
+};
 type SampleService = {
   key: string;
   kind: 'stay' | 'flights' | 'domestic_flights' | 'transfers' | 'activity';
@@ -55,6 +60,7 @@ export type PhuketCheckoutOffer = {
   estimateSnapshotId: string | null;
   offerFingerprint: string;
   requiresAcceptance: boolean;
+  previousTotalMinor?: number;
   tripStartDate: string;
   itinerary: CheckoutItinerary;
   estimateSummary: Record<string, unknown>;
@@ -109,6 +115,7 @@ export class PhuketCheckoutService {
     @Inject(PlannerDraftsService) private readonly drafts: PlannerDraftsService,
     @Inject(DemoTripBookingsService) private readonly demoBookings: DemoTripBookingsService,
     @Inject(PAYMENT_PORT) private readonly payments: PaymentPort,
+    @Optional() @Inject(ThailandExpansionLiveService) private readonly thailandLive?: ThailandExpansionLiveService,
   ) {}
 
   private requireDb(): DrizzleClient {
@@ -217,6 +224,7 @@ export class PhuketCheckoutService {
     const liveThailandCombo = !expansionDemo && typeof comboState?.quoteExpiresAt === 'string';
     let sampleServices: SampleService[] = [];
     let requiresAcceptance = false;
+    let previousTotalMinor: number | undefined;
     let priceLines: Array<{
       key: string;
       kind?: string;
@@ -225,6 +233,7 @@ export class PhuketCheckoutService {
       currency: string;
     }> = [];
     let quoteExpiresAt: string | null | undefined;
+    let expansionLive = false;
 
     if (expansionDemo) {
       this.requireExpansionMockCheckout();
@@ -233,49 +242,78 @@ export class PhuketCheckoutService {
         throw AppException.validation('The sample draft needs a valid mock itinerary');
       }
       const request = parsed.data;
-      const mock = priceThailandExpansionDemo(
-        previewThailandExpansion(request, await this.plannerRepo.listThailandStagedTransferEstimates()),
-        request.adults, parsed.data.mockPricing,
-      );
-      if (mock.packageTotal.withinBudget === false) {
-        throw AppException.conflict('The sample trip exceeds the saved budget');
+      expansionLive = request.segments.length === 3 && this.env.PLANNER_THAILAND_EXPANSION_LIVE_QUOTES_ENABLED === 'true';
+      if ((expansionLive && !this.thailandLive) || (!expansionLive && request.liveQuoteId)) {
+        throw AppException.conflict('Live Thailand checkout is unavailable');
       }
-      const finalStay = mock.stays.at(-1)!;
+      const live = expansionLive ? await this.thailandLive!.checkoutSnapshot(principal.userId, request) : undefined;
+      const priced = live ?? await (async () => {
+        const plan = previewThailandExpansion(request, await this.plannerRepo.listThailandStagedTransferEstimates());
+        const phuket = plan.stays.find(({ city }) => city === 'phuket');
+        const tourPrices = parsed.data.mockPricing!.rankedActivities && phuket
+          ? await this.plannerRepo.listRankedThailandTourPrices(phuket.checkIn, phuket.checkOut) : undefined;
+        return priceThailandExpansionDemo(plan, request.adults, parsed.data.mockPricing!, tourPrices);
+      })();
+      const mock = 'packageTotal' in priced ? priced : null;
+      if (mock && !mock.packageTotal.checkoutAllowed) {
+        if (!mock.selectionComplete) throw AppException.conflict('Review the selected activities and their current prices');
+        throw AppException.conflict(mock.rankedActivities && !mock.hasTopTierActivity
+          ? 'The recommended trip needs a top-tier activity within budget'
+          : 'The sample trip exceeds the saved budget or accepted hotel upgrade limit');
+      }
+      const currentTotal = live?.totalMinor ?? mock!.packageTotal.totalMinor;
+      if (request.reviewedTotalMinor != null && request.reviewedTotalMinor !== currentTotal) {
+        previousTotalMinor = request.reviewedTotalMinor;
+        requiresAcceptance = true;
+      }
+      const finalStay = priced.stays.at(-1)!;
+      const tripModeRequest = { ...request, itinerary: request.itinerary ?? { pace: 'balanced' as const, interests: [] } };
+      const plannedDays = live ? live.itinerary :
+        await buildThailandExpansionItinerary(mock!, tripModeRequest, this.plannerRepo, this.env, false);
       const summary: CheckoutItinerary['estimateSummary'] = {
-        currency: 'EGP', groupTotalMinor: mock.packageTotal.totalMinor,
-        groupSubtotalMinor: mock.packageTotal.totalMinor, isComplete: true,
-        hardBudgetEligible: false, hardBudgetFit: null, supplierConfirmationRequired: true,
-        syntheticPricing: true, missingCodes: [], inclusionNotes: [],
+        currency: 'EGP', groupTotalMinor: currentTotal,
+        groupSubtotalMinor: currentTotal, isComplete: true,
+        hardBudgetEligible: expansionLive, hardBudgetFit: expansionLive ? true : null, supplierConfirmationRequired: true,
+        syntheticPricing: !expansionLive, missingCodes: [], inclusionNotes: [],
       };
-      const inclusions = ['stays', 'flights', 'transfers', ...(mock.activity.selected ? ['activities'] : [])];
+      const inclusions = ['stays', 'flights', 'transfers', ...(priced.activities.length ? ['activities'] : [])];
       itinerary = {
         selectedCheckIn: request.checkIn, selectedCheckOut: finalStay.checkOut,
-        nights: mock.stays.reduce((sum, stay) => sum + stay.nights, 0),
+        nights: priced.stays.reduce((sum, stay) => sum + stay.nights, 0),
         answers: { destination: 'phuket', adults: request.adults, budgetInclusions: inclusions },
         estimateSummary: summary,
-        schedule: mock.days.map((day, index) => ({
+        estimatedSpendingAbroad: plannedDays?.estimatedSpendingAbroad,
+        tripMode: plannedDays && { days: plannedDays.days, flexibleDays: plannedDays.flexibleDays },
+        schedule: plannedDays?.days.flatMap(({ dayNumber, city, stops }) =>
+          stops.map(({ gateAdmissionMinor, ...block }) => ({ ...block, dayNumber, areaSlug: city,
+            label: gateAdmissionMinor == null ? block.label : block.label + ' (pay at the gate)',
+          }))) ?? mock?.days.map((day, index) => ({
           dayNumber: index + 1, role: day.experience ? 'experience' : 'rest',
           label: day.experience ?? 'Sample itinerary · ' + day.city, areaSlug: day.city,
           startLocal: '10:00', endLocal: '11:00', durationMinutes: 60,
-        })),
-        limitations: [{ code: 'synthetic_test_pricing', message: 'Sample rates and supplier confirmations for testing only.' }],
+        })) ?? [],
+        limitations: [{ code: expansionLive ? 'mock_payment' : 'synthetic_test_pricing',
+          message: expansionLive ? 'Live supplier prices. Payment is simulated.' : 'Sample rates and supplier confirmations for testing only.' }],
       };
       estimateSummary = summary;
-      priceLines = mock.lines;
-      liveFingerprintParts = request;
+      priceLines = priced.lines;
+      quoteExpiresAt = live?.expiresAt;
+      liveFingerprintParts = live ? { liveQuoteId: request.liveQuoteId, expiresAt: live.expiresAt } : request;
       sampleServices = [
-        ...mock.stays.map(({ city }) => ({ key: 'sample-stay-' + city, kind: 'stay' as const, label: 'Sample stay · ' + city })),
-        ...mock.international.map(({ from, to }, i) => ({ key: 'sample-international-' + i, kind: 'flights' as const, label: 'Sample flight · ' + from + ' → ' + to })),
-        ...mock.legs.map((leg, i) => ({
+        ...priced.stays.map(({ city, hotelName }) => ({
+          key: 'sample-stay-' + city, kind: 'stay' as const, label: (hotelName ?? 'Sample stay') + ' · ' + city,
+        })),
+        ...priced.international.map(({ from, to }, i) => ({ key: 'sample-international-' + i, kind: 'flights' as const, label: 'Flight · ' + from + ' → ' + to })),
+        ...priced.legs.map((leg, i) => ({
           key: 'sample-intercity-' + i,
           kind: leg.mode === 'domestic_flight' ? 'domestic_flights' as const : 'transfers' as const,
-          label: 'Sample ' + leg.mode.replace(/_/g, ' ') + ' · ' + leg.from + ' → ' + leg.to,
+          label: leg.mode.replace(/_/g, ' ') + ' · ' + leg.from + ' → ' + leg.to,
         })),
-        ...mock.airportTransfers.map((transfer, i) => ({
+        ...priced.airportTransfers.map((transfer, i) => ({
           key: 'sample-airport-transfer-' + i, kind: 'transfers' as const,
-          label: 'Sample airport transfer · ' + transfer.city + ' · ' + transfer.direction,
+          label: 'Airport transfer · ' + transfer.city + ' · ' + transfer.direction,
         })),
-        ...(mock.activity.selected ? [{ key: mock.activity.id, kind: 'activity' as const, label: mock.activity.name }] : []),
+        ...priced.activities.map((item) => ({ key: item.id, kind: 'activity' as const, label: item.name })),
       ];
     } else if (thailandCombo && plannerDraft) {
       // Staged live combo offers are valid only for the observed quote window.
@@ -329,7 +367,7 @@ export class PhuketCheckoutService {
       checkoutYmd: checkoutDate,
     });
     const syntheticPricing =
-      estimateSummary.syntheticPricing === true || (thailandCombo && !liveThailandCombo);
+      estimateSummary.syntheticPricing === true || (thailandCombo && !liveThailandCombo && !expansionLive);
     const payment: OfferPayment = {
       mode: split.collectFullUpfront ? 'full' : 'deposit',
       currency: 'EGP',
@@ -411,6 +449,7 @@ export class PhuketCheckoutService {
       estimateSnapshotId,
       offerFingerprint,
       requiresAcceptance,
+      previousTotalMinor,
       tripStartDate: tripStart,
       itinerary,
       estimateSummary,

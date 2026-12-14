@@ -74,3 +74,65 @@ test('three-city mock price responds to room upgrades, activities, and night all
     standard.activity.priceMinor);
   assert.equal(estimate(4).packageTotal.totalMinor - standard.packageTotal.totalMinor, 370000);
 });
+
+test('a cheaper hotel reprices its activity travel and a tight cap omits activities cleanly', () => {
+  const mockPricing = { upgrade: false, includeActivity: true, activitySelections: {}, budgetEgp: 120000 };
+  const segments = [bangkok, { ...krabi, zone: 'krabi-town' }, phuket];
+  const price = (hotel: 'marina-phuket' | 'peranakan-boutique', budgetEgp: number) => {
+    const options = { ...mockPricing, phuketHotel: hotel, budgetEgp };
+    return priceThailandExpansionDemo(previewThailandExpansion({ ...base, segments, mockPricing: options }, source.transfers),
+      2, options);
+  };
+  const marina = price('marina-phuket', 120000);
+  const oldTown = price('peranakan-boutique', 120000);
+  assert.equal(oldTown.activities.length, 3);
+  assert.equal(new Set(oldTown.activities.map(({ city }) => city)).size, 3);
+  assert.equal(oldTown.packageTotal.totalMinor - marina.packageTotal.totalMinor,
+    marina.phuketHotelOptions.find(({ id }) => id === 'peranakan-boutique')?.differenceMinor);
+  assert.equal(marina.activities.find(({ city }) => city === 'phuket')!.priceMinor -
+    oldTown.activities.find(({ city }) => city === 'phuket')!.priceMinor, 100_000);
+  const tight = price('peranakan-boutique', 108000);
+  assert.equal(tight.activities.length, 2);
+  assert.ok(tight.packageTotal.withinBudget);
+  const krabiOption = tight.activityOptions.find(({ city }) => city === 'krabi')!;
+  assert.equal(krabiOption.selected, false);
+  assert.equal(krabiOption.extraBudgetMinor,
+    tight.packageTotal.totalMinor + krabiOption.priceMinor - 10_800_000);
+  assert.ok(tight.days.every(({ activity }) => activity?.city !== 'krabi'));
+});
+
+test('the recommended hotel is affordable and ranked tours take priority over cheaper optional entries', () => {
+  const route = { ...base, segments: [bangkok, { ...krabi, zone: 'krabi-town' }, phuket] };
+  const make = (budgetEgp: number, selectedActivityIds?: Array<'phuket-james-bond' | 'phuket-phi-phi'>) => {
+    const mockPricing = { rankedActivities: true, includeActivity: true, upgrade: false, budgetEgp, selectedActivityIds };
+    return priceThailandExpansionDemo(previewThailandExpansion({ ...route, mockPricing }, source.transfers), 2, mockPricing);
+  };
+  const empty = make(120000, []);
+  const recommendation = make(Math.ceil(empty.packageTotal.totalMinor / 100) + 6300);
+  assert.equal(recommendation.stays.at(-1)?.hotelId, 'peranakan-boutique');
+  assert.equal(recommendation.activities[0]?.tier, 'top_tier');
+  assert.equal(recommendation.packageTotal.withinBudget, true);
+  const both = make(130000, ['phuket-james-bond', 'phuket-phi-phi']);
+  assert.equal(both.activities.length, 2);
+  assert.equal(new Set(both.activities.map(({ date }) => date)).size, 2);
+  const removed = make(130000, ['phuket-phi-phi']);
+  assert.equal(both.packageTotal.totalMinor - removed.packageTotal.totalMinor, 2150 * 160 * 2);
+});
+
+test('the optional named hotel can exceed the cap only after acceptance and within the upgrade allowance', () => {
+  const route = { ...base, segments: [bangkok, { ...krabi, zone: 'krabi-town' }, phuket] };
+  const common = { rankedActivities: true, upgrade: false, includeActivity: true,
+    selectedActivityIds: ['emerald-pool' as const] };
+  const quote = (mockPricing: typeof common & { budgetEgp?: number; phuketHotel?: 'marina-phuket'; acceptHotelUpgrade?: boolean }) =>
+    priceThailandExpansionDemo(previewThailandExpansion({ ...route, mockPricing }, source.transfers), 2, mockPricing);
+  const budgetEgp = Math.ceil(quote(common).packageTotal.totalMinor / 100);
+  const baseOption = quote({ ...common, budgetEgp });
+  assert.ok(baseOption.packageTotal.checkoutAllowed);
+  const marina = { ...common, budgetEgp, phuketHotel: 'marina-phuket' as const };
+  assert.equal(quote(marina).packageTotal.checkoutAllowed, false);
+  const accepted = quote({ ...marina, acceptHotelUpgrade: true });
+  assert.equal(accepted.packageTotal.withinBudget, false);
+  assert.equal(accepted.packageTotal.checkoutAllowed, true);
+  assert.equal(accepted.packageTotal.totalMinor, baseOption.phuketHotelOptions.find(({ upgrade }) => upgrade)?.tripTotalMinor);
+  assert.equal(quote({ ...marina, budgetEgp: 85000, acceptHotelUpgrade: true }).packageTotal.checkoutAllowed, false);
+});

@@ -32,6 +32,8 @@ const flightDetails = z.object({
 
 const stayDetails = z.object({
   property: nonEmpty,
+  address: nonEmpty.optional(),
+  localAddress: nonEmpty.optional(),
   room: nonEmpty,
   checkInAt: dateTime,
   checkOutAt: dateTime,
@@ -42,14 +44,24 @@ const activityDetails = z.object({
   activityName: nonEmpty,
   time: nonEmpty,
   meetingPoint: nonEmpty,
+  meetingAddress: nonEmpty.optional(),
+  meetingLocalAddress: nonEmpty.optional(),
   provider: nonEmpty,
 }).strict();
 
 const transferDetails = z.object({
   pickup: nonEmpty,
+  pickupAddress: nonEmpty.optional(),
+  pickupLocalAddress: nonEmpty.optional(),
   dropoff: nonEmpty,
   pickupAt: dateTime,
   providerContact: nonEmpty,
+  driverName: nonEmpty.optional(),
+  driverPhone: z.string().trim().regex(/^\+?[\d(). -]{7,30}$/)
+    .refine((value) => value.replace(/\D/g, '').length >= 7 && value.replace(/\D/g, '').length <= 15)
+    .optional(),
+  vehicleDetails: nonEmpty.optional(),
+  licensePlate: nonEmpty.optional(),
   confirmationReference: nonEmpty,
 }).strict();
 

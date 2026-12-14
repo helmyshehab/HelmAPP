@@ -84,6 +84,7 @@ class _PhuketCheckoutScreenState extends State<PhuketCheckoutScreen> {
     final payment = _payment;
     final dueNow = payment['dueNowMinor'] as int? ?? 0;
     final total = payment['totalMinor'] as int? ?? 0;
+    final previousTotal = widget.offer['previousTotalMinor'] as int?;
     final balance = payment['balanceMinor'] as int? ?? 0;
     final mode = payment['mode'] as String? ?? 'deposit';
     final currency = payment['currency'] as String? ?? 'EGP';
@@ -108,6 +109,11 @@ class _PhuketCheckoutScreenState extends State<PhuketCheckoutScreen> {
               ),
               key: const Key('phuket-checkout-accept-required'),
             ),
+          if (previousTotal != null && widget.offer['requiresAcceptance'] == true)
+            Text(PlannerStrings.bilingual(
+              'Previous total ${_money(currency, previousTotal)}. Updated total ${_money(currency, total)}.',
+              'الإجمالي السابق ${_money(currency, previousTotal)}. الإجمالي المحدّث ${_money(currency, total)}.',
+            )),
           const SizedBox(height: HelmSpacing.sm),
           if (tripStartDate != null)
             Text(PlannerStrings.bilingual(

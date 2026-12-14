@@ -95,7 +95,7 @@ const newVenues = [
         priceUnit: 'per_person' as const,
         partyBasis: 'adult' as const,
         amountKind: 'supplier_provided' as const,
-        amount: 30000,
+        amount: 300,
         currency: 'THB',
         sourceUrl: 'https://www.watpho.com/en/contact/plan',
         effectiveFrom: collectedAt,
@@ -162,7 +162,7 @@ const newVenues = [
         priceUnit: 'per_person' as const,
         partyBasis: 'adult' as const,
         amountKind: 'supplier_provided' as const,
-        amount: 25000,
+        amount: 250,
         currency: 'THB',
         sourceUrl: 'https://jimthompsonhouse.org/visitor-information/',
         effectiveFrom: collectedAt,
@@ -252,7 +252,7 @@ const newVenues = [
     shortDescriptionEn: 'Hilltop chedi with old-city views. Usual hours 07:00–19:00.',
     shortDescriptionAr: 'تشيدي على تل بإطلالة على المدينة القديمة.',
     descriptionEn:
-      'Wat Saket Golden Mount. Usual hours 07:00–19:00 from Bangkok open-hours compilation. Pin 13.75350, 100.50840 from Prated Thai place listing. Admission fee not stored (unverified in this batch).',
+      'Wat Saket Golden Mount. Usual hours 07:00–19:00 from Bangkok open-hours compilation. Pin 13.75350, 100.50840 from Prated Thai place listing. Golden Mount summit admission is THB 100 for foreign adults.',
     descriptionAr: 'الساعات المعتادة 07:00–19:00.',
     latitude: 13.7535,
     longitude: 100.5084,
@@ -262,11 +262,11 @@ const newVenues = [
     openingHours: { daily: { start: '07:00', end: '19:00' } },
     durationMinutes: 75,
     transportRequirement: 'self_arranged' as const,
-    estimatedPriceMinMinor: null,
-    estimatedPriceMaxMinor: null,
-    estimatedPriceCurrency: null,
+    estimatedPriceMinMinor: 10000,
+    estimatedPriceMaxMinor: 10000,
+    estimatedPriceCurrency: 'THB',
     editorialNotes:
-      'Outer precinct treated as free visit for packing until a verified admission fee is captured; chedi/ticketed areas may differ.',
+      'The listed ticket covers the Golden Mount summit. The outer precinct has free access.',
     tags: ['cultural'] as const,
     isFeatured: true,
     publicationStatus: 'pending_review' as const,
@@ -293,13 +293,13 @@ const newVenues = [
         supplierCode: 'wat-saket',
         supplierNameEn: 'Wat Saket',
         code: 'entry',
-        nameEn: 'Temple precinct visit',
+        nameEn: 'Golden Mount summit admission (foreign adult)',
         priceUnit: 'per_person' as const,
         partyBasis: 'adult' as const,
-        amountKind: 'explicit_free' as const,
-        amount: 0,
+        amountKind: 'supplier_provided' as const,
+        amount: 100,
         currency: 'THB',
-        sourceUrl: 'https://thailandlifetools.com/bangkok/open-now/',
+        sourceUrl: 'https://www.tourismthailand.org/Attraction/wat-saket-and-the-golden-mount',
         effectiveFrom: collectedAt,
       },
     ],
@@ -482,7 +482,19 @@ const newVenues = [
         verificationStatus: 'verified' as const,
       },
     ],
-    offers: [],
+    offers: [{
+      supplierCode: 'king-power-mahanakhon',
+      supplierNameEn: 'King Power Mahanakhon',
+      code: 'adult-day',
+      nameEn: 'Adult admission (day entry window)',
+      priceUnit: 'per_person' as const,
+      partyBasis: 'adult' as const,
+      amountKind: 'supplier_provided' as const,
+      amount: 1000,
+      currency: 'THB',
+      sourceUrl: 'https://www.kingpowermahanakhon.co.th/experience/mahanakhon-skywalk',
+      effectiveFrom: collectedAt,
+    }],
   },
   {
     externalKey: 'manual:bangkok:museum-siam',
@@ -543,7 +555,7 @@ const newVenues = [
         priceUnit: 'per_person' as const,
         partyBasis: 'adult' as const,
         amountKind: 'supplier_provided' as const,
-        amount: 10000,
+        amount: 100,
         currency: 'THB',
         sourceUrl: 'https://museumsiam.org/museumsiam-visit.php',
         effectiveFrom: collectedAt,
@@ -614,12 +626,6 @@ const newVenues = [
     ],
   },
 ];
-
-for (const v of newVenues) {
-  if (v.externalKey === 'manual:bangkok:golden-mount-wat-saket') {
-    (v as { activityKind: string }).activityKind = 'free_attraction';
-  }
-}
 
 const seed = {
   formatVersion: 'helm.activity.seed.v1' as const,

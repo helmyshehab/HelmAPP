@@ -84,6 +84,7 @@ const envSchema = z.object({
   PLANNER_LIVE_ITINERARY_ENABLED: z.enum(['true', 'false']).default('false'),
   PLANNER_THAILAND_LOCAL_AI_MODEL: z.string().regex(/^[A-Za-z0-9._:-]+$/).max(100).optional(),
   PLANNER_THAILAND_EXPANSION_PREVIEW_ENABLED: z.enum(['true', 'false']).default('false'),
+  PLANNER_THAILAND_EXPANSION_LIVE_QUOTES_ENABLED: z.enum(['true', 'false']).default('false'),
   PLANNER_THAILAND_EXPANSION_MOCK_CHECKOUT_ENABLED: z.enum(['true', 'false']).default('false'),
   PLANNER_THAILAND_LIVE_COMBO_ENABLED: z.enum(['true', 'false']).default('false'),
   PLANNER_AIR_ARABIA_VERIFIED_FARES_JSON: z.string().max(32768).optional(),

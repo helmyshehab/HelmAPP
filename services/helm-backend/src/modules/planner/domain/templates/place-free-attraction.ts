@@ -16,6 +16,7 @@ export type FreeAttraction = {
   opens: string;
   closes: string;
   durationMinutes: number;
+  openingHoursRaw?: unknown;
 };
 
 /**
