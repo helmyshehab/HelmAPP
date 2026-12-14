@@ -262,7 +262,9 @@ void main() {
           findsOneWidget);
     }
     final share = find.widgetWithText(FilledButton, 'Share postcard');
-    await tester.ensureVisible(share);
+    await tester.scrollUntilVisible(share, 250,
+        scrollable: find.descendant(
+            of: previewScreen, matching: find.byType(Scrollable)));
     await tester.tap(share);
     await waitForImage(() => shares.isNotEmpty);
     await tester.pumpAndSettle();
