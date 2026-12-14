@@ -40,8 +40,15 @@ Map<String, dynamic> thailandDemoRequest(
   'mockPricing': {
     'upgrade': false,
     'includeActivity': true,
+    'activitySelections': <String, String?>{},
+    'rankedActivities': true,
+    if (cities.contains('phuket')) 'phuketHotel': 'peranakan-boutique',
     if (answers.budgetEgp case final budget? when budget > 0)
       'budgetEgp': budget,
+  },
+  'itinerary': {
+    'interests': answers.resolvedInterests.map((interest) => interest.name).toList(),
+    'pace': answers.pace.name,
   },
 };
 
@@ -70,7 +77,10 @@ class ThailandExpansionDemoScreen extends StatefulWidget {
 
 class _ThailandExpansionDemoScreenState extends State<ThailandExpansionDemoScreen> {
   late String? _draftId = widget.draftId;
-  late Map<String, dynamic> _request = widget.request;
+  late Map<String, dynamic> _request = {
+    'itinerary': {'interests': <String>[], 'pace': 'balanced'},
+    ...widget.request,
+  };
   late final _clientRequestKey = 'thailand-demo-${DateTime.now().microsecondsSinceEpoch}';
   Map<String, dynamic>? _plan;
   String? _message;
@@ -92,7 +102,20 @@ class _ThailandExpansionDemoScreenState extends State<ThailandExpansionDemoScree
         accessToken: session.accessToken, body: request,
       );
       if (!mounted || generation != widget.auth.authGeneration) return;
-      setState(() { _plan = plan; _request = request; });
+      final itinerary = plan['itinerary'] as Map?;
+      final preferences = request['itinerary'] as Map?;
+      final total = (plan['packageTotal'] as Map?)?['totalMinor'];
+      final liveQuoteId = plan['liveQuoteId'];
+      setState(() {
+        _plan = plan;
+        _request = {
+          ...(Map<String, dynamic>.from(request)..remove('liveQuoteId')),
+          if (liveQuoteId is String) 'liveQuoteId': liveQuoteId,
+          if (total is int) 'reviewedTotalMinor': total,
+          if (preferences != null && itinerary?['selection'] is Map)
+            'itinerary': {...preferences, 'selection': itinerary!['selection']},
+        };
+      });
     } catch (_) {
       if (mounted) setState(() => _message = 'Could not update the sample trip. Try again.');
     } finally {
@@ -165,18 +188,70 @@ class _ThailandExpansionDemoScreenState extends State<ThailandExpansionDemoScree
     final segments = _rows(_request['segments']);
     final segment = segments.firstWhere((row) => row['city'] == city);
     segment['nights'] = (segment['nights'] as int) + delta;
-    _refresh({..._request, 'segments': segments});
+    _update({..._request, 'segments': segments});
   }
 
-  void _toggle(String field, bool value) {
+  void _update(Map<String, dynamic> request) {
+    final preferences = request['itinerary'];
+    if (preferences is Map) {
+      request = {
+        ...request,
+        'itinerary': Map<String, dynamic>.from(preferences)..remove('selection'),
+      };
+    }
+    _refresh(request);
+  }
+
+  void _setPricing(String field, Object value) {
     final pricing = Map<String, dynamic>.from(_request['mockPricing'] as Map);
-    _refresh({..._request, 'mockPricing': {...pricing, field: value}});
+    _update({..._request, 'mockPricing': {...pricing, field: value}});
   }
 
-  String _amount(Object? minor) {
+  void _setCityActivity(String city, String? activity) {
+    final pricing = _request['mockPricing'] as Map;
+    final selections = pricing['activitySelections'] as Map? ?? {};
+    _setPricing('activitySelections', {...selections, city: activity});
+  }
+
+  void _setRankedActivity(String activity, bool enabled) {
+    final selected = _rows(_plan?['activities']).map((item) => item['key'] as String).toSet();
+    if (enabled) {
+      selected.add(activity);
+    } else {
+      selected.remove(activity);
+    }
+    _setPricing('selectedActivityIds', selected.toList());
+  }
+
+  void _setGateAttraction(String id, bool enabled) {
+    final itinerary = _plan?['itinerary'] as Map?;
+    final selected = _rows(itinerary?['gateAttractions'])
+        .where((item) => item['selected'] == true)
+        .map((item) => item['id'] as String)
+        .toSet();
+    if (enabled) {
+      selected.add(id);
+    } else {
+      selected.remove(id);
+    }
+    _update({..._request, 'itinerary': {
+      ...(_request['itinerary'] as Map),
+      'gateAttractionIds': selected.toList(),
+    }});
+  }
+
+  void _switchHotel(Map<String, dynamic> hotel, bool ranked) {
+    final pricing = Map<String, dynamic>.from(_request['mockPricing'] as Map);
+    _update({..._request, 'mockPricing': {
+      ...pricing, 'phuketHotel': hotel['id'],
+      if (ranked) 'acceptHotelUpgrade': hotel['upgrade'] == true,
+    }});
+  }
+
+  String _amount(Object? minor, [String currency = 'EGP']) {
     if (minor is! int) return 'Pending';
     final fraction = minor % 100;
-    return 'EGP ${TripEgpInput.format(minor ~/ 100)}'
+    return '$currency ${TripEgpInput.format(minor ~/ 100)}'
         '${fraction == 0 ? '' : '.${fraction.toString().padLeft(2, '0')}'}';
   }
 
@@ -186,13 +261,31 @@ class _ThailandExpansionDemoScreenState extends State<ThailandExpansionDemoScree
     final stays = _rows(plan?['stays']);
     final total = plan?['packageTotal'] as Map?;
     final activity = plan?['activity'] as Map?;
+    final itinerary = plan?['itinerary'] as Map?;
+    final personal = itinerary?['estimatedSpendingAbroad'] as Map?;
+    final multiCityActivities = plan?['multiCityActivities'] == true;
+    final ranked = plan?['rankedActivities'] == true;
+    final live = plan?['livePricing'] == true;
     final pricing = _request['mockPricing'] as Map?;
     final useRoad = (_request['boat'] as Map?)?['status'] == 'unavailable';
     final totalNights = stays.fold<int>(0, (sum, stay) => sum + (stay['nights'] as int));
     return Scaffold(
       appBar: AppBar(title: const Text('Thailand trip preview')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('Sample prices for testing only. No hotels or transport are reserved.'),
+        Text(live ? 'Supplier prices can change. Payments are simulated in this preview.'
+          : 'Sample prices for testing only. No hotels or transport are reserved.'),
+        if (live && total == null)
+          const Text('The full trip price is pending supplier confirmation. Checkout is unavailable.'),
+        if (live && total == null && plan?['missing'] is List) ...{
+          for (final item in (plan!['missing'] as List).whereType<String>())
+            if (item.startsWith('flight:')) 'Flight fare with checked baggage'
+            else if (item.startsWith('stay:') || item.startsWith('room-terms:')) 'Room price and terms'
+            else if (item.startsWith('airport:')) 'Airport ride'
+            else if (item == 'krabi-phuket-ferry') 'Krabi–Phuket ferry and pier rides'
+            else if (item == 'top-tier-activity' || item == 'selected-activity') 'Paid activity',
+        }.map((item) => Text('Pending · $item')),
+        if (live && !_busy)
+          OutlinedButton(onPressed: () => _refresh(_request), child: const Text('Refresh supplier quotes')),
         if (_busy) const LinearProgressIndicator(),
         if (_message case final message?) Text(message),
         if (!_busy && plan == null)
@@ -201,13 +294,27 @@ class _ThailandExpansionDemoScreenState extends State<ThailandExpansionDemoScree
           Text('Trip total for ${_request['adults']} travelers · ${_amount(total['totalMinor'])}',
             key: const Key('thailand-demo-total'),
             style: Theme.of(context).textTheme.titleLarge),
-          Text('Indicative test range · ${_amount(total['rangeLowMinor'])}–${_amount(total['rangeHighMinor'])}'),
-          if (total['withinBudget'] == false) const Text('This option is above your budget.'),
+          if (!live) Text('Indicative test range · ${_amount(total['rangeLowMinor'])}–${_amount(total['rangeHighMinor'])}'),
+          if (total['withinBudget'] == false)
+            Text(total['hotelUpgradeAccepted'] == true
+              ? 'Hotel upgrade · ${_amount(total['overBudgetMinor'])} above budget'
+              : live ? '${_amount(total['overBudgetMinor'])} above your budget'
+                : 'This option is above your budget.'),
+          if (ranked && plan?['hasTopTierActivity'] == false)
+            const Text('Select a top-tier activity that fits these dates and budget before checkout.'),
+          if (ranked && plan?['selectionComplete'] == false)
+            OutlinedButton(
+              onPressed: _busy ? null : () => _setPricing(
+                'selectedActivityIds', _rows(plan?['activities']).map((item) => item['key']).toList(),
+              ),
+              child: const Text('Keep the activities that fit these dates and budget'),
+            ),
         ],
         for (final stay in stays) ...[
           ListTile(
-            title: Text(_cityDefaults[stay['city']]!.$1),
+            title: Text((stay['hotelName'] as String?) ?? _cityDefaults[stay['city']]!.$1),
             subtitle: Text('${stay['checkIn']} → ${stay['checkOut']} · '
+              '${stay['hotelName'] != null ? "${(stay['zone'] as String).replaceAll('-', ' ')} · " : ''}'
               '${stay['nights']} nights · ${stay['roomLabel']} · ${stay['rooms']} room(s)'),
           ),
           Row(children: [
@@ -232,29 +339,40 @@ class _ThailandExpansionDemoScreenState extends State<ThailandExpansionDemoScree
         for (final leg in _rows(plan?['legs']))
           ListTile(title: Text('${_cityDefaults[leg['from']]!.$1} → ${_cityDefaults[leg['to']]!.$1}'),
               subtitle: Text('${leg['date']} · ${(leg['mode'] as String).replaceAll('_', ' ')}')),
-        if (stays.any((stay) => stay['city'] == 'krabi') &&
+        if (!live && stays.any((stay) => stay['city'] == 'krabi') &&
             stays.any((stay) => stay['city'] == 'phuket'))
           SwitchListTile(
             key: const Key('thailand-demo-road'),
             title: const Text('Use a private road transfer'),
             subtitle: const Text('Alternative to the Krabi–Phuket boat'),
             value: useRoad,
-            onChanged: _busy ? null : (value) => _refresh({
+            onChanged: _busy ? null : (value) => _update({
               ..._request,
               'boat': {'status': value ? 'unavailable' : 'unknown'},
             }),
           ),
-        if (plan != null)
+        if (plan != null && !live)
           Text('Airport transfers included · ${_rows(plan['airportTransfers']).length}'),
-        if (total != null)
+        if (total != null && !ranked)
           SwitchListTile(
             key: const Key('thailand-demo-upgrade'),
             title: const Text('Upgrade test rooms'),
             subtitle: Text('+${_amount(total['upgradeDifferenceMinor'])} on the trip total'),
             value: pricing?['upgrade'] == true,
-            onChanged: _busy ? null : (value) => _toggle('upgrade', value),
+            onChanged: _busy ? null : (value) => _setPricing('upgrade', value),
           ),
-        if (activity != null)
+        for (final hotel in _rows(plan?['phuketHotelOptions']))
+          if (hotel['id'] != (pricing?['phuketHotel'] ?? 'marina-phuket') && hotel['selectable'] != false)
+            OutlinedButton(
+              key: Key('thailand-demo-hotel-${hotel['id']}'),
+              onPressed: _busy ? null : () => _switchHotel(hotel, ranked),
+              child: Text('${ranked && hotel['upgrade'] == true ? 'Upgrade to' : 'Switch to'} ${hotel['name']} · '
+                '${hotel['differenceMinor'] is int
+                  ? "${(hotel['differenceMinor'] as int) < 0 ? '−' : '+'}${_amount((hotel['differenceMinor'] as int).abs())}"
+                  : 'price difference pending'}'
+                '${(hotel['overBudgetMinor'] as int? ?? 0) > 0 ? ' · ${_amount(hotel['overBudgetMinor'])} above budget' : ''}'),
+            ),
+        if (!multiCityActivities && activity != null)
           SwitchListTile(
             key: const Key('thailand-demo-activity'),
             title: Text(activity['name'] as String),
@@ -263,14 +381,79 @@ class _ThailandExpansionDemoScreenState extends State<ThailandExpansionDemoScree
                 : '${_amount(activity['priceMinor'])}${activity['date'] == null ? '' : ' · ${activity['date']}'}'),
             value: activity['selected'] == true,
             onChanged: _busy || (activity.containsKey('date') && activity['date'] == null)
-                ? null : (value) => _toggle('includeActivity', value),
+                ? null : (value) => _setPricing('includeActivity', value),
           ),
+        for (final option in _rows(plan?['activityOptions']))
+          if (!multiCityActivities && option['key'] != activity?['key'] && option['date'] != null)
+            OutlinedButton(
+              key: Key('thailand-demo-activity-${option['key']}'),
+              onPressed: _busy ? null : () {
+                final current = Map<String, dynamic>.from(_request['mockPricing'] as Map);
+                _update({..._request, 'mockPricing': {
+                  ...current, 'activityId': option['key'], 'includeActivity': true,
+                }});
+              },
+              child: Text('${option['name']} · ${_amount(option['priceMinor'])}'),
+            ),
+        if (multiCityActivities)
+          for (final stay in stays) ...[
+            ListTile(title: Text('Paid activity · ${_cityDefaults[stay['city']]!.$1}')),
+            for (final option in _rows(plan?['activityOptions']).where((row) => row['city'] == stay['city']))
+              SwitchListTile(
+                key: Key('thailand-demo-city-activity-${option['key']}'),
+                title: Text('${option['name']}${ranked && option['tier'] == 'top_tier' ? ' · Top tier' : ''}'),
+                subtitle: Text(option['date'] == null
+                  ? switch (option['availability']) {
+                      'pickup_unavailable' => 'Pickup is unavailable for this hotel area',
+                      'price_unavailable' => 'Price unavailable for these dates',
+                      _ => 'Needs an open, full day',
+                    }
+                  : '${_amount(option['priceMinor'])} · ${option['date']}'
+                    '${(option['extraBudgetMinor'] as int) > 0 ? ' · ${_amount(option['extraBudgetMinor'])} above budget' : ''}'),
+                value: option['selected'] == true,
+                onChanged: _busy || option['date'] == null ||
+                    (option['selected'] != true && (option['extraBudgetMinor'] as int) > 0)
+                  ? null : (value) {
+                    if (ranked) {
+                      _setRankedActivity(option['key'] as String, value);
+                    } else {
+                      _setCityActivity(stay['city'] as String, value ? option['key'] as String : null);
+                    }
+                  },
+              ),
+          ],
+        if (personal != null) ...[
+          const ListTile(title: Text('Estimated spending abroad'),
+            subtitle: Text('Your group pays these costs locally, outside the package total.')),
+          Text('${_amount(personal['totalLowMinor'], 'THB')}–${_amount(personal['totalHighMinor'], 'THB')} for the group',
+            key: const Key('thailand-abroad-total')),
+          for (final line in _rows(personal['lines']))
+            Text('${line['label']} · ${_amount(line['lowMinor'], 'THB')}'
+              '${line['lowMinor'] == line['highMinor'] ? '' : '–${_amount(line['highMinor'], 'THB')}'}'),
+          for (final visit in _rows(itinerary?['gateAttractions']))
+            SwitchListTile(
+              key: Key('thailand-gate-${visit['id']}'),
+              title: Text(visit['name'] as String),
+              subtitle: Text(visit['date'] == null ? 'Needs a free day' :
+                'Pay at the gate · ${_amount(visit['groupMinor'], 'THB')} for the group · ${visit['date']}'),
+              value: visit['selected'] == true,
+              onChanged: _busy || visit['date'] == null ? null : (value) => _setGateAttraction(visit['id'] as String, value),
+            ),
+        ],
+        for (final day in _rows(itinerary?['days'])) ...[
+          ListTile(
+            title: Text('${day['date']} · ${_cityDefaults[day['city']]!.$1}'),
+            subtitle: Text(_rows(day['stops']).map((stop) => stop['role'] == 'transfer'
+              ? stop['label'] : '${stop['startLocal']}  ${stop['label']}'
+                '${stop['gateAdmissionMinor'] == null ? '' : ' · Pay at the gate'}').join('\n')),
+          ),
+        ],
         if (plan != null)
           FilledButton(onPressed: _busy ? null : _save, child: const Text('Save sample trip')),
         if (total != null && PlannerRollout.isPhuketBookingCheckoutEnabled)
           OutlinedButton(
             key: const Key('thailand-demo-checkout'),
-            onPressed: _busy || total['withinBudget'] == false ? null : _checkout,
+            onPressed: _busy || (total['checkoutAllowed'] ?? total['withinBudget']) == false ? null : _checkout,
             child: const Text('Review mock deposit'),
           ),
       ]),

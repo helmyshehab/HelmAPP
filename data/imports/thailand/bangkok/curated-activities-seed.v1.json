@@ -921,7 +921,7 @@
           "priceUnit": "per_person",
           "partyBasis": "adult",
           "amountKind": "supplier_provided",
-          "amount": 40000,
+          "amount": 400,
           "currency": "THB",
           "sourceUrl": "https://www.mocabangkok.com/admission/",
           "effectiveFrom": "2026-12-10"
@@ -1101,7 +1101,7 @@
           "priceUnit": "per_person",
           "partyBasis": "adult",
           "amountKind": "supplier_provided",
-          "amount": 180000,
+          "amount": 1800,
           "currency": "THB",
           "sourceUrl": "https://rajadamnern.com/",
           "effectiveFrom": "2026-12-10"

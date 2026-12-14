@@ -85,6 +85,7 @@ export type ThailandFlightLeg = {
   departures: string[];
   arriveOn?: string;
   nonstop?: boolean;
+  earliestArrivalLocal?: string;
   latestArrivalLocal?: string;
 };
 
@@ -108,6 +109,7 @@ function validOptions(rows: unknown[], leg: ThailandFlightLeg, date: string) {
     if (value.total_duration > THAILAND_LEG_MAX_MINUTES ||
         first!.departure_airport.id !== leg.from || last.arrival_airport.id !== leg.to ||
         first!.departure_airport.time.slice(0, 10) !== date ||
+        (leg.earliestArrivalLocal != null && arrival.slice(11) < leg.earliestArrivalLocal) ||
         (leg.latestArrivalLocal != null && arrival.slice(11) > leg.latestArrivalLocal) ||
         (leg.arriveOn != null && arrival.slice(0, 10) !== leg.arriveOn) ||
         (leg.nonstop && second) ||
@@ -222,7 +224,9 @@ export class SerpApiThailandFlightsService {
         engine: 'google_flights', api_key: apiKey, currency: 'USD', hl: 'en', gl: 'us',
         adults: '2', type: '2', travel_class: '1', sort_by: '2', no_cache: 'true',
         max_duration: String(THAILAND_LEG_MAX_MINUTES),
-        ...(leg.latestArrivalLocal === '18:00' ? { outbound_times: '0,23,0,18' } : {}),
+        ...(leg.latestArrivalLocal === '18:00' ? {
+          outbound_times: '0,23,' + (leg.earliestArrivalLocal?.slice(0, 2) ?? '0') + ',18',
+        } : {}),
         ...(airline ? { include_airlines: airline, show_hidden: 'true' } : {}),
         departure_id: leg.from, arrival_id: leg.to, outbound_date: date, stops: leg.nonstop ? '1' : '2',
         ...(bookingToken ? { booking_token: bookingToken } : {}),

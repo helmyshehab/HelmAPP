@@ -562,23 +562,7 @@
           "verificationStatus": "verified"
         }
       ],
-      "offers": [
-        {
-          "supplierCode": "phuket-elephant-sanctuary",
-          "supplierNameEn": "Phuket Elephant Sanctuary",
-          "supplierNameAr": "محمية فيلة بوكيت",
-          "code": "hotel-pickup",
-          "nameEn": "Observation visit with hotel pickup",
-          "nameAr": "زيارة مشاهدة مع النقل من الفندق",
-          "priceUnit": "per_person",
-          "partyBasis": "adult",
-          "amountKind": "supplier_provided",
-          "amount": 210000,
-          "currency": "THB",
-          "sourceUrl": "https://www.phuketelephantsanctuary.org/",
-          "effectiveFrom": "2026-12-10"
-        }
-      ]
+      "offers": []
     },
     {
       "externalKey": "manual:phuket:hanuman-world",
@@ -661,7 +645,7 @@
           "priceUnit": "per_person",
           "partyBasis": "adult",
           "amountKind": "supplier_provided",
-          "amount": 290000,
+          "amount": 2900,
           "currency": "THB",
           "sourceUrl": "https://hanumanworldphuket.com/packages/zipline",
           "effectiveFrom": "2026-12-10"
@@ -675,7 +659,7 @@
           "priceUnit": "per_person",
           "partyBasis": "adult",
           "amountKind": "supplier_provided",
-          "amount": 220000,
+          "amount": 2200,
           "currency": "THB",
           "sourceUrl": "https://hanumanworldphuket.com/packages/zipline",
           "effectiveFrom": "2026-12-10"
@@ -689,7 +673,7 @@
           "priceUnit": "per_person",
           "partyBasis": "adult",
           "amountKind": "supplier_provided",
-          "amount": 150000,
+          "amount": 1500,
           "currency": "THB",
           "sourceUrl": "https://hanumanworldphuket.com/packages/zipline",
           "effectiveFrom": "2026-12-10"
@@ -785,7 +769,7 @@
           "priceUnit": "per_person",
           "partyBasis": "adult",
           "amountKind": "supplier_provided",
-          "amount": 180000,
+          "amount": 1800,
           "currency": "THB",
           "sourceUrl": "https://www.andamandaphuket.com/booking",
           "effectiveFrom": "2026-12-10"
@@ -799,7 +783,7 @@
           "priceUnit": "per_person",
           "partyBasis": "child",
           "amountKind": "supplier_provided",
-          "amount": 120000,
+          "amount": 1200,
           "currency": "THB",
           "sourceUrl": "https://www.andamandaphuket.com/booking",
           "effectiveFrom": "2026-12-10"
@@ -1298,23 +1282,7 @@
           "verificationStatus": "verified"
         }
       ],
-      "offers": [
-        {
-          "supplierCode": "klook",
-          "supplierNameEn": "Klook",
-          "supplierNameAr": "كلوك",
-          "code": "atv-1-hour",
-          "nameEn": "1-hour ATV with Big Buddha and viewpoint",
-          "nameAr": "ساعة دراجة مع بوذا الكبير ونقطة المشاهدة",
-          "priceUnit": "per_person",
-          "partyBasis": "adult",
-          "amountKind": "supplier_provided",
-          "amount": 130000,
-          "currency": "THB",
-          "sourceUrl": "https://phuketparadisetrip.com/atv/",
-          "effectiveFrom": "2026-12-10"
-        }
-      ]
+      "offers": []
     }
   ]
 }

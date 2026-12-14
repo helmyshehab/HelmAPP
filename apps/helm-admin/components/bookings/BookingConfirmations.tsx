@@ -70,6 +70,8 @@ function defaultDetails(service: DemoBookingService): Record<string, string> {
     case "stay":
       return {
         property: read("property") || read("propertyName"),
+        address: read("address"),
+        localAddress: read("localAddress"),
         room: read("room"),
         checkInAt: read("checkInAt"),
         checkOutAt: read("checkOutAt"),
@@ -80,14 +82,22 @@ function defaultDetails(service: DemoBookingService): Record<string, string> {
         activityName: read("activityName") || service.activitySlug || "",
         time: read("time"),
         meetingPoint: read("meetingPoint"),
+        meetingAddress: read("meetingAddress"),
+        meetingLocalAddress: read("meetingLocalAddress"),
         provider: read("provider"),
       };
     case "transfers":
       return {
         pickup: read("pickup"),
+        pickupAddress: read("pickupAddress"),
+        pickupLocalAddress: read("pickupLocalAddress"),
         dropoff: read("dropoff"),
         pickupAt: read("pickupAt"),
         providerContact: read("providerContact"),
+        driverName: read("driverName"),
+        driverPhone: read("driverPhone"),
+        vehicleDetails: read("vehicleDetails"),
+        licensePlate: read("licensePlate"),
         confirmationReference: read("confirmationReference"),
       };
   }
@@ -95,7 +105,7 @@ function defaultDetails(service: DemoBookingService): Record<string, string> {
 
 function fieldDefs(
   kind: DemoBookingService["kind"],
-): Array<{ key: string; label: string }> {
+): Array<{ key: string; label: string; optional?: boolean }> {
   switch (kind) {
     case "flights":
     case "domestic_flights":
@@ -109,6 +119,8 @@ function fieldDefs(
     case "stay":
       return [
         { key: "property", label: "Property" },
+        { key: "address", label: "Hotel address (optional)", optional: true },
+        { key: "localAddress", label: "Hotel address in local language (optional)", optional: true },
         { key: "room", label: "Room" },
         { key: "checkInAt", label: "Check-in (ISO)" },
         { key: "checkOutAt", label: "Checkout (ISO)" },
@@ -119,14 +131,22 @@ function fieldDefs(
         { key: "activityName", label: "Activity name" },
         { key: "time", label: "Time" },
         { key: "meetingPoint", label: "Meeting point" },
+        { key: "meetingAddress", label: "Meeting address (optional)", optional: true },
+        { key: "meetingLocalAddress", label: "Meeting address in local language (optional)", optional: true },
         { key: "provider", label: "Provider" },
       ];
     case "transfers":
       return [
         { key: "pickup", label: "Pickup" },
+        { key: "pickupAddress", label: "Pickup address (optional)", optional: true },
+        { key: "pickupLocalAddress", label: "Pickup address in local language (optional)", optional: true },
         { key: "dropoff", label: "Drop-off" },
         { key: "pickupAt", label: "Pickup time (ISO)" },
         { key: "providerContact", label: "Provider contact" },
+        { key: "driverName", label: "Driver name (optional)", optional: true },
+        { key: "driverPhone", label: "Driver phone (optional)", optional: true },
+        { key: "vehicleDetails", label: "Vehicle details (optional)", optional: true },
+        { key: "licensePlate", label: "License plate (optional)", optional: true },
         { key: "confirmationReference", label: "Confirmation reference" },
       ];
   }
@@ -165,7 +185,7 @@ function ServiceEditor({
                       ? "2026-12-01T15:00:00+08:00"
                       : undefined
                   }
-                  required
+                  required={!field.optional}
                 />
               </label>
             ))

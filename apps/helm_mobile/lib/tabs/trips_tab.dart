@@ -4,9 +4,11 @@ import 'package:helm_api_client/helm_api_client.dart';
 import 'package:http/http.dart' as http;
 
 import '../auth/traveler_session.dart';
+import '../build/trip_gen/breathtaking_services.dart';
 import '../build/trip_gen/planner_strings.dart';
 import '../build/trip_gen/trip_demo_pricing.dart';
 import '../build/trip_gen/trip_preview_draft.dart';
+import '../build/trip_gen/trip_wayfinding.dart';
 import '../config/api_config.dart';
 import '../support/support_conversation_page.dart';
 import '../theme/helm_tokens.dart';
@@ -36,6 +38,8 @@ class _TripsTabState extends State<TripsTab> {
   http.Client? _ownedClient;
   late final HelmApiClient _api;
   List<DemoTripBooking> _bookings = const [];
+  Future<List<Map<String, dynamic>>>? _offlineVouchers;
+  Future<List<OfflineTripCard>>? _offlineCards;
   bool _loading = false;
   bool _failed = false;
   late int _generation;
@@ -66,11 +70,14 @@ class _TripsTabState extends State<TripsTab> {
       _bookings = const [];
       _loading = session != null;
       _failed = false;
+      _offlineVouchers = session == null ? null : BreathtakingServices.savedVouchers(session.userId);
+      _offlineCards = session == null ? null : OfflineTripCard.load(session.userId);
     });
     if (session == null) return;
     try {
-      final bookings =
-          await _api.listDemoTripBookings(accessToken: session.accessToken);
+      final bookings = await _api
+          .listDemoTripBookings(accessToken: session.accessToken)
+          .timeout(const Duration(seconds: 10));
       if (!mounted || generation != _generation) return;
       setState(() {
         _bookings = bookings;
@@ -94,38 +101,76 @@ class _TripsTabState extends State<TripsTab> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.auth.session == null) {
+    final session = widget.auth.session;
+    if (session == null) {
       return const Center(
           child: Text('Sign in from Profile to see your trips.'));
     }
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_failed) {
-      return Center(
-          child: OutlinedButton(
-              onPressed: _load, child: const Text('Retry loading trips')));
-    }
-    if (_bookings.isEmpty) {
-      return Center(
-        child: Text(
-          PlannerStrings.bilingual(
-            'No paid trips yet. Saved drafts stay under Build → Your journeys.',
-            'لا رحلات مدفوعة بعد. المسودات المحفوظة في الإنشاء ← رحلاتك.',
-          ),
-        ),
-      );
-    }
-
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-              onPressed: _load,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Refresh trips')),
-        ),
+        if (_loading) const LinearProgressIndicator()
+        else if (_failed)
+          OutlinedButton(onPressed: _load, child: const Text('Retry loading trips'))
+        else if (_bookings.isEmpty)
+          Text(PlannerStrings.bilingual(
+            'No paid trips yet. Saved drafts stay under Build → Your journeys.',
+            'لا رحلات مدفوعة بعد. المسودات المحفوظة في الإنشاء ← رحلاتك.',
+          ))
+        else
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+                onPressed: _load,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Refresh trips')),
+          ),
         for (final booking in _bookings) _bookingCard(booking),
+        FutureBuilder<List<OfflineTripCard>>(
+          key: ValueKey('trip-cards.${session.userId}'),
+          future: _offlineCards,
+          builder: (context, snapshot) {
+            final cards = snapshot.data ?? const <OfflineTripCard>[];
+            if (cards.isEmpty) return const SizedBox.shrink();
+            return Column(children: [
+              for (final card in cards)
+                ListTile(
+                  leading: const Icon(Icons.badge_outlined),
+                  title: Text(card.title),
+                  subtitle: const Text('Offline trip card'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => TripCardPage(card: card, account: session.userId, saved: true),
+                  )),
+                ),
+            ]);
+          },
+        ),
+        FutureBuilder<List<Map<String, dynamic>>>(
+          key: ValueKey(session.userId),
+          future: _offlineVouchers,
+          builder: (context, snapshot) {
+            final vouchers = snapshot.data ?? const [];
+            if (vouchers.isEmpty) return const SizedBox.shrink();
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const ListTile(title: Text('Saved vouchers')),
+              for (final voucher in vouchers)
+                ListTile(
+                  leading: const Icon(Icons.offline_pin_outlined),
+                  title: Text(voucher['name'] as String),
+                  subtitle: const Text('Available offline'),
+                  onTap: () async {
+                    try {
+                      await BreathtakingServices(_api, session.accessToken)
+                          .openVoucher(voucher['key'] as String, voucher['type'] as String?);
+                    } catch (_) {
+                      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('This offline voucher could not be opened.')));
+                    }
+                  },
+                ),
+            ]);
+          },
+        ),
       ],
     );
   }
@@ -170,6 +215,9 @@ class _TripsTabState extends State<TripsTab> {
         ),
       ),
     );
+    if (mounted && widget.auth.session?.userId == session.userId) {
+      setState(() => _offlineCards = OfflineTripCard.load(session.userId));
+    }
   }
 }
 

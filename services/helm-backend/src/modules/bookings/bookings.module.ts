@@ -5,6 +5,7 @@ import {
   BookingSupportStaffController,
 } from './booking-support.controller';
 import { BookingSupportService } from './booking-support.service';
+import { BreathtakingController } from './breathtaking.controller';
 import { DemoTripBookingsController, DemoTripBookingStaffController } from './demo-trip-bookings.controller';
 import { DemoTripBookingsService } from './demo-trip-bookings.service';
 import { PhuketCheckoutController } from './phuket-checkout.controller';
@@ -18,6 +19,7 @@ import { PhuketCheckoutService } from './phuket-checkout.service';
     BookingSupportController,
     BookingSupportStaffController,
     PhuketCheckoutController,
+    BreathtakingController,
   ],
   providers: [DemoTripBookingsService, BookingSupportService, PhuketCheckoutService],
   exports: [DemoTripBookingsService, PhuketCheckoutService],

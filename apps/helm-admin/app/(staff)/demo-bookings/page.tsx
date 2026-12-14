@@ -16,7 +16,8 @@ function detailsFromForm(form: FormData): Record<string, string> {
   const details: Record<string, string> = {};
   for (const [key, value] of form.entries()) {
     if (!key.startsWith("detail_") || typeof value !== "string") continue;
-    details[key.slice("detail_".length)] = value.trim();
+    const supplied = value.trim();
+    if (supplied) details[key.slice("detail_".length)] = supplied;
   }
   return details;
 }
