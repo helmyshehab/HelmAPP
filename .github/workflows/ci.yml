@@ -473,6 +473,7 @@ jobs:
           SUPABASE_JWT_SECRET: test-only-helm-jwt-secret-min-32-chars!!
         run: |
           set -euo pipefail
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f services/helm-backend/test/support/thailand-expansion-catalog.sql
           pnpm --filter @helm/helm-backend exec node --import tsx scripts/ops-thailand-expansion-demo-walkthrough.ts
           pnpm --filter @helm/helm-backend exec node --import tsx scripts/ops-thailand-expansion-live-quotes.ts
 
