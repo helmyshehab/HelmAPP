@@ -1,3 +1,4 @@
+import AVFoundation
 import Flutter
 import QuickLook
 import UIKit
@@ -218,10 +219,41 @@ private final class ArrivalCamera: NSObject, UIImagePickerControllerDelegate, UI
       result(FlutterError(code: "arrival_camera", message: "Camera is unavailable.", details: nil))
       return
     }
+    completion = result
+    switch AVCaptureDevice.authorizationStatus(for: .video) {
+    case .authorized:
+      openCamera(from: presenter)
+    case .notDetermined:
+      AVCaptureDevice.requestAccess(for: .video) { [weak self, weak presenter] granted in
+        DispatchQueue.main.async {
+          guard let self else { return }
+          if !granted {
+            self.finish(with: self.permissionError)
+          } else if let presenter, presenter.viewIfLoaded?.window != nil {
+            self.openCamera(from: presenter)
+          } else {
+            self.finish(with: FlutterError(code: "arrival_camera", message: "Camera is unavailable.", details: nil))
+          }
+        }
+      }
+    case .denied, .restricted:
+      finish(with: permissionError)
+    @unknown default:
+      finish(with: permissionError)
+    }
+  }
+
+  private var permissionError: FlutterError {
+    FlutterError(code: "arrival_camera_permission", message: "Camera access is off.", details: nil)
+  }
+
+  private func openCamera(from presenter: UIViewController) {
     let picker = UIImagePickerController()
     picker.sourceType = .camera
+    if UIImagePickerController.isCameraDeviceAvailable(.front) {
+      picker.cameraDevice = .front
+    }
     picker.delegate = self
-    completion = result
     presenter.present(picker, animated: true)
   }
 
@@ -247,9 +279,13 @@ private final class ArrivalCamera: NSObject, UIImagePickerControllerDelegate, UI
   }
 
   private func finish(_ picker: UIImagePickerController, with value: Any?) {
+    picker.dismiss(animated: true) { self.finish(with: value) }
+  }
+
+  private func finish(with value: Any?) {
     let result = completion
     completion = nil
-    picker.dismiss(animated: true) { result?(value) }
+    result?(value)
   }
 }
 

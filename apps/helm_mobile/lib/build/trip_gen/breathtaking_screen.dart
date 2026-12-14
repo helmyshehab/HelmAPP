@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -253,7 +254,14 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
         ),
       );
       if (!mounted || open != true) return;
-      final photo = await _arrivalStore.capture();
+      final Uint8List? photo;
+      try {
+        photo = await _arrivalStore.capture();
+      } on PlatformException catch (error) {
+        if (error.code != 'arrival_camera_permission') rethrow;
+        _message('Arrival saved. To take photos, allow Camera in Settings.');
+        return;
+      }
       if (!mounted || photo == null) return;
       final key =
           '${widget.account}.${trip.booking.id}.${moment.date}.${DateTime.now().microsecondsSinceEpoch}';
