@@ -18,6 +18,8 @@ The test creates a unique UTF-8 `helm_qa_*` database, applies the plain PostgreS
 
 The committed test reproduced five indexed places, one identity link, one skip, and 618 blocked proposed creates across 1,015 records, with zero applicable. It excluded the unapproved identity key and verified that the catalog snapshots matched exactly. All 21 tests passed with zero skips when it ran alongside the research adapter and catalog import tests.
 
+The exact-unit accommodation evidence and pricing batch is described in [Accommodation batch](#accommodation-batch-exact-unit-evidence-and-pricing) below. It was built on `356d25c`.
+
 Checkpoint for the versioned research adapter. This is not a publication, verification, or release record. No shared database was changed.
 
 ## Baseline
@@ -170,6 +172,156 @@ Database integration tests were not run. `DATABASE_URL` was not set, and this ba
 - Discover, Admin audit, planner questionnaires, checkout, and Trip Mode were not changed.
 - The catalog, the import, and verification are not complete.
 
-## Next batch, after this preview is accepted
+## Accommodation batch: exact-unit evidence and pricing
 
-Use the committed branch based on `main` and run the disposable identity integration test at the start of the accommodation batch. Next, extend the existing accommodation-unit contract for exclusive-pool evidence and date-specific exact-unit prices, and verify the relevant manual-price protection paths on disposable fixtures. A property-level lead still requires evidence before it can become a verified exact unit or rate. Shared database apply, live SerpApi and publication require separate authorization.
+Built on `codex/expansion-v2-research-main` from `356d25c`. Only disposable local databases were used. No shared database was changed, no SerpApi call was made, and nothing was published. The seed stays in research status. The unrelated Android `GeneratedPluginRegistrant.java` change in this worktree was left unstaged.
+
+### What already existed
+
+| Area | Existing fields and write paths | Finding |
+|---|---|---|
+| Property | `catalog.places`, category `accommodation`. | Property identity is separate from units. Kept as is. |
+| Unit | `catalog.accommodation_units`: `place_id`, `slug`, `unit_kind` (`room` or `whole_unit`), `max_adults`, `max_children`, `max_occupancy`, `is_active`. | No bedrooms, bathrooms, view, inclusions, pool access, or evidence link. **Gap.** |
+| Offer | `pricing.offers`, scoped to `subject_kind = accommodation_unit`. `PricingRepository.assertOfferBelongsToUnit` guards the pairing. | Offers are already unit-scoped, so a property-level offer cannot price a unit. Kept as is. |
+| Rate version | `pricing.offer_rate_versions`: `price_component` (base, cleaning_fee, mandatory_fee, transport), `party_basis`, `occupancy_code`, `price_unit`, `amount_kind`, `currency`, `tax_inclusion`, half-open `effective_from`/`effective_until`, `source_ref`, `source_url`, `verified_at`, `verification_status`. Amounts are immutable by trigger. A GiST exclusion prevents overlapping windows. `pricing.select_offer_rate` reads the highest `version_no`. | Currency, occupancy, basis, dates, tax flag, mandatory fees, and source were already covered. There was no rate origin. A manual price could not be told apart from an automated one, and nothing stopped an automated writer from closing or replacing a manual window. **Gap.** |
+| Read path | `EstimateService` → `PricingRepository.selectOfferRate` → `pricing.select_offer_rate`. A per-night offer rate takes precedence over the monthly profile in `estimate-calculator`. | Reused unchanged as the normal pricing read path. |
+| Manual price | Import null omission (`docs/CATALOG_IMPORT.md`), `catalog.protected_fields`. | Neither covers rate versions. **Gap.** |
+| SerpApi | `hotel-live-quotes.service.ts` (`google_hotels`, `vacation_rentals=true` mode) returns property-level quotes keyed by `property_token` plus the after-tax total. They are stored as property-level candidate observations in `catalog.accommodation_price_observations`. | Property-level only. Not changed. These quotes cannot become unit rates. |
+| Party comparison | Estimates price one offer per request. | No comparison of an entire villa against N rooms for the same party. **Gap.** |
+
+### Schema change
+
+`supabase/migrations/20261218120000_accommodation_unit_evidence_pricing.sql` is additive. It reapplied twice in a row on a fully migrated disposable database without errors.
+
+- `catalog.accommodation_units` gains nullable `bedrooms`, `bathrooms`, `view_type`, `included_services`, where null means unknown. It also gains `pool_access`, which defaults to `unknown` and can be `none`, `shared_only`, or `private_exclusive`, plus `exact_unit_evidence_id` and `pool_evidence_id`.
+- New append-only `catalog.accommodation_unit_evidence` table, with one row per claim:
+  - Fields: `field_key`, `claimed_value`, `evidence_state` (`claimed`, `verified`, or `rejected`), `source_type`, `source_url` or `source_ref` (at least one required), `retrieved_on`, `verified_at`, `verified_by`, `notes`.
+  - Verified evidence requires `retrieved_on`, `verified_at`, and a value.
+  - Updates and deletes are blocked by trigger.
+  - Staff can read it under RLS.
+- Trigger `catalog.enforce_accommodation_unit_evidence`:
+  - Any known `pool_access` requires `pool_evidence_id` pointing at verified `pool_access` evidence for the same unit with the same value.
+  - `exact_unit_evidence_id` must point at verified `exact_unit_identity` evidence for the same unit.
+  - Evidence from another unit is rejected.
+- `pricing.unit_is_verified_private_pool_villa(unit_id)` is true only for an active `whole_unit` with `private_exclusive` pool access and both evidence links.
+- `pricing.offer_rate_versions` gains `rate_origin`, which defaults to `legacy`. Other values are `automated_observation`, `research_import`, `estimate`, `manual_override`, and `supplier_confirmed`. It also gains `override_reason`, `approved_by`, and `approved_at`. Check constraints:
+  - A manual override needs an amount, approval, a reason, and `manual_verified` or `rejected` status.
+  - `supplier_confirmed` needs `supplier_provided`, `verified_at`, and a source.
+  - `estimate` must use an estimate `amount_kind`.
+- Trigger `pricing.protect_manual_override_rate`:
+  - Origin and approval fields are immutable.
+  - An approved manual override's window and status cannot change, and the row cannot be deleted, unless `pricing.manual_override_release` is set to `on` for that transaction.
+- `pricing.record_offer_rate(...)` is the guarded automated write path. Public execute is revoked.
+  - It refuses the `manual_override` origin.
+  - A null amount returns `skipped_null_amount`.
+  - It locks the offer row.
+  - An overlapping approved manual override returns `preserved_manual_override` with the manual row's ID.
+  - An identical current row returns `unchanged`.
+  - Otherwise it trims overlapping non-manual rows, keeps any tail after the new window as a new version, inserts the new version, and returns `inserted`.
+
+### Code change
+
+| Path | Change |
+|---|---|
+| `services/helm-backend/src/modules/pricing/domain/estimate-types.ts` | `RateOrigin`, `PoolAccess`. Optional `rateOrigin` on `OfferRateView`. `poolAccess` and `verifiedPrivatePoolVilla` on `AccommodationUnitView`. |
+| `services/helm-backend/src/modules/pricing/infrastructure/pricing.repository.ts` | Unit reads include `pool_access` and the verified-villa function. Rate reads include `rate_origin`. |
+| `services/helm-backend/src/modules/pricing/domain/stay-comparison.ts` | Pure party-aware pricing and ranking. See the rules below. |
+| `services/helm-backend/src/modules/pricing/application/stay-comparison.service.ts` | `StayComparisonService.compare` loads each unit, offer, nightly base rate, cleaning fee, and mandatory fees through `PricingRepository`, then calls the domain comparison. |
+| `services/helm-backend/src/modules/pricing/pricing.module.ts` | Registers and exports `StayComparisonService`. |
+
+Comparison rules:
+
+- **Units needed.** An entire unit counts once when the party fits; otherwise it is blocked. Rooms needed is the largest of ceil(adults ÷ max adults), ceil(guests ÷ max occupancy), and ceil(children ÷ max children). A room that does not accept children, or a party with too few adults to fill the rooms, is blocked.
+- **Nightly base.** It must be `per_night` with `unit` party basis for every night. Fees scale by units booked, adults, children, or all guests, or count once for a group, and are multiplied by nights for `per_night`.
+- **Money.** Totals use minor-unit integer arithmetic in the source currency. Mixed currencies inside one option, or across ranked options, block a total or ranking. Tax status is `included`, `not_included`, or `unknown`, and only `included` is comparable.
+- **Price kind.** An option is `supplier_confirmed` only when every line is supplier-confirmed. Manual overrides, research imports, and estimates stay `estimate`. `reservable` also requires availability.
+- **Private-pool villa filter.** A villa-only request blocks rooms and unverified whole units. A property-level rate or a standard-room rate therefore cannot qualify as a private-pool villa rate.
+
+### Tests
+
+New tests:
+
+- `test/stay-comparison.test.ts`, six tests:
+  - a group villa (1110.00) compared with two rooms (720.00)
+  - the private-pool villa filter
+  - unknown tax and mixed currency
+  - group and unit fees counted once
+  - manual and estimate prices are not supplier confirmation
+  - an oversized party is ineligible
+- `test/accommodation-unit-evidence-pricing.integration.test.ts` creates a `helm_qa_units_*` database, applies the plain PostgreSQL migrations, and drops the database afterwards. Without `DATABASE_URL` it reports a skip. It uses synthetic fixtures for one property with a standard room, a private-pool villa, shared-pool-only rooms, and a villa with no unit-level evidence. It covers:
+  - Evidence rules: verified pool access without evidence, mismatched or cross-unit evidence, and undated verified evidence are rejected. Evidence rows cannot be updated or deleted.
+  - Only the evidenced villa is a verified private-pool villa. The shared-pool room and the unevidenced villa are not.
+  - **Manual price protection:**
+    - The setup is an approved 350 USD manual override for 2027-07-01 to 2027-08-01.
+    - A null research-import price returns `skipped_null_amount`.
+    - A newer automated observation of 290 returns `preserved_manual_override`.
+    - The rate history, IDs, approved values, and version numbers are unchanged.
+    - Changing the window, changing the status, deleting the row, and inserting an overlapping row directly are all rejected.
+    - A newer price observation and its derived profile are also stored without changing the rate history.
+    - `PricingRepository.selectOfferRate` and `EstimateService` both return the manual 350 for every night.
+  - Date-specific room rates: an open-ended 120, an identical repeat returning `unchanged`, and a 150 peak night on 2027-07-12 that keeps the tail as a new version.
+  - A supplier-confirmed rate without `verified_at` is rejected.
+  - The comparison through `StayComparisonService`, for a party of four adults over three nights:
+
+    | Option | Total | Notes |
+    |---|---:|---|
+    | Evidenced pool villa | 1110.00 | Estimate, with three manual-override lines. Not reservable. |
+    | Standard room | 780.00 | Two rooms needed. |
+    | Shared-pool rooms | 600.00 | Supplier-confirmed and reservable. |
+    | Unverified villa | 540.00 | |
+
+    The cheapest-first ranking of all options puts the evidenced pool villa last. With the private-pool requirement, only that villa ranks.
+  - The release setting allows a deliberate change within one transaction and does not leak to later transactions.
+
+### Commands and results
+
+The disposable database is a throwaway Docker container. It does not use the compose `helm_pg_data` volume.
+
+```text
+docker run -d --name helm-qa-expansion-pg -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55432:5432 postgres:15.14
+```
+
+From `services/helm-backend`, in PowerShell:
+
+```text
+$env:DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:55432/postgres"
+$env:HELM_EXPANSION_TEST_SERVER_URL=$env:DATABASE_URL
+node --import tsx --test test/expansion-research-seed.test.ts test/catalog-import.test.ts test/expansion-research-identity.integration.test.ts test/pricing-offers-estimates.integration.test.ts test/accommodation-unit-evidence-pricing.integration.test.ts test/stay-comparison.test.ts test/estimate-calculator.test.ts test/estimate-money.test.ts test/estimate-service-accommodation-cases.test.ts test/hotel-live-quotes.test.ts
+```
+
+53 tests: 53 passed, 0 failed, 0 skipped. The identity test output matched the earlier handoff: `{"indexedPlaces":5,"proposedIdentityLinks":1,"records":1015,"skip":1,"blockedProposedCreates":618,"applicable":0}`.
+
+The migration changes tables that the planner and checkout read, so these suites were also run against the same database:
+
+```text
+node --import tsx --test test/planner-integration.test.ts test/planner-drafts.test.ts test/planner-http.test.ts test/phuket-live-checkout-walkthrough.test.ts test/phuket-live-select-walkthrough.test.ts test/phuket-checkout-flow.test.ts
+```
+
+51 tests: 51 passed, 0 failed, 0 skipped.
+
+```text
+node --import tsx scripts/expansion-research-dry-run.ts ../../data/research/helm_expansion_seed_v2.json <temp dir>
+```
+
+`ok: true`, 1,015 records, 0 applicable, 619 proposed creates without an identity index, 2 quarantined, 5 generic concepts, no missing airports or corridors. Output went to a temp directory, so tracked reports were not rewritten.
+
+```text
+npx tsc -p tsconfig.json --noEmit
+```
+
+Exit 0.
+
+To check reapplication, all 72 plain PostgreSQL migrations were applied to a fresh `helm_qa_reapply_*` database, and then the new migration was applied twice more. Both reapplications succeeded, and the database was dropped afterwards.
+
+### Remaining gaps
+
+- No admin API or UI records unit evidence, approves manual overrides, or releases them. Writes are SQL-only for now. Any UI must follow the HELM design and interaction rules and get approval first.
+- `pricing.record_offer_rate` has no Nest caller yet. The only backend writer that inserts rate versions directly is `activity-seed.writer.ts`, and it writes experience offers, not accommodation units. Any direct writer is still blocked from changing an approved manual window by the trigger and the overlap exclusion constraint.
+- Several planner and catalog read queries join `pricing.offer_rate_versions` directly instead of calling `pricing.select_offer_rate`, for example in `planner.repository.ts` and `catalog.repository.ts`. They order by `version_no`, so manual override rows still win there, but they do not read `rate_origin`.
+- The planner, checkout, and Discover do not consume `StayComparisonService` yet. There is no HTTP endpoint for it.
+- Tax amounts are not modelled. Only `tax_inclusion` is tracked, and an option that is not tax-inclusive is reported as not comparable rather than estimated.
+- There is no extra-guest or extra-bed component beyond per-guest mandatory fees. Child age bands are not modelled.
+- The comparison uses selling-price rate rows. It does not separate supplier cost from selling price or apply margin.
+- SerpApi quotes remain property-level. There is no mapping from a `property_token` or vacation-rental listing to an exact unit, so live quotes cannot become unit rates.
+- No real Bali unit, private pool, or rate is verified. The four villa targets and all accommodation leads are still research. Field and supplier verification has not been authorized or done.
+- Shared database apply, live SerpApi calls, paid supplier verification, and publication each still need separate approval.

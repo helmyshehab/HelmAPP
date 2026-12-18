@@ -16,8 +16,10 @@ import type {
   OfferView,
   PartyBasis,
   PersistedEstimateSnapshot,
+  PoolAccess,
   PriceUnit,
   RateAmountKind,
+  RateOrigin,
   RoundingMode,
   TaxInclusion,
 } from '../domain/estimate-types';
@@ -182,7 +184,9 @@ export class PricingRepository {
 
   async getAccommodationUnit(unitId: string): Promise<AccommodationUnitView | null> {
     const rows = await this.db.execute(sql`
-      select id, place_id, slug, name_en, unit_kind, max_occupancy, max_adults, max_children
+      select id, place_id, slug, name_en, unit_kind, max_occupancy, max_adults, max_children,
+             pool_access,
+             pricing.unit_is_verified_private_pool_villa(id) as verified_private_pool_villa
       from catalog.accommodation_units
       where id = ${unitId}::uuid
     `);
@@ -197,6 +201,8 @@ export class PricingRepository {
       maxOccupancy: Number(row.max_occupancy),
       maxAdults: Number(row.max_adults),
       maxChildren: Number(row.max_children),
+      poolAccess: str(row.pool_access) as PoolAccess,
+      verifiedPrivatePoolVilla: Boolean(row.verified_private_pool_villa),
     };
   }
 
@@ -269,7 +275,7 @@ export class PricingRepository {
       select
         id, offer_id, version_no, price_component, party_basis, occupancy_code,
         price_unit, amount_kind, amount, currency, tax_inclusion,
-        effective_from, effective_until, verification_status
+        effective_from, effective_until, verification_status, rate_origin
       from pricing.select_offer_rate(
         ${args.offerId}::uuid,
         ${args.onDate}::date,
@@ -408,6 +414,7 @@ function mapOfferRate(row: Record<string, unknown>): OfferRateView {
     effectiveFrom: str(row.effective_from).slice(0, 10),
     effectiveUntil: row.effective_until ? str(row.effective_until).slice(0, 10) : null,
     verificationStatus: str(row.verification_status),
+    ...(row.rate_origin ? { rateOrigin: str(row.rate_origin) as RateOrigin } : {}),
   };
 }
 

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { EstimateService } from './application/estimate.service';
+import { StayComparisonService } from './application/stay-comparison.service';
 import { PricingRepository } from './infrastructure/pricing.repository';
 
 /**
@@ -7,7 +8,7 @@ import { PricingRepository } from './infrastructure/pricing.repository';
  * Keeps the estimate boundary separate from booking/payment workflows.
  */
 @Module({
-  providers: [PricingRepository, EstimateService],
-  exports: [PricingRepository, EstimateService],
+  providers: [PricingRepository, EstimateService, StayComparisonService],
+  exports: [PricingRepository, EstimateService, StayComparisonService],
 })
 export class PricingModule {}
