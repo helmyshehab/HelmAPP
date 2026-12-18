@@ -1,0 +1,103 @@
+[
+  {
+    "seed_id": "seminyak--the-samaya-seminyak",
+    "property": "The Samaya Seminyak",
+    "official_booking_engine_url": "https://redirect.fastbooking.com/DIRECTORY/dispoprice.phtml?showPromotions=1&Clusternames=ASIAIDSANTSamay&Hotelnames=ASIAIDSANTSamay&arrival=2027-03-12&departure=2027-03-15&adulteresa=2&destination=seminyak",
+    "other_dated_urls": [
+      "https://www.expedia.com.sg/Seminyak-Hotels-The-Samaya-Seminyak.h1425384.Hotel-Information?chkin=2027-03-12&chkout=2027-03-15&rm1=a2",
+      "https://www.trip.com/hotels/bali-hotel-detail-685516/the-samaya-seminyak-bali/?checkIn=2027-03-12&checkOut=2027-03-15&adult=2&children=0&crn=1"
+    ],
+    "units_to_check": [
+      "One Bedroom Pool Villa (1BR, beachside complex)",
+      "One Bedroom Royal Courtyard Villa (1BR, across the main road)",
+      "Two Bedroom Royal Courtyard Villa (2BR)"
+    ],
+    "notes": "The official form posts to the fastbooking redirect, which forwards to book-secure.com (D-EDGE); that host returned HTTP 403 to WebFetch. If the GET redirect does not keep the dates, open thesamaya.com/seminyak and use the Book form. Record whether the 1BR unit is beachside or Royal Courtyard, and whether the 2BR shows 2 or 3 bedrooms (operator text conflicts). OTA URLs are constructed and were not opened. Stop at the rate list or booking summary."
+  },
+  {
+    "seed_id": "seminyak--disini-luxury-spa-villas",
+    "property": "DISINI Luxury Spa Villas",
+    "official_booking_engine_url": "https://www.booknpay.net/banner.php?hid=U1JTMDAwMDI,&arrival=2027-03-12&los=3&adults=2",
+    "other_dated_urls": [
+      "https://www.booking.com/hotel/id/disini-luxury-spa-villas.html?checkin=2027-03-12&checkout=2027-03-15&group_adults=2&group_children=0&no_rooms=1&selected_currency=IDR",
+      "https://www.trip.com/hotels/bali-hotel-detail-685524/disini-villas-and-spa/?checkIn=2027-03-12&checkOut=2027-03-15&adult=2&children=0&crn=1"
+    ],
+    "units_to_check": [
+      "One-Bedroom Luxury Spa Villa with Private Pool (1BR)",
+      "Any two- or three-bedroom unit if the engine lists one (Three-Bedroom Family Suite per a 2024 editorial; not on the current official site)"
+    ],
+    "notes": "booknpay needs JavaScript. Parameters arrival, los, and adults are taken from official banner links; confirm the engine shows 2 adults and 0 children. Exclude the Garden View Bungalow (no pool) and the Spa Package plans from room-only comparison. Booking.com lists 'Cash' as the payment method; record payment terms shown. Stop at the rate list or booking summary."
+  },
+  {
+    "seed_id": "seminyak--the-wolas-villas",
+    "property": "The Wolas Villas and Spa",
+    "official_booking_engine_url": "https://www.secure-hotel-booking.com/d-edge/The-Wolas-Villas-Spa/JLMV/24089/RoomSelection?arrivalDate=2027-03-12&departureDate=2027-03-15&adults=2&children=0",
+    "other_dated_urls": [
+      "https://www.expedia.com.sg/Seminyak-Hotels-The-Wolas-Villa-Spa.h4885023.Hotel-Information?chkin=2027-03-12&chkout=2027-03-15&rm1=a2",
+      "https://us.trip.com/hotels/bali-hotel-detail-992123/the-wolas-villas/?checkIn=2027-03-12&checkOut=2027-03-15&adult=2&children=0&crn=1"
+    ],
+    "units_to_check": [
+      "One Bedroom Royal Pool Villa (1BR)",
+      "Grand Royal One Bedroom Pool Villa (1BR)",
+      "Two Bedroom Royal Pool Villa (2BR)"
+    ],
+    "notes": "Engine URL was built from the site widget config (HID JLMV-24089) and is unverified; if it fails, open thewolasvillas.com and use the booking widget. 'Royal SPA Villa' and 'Floating breakfast' entries are packages on the 1BR; record them separately from room-only plans. Record operator occupancy if the engine shows it. Stop at the rate list or booking summary."
+  },
+  {
+    "seed_id": "seminyak--impiana-private-villas-seminyak",
+    "property": "Impiana Private Villas Seminyak",
+    "official_booking_engine_url": "https://www.book-secure.com/index.php?s=results&property=idbal28406&arrival=2027-03-12&departure=2027-03-15&adults1=2&children1=0&locale=en_GB&currency=IDR",
+    "other_dated_urls": [
+      "https://www.expedia.co.uk/Seminyak-Hotels-Impiana-Private-Villas-Seminyak.h5502661.Hotel-Information?chkin=2027-03-12&chkout=2027-03-15&rm1=a2",
+      "https://www.trip.com/hotels/bali-hotel-detail-685514/impiana-private-villas-seminyak/?checkIn=2027-03-12&checkOut=2027-03-15&adult=2&children=0&crn=1"
+    ],
+    "units_to_check": [
+      "One-Bedroom Villa (1BR, reportedly in the Sunset section)",
+      "Deluxe One-Bedroom Villa (1BR, main section)",
+      "Two Bedrooms Villa (2BR)"
+    ],
+    "notes": "Parameter set copied from official offer links. Record any text about which section (main, Sunset, third area) each villa type is in, and whether a 3-person booking includes breakfast for all. Stop at the rate list or booking summary."
+  },
+  {
+    "seed_id": "seminyak--pradha-villas-seminyak",
+    "property": "Pradha Villas Seminyak",
+    "official_booking_engine_url": "https://v4.reservation-system.net/booking/index.aspx?hotelcd=HT10004680&msprogcd=MBP1600002",
+    "other_dated_urls": [
+      "https://www.booking.com/hotel/id/pradha-villas-seminyak.html?checkin=2027-03-12&checkout=2027-03-15&group_adults=2&group_children=0&no_rooms=1&selected_currency=IDR",
+      "https://www.expedia.com.au/Seminyak-Hotels-Pradha-Villas-Seminyak.h2815014.Hotel-Information?chkin=2027-03-12&chkout=2027-03-15&rm1=a2"
+    ],
+    "units_to_check": [
+      "One-Bedroom Villa with Private Pool (1BR; confirm whether it is a 2BR villa with one bedroom locked)",
+      "Two-Bedroom Villa with Private Pool (2BR)",
+      "Four-Bedroom Villa with Private Pool (4BR; not in operator inventory)"
+    ],
+    "notes": "The engine URL carries no dates; enter 12 Mar 2027 to 15 Mar 2027, 2 adults, 0 children in the form. The Booking.com dated URL rendered no prices without JavaScript. Record any lock-off wording and the pool exclusivity text for the 1BR. Exclude the Honeymoon Package (bundled dinner and massage) from room-only comparison. Stop at the rate list or booking summary."
+  },
+  {
+    "seed_id": "seminyak--alila-seminyak",
+    "property": "Alila Seminyak",
+    "official_booking_engine_url": "https://www.hyatt.com/shop/rooms/dpsas?checkinDate=2027-03-12&checkoutDate=2027-03-15&rooms=1&adults=2&kids=0",
+    "other_dated_urls": [],
+    "units_to_check": [
+      "1 King Bed, Deluxe (hotel room; separate building across the bridge)",
+      "Terrace Suite, 1 King Bed (suite)",
+      "Alila Penthouse (3BR; only unit with a private pool)"
+    ],
+    "notes": "Hotel alternative. Hyatt refused WebFetch (HTTP 403). Record member vs standard (public) rate labels separately, plus taxes and fees and cancellation terms for each plan. Do not sign in. Stop at the rate list."
+  },
+  {
+    "seed_id": "seminyak--ize-seminyak",
+    "property": "IZE Seminyak",
+    "official_booking_engine_url": "https://booking.lifestyleretreats.com/bookcore/v4/search-dispo.htm",
+    "other_dated_urls": [
+      "https://www.booking.com/hotel/id/ize-seminyak.html?checkin=2027-03-12&checkout=2027-03-15&group_adults=2&group_children=0&no_rooms=1&selected_currency=IDR",
+      "https://www.trip.com/hotels/bali-hotel-detail-982037/ize-seminyak/?checkIn=2027-03-12&checkOut=2027-03-15&adult=2&children=0&crn=1"
+    ],
+    "units_to_check": [
+      "Deluxe Pool Room (direct access to the category-shared IZE Pool)",
+      "Deluxe Room",
+      "Junior Suite"
+    ],
+    "notes": "Hotel alternative. Dated engine parameters were not determined; start from lifestyleretreats.com/ize-seminyak and use the booking form. The engine loads a loyalty module, so record member vs public rate labels. Do not sign in. Stop at the rate list or booking summary."
+  }
+]

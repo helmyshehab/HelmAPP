@@ -1,0 +1,174 @@
+{
+  "schema_version": "expansion-v2-bali-pilot-checkpoint-1",
+  "status": "research",
+  "publication_allowed": false,
+  "apply_authorized": false,
+  "checked_on": "2026-12-18",
+  "seed_source": {
+    "path": "data/research/helm_expansion_seed_v2.json",
+    "sha256": "17042FB8DBC18F3E9C519B93DA1E7657C680FE530E06D5F0B34AD6EEEA2E49AE",
+    "modified": false
+  },
+  "target_stay": { "check_in": "2027-03-12", "check_out": "2027-03-15", "nights": 3, "adults": 2, "children": 0 },
+  "bali_target": {
+    "verified_private_pool_units": 110,
+    "hotels_and_resorts": 65,
+    "verified_toward_target": { "private_pool_units": 0, "hotels_and_resorts": 0 },
+    "note": "Pilot counts are research leads, not verified catalog units. No shared-catalog identity check ran; every ledger records verified_exact_units 0."
+  },
+  "destinations": [
+    {
+      "id": "uluwatu",
+      "ledger": "data/research/uluwatu-pilot-2027-03/proposed-normalized-records.json",
+      "report": "data/research/uluwatu-pilot-2027-03/research-report.md",
+      "leads": 7, "villa_leads": 5, "hotel_alternatives": 2,
+      "villa_leads_with_supported_private_pool_unit": 5,
+      "leads_with_exact_date_price_observation": 4,
+      "villa_leads_with_private_pool_unit_and_exact_date_price": 2,
+      "comparable_totals": 0,
+      "verdicts": { "keep_for_further_review": 3, "pending": 4, "reject": 0 },
+      "sources": 60, "claims": 145,
+      "contract_gaps": ["G-01", "G-02", "G-03", "G-04", "G-05", "G-06", "G-07", "G-08", "G-09", "G-10", "G-11", "G-12", "G-13", "G-14", "G-15", "G-16"],
+      "live_checks": {
+        "completed": ["uluwatu--hideaway-villas-bali-uluwatu", "uluwatu--mahi-mahi-villa-suites", "uluwatu--pinkcoco-uluwatu"],
+        "completed_average_nightly_only": [{ "lead": "uluwatu--alila-villas-uluwatu", "claim_ids": ["A-L02", "A-L03"] }],
+        "no_dated_offer": ["uluwatu--karma-kandara", "uluwatu--radisson-blu-bali-uluwatu"],
+        "blocked": [],
+        "follow_ups": [
+          { "lead": "uluwatu--hideaway-villas-bali-uluwatu", "kind": "public-research pass 2026-12-18", "result": "Official engine: One Bedroom Garden Pool Villa IDR 4,991,250 (Book Direct, Save More) or IDR 4,356,000 (Early Bird) for 3 nights incl. taxes and fees.", "cleared": "Dated price (H-19); operator address and coordinates (H-L01)", "still_open": "Fee split (H-L05); promotion windows (H-L04)", "claim_ids": ["H-L01", "H-L03", "H-L04", "H-L05"] },
+          { "lead": "uluwatu--mahi-mahi-villa-suites", "kind": "public-research pass 2026-12-18", "result": "No official engine. Booking.com: unnamed 100 m2 private-pool Villa Rp 11,301,444 (free cancellation) or Rp 9,498,817 (non-refundable) for 3 nights incl. taxes and charges.", "cleared": "Dated OTA price (M-14); public address (M-L02)", "still_open": "Unit mapping (M-L04); payment and fee conflict (M-L05); official coordinates", "claim_ids": ["M-L01", "M-L02", "M-L03", "M-L04", "M-L05"] },
+          { "lead": "uluwatu--alila-villas-uluwatu", "kind": "public-research pass 2026-12-18", "result": "Hyatt: 2BR Cliff Edge Villa IDR 55,506,150 Avg/Night (Save 10% + Breakfast); no stay total before sign-in.", "cleared": "Official address (A-L01); 1BR deposit and cancellation terms (A-L04)", "still_open": "Stay total and taxes (A-L03)", "stay_total": null, "claim_ids": ["A-L01", "A-L02", "A-L03", "A-L04"] },
+          { "lead": "uluwatu--karma-kandara", "kind": "public-research pass 2026-12-18", "result": "The Guestline KARMA engine lists only Karma Bavaria and Karma St. Martin's; no Kandara offer.", "cleared": "Official address and coordinates (K-L01); member-only access (K-L03)", "still_open": "Any dated price (K-L04)", "claim_ids": ["K-L01", "K-L02", "K-L03", "K-L04"] },
+          { "lead": "uluwatu--radisson-blu-bali-uluwatu", "kind": "public-research pass 2026-12-18", "result": "Official page read; the booking widget did not return a dated search within the budget. Follow-up on Booking.com (15:59 UTC): property, dates and party confirmed on screen; 'This property is unavailable on our site for your dates'. Off-date suggestions (from Rp 9,990,000 for 3 nights on 10-13 or 11-14 Mar) excluded.", "cleared": "Official address and coordinates (R-L01); villa types (R-L02); both public routes tried (R-L04)", "still_open": "Supplier quote (R-L03, R-18); pool privacy (R-02)", "claim_ids": ["R-L01", "R-L02", "R-L03", "R-L04", "R-L05"] },
+          { "lead": "uluwatu--pinkcoco-uluwatu", "kind": "public-research pass 2026-12-18", "result": "Official engine: Grande Pool EGP 19,123.48 and Surfer Room EGP 14,676.16 for 3 nights, ALL-IN, non-refundable; IDR switch did not apply.", "cleared": "Dated observation (P-14); official address confirmed (P-L01)", "still_open": "IDR amount (P-L03); fee split", "claim_ids": ["P-L01", "P-L02", "P-L03"] }
+        ]
+      }
+    },
+    {
+      "id": "canggu",
+      "ledger": "data/research/canggu-pilot-2027-03/proposed-normalized-records.json",
+      "report": "data/research/canggu-pilot-2027-03/research-report.md",
+      "leads": 7, "villa_leads": 5, "hotel_alternatives": 2,
+      "villa_leads_with_supported_private_pool_unit": 4,
+      "leads_with_exact_date_price_observation": 5,
+      "villa_leads_with_private_pool_unit_and_exact_date_price": 3,
+      "comparable_totals": 0,
+      "verdicts": { "keep_for_further_review": 2, "pending": 5, "reject": 0 },
+      "sources": 62, "claims": 93,
+      "contract_gaps": ["G-17", "G-18", "G-19", "G-20", "G-21", "G-22", "G-23", "G-24"],
+      "live_checks": {
+        "completed": ["canggu--frii-bali-echo-beach"],
+        "no_dated_offer": ["canggu--villa-m-bali-umalas"],
+        "identity_unresolved": ["canggu--villa-berawa"],
+        "blocked": [],
+        "follow_ups": [
+          { "lead": "canggu--villa-berawa", "kind": "public-research pass 2026-12-18", "result": "Seed record carries only the name; official domain refused connections again. No rate looked up or linked.", "cleared": "Confirmed the seed has no URL, address or coordinates to select a candidate", "still_open": "Identity (B-L01): needs the seed author's decision or shared-catalog access", "claim_ids": ["B-L01", "B-L02"] },
+          { "lead": "canggu--villa-m-bali-umalas", "kind": "public-research pass 2026-12-18", "result": "Official rates undated, no March season; Trip.com redirected to sign-in before rooms loaded. Shortlist removal stays proposed (research status).", "cleared": "Trip.com deposit policy (V-L04)", "still_open": "Dated price (V-L03); season for March (V-L01)", "claim_ids": ["V-L01", "V-L02", "V-L03", "V-L04"] },
+          { "lead": "canggu--frii-bali-echo-beach", "kind": "public-research pass 2026-12-18", "result": "Official book101 engine with rooms expanded: FRII POOL VIEW Flexible Breakfast IDR 2,873,923; FRII SUPERIOR Room Only IDR 2,217,833 for 3 nights incl. taxes and fees.", "cleared": "Dated price (F-07); earlier no-offers capture corrected (F-L02)", "still_open": "Fee split (F-L03)", "claim_ids": ["F-L01", "F-L02", "F-L03"] }
+        ]
+      }
+    },
+    {
+      "id": "ubud",
+      "ledger": "data/research/ubud-pilot-2027-03/proposed-normalized-records.json",
+      "report": "data/research/ubud-pilot-2027-03/research-report.md",
+      "leads": 7, "villa_leads": 5, "hotel_alternatives": 2,
+      "villa_leads_with_supported_private_pool_unit": 5,
+      "leads_with_exact_date_price_observation": 7,
+      "villa_leads_with_private_pool_unit_and_exact_date_price": 5,
+      "comparable_totals": 0,
+      "verdicts": { "keep_for_further_review": 3, "pending": 4, "reject": 0 },
+      "sources": 95, "claims": 146,
+      "contract_gaps": ["G-25", "G-26", "G-27", "G-28", "G-29"],
+      "live_checks": {
+        "completed": ["ubud--ubud-padi-villas", "ubud--adiwana-dara-ayu-villas", "ubud--adiwana-bisma", "ubud--hanging-gardens-of-bali", "ubud--komaneka-at-tanggayuda", "ubud--alaya-resort-ubud", "ubud--the-samaya-ubud"],
+        "blocked": [],
+        "follow_ups": [
+          { "lead": "ubud--the-samaya-ubud", "result": "First route opened the Seminyak property (idbal27608); the operator's Ubud page form reached the Ubud property (idbal27609). Ayung Villa Best Available Rate IDR 39,900,000 incl. service and VAT.", "cleared": "Property identity and location on the booking screen; dated price", "still_open": "WIB deadline for a WITA property (SU-L06); repeater-rate wording (SU-L07); checkout not reached", "claim_ids": ["SU-L01", "SU-L03", "SU-L04", "SU-L05", "SU-L06", "SU-L07"] },
+          { "lead": "ubud--komaneka-at-tanggayuda", "kind": "villa fee and eligibility check", "result": "Extras-step cart: 3 x IDR 8,031,100 = IDR 24,093,300, tax and service included; only an optional extra bed.", "cleared": "Nightly series and fee itemization; no mandatory extra before guest details", "still_open": "Deal-of-the-day window and GETMORE promo eligibility (KT-L04); guest-details and payment steps", "claim_ids": ["KT-L06", "KT-L04"] },
+          { "lead": "ubud--alaya-resort-ubud", "kind": "hotel fee and eligibility check", "result": "Extras-step cart (Ubud Escape, Room Only): IDR 6,761,990.08 = 3 x 2,253,996.69; service IDR 676,199.01 and VAT IDR 743,818.91 listed as not included; five optional extras.", "cleared": "Tax and service split; no mandatory extra before guest details", "still_open": "Cart total shown before tax; WIB deadline and 3-day paragraph (AL-L03); promotion window (AL-L04)", "claim_ids": ["AL-L06", "AL-L03", "AL-L04"] }
+        ]
+      }
+    },
+    {
+      "id": "seminyak",
+      "ledger": "data/research/seminyak-pilot-2027-03/proposed-normalized-records.json",
+      "report": "data/research/seminyak-pilot-2027-03/research-report.md",
+      "leads": 7, "villa_leads": 5, "hotel_alternatives": 2,
+      "villa_leads_with_supported_private_pool_unit": 5,
+      "leads_with_exact_date_price_observation": 6,
+      "villa_leads_with_private_pool_unit_and_exact_date_price": 5,
+      "comparable_totals": 0,
+      "verdicts": { "keep_for_further_review": 2, "pending": 5, "reject": 0 },
+      "sources": 83, "claims": 139,
+      "contract_gaps": ["G-30", "G-31", "G-32", "G-33", "G-34"],
+      "live_checks": {
+        "completed": ["seminyak--the-samaya-seminyak", "seminyak--disini-luxury-spa-villas", "seminyak--the-wolas-villas", "seminyak--impiana-private-villas-seminyak", "seminyak--pradha-villas-seminyak", "seminyak--ize-seminyak"],
+        "completed_average_nightly_only": [{ "lead": "seminyak--alila-seminyak", "claim_ids": ["AS-L02", "AS-L06"] }],
+        "blocked": [],
+        "follow_ups": [
+          { "lead": "seminyak--alila-seminyak", "result": "Public rate details show Avg/Night per plan only; no nightly breakdown or stay total before the reservation page. Hyatt policies: prices subject to taxes and service charges unless stated; no resort fee named.", "access_requirements": "Standard Rate: no sign-in. Member plans: join or sign in to World of Hyatt.", "cleared": "Access requirement per plan; no named resort fee", "still_open": "Three-night total and tax amounts (AS-L06, AS-L07)", "stay_total": null, "claim_ids": ["AS-L02", "AS-L03", "AS-L06", "AS-L07"] },
+          { "lead": "seminyak--impiana-private-villas-seminyak", "kind": "villa fee and eligibility check", "result": "Extras-step cart: 3 x IDR 4,131,000 = IDR 12,393,000; service IDR 1,024,214.88 and VAT IDR 1,126,636.36 included; six optional extras. Room details: One Bedroom Villa 190 m2, private pool, max 3 persons.", "cleared": "Unit, private pool and occupancy on the engine (IP-L05); fee split, no mandatory extra (IP-L06)", "still_open": "Cart renames the plan 'Best Available Rate' (IP-L07); WIB deadline (IP-L03); section not named (IP-13)", "claim_ids": ["IP-L05", "IP-L06", "IP-L07", "IP-L03"] },
+          { "lead": "seminyak--ize-seminyak", "kind": "hotel fee and eligibility check", "result": "Early Bird booking conditions: total charged on cancellation, modification or no-show; 'Refundable rate: No'; no membership requirement or added fee named.", "cleared": "Early Bird cancellation terms", "still_open": "Early Bird validity text excludes March 2027 and member plans unlabelled (IZ-L03); Flexible conditions not opened and no itemised summary (IZ-L06)", "claim_ids": ["IZ-L06", "IZ-L03"] }
+        ]
+      }
+    }
+  ],
+  "totals": {
+    "leads": 28, "villa_leads": 20, "hotel_alternatives": 8,
+    "villa_leads_with_supported_private_pool_unit": 19,
+    "leads_with_exact_date_price_observation": 22,
+    "villa_leads_with_private_pool_unit_and_exact_date_price": 15,
+    "comparable_totals": 0,
+    "sources": 300, "claims": 523,
+    "contract_gaps": 34
+  },
+  "new_contract_gaps_this_batch": ["G-29", "G-34"],
+  "follow_up_artifacts": {
+    "supplier_checklist": "data/research/bali-supplier-verification-checklist-2027-03.json",
+    "supplier_checklist_report": "data/research/bali-supplier-verification-checklist-2027-03.md",
+    "catalog_identity_review": "data/research/bali-catalog-identity-review-2027-03.json",
+    "catalog_identity_review_report": "data/research/bali-catalog-identity-review-2027-03.md"
+  },
+  "follow_up_groups": {
+    "partition_note": "The first three groups partition the 28 leads (27 + 0 + 1). Every lead is also in the catalog-access group, because no lead can count toward the 110 or 65 target before a shared-catalog identity match.",
+    "ready_for_supplier_follow_up": {
+      "count": 27,
+      "basis": "Tiers 1 and 2: an exact-date public observation exists (three-night total, all nightly rates, or a dated average nightly rate); the remaining blockers need written supplier answers. Tier 3: public routes gave no dated offer, so a supplier quote is needed. Drafts are not sent.",
+      "tier_1": ["ubud--komaneka-at-tanggayuda", "ubud--alaya-resort-ubud", "seminyak--impiana-private-villas-seminyak", "seminyak--ize-seminyak", "ubud--the-samaya-ubud", "seminyak--alila-seminyak"],
+      "tier_2": ["seminyak--the-samaya-seminyak", "seminyak--the-wolas-villas", "seminyak--disini-luxury-spa-villas", "seminyak--pradha-villas-seminyak", "ubud--hanging-gardens-of-bali", "ubud--ubud-padi-villas", "ubud--adiwana-dara-ayu-villas", "canggu--ametis-villa", "canggu--theanna-villa-and-spa-canggu", "canggu--the-bali-dream-villa-resort-echo-beach-canggu", "uluwatu--uluwatu-surf-villas", "uluwatu--hideaway-villas-bali-uluwatu", "uluwatu--mahi-mahi-villa-suites", "uluwatu--alila-villas-uluwatu", "ubud--adiwana-bisma", "canggu--eastin-ashta-resort-canggu", "canggu--frii-bali-echo-beach", "uluwatu--pinkcoco-uluwatu"],
+      "tier_3": ["uluwatu--karma-kandara", "canggu--villa-m-bali-umalas", "uluwatu--radisson-blu-bali-uluwatu"]
+    },
+    "needs_public_research": {
+      "count": 0,
+      "leads": [],
+      "evidence_to_close": "None outstanding. Radisson Blu Uluwatu moved to supplier follow-up on 2026-12-18 after the official widget stalled and Booking.com showed it unavailable for the dates (R-L03, R-L04)."
+    },
+    "needs_identity_decision": {
+      "count": 1,
+      "leads": [
+        { "seed_id": "canggu--villa-berawa", "missing": "The seed carries only the name; two public candidates use it and the official site is unreachable, so no rate can be linked", "claim_ids": ["B-L01", "B-01", "B-03"] }
+      ],
+      "evidence_to_close": "The seed author's provenance for the entry, or a read-only shared-catalog record tying it to one candidate. Public research cannot close this."
+    },
+    "waiting_for_catalog_access": {
+      "count": 28,
+      "basis": "Shared-catalog matching is pending for every lead. The identity review lists name, address and coordinates where verified, siblings to keep separate, and the evidence needed.",
+      "leads_with_recorded_address": 27,
+      "leads_with_recorded_coordinates": 12,
+      "ambiguous": [
+        { "seed_id": "canggu--villa-berawa", "issue": "Two candidate properties; the seed carries only the name", "claim_ids": ["B-01", "B-L01"] },
+        { "seed_id": "ubud--ubud-padi-villas", "issue": "Two street addresses and postal codes", "claim_ids": ["UP-02"] },
+        { "seed_id": "seminyak--impiana-private-villas-seminyak", "issue": "Possible former name; three sections", "claim_ids": ["IP-12", "IP-02"] },
+        { "seed_id": "seminyak--disini-luxury-spa-villas", "issue": "Several trading names at one address", "claim_ids": ["DS-02"] }
+      ],
+      "sibling_pairs_kept_separate": [
+        ["ubud--the-samaya-ubud", "seminyak--the-samaya-seminyak"],
+        ["uluwatu--alila-villas-uluwatu", "seminyak--alila-seminyak"],
+        ["ubud--adiwana-dara-ayu-villas", "ubud--adiwana-bisma"]
+      ],
+      "external_siblings_kept_separate": ["IZE Canggu", "Alaya Suites Ubud", "Alaya Private Estate", "The Hidden Palace by Hanging Gardens", "Other Komaneka resorts", "The Bali Dream Suite Villa Seminyak", "PinkPrivate Sanur"]
+    }
+  },
+  "next_resume_point": "Supplier questions are drafted for 27 leads (24 with dated public observations, plus Karma Kandara, Villa M and Radisson Blu Uluwatu with no dated public offer); nothing is sent. No public research remains. Villa Berawa needs a seed-author decision or shared-catalog access before any rate is linked. All 28 wait for a read-only shared-catalog identity match. Comparable totals stay blank until written supplier answers close every open category."
+}

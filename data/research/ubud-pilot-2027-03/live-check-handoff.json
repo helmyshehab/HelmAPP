@@ -1,0 +1,68 @@
+[
+  {
+    "seed_id": "ubud--hanging-gardens-of-bali",
+    "property": "Hanging Gardens of Bali (Desa Buahan, Payangan)",
+    "official_booking_engine_url": "https://besact.hybridbooking.com/booking/rsv/index/HGU",
+    "other_dated_urls": [
+      "https://www.booking.com/hotel/id/ubud-hanging-gardens.html?checkin=2027-03-12&checkout=2027-03-15&group_adults=2&group_children=0&no_rooms=1&selected_currency=IDR"
+    ],
+    "units_to_check": ["Riverside Pool Villa", "Signature Pool Villa", "Panoramic Pool Villa", "Two-Bedroom Pool Villa"],
+    "notes": "Engine is script-rendered; server fetch showed only contact details. Enter 12-15 Mar 2027, 2 adults, 0 children in the engine. Booking.com dated page showed 'Show prices' with no amounts. Record check-in time (15:00 vs 14:00 conflict), bed set per unit, any mandatory fee, and whether 'private pool' is stated on the rate row. Do not open The Hidden Palace (separate product). Stop at the rate list or booking summary."
+  },
+  {
+    "seed_id": "ubud--komaneka-at-tanggayuda",
+    "property": "Komaneka at Tanggayuda (Kedewatan)",
+    "official_booking_engine_url": null,
+    "other_dated_urls": [
+      "https://www.booking.com/hotel/id/komaneka-at-tanggayuda.html?checkin=2027-03-12&checkout=2027-03-15&group_adults=2&group_children=0&no_rooms=1&selected_currency=IDR"
+    ],
+    "units_to_check": ["Valley Pool Villa", "Courtyard Pool Villa", "Premier Valley Pool Villa", "Bale Daja"],
+    "notes": "Engine URL not found; start from the booking widget on https://komaneka.com/resort/tanggayuda/special-offer/ (choose Tanggayuda, not another Komaneka resort). Public promo code GETMORE is advertised; record the price with and without it and note eligibility. Operator requires full prepayment. TravelDeals single-night records ($433/$435/$435) must not be summed into a stay total."
+  },
+  {
+    "seed_id": "ubud--the-samaya-ubud",
+    "property": "The Samaya Ubud (Sayan)",
+    "official_booking_engine_url": null,
+    "other_dated_urls": [
+      "https://www.booking.com/hotel/id/the-samaya-ubud.html?checkin=2027-03-12&checkout=2027-03-15&group_adults=2&group_children=0&no_rooms=1&selected_currency=IDR"
+    ],
+    "units_to_check": ["Ayung One-Bedroom Villa with Private Pool", "Hill Side One-Bedroom Villa with Private Pool", "Hill View One-Bedroom Villa with Private Pool", "Two-Bedroom Villa with Private Pool", "Three-Bedroom Villa with Private Pool"],
+    "notes": "No public direct engine; direct offers are by email or WhatsApp only (do not contact). Use OTA pages. Booking.com may show a Genius discount after sign-in; record only the signed-out public price. Record whether the 21% tax and service is included."
+  },
+  {
+    "seed_id": "ubud--adiwana-dara-ayu-villas",
+    "property": "Adiwana Dara Ayu Villas (Payangan)",
+    "official_booking_engine_url": "https://adiwanadaraayu.reserveonline.id/book/694?checkin=2027-03-12&checkout=2027-03-15&adult=2&child=0&room=1",
+    "other_dated_urls": [],
+    "units_to_check": ["One Bedroom Private Pool Villa", "One Bedroom Duplex Pool Villa", "Two Bedroom Pool Villa"],
+    "notes": "Server fetch on 2026-12-18 showed Dara Offer totals for 3 nights: 1BR IDR 6,864,750; Duplex IDR 8,019,000; 2BR IDR 11,070,000 (incl. tax & service). Confirm in a live session that the dates and party are shown, identify what the 5%-lower second figure is (member price?), expand the 'Flexible 5 Days' cancellation policy, and reach the booking summary to check for extra fees. Do not log in or join as a member."
+  },
+  {
+    "seed_id": "ubud--ubud-padi-villas",
+    "property": "Ubud Padi Villas (Kedewatan)",
+    "official_booking_engine_url": "https://booking.ubudpadivillas.com/en",
+    "other_dated_urls": [
+      "https://www.booking.com/hotel/id/ubud-padi-villas.html?checkin=2027-03-12&checkout=2027-03-15&group_adults=2&group_children=0&no_rooms=1&selected_currency=IDR"
+    ],
+    "units_to_check": ["One Bedroom Private Pool Villa with Rice Field View", "One Bedroom Private Pool Villa with Valley View"],
+    "notes": "No two- or three-bedroom layout exists. The guessed dated search path returned 404; use the engine's date picker. Engine offers carry 'Starting From' prices and 3/5/7-night minimum-stay packages; record only plans valid for a 3-night stay. Record operator-stated occupancy."
+  },
+  {
+    "seed_id": "ubud--alaya-resort-ubud",
+    "property": "Alaya Resort Ubud (central Ubud, hotel alternative)",
+    "official_booking_engine_url": null,
+    "other_dated_urls": [
+      "https://www.booking.com/hotel/id/alaya-resort-ubud.html?checkin=2027-03-12&checkout=2027-03-15&group_adults=2&group_children=0&no_rooms=1&selected_currency=IDR"
+    ],
+    "units_to_check": ["Deluxe Room", "Alaya Room", "Suite"],
+    "notes": "Engine URL not found; try the booking button on https://alayahotels.com/alaya-resort-ubud/. Do not substitute Alaya Suites Ubud or Alaya Private Estate. Restaurant renovation is planned to end 28 Feb 2027; note any renovation notice on the rate page."
+  },
+  {
+    "seed_id": "ubud--adiwana-bisma",
+    "property": "Adiwana Bisma (central Ubud, hotel alternative)",
+    "official_booking_engine_url": "https://adiwanabisma.reserveonline.id/book/688?checkin=2027-03-12&checkout=2027-03-15&adult=2&child=0&room=1",
+    "other_dated_urls": [],
+    "units_to_check": ["Grand Deluxe", "Bisma Room", "Adiwana Ricefields View", "Bisma Royal Suites"],
+    "notes": "Server fetch on 2026-12-18 showed Grand Deluxe ('1 Room Left!') Non Refundable total IDR 9,875,250 and Free cancellation 7 Days total IDR 10,234,350 for 3 nights. Confirm dates and party are shown, identify the member-price figure (do not log in), expand policies, reach the booking summary. Do not apply the ADIWANABISMA promo code unless recording it separately as promo-gated."
+  }
+]

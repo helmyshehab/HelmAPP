@@ -41,9 +41,9 @@ Existing HELM identity matches: **pending for all seven leads.** The shared cata
 | Ametis | Premiere Villa (sleeps 2, private pool), `FLEXIBLE`. Also `EXTENDED STAY OFFER - BED & BREAKFAST` IDR 18,878,553 (`A-07`) and Imperial Villa `FLEXIBLE` IDR 23,891,499 (`A-10`) | Plans bookable (`22 results available`) | **IDR 22,398,282** (`A-06`) | Nightly IDR 18,344,211 + Government Tax IDR 2,219,650 + Service Charge IDR 1,834,421. Page banner: rates apply only to signed-in members (`A-08`) | Free cancel until 30 days before arrival; then or no-show, full stay. Full payment 30 days before arrival | **Blank.** Member-rate eligibility unresolved (`A-08`); fee completeness not confirmed at checkout (`A-14`) |
 | Theanna | Aine - One Bedroom Private Pool Villa, `Room Only`. Royal Aine Rp 8,173,290; Kirana 2BR Rp 9,197,418 (`T-08`) | Book Now on every plan | **Rp 5,436,936** (3 x Rp 1,812,312) (`T-07`) | 'includes all taxes & fees'; Government Tax 11%, Service Charge 10% listed, amounts not itemized | Non-refundable: 100% chargeable any time; cancel, modify, or no-show charged in full (`T-09`) | **Blank.** Fee amounts not itemized and checkout not reached (`T-15`); party shown as 'Guests 2' only (`T-10`) |
 | Bali Dream | 1 Bedroom Private Pool Villa, `Room Only`. 2BR Room Only IDR 9,180,000 (`D-09`) | Selectable; Superior Room unavailable | **IDR 3,996,000** (3 x IDR 1,332,000) (`D-08`) | Booking summary 'Includes taxes + fees' vs engine Policies 'additional 21% service charge and tax' (`D-10`) | Not shown before guest details (`D-11`) | **Blank.** Fee treatment conflicts inside the engine (`D-10`); party shown as '2 guests' only (`D-08`) |
-| Villa Berawa | Not identified | None captured | None | Not verified | Not captured | **Blank.** Identity unresolved; official site unreachable (`B-01`, `B-03`, `B-11`) |
-| Villa M Umalas | Not identified | No booking engine (`V-05`) | None | Undated table: subject to 15.5% tax and service (`V-04`) | Not captured | **Blank.** No dated price (`V-10`) |
-| FRii (hotel alt.) | Not identified | Dates and 2 Adults shown, no room offers (`F-03`) | None | Not verified for target dates | Off-date plans all non-refundable | **Blank.** No offers for the dates (`F-07`) |
+| Villa Berawa | Not identified | Not checked: identity unresolved (`B-L01`) | None; no rate linked (`B-L02`) | Not verified | Not captured | **Blank.** Identity unresolved; official site still unreachable (`B-01`, `B-03`, `B-11`) |
+| Villa M Umalas | Not identified | No booking engine (`V-05`, `V-L02`); Trip.com sign-in wall (`V-L03`) | None. Official seasons omit March, so the Low rate is an inference and is excluded (`V-L01`) | Undated table: subject to 15.5% tax and service (`V-04`); Trip.com deposit US$360.06 (`V-L04`) | Not captured | **Blank.** No dated price (`V-10`) |
+| FRii (hotel alt.) | FRII POOL VIEW (22 m2, shared pool), `Flexible Breakfast`. Also FRII SUPERIOR `Room Only` IDR 2,217,833 (`F-L01`) | Superior, Pool View, Pool Access available; Family Room not available | **IDR 2,873,923** (`F-L01`) | 'Includes Taxes & Fees', not itemized (`F-L03`) | Flexible Breakfast: free cancellation before Fri, Mar 05 2027; Room Only and Room Breakfast non-refundable | **Blank.** Fee split unknown (`F-L03`) |
 | Eastin (hotel alt.) | Deluxe King with 24-Hour Stay, `Kick Off 2027 Room Only` | Selectable | **Rp 3,121,800** (`E-04`) | Rp 2,580,000 + Taxes Rp 541,800 (21%) | 100% prepayment; no modification or cancellation; no-show full stay | **Blank.** Fee completeness not confirmed at checkout (`E-09`); rate text conflicts with stay date (`E-05`) |
 
 All-in ranking: **empty.** No lead has verified mandatory-fee completeness.
@@ -62,8 +62,9 @@ Every displayed total is kept as observed. Each comparable total stays blank. Th
 | The Bali Dream | 1BR villa `Room Only` IDR 3,996,000 | No | Yes: '2 guests' (`D-08`) | Yes (`D-10`) | No | Terms not shown (`D-11`) |
 | The Bali Dream | 2BR villa `Room Only` IDR 9,180,000 | No | Yes | Yes (`D-10`) | No | List price only (`D-09`); terms not shown |
 | Eastin | Deluxe King `Kick Off 2027 Room Only` Rp 3,121,800 | No | No: '2 adults' shown | No | Yes: rate text says current-month stay (`E-05`) | Fees unconfirmed at checkout (`E-09`) |
+| FRii | FRII POOL VIEW `Flexible Breakfast` IDR 2,873,923; FRII SUPERIOR `Room Only` IDR 2,217,833 | No | No: '2 Adults' shown | No | No | Fee split not itemized (`F-L03`) |
 
-Villa Berawa, Villa M, and FRii have no displayed price for the target stay. Their off-date, undated, stale, and other-identity prices are marked `excluded_not_target_stay`.
+Villa Berawa and Villa M have no displayed price for the target stay. Their off-date, undated, stale, and other-identity prices are marked `excluded_not_target_stay`.
 
 ### Acceptance criteria for the next pricing-contract batch
 
@@ -82,7 +83,15 @@ These are the four clearest blockers. Each must hold before any of these observa
 - **Theanna** (`S-THEANNA-WH-MAR12`, `2026-12-18T11:37:59Z`): WebHotelier form `Check-in 12/03/2027`, `Staying for 3 nights`, `Villas 1`, `Guests 2`. The rate grid shows `Stay total in IDR` per plan with `includes all taxes & fees`. Rate details (`S-THEANNA-WH-RATE`) give terms, 2-guest maximum, no children, and tax and service rates. Stopped before Book Now.
 - **Bali Dream** (`S-BDREAM-SM-MAR12`, `2026-12-18T11:40:08Z`): SiteMinder header `Fri, 12 Mar -> Mon, 15 Mar`, `1 Room, 2 Guests`. After Select, with no guest details entered, the Booking summary shows `Check-in Fri, 12 Mar 27`, `Check-out Mon, 15 Mar 27`, `1 Bedroom Private Pool Villa Room Only`, `2 guests 3 nights`, `Total IDR 3,996,000`, `Includes taxes + fees`. Stopped before Book.
 - **Eastin** (`S-EASTIN-TC-MAR12`, `2026-12-18T11:43:45Z`): TravelClick header `Fri, Mar 12 - Mon, Mar 15`, `1 room | 2 adults`. Rate panel: `Fri, Mar 12, 2027 - Mon, Mar 15, 2027`, `2 adults`, `3 Nights`, `Rp 2,580,000.00`, `Taxes Rp 541,800.00`, `Total Rate Rp 3,121,800.00`. Stopped before Select This Rate.
-- **FRii** (`S-FRII-B101-MAR12`, `2026-12-18T11:41:47Z`): book101 shows `Mar 12 - Mar 15`, `2 Adults`, but no room offers. Display currency was EGP although IDR was requested.
+- **FRii** (`S-FRII-B101-MAR12`, `2026-12-18T11:41:47Z`): book101 shows `Mar 12 - Mar 15`, `2 Adults`, but no room offers. Display currency was EGP although IDR was requested. Superseded by the follow-up below (`F-L02`).
+
+### Follow-up pass for Villa Berawa, Villa M, and FRii (2026-12-18)
+
+Official route first, at most one public alternative, about 90 seconds per property; stopped before guest details, reservation, or payment.
+
+- **Villa Berawa:** the seed entry carries only the name (no URL, address, or coordinates), and the official domain refused connections again (`S-BERAWA-OFF-RECHECK`). Public evidence cannot choose between the two candidates, so no rate was looked up or linked (`B-L01`, `B-L02`). This needs the seed author's decision or shared-catalog access.
+- **Villa M Umalas:** the official rates page still has no engine; its season list names no March dates, so the USD 88 Low rate is only an inference and stays out of totals (`V-L01`, `V-L02`). The one alternative, Trip.com, showed the dates and a US$360.06 deposit, then redirected to sign-in before rooms loaded (`V-L03`, `V-L04`). Removal from the Canggu shortlist stays proposed, not applied.
+- **FRii** (`S-FRII-B101-LIVE2`): the same book101 search lists rooms once `Display All Room` is clicked (`F-L02`). After switching to IDR: FRII SUPERIOR IDR 2,217,833 to 2,658,163, FRII POOL VIEW IDR 2,420,108 to 2,873,923, FRII POOL ACCESS IDR 2,689,808 to 3,161,603 for 3 nights, 'Includes Taxes & Fees' (`F-L01`). Stopped at the room list.
 
 ### Kept separate (not March observations)
 
@@ -117,9 +126,9 @@ These are the four clearest blockers. Each must hold before any of these observa
 | Ametis Villa | Villa | Keep for further review | Unit, private pool, and capacity supported; itemized exact-date observations; member-rate eligibility unresolved (`A-06`, `A-08`) |
 | Theanna Villa and Spa Canggu | Villa | Keep for further review | Private pool with guest corroboration; exact-date stay totals for five villa types; party split and fee itemization missing (`T-04`, `T-07`, `T-10`) |
 | The Bali Dream Villa Resort Echo Beach Canggu | Villa (Pererenan) | Pending | Fee conflict; party without adult/child split; terms not shown; capacity and area conflicts; recurring maintenance complaints (`D-08`, `D-10`, `D-12`) |
-| Villa Berawa | Villa | Pending | Two identity candidates kept separate and pending; official site down; no dated price (`B-01`, `B-03`) |
-| Villa M Bali Umalas | Villa | Pending; removal from the Canggu shortlist proposed | Researched location Umalas, Kerobokan; no booking engine; dated, thin reviews (`V-01`, `V-05`, `V-07`) |
-| FRii Bali Echo Beach | Hotel alternative | Pending | No March offers; recurring 2026 cleanliness and noise complaints (`F-03`, `F-05`) |
+| Villa Berawa | Villa | Pending | Two identity candidates kept separate and pending; official site down; seed carries only the name; no rate linked (`B-01`, `B-03`, `B-L01`) |
+| Villa M Bali Umalas | Villa | Pending; removal from the Canggu shortlist proposed | Researched location Umalas, Kerobokan; no booking engine; no dated public price (`V-01`, `V-05`, `V-L03`); dated, thin reviews (`V-07`) |
+| FRii Bali Echo Beach | Hotel alternative | Pending | Exact-date official-engine observation; fee split unknown (`F-L01`, `F-L03`); recurring 2026 cleanliness and noise complaints (`F-05`) |
 | Eastin Ashta Resort Canggu | Hotel alternative | Pending | Exact-date observation, non-refundable; recurring nightclub noise (`E-04`, `E-07`) |
 
 Reject: none. All seven leads still need research. Six remain on the Canggu shortlist; Villa M is proposed for removal.
@@ -166,13 +175,13 @@ These claims stay in the ledger with a reason. They are not used in comparison.
 - Ametis: fee completeness at checkout (`A-14`), operator reply (`A-13`).
 - Theanna: fee completeness (`T-15`), operator reply (`T-14`).
 - Bali Dream: rate terms (`D-11`), operator reply (`D-15`).
-- Villa Berawa: March price (`B-11`), operator occupancy (`B-12`).
-- Villa M Umalas: occupancy (`V-06`), March price (`V-10`), operator reply (`V-11`).
-- FRii: March price (`F-07`), operator reply (`F-08`).
+- Villa Berawa: identity (`B-L01`), March price (`B-11`), operator occupancy (`B-12`).
+- Villa M Umalas: occupancy (`V-06`), March price (`V-10`, `V-L03`), March season (`V-L01`), operator reply (`V-11`).
+- FRii: fee split for the March observation (`F-L03`), operator reply (`F-08`).
 - Eastin: fee completeness at checkout (`E-09`).
 
 ## Not done
 
 - No SerpApi calls, no database writes, no shared catalog check, no publication, no UI or traveler changes, no code changes, no push or PR. The browse-region, sub-area, shortlist, and identity decisions are recorded in this research ledger only and are not applied to the catalog or the seed.
 - No guest details, reservation, or payment on any engine. No supplier-confirmed quote. Every price here is a public observation.
-- OTA dated prices (Booking.com, Agoda, Trip.com, Expedia) were not retrieved for Villa Berawa or Villa M.
+- OTA dated prices were not retrieved for Villa Berawa (identity unresolved) or Villa M (Trip.com sign-in wall; no other OTA tried).
