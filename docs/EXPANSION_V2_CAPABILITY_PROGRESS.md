@@ -429,3 +429,46 @@ Earlier catalog HTTP failures were caused by the environment, not this batch:
 - The planner, checkout, and Discover do not use `StayComparisonService` yet.
 - SerpApi quotes are still property-level, with no exact-unit mapping.
 - Shared database apply, live SerpApi calls, paid supplier verification, and publication each still need separate approval.
+
+## Planner batch: exact-unit stay comparison
+
+Built on `1b4f2b2`. It adds a staff preview; the traveler planner, drafts, and checkout are unchanged.
+
+- `POST /v1/admin/planner/stay-comparison` is open to operators and administrators. It returns 404 unless both `PLANNER_DETERMINISTIC_ENABLED` and the new `PLANNER_STAY_COMPARISON_ENABLED` (default `false`) are on. It is a staff route because the traveler planner's pricing interceptor hides stay component prices from travelers. Any traveler exposure needs a product and design decision.
+- `PlannerStayComparisonService` uses the planner's own shortlist: `listEligibleStayCandidates` plus `filterStayCandidates`. Exclusions, unavailable offers, accessibility, and age rules still apply. A new `deferOccupancy` option leaves undersized rooms for the comparison to multiply, and the planner default is unchanged. The service then calls `StayComparisonService` for one party and one date range.
+- `planStayComparison` picks one exact-unit offer per unit, preferring a confirmed-available offer. Units without a unit offer, priced only through monthly profiles, are listed under `excluded` as `no_exact_unit_offer`.
+- Occupancy codes: a whole unit is priced at the party code, for example `4a`, which matches the planner's existing estimates. Rooms are priced at the fullest room's share of the party, for example `2a` for four adults in two-adult rooms, and every room uses that code. Rates keyed `whole` or `any` do not match these codes, so such a unit shows missing nights instead of a guessed total.
+- The response reports `priceSource: exact_unit_offer_rates` and `propertyLevelQuotesIncluded: false`. The service has no dependency on the SerpApi hotel quote service. Each option keeps `priceKind` (`supplier_confirmed`, `estimate`, or `unknown`), `reservable`, and its blockers. `supplierConfirmationRequired` is false only when the cheapest ranked option is reservable.
+- `unitsNeeded` in the pricing domain is now exported so the planner splits rooms with the same rule as the comparison.
+
+Tests:
+
+- `test/planner-stay-comparison-options.test.ts`, three tests: occupancy codes for villas, rooms, and family rooms; offer choice and profile-only exclusion; and the default filter still rejecting undersized rooms while `deferOccupancy` keeps them and exclusions still apply.
+- `test/planner-stay-comparison-http.integration.test.ts` uses a disposable `helm_qa_stay_compare_*` database with synthetic Phuket units. It covers:
+  - Access: 401 without a token, 403 for a customer, 400 for a check-out on or before check-in, and 404 when the flag is off.
+  - Four adults over three nights:
+    - The verified pool villa is 27000.00 THB, priced as an estimate and not reservable.
+    - Two supplier-confirmed rooms are 15000.00 THB and reservable.
+    - The unverified villa is 24000.00 THB.
+    - A room missing the third night has no total.
+    - A room with unknown tax is not comparable.
+    - The ranking is rooms, then the unverified villa, then the verified villa.
+    - Every priced line belongs to the unit's own offer.
+  - With the private-pool villa requirement, only the evidenced villa ranks, and rooms and the unverified villa are ineligible.
+  - A THB room and a USD villa each keep their own total, and the ranking is blocked with `mixed_currency_comparison`.
+  - A party with a child gets no options and `no_eligible_stay`, because the synthetic places have no verified age facts. This is the planner's existing rule.
+
+Results on a fresh CI-style database, `helm_qa_ci_1797589591670`: catalog enrichment HTTP 5 of 5, catalog provenance HTTP 1 of 1, catalog D9 authorization 1 of 1, unit admin 2 of 2, pricing 22 of 22, catalog import and research 21 of 21, planner stay comparison 4 of 4, and planner and Phuket checkout 60 of 60. That is 116 tests, 116 passed, 0 failed, 0 skipped. Backend type checking exited 0.
+
+Current limitations:
+
+- Operators and administrators can use the endpoint only when the flag is enabled. Customers get 403. The flag stays off by default.
+- A party with children gets results only for stays with verified age facts, following the planner's existing rule. Otherwise the response is empty with `no_eligible_stay`.
+- Whole-unit rates stored under `whole` or `any` may show missing nights, because the lookup uses the party occupancy code, for example `4a`.
+- Traveler `generate`, draft stay replacement, checkout, and traveler price visibility are unchanged.
+
+Open items:
+
+- The planner `generate`, draft `replace-stay`, and checkout paths still price one unit and report `multiple_units_required` for parties that do not fit. Wiring the comparison into those paths would change traveler plans and checkout, so it needs separate approval.
+- Occupancy codes for whole-unit rates should be agreed with the rate writers: either the party code or `whole`.
+- There is no admin UI for the preview. It needs design approval first.

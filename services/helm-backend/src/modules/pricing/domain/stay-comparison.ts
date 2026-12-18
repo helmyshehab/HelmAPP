@@ -67,7 +67,10 @@ export type StayComparison = {
   blockers: string[];
 };
 
-function unitsNeeded(unit: AccommodationUnitView, party: EstimateParty): { count: number | null; blockers: string[] } {
+export function unitsNeeded(
+  unit: Pick<AccommodationUnitView, 'unitKind' | 'maxOccupancy' | 'maxAdults' | 'maxChildren'>,
+  party: EstimateParty,
+): { count: number | null; blockers: string[] } {
   const guests = party.adults + party.children;
   if (unit.unitKind === 'whole_unit') {
     const fits =
