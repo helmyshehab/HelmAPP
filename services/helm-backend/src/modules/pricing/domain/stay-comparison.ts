@@ -16,9 +16,59 @@ export type StayOptionInput = {
   offerCode: string;
   availabilityStatus: AvailabilityStatus;
   baseByNight: Map<string, OfferRateView | null>;
+  /** Nights left unpriced because applicable rates disagree. */
+  ambiguousNights?: string[];
   cleaning: OfferRateView | null;
   mandatoryFees: OfferRateView[];
 };
+
+/** Codes for a whole-unit nightly price that does not depend on the party, most specific first. */
+export const WHOLE_UNIT_GENERIC_CODES = ['whole', 'any'] as const;
+
+export type WholeUnitNightRate = { rate: OfferRateView | null; ambiguous: boolean };
+
+function sameTerms(a: OfferRateView, b: OfferRateView): boolean {
+  return (
+    a.amount === b.amount &&
+    a.amountKind === b.amountKind &&
+    a.currency === b.currency &&
+    a.taxInclusion === b.taxInclusion &&
+    a.priceUnit === b.priceUnit &&
+    (a.rateOrigin ?? 'legacy') === (b.rateOrigin ?? 'legacy')
+  );
+}
+
+function agreeing(rates: OfferRateView[]): WholeUnitNightRate {
+  return rates.every((rate) => sameTerms(rate, rates[0]!))
+    ? { rate: rates[0]!, ambiguous: false }
+    : { rate: null, ambiguous: true };
+}
+
+/**
+ * One night's base rate for a whole unit the party fits. `generic` holds the current
+ * `whole` and `any` rows in that order; only unit-basis per-night base rows count.
+ * 1. Approved manual overrides on any of these codes win. If they disagree, the night is ambiguous.
+ * 2. Otherwise the party-specific rate wins.
+ * 3. Otherwise `whole`, then `any`. If both exist and disagree, the night is ambiguous.
+ */
+export function chooseWholeUnitNightRate(
+  partyRate: OfferRateView | null,
+  generic: (OfferRateView | null)[],
+): WholeUnitNightRate {
+  const genericRates = generic.filter(
+    (rate): rate is OfferRateView =>
+      rate != null &&
+      rate.priceComponent === 'base' &&
+      rate.partyBasis === 'unit' &&
+      rate.priceUnit === 'per_night',
+  );
+  const candidates = [...(partyRate ? [partyRate] : []), ...genericRates];
+  const manual = candidates.filter((rate) => rate.rateOrigin === 'manual_override');
+  if (manual.length > 0) return agreeing(manual);
+  if (partyRate) return { rate: partyRate, ambiguous: false };
+  if (genericRates.length === 0) return { rate: null, ambiguous: false };
+  return agreeing(genericRates);
+}
 
 export type StayComparisonRequest = {
   party: EstimateParty;
@@ -32,6 +82,7 @@ export type StayCostLine = {
   label: string;
   rateVersionId: string;
   rateOrigin: string;
+  occupancyCode: string;
   quantity: number;
   unitAmount: string;
   amount: string;
@@ -133,7 +184,7 @@ export function priceStayOption(request: StayComparisonRequest, option: StayOpti
   for (const night of nights) {
     const rate = option.baseByNight.get(night) ?? null;
     if (!rate) {
-      blockers.push(`missing_rate:${night}`);
+      blockers.push(option.ambiguousNights?.includes(night) ? `ambiguous_rate:${night}` : `missing_rate:${night}`);
       continue;
     }
     if (rate.priceUnit !== 'per_night' || rate.partyBasis !== 'unit') {
@@ -179,6 +230,7 @@ export function priceStayOption(request: StayComparisonRequest, option: StayOpti
       label: charge.label,
       rateVersionId: rate.id,
       rateOrigin: rate.rateOrigin ?? 'legacy',
+      occupancyCode: rate.occupancyCode,
       quantity: charge.quantity,
       unitAmount: fromMinorUnits(unitMinor, minorUnits),
       amount: fromMinorUnits(lineMinor, minorUnits),
@@ -195,7 +247,14 @@ export function priceStayOption(request: StayComparisonRequest, option: StayOpti
         : 'unknown';
   if (taxStatus !== 'included') blockers.push(`tax_${taxStatus}`);
 
-  const priced = total != null && blockers.every((blocker) => !blocker.startsWith('missing_rate') && !blocker.startsWith('unsupported_base_rate'));
+  const priced =
+    total != null &&
+    blockers.every(
+      (blocker) =>
+        !blocker.startsWith('missing_rate') &&
+        !blocker.startsWith('ambiguous_rate') &&
+        !blocker.startsWith('unsupported_base_rate'),
+    );
   const allConfirmed = charges.length > 0 && charges.every((charge) => charge.rate.rateOrigin === 'supplier_confirmed');
   const priceKind: StayPriceKind = !priced ? 'unknown' : allConfirmed ? 'supplier_confirmed' : 'estimate';
   const eligible =

@@ -437,7 +437,7 @@ Built on `1b4f2b2`. It adds a staff preview; the traveler planner, drafts, and c
 - `POST /v1/admin/planner/stay-comparison` is open to operators and administrators. It returns 404 unless both `PLANNER_DETERMINISTIC_ENABLED` and the new `PLANNER_STAY_COMPARISON_ENABLED` (default `false`) are on. It is a staff route because the traveler planner's pricing interceptor hides stay component prices from travelers. Any traveler exposure needs a product and design decision.
 - `PlannerStayComparisonService` uses the planner's own shortlist: `listEligibleStayCandidates` plus `filterStayCandidates`. Exclusions, unavailable offers, accessibility, and age rules still apply. A new `deferOccupancy` option leaves undersized rooms for the comparison to multiply, and the planner default is unchanged. The service then calls `StayComparisonService` for one party and one date range.
 - `planStayComparison` picks one exact-unit offer per unit, preferring a confirmed-available offer. Units without a unit offer, priced only through monthly profiles, are listed under `excluded` as `no_exact_unit_offer`.
-- Occupancy codes: a whole unit is priced at the party code, for example `4a`, which matches the planner's existing estimates. Rooms are priced at the fullest room's share of the party, for example `2a` for four adults in two-adult rooms, and every room uses that code. Rates keyed `whole` or `any` do not match these codes, so such a unit shows missing nights instead of a guessed total.
+- Occupancy codes: a whole unit is priced at the party code, for example `4a`, which matches the planner's existing estimates. Rooms are priced at the fullest room's share of the party, for example `2a` for four adults in two-adult rooms, and every room uses that code. For whole units, `whole` and `any` rates are also considered; see the whole-unit rate lookup section below.
 - The response reports `priceSource: exact_unit_offer_rates` and `propertyLevelQuotesIncluded: false`. The service has no dependency on the SerpApi hotel quote service. Each option keeps `priceKind` (`supplier_confirmed`, `estimate`, or `unknown`), `reservable`, and its blockers. `supplierConfirmationRequired` is false only when the cheapest ranked option is reservable.
 - `unitsNeeded` in the pricing domain is now exported so the planner splits rooms with the same rule as the comparison.
 
@@ -464,11 +464,52 @@ Current limitations:
 
 - Operators and administrators can use the endpoint only when the flag is enabled. Customers get 403. The flag stays off by default.
 - A party with children gets results only for stays with verified age facts, following the planner's existing rule. Otherwise the response is empty with `no_eligible_stay`.
-- Whole-unit rates stored under `whole` or `any` may show missing nights, because the lookup uses the party occupancy code, for example `4a`.
 - Traveler `generate`, draft stay replacement, checkout, and traveler price visibility are unchanged.
 
 Open items:
 
 - The planner `generate`, draft `replace-stay`, and checkout paths still price one unit and report `multiple_units_required` for parties that do not fit. Wiring the comparison into those paths would change traveler plans and checkout, so it needs separate approval.
-- Occupancy codes for whole-unit rates should be agreed with the rate writers: either the party code or `whole`.
 - There is no admin UI for the preview. It needs design approval first.
+
+### Whole-unit rate lookup
+
+Committed in `8c9b2db`, this section was added afterwards. It changes the staff comparison only. `EstimateService`, the traveler planner, and checkout still look up a single occupancy code.
+
+Occupancy codes in use:
+
+- The seed migrations and the `publish-*` and `ops-*-traveler-proof` scripts write base nightly rates under party codes such as `2a` and `2a1c`, with `unit` party basis and `per_night`. The planner derives the same codes from the party.
+- `any` is the column default for `pricing.offer_rate_versions.occupancy_code`. It is also the default in the unit-rate ingest and manual-override schemas, and seeds use it for party-independent rows such as per-stay cleaning fees.
+- `whole` does not appear in seeds, scripts, or production code. It is used for whole-unit manual overrides in this expansion's tests (`accommodation-unit-evidence-pricing` and `accommodation-unit-admin-http`), and the admin API accepts it as free text.
+- `pricing.select_offer_rate` matches the code exactly and returns the highest non-rejected version for that offer, component, party basis, code, and night. There is no fallback between codes in SQL.
+
+Selected rule:
+
+- `whole` and `any` are read as a whole-unit nightly price that does not depend on the party. They are considered only when all of these hold:
+  - The unit is a `whole_unit`.
+  - The party fits it, so one unit is needed.
+  - The row is a `base` rate with `unit` party basis and `per_night`, on the same exact unit's offer and the same night.
+- Rooms, and parties that exceed a whole unit's capacity, keep the single party-code lookup.
+- Precedence for each night, in `chooseWholeUnitNightRate`:
+  1. An approved manual override wins, whether it is stored under the party code, `whole`, or `any`. If manual overrides on several of these codes disagree, the night is unpriced with `ambiguous_rate:<night>`.
+  2. Otherwise the party-specific rate, for example `4a`, wins over generic rates.
+  3. Otherwise `whole`, then `any`. If both exist and disagree, the night is unpriced with `ambiguous_rate:<night>`.
+- Rates disagree when their amount, amount kind, currency, tax inclusion, price unit, or rate origin differ. Released overrides are already excluded by `select_offer_rate`.
+- A night with no applicable rate stays `missing_rate:<night>`. An option with any missing or ambiguous night has no total and is not comparable.
+- Each cost line now reports the `occupancyCode` that priced it. The whole-unit price counts once, never per guest. Standard-room rates and SerpApi quotes are never used. The private-pool evidence gate, the age rule for children, and the estimate versus supplier-confirmed distinction are unchanged. A manual override is still reported as an estimate.
+
+Tests added:
+
+- `test/stay-comparison.test.ts`, two new tests:
+  - The full precedence: a party rate over generic rates, `whole` over `any`, agreeing generic rates, disagreeing generic rates left ambiguous, a manual override under `whole` beating a party rate, conflicting manual overrides left ambiguous, a manual party rate winning, and per-stay or per-adult generic rows never applying.
+  - An ambiguous night reports `ambiguous_rate` rather than `missing_rate`, and the option has no total.
+- `test/planner-stay-comparison-http.integration.test.ts` adds a synthetic place for four adults over three nights:
+  - A villa priced only under `whole` at 7000 is 21000.00 THB, one unit per night.
+  - A villa priced under `any` at 6500 is 19500.00 THB.
+  - A villa with a `4a` rate for two nights plus disagreeing `whole` and `any` rates is priced from `4a` for those nights. The third night is `ambiguous_rate:2027-09-03`, and the option has no total.
+  - A villa with a supplier-confirmed `4a` rate of 9000 and an approved `whole` manual override of 8000, made through `pricing.approve_manual_override`, is 24000.00 THB. It shows three manual-override lines, is an estimate, and is not reservable.
+  - A room with only an `any` rate is still looked up at `2a` and shows missing nights.
+  - Requiring a private-pool villa ranks none of the unverified villas.
+  - A stay past the rate window shows `missing_rate:2027-10-01`.
+  - Eight adults make the villa ineligible, and it gets no lines and no total.
+
+Results on a fresh CI-style database, `helm_qa_ci_1797590152116`: catalog enrichment HTTP 5 of 5, catalog provenance HTTP 1 of 1, catalog D9 authorization 1 of 1, unit admin 2 of 2, pricing 24 of 24, catalog import and research 21 of 21, planner stay comparison 4 of 4, and planner and Phuket checkout 60 of 60. That is 118 tests, 118 passed, 0 failed, 0 skipped. Backend type checking exited 0.

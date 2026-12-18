@@ -184,6 +184,54 @@ test('planner stay comparison: verified villa against the rooms the party needs'
     await rate(offer.thbRoom, '2a', 2000, 'THB');
     await rate(offer.usdVilla, '4a', 200, 'USD');
 
+    // Whole-unit rates stored under generic codes.
+    const genericId = randomUUID();
+    const g = {
+      wholeVilla: randomUUID(),
+      anyVilla: randomUUID(),
+      conflictVilla: randomUUID(),
+      manualVilla: randomUUID(),
+      anyRoom: randomUUID(),
+    };
+    const gOffer = Object.fromEntries(Object.keys(g).map((key) => [key, randomUUID()])) as Record<keyof typeof g, string>;
+    await fixture`
+      insert into catalog.places (id, destination_id, category, slug, name_en, name_ar, lifecycle_status)
+      values (${genericId}::uuid, ${destId}::uuid, 'accommodation', 'qa-generic-codes', 'QA Generic Codes', 'فلل', 'draft')
+    `;
+    await publish(fixture, 'catalog.places', genericId);
+    await fixture`
+      insert into catalog.accommodation_units (
+        id, place_id, slug, name_en, name_ar, unit_kind, max_occupancy, max_adults, max_children
+      ) values
+        (${g.wholeVilla}::uuid, ${genericId}::uuid, 'whole-villa', 'Whole Code Villa', 'فيلا', 'whole_unit', 6, 6, 2),
+        (${g.anyVilla}::uuid, ${genericId}::uuid, 'any-villa', 'Any Code Villa', 'فيلا', 'whole_unit', 6, 6, 2),
+        (${g.conflictVilla}::uuid, ${genericId}::uuid, 'conflict-villa', 'Conflicting Codes Villa', 'فيلا', 'whole_unit', 6, 6, 2),
+        (${g.manualVilla}::uuid, ${genericId}::uuid, 'manual-villa', 'Manual Override Villa', 'فيلا', 'whole_unit', 6, 6, 2),
+        (${g.anyRoom}::uuid, ${genericId}::uuid, 'any-room', 'Any Code Room', 'غرفة', 'room', 2, 2, 0)
+    `;
+    for (const key of Object.keys(g) as (keyof typeof g)[]) {
+      await fixture`
+        insert into pricing.offers (id, subject_kind, accommodation_unit_id, code, name_en, availability_status)
+        values (${gOffer[key]}::uuid, 'accommodation_unit', ${g[key]}::uuid, ${`${key}-bar`}, ${key}, 'available')
+      `;
+    }
+    await rate(gOffer.wholeVilla, 'whole', 7000, 'THB');
+    await rate(gOffer.anyVilla, 'any', 6500, 'THB');
+    await rate(gOffer.conflictVilla, '4a', 9500, 'THB', { until: '2027-09-03' });
+    await rate(gOffer.conflictVilla, 'whole', 7000, 'THB');
+    await rate(gOffer.conflictVilla, 'any', 6000, 'THB');
+    await rate(gOffer.manualVilla, '4a', 9000, 'THB', { origin: 'supplier_confirmed' });
+    await rate(gOffer.anyRoom, 'any', 1200, 'THB');
+    await fixture`
+      select * from pricing.approve_manual_override(
+        ${g.manualVilla}::uuid, ${gOffer.manualVilla}::uuid, 'base', 'unit'::pricing.party_basis, 'whole',
+        'per_night'::pricing.price_unit, 'supplier_provided'::pricing.rate_amount_kind, 8000, 'THB',
+        'inclusive'::pricing.tax_inclusion, '2027-09-01'::date, '2027-10-01'::date,
+        'Negotiated whole-villa rate for September', '77777777-7777-7777-7777-777777777777'::uuid,
+        'contract:qa-sept', null
+      )
+    `;
+
     process.env.NODE_ENV = 'test';
     process.env.AUTH_PROVIDER = 'mock';
     process.env.SUPABASE_JWT_SECRET = jwtSecret;
@@ -314,6 +362,72 @@ test('planner stay comparison: verified villa against the rooms the party needs'
     assert.equal(mixed.json.cheapestUnitId, null);
     assert.deepEqual(mixed.json.blockers, ['mixed_currency_comparison']);
     assert.equal(mixed.json.supplierConfirmationRequired, true);
+
+    // --- Whole-unit rates under generic codes -------------------------------------
+    const generic = await httpJson(baseUrl, route, operator, { ...request, placeId: genericId });
+    assert.equal(generic.status, 200, JSON.stringify(generic.json));
+    const gOptions = byUnit(generic.json);
+    const codes = (option: Json) => (option.lines as Json[]).filter((l) => l.component === 'base').map((l) => l.occupancyCode);
+
+    const wholeVilla = gOptions.get(g.wholeVilla)!;
+    assert.equal(wholeVilla.unitsNeeded, 1);
+    assert.equal(wholeVilla.totalAmount, '21000.00');
+    assert.deepEqual(codes(wholeVilla), ['whole', 'whole', 'whole']);
+    assert.ok((wholeVilla.lines as Json[]).every((l) => l.quantity === 1));
+    assert.equal(wholeVilla.priceKind, 'estimate');
+
+    const anyVilla = gOptions.get(g.anyVilla)!;
+    assert.equal(anyVilla.totalAmount, '19500.00');
+    assert.deepEqual(codes(anyVilla), ['any', 'any', 'any']);
+
+    // Party rate wins where present; where only disagreeing generic rates remain, the night is unpriced.
+    const conflict = gOptions.get(g.conflictVilla)!;
+    assert.deepEqual(codes(conflict), ['4a', '4a']);
+    assert.equal(conflict.totalAmount, null);
+    assert.equal(conflict.comparable, false);
+    assert.ok(conflict.blockers.includes('ambiguous_rate:2027-09-03'), JSON.stringify(conflict.blockers));
+    assert.ok(!conflict.blockers.some((b: string) => b.startsWith('missing_rate')));
+
+    // The approved manual override under `whole` beats the supplier-confirmed party rate.
+    const manualVilla = gOptions.get(g.manualVilla)!;
+    assert.equal(manualVilla.totalAmount, '24000.00');
+    assert.deepEqual(codes(manualVilla), ['whole', 'whole', 'whole']);
+    assert.equal(manualVilla.manualOverrideLines, 3);
+    assert.equal(manualVilla.priceKind, 'estimate');
+    assert.equal(manualVilla.reservable, false);
+
+    // Rooms still look up only the per-room party code.
+    const anyRoom = gOptions.get(g.anyRoom)!;
+    assert.equal(anyRoom.unitsNeeded, 2);
+    assert.equal(anyRoom.totalAmount, null);
+    assert.ok(anyRoom.blockers.includes('missing_rate:2027-09-01'));
+    assert.deepEqual(generic.json.ranked, [g.anyVilla, g.wholeVilla, g.manualVilla]);
+
+    // Unverified whole units stay out of a private-pool villa request.
+    const genericVillaOnly = await httpJson(baseUrl, route, operator, { ...request, placeId: genericId, requirePrivatePoolVilla: true });
+    assert.equal(genericVillaOnly.status, 200, JSON.stringify(genericVillaOnly.json));
+    assert.deepEqual(genericVillaOnly.json.ranked, []);
+    assert.ok(byUnit(genericVillaOnly.json).get(g.wholeVilla)!.blockers.includes('not_verified_private_pool_villa'));
+
+    // Dates past the generic rate window are missing, not filled.
+    const lateStay = await httpJson(baseUrl, route, operator, {
+      ...request, placeId: genericId, checkIn: '2027-09-29', checkOut: '2027-10-02',
+    });
+    assert.equal(lateStay.status, 200, JSON.stringify(lateStay.json));
+    const lateWhole = byUnit(lateStay.json).get(g.wholeVilla)!;
+    assert.equal(lateWhole.totalAmount, null);
+    assert.deepEqual(codes(lateWhole), ['whole', 'whole']);
+    assert.ok(lateWhole.blockers.includes('missing_rate:2027-10-01'));
+
+    // A party the villa cannot hold is not priced through a generic code.
+    const crowd = await httpJson(baseUrl, route, operator, { ...request, placeId: genericId, adults: 8 });
+    assert.equal(crowd.status, 200, JSON.stringify(crowd.json));
+    const crowdWhole = byUnit(crowd.json).get(g.wholeVilla)!;
+    assert.equal(crowdWhole.eligible, false);
+    assert.equal(crowdWhole.totalAmount, null);
+    assert.ok(crowdWhole.blockers.includes('party_exceeds_unit_occupancy'));
+    assert.deepEqual(codes(crowdWhole), []);
+    assert.deepEqual(crowd.json.ranked, []);
 
     // --- Children need verified age eligibility, as in the planner ---------------
     const family = await httpJson(baseUrl, route, operator, { ...request, adults: 2, childrenAges: [8] });

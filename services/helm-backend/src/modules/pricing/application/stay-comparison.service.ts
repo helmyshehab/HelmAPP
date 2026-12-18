@@ -3,7 +3,10 @@ import { AppException } from '../../../common/errors/app.exception';
 import { eachLocalNight } from '../domain/estimate-money';
 import type { EstimateParty, OfferRateView } from '../domain/estimate-types';
 import {
+  chooseWholeUnitNightRate,
   compareStayOptions,
+  unitsNeeded,
+  WHOLE_UNIT_GENERIC_CODES,
   type StayComparison,
   type StayOptionInput,
 } from '../domain/stay-comparison';
@@ -38,16 +41,24 @@ export class StayComparisonService {
         throw AppException.validation('Accommodation offer is missing or inactive');
       }
       const baseByNight = new Map<string, OfferRateView | null>();
+      const ambiguousNights: string[] = [];
+      const wholeUnitForParty =
+        unit.unitKind === 'whole_unit' && unitsNeeded(unit, input.party).count === 1;
+      const nightRate = (night: string, occupancyCode: string) =>
+        this.pricing.selectOfferRate({ offerId: offer.id, onDate: night, partyBasis: 'unit', occupancyCode });
       for (const night of nights) {
-        baseByNight.set(
-          night,
-          await this.pricing.selectOfferRate({
-            offerId: offer.id,
-            onDate: night,
-            partyBasis: 'unit',
-            occupancyCode: ref.occupancyCode,
-          }),
-        );
+        const partyRate = await nightRate(night, ref.occupancyCode);
+        if (!wholeUnitForParty) {
+          baseByNight.set(night, partyRate);
+          continue;
+        }
+        const generic: (OfferRateView | null)[] = [];
+        for (const code of WHOLE_UNIT_GENERIC_CODES) {
+          generic.push(code === ref.occupancyCode ? null : await nightRate(night, code));
+        }
+        const choice = chooseWholeUnitNightRate(partyRate, generic);
+        baseByNight.set(night, choice.rate);
+        if (choice.ambiguous) ambiguousNights.push(night);
       }
       const cleaning = await this.pricing.selectOfferRate({
         offerId: offer.id,
@@ -65,6 +76,7 @@ export class StayComparisonService {
         offerCode: offer.code,
         availabilityStatus: offer.availabilityStatus,
         baseByNight,
+        ambiguousNights,
         cleaning,
         mandatoryFees,
       });

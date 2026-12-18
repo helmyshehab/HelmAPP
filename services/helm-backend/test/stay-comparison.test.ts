@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AccommodationUnitView, OfferRateView, RateOrigin } from '../src/modules/pricing/domain/estimate-types.ts';
 import {
+  chooseWholeUnitNightRate,
   compareStayOptions,
   priceStayOption,
   type StayOptionInput,
@@ -204,4 +205,49 @@ test('a party too large for a villa or a room set is ineligible, not resized', (
     option(unit(), 100),
   );
   assert.ok(childInAdultsOnlyRoom.blockers.includes('room_does_not_accept_children'));
+});
+
+test('whole-unit night rate precedence: manual override, then party code, then whole, then any', () => {
+  const party = rate('party', { occupancyCode: '4a', amount: 400 });
+  const whole = rate('whole', { occupancyCode: 'whole', amount: 380 });
+  const any = rate('any', { occupancyCode: 'any', amount: 360 });
+  const manualWhole = rate('manual-whole', {
+    occupancyCode: 'whole', amount: 350, amountKind: 'supplier_provided', rateOrigin: 'manual_override',
+  });
+  const manualAny = rate('manual-any', {
+    occupancyCode: 'any', amount: 340, amountKind: 'supplier_provided', rateOrigin: 'manual_override',
+  });
+
+  assert.deepEqual(chooseWholeUnitNightRate(party, [whole, any]), { rate: party, ambiguous: false });
+  assert.deepEqual(chooseWholeUnitNightRate(null, [whole, null]), { rate: whole, ambiguous: false });
+  assert.deepEqual(chooseWholeUnitNightRate(null, [null, any]), { rate: any, ambiguous: false });
+  assert.deepEqual(chooseWholeUnitNightRate(null, [null, null]), { rate: null, ambiguous: false });
+  // Generic codes that disagree leave the night unpriced; agreeing ones pick `whole`.
+  assert.deepEqual(chooseWholeUnitNightRate(null, [whole, any]), { rate: null, ambiguous: true });
+  const sameAsWhole = rate('any-same', { occupancyCode: 'any', amount: 380 });
+  assert.deepEqual(chooseWholeUnitNightRate(null, [whole, sameAsWhole]), { rate: whole, ambiguous: false });
+  // An approved manual override beats a party rate on another code.
+  assert.deepEqual(chooseWholeUnitNightRate(party, [manualWhole, any]), { rate: manualWhole, ambiguous: false });
+  assert.deepEqual(chooseWholeUnitNightRate(party, [manualWhole, manualAny]), { rate: null, ambiguous: true });
+  const manualParty = rate('manual-party', { ...manualWhole, id: 'manual-party', occupancyCode: '4a' });
+  assert.deepEqual(chooseWholeUnitNightRate(manualParty, [manualWhole, any]), { rate: manualParty, ambiguous: false });
+  // Generic rows that are not unit-basis per-night base rates never apply.
+  const perStay = rate('per-stay', { occupancyCode: 'whole', priceUnit: 'per_stay' });
+  const perAdult = rate('per-adult', { occupancyCode: 'any', partyBasis: 'adult' });
+  assert.deepEqual(chooseWholeUnitNightRate(null, [perStay, perAdult]), { rate: null, ambiguous: false });
+});
+
+test('an ambiguous night is reported and leaves the option without a total', () => {
+  const baseByNight = new Map(nights.map((night) => [night, rate(`v-${night}`, { occupancyCode: 'whole', amount: 300 })]));
+  baseByNight.set(nights[1]!, null);
+  const result = priceStayOption(
+    { party: { adults: 4, children: 0 }, ...stay, requireVerifiedPrivatePoolVilla: false },
+    { ...option(villa, 300), baseByNight, ambiguousNights: [nights[1]!] },
+  );
+  assert.equal(result.totalAmount, null);
+  assert.equal(result.priceKind, 'unknown');
+  assert.equal(result.comparable, false);
+  assert.ok(result.blockers.includes(`ambiguous_rate:${nights[1]}`));
+  assert.ok(!result.blockers.includes(`missing_rate:${nights[1]}`));
+  assert.equal(result.lines[0]!.occupancyCode, 'whole');
 });
