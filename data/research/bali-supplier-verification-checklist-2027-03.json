@@ -1,0 +1,357 @@
+{
+  "schema_version": "expansion-v2-supplier-checklist-1",
+  "status": "research",
+  "publication_allowed": false,
+  "apply_authorized": false,
+  "prepared_on": "2026-12-18",
+  "send_status": "draft_not_sent",
+  "target_stay": { "check_in": "2027-03-12", "check_out": "2027-03-15", "nights": 3, "adults": 2, "children": 0 },
+  "blocker_categories": {
+    "unit_and_plan": "Exact unit and rate plan",
+    "first_time_eligibility": "First-time guest eligibility",
+    "final_payable_total": "Final payable total with all mandatory fees",
+    "cancellation_deadline_timezone": "Cancellation deadline and timezone"
+  },
+  "rules": [
+    "Drafts only. Nothing has been sent to any operator.",
+    "Every question cites the ledger claims it would resolve; claim IDs are scoped to the destination ledger.",
+    "comparable_total stays null for every lead until a written supplier answer closes every open category for that lead.",
+    "A supplier answer is recorded as a new source and claim; it does not overwrite the live observation it answers."
+  ],
+  "common_opening": "We are researching a stay of 3 nights, check-in Friday 12 March 2027 and check-out Monday 15 March 2027, for 2 adults and no children, booking direct as first-time guests. Please answer in writing; we are not asking you to hold or book anything.",
+  "priority_note": "Tier 1 follows the requested order. Tier 2 covers the other leads with an exact-date public observation or a dated nightly average, villas before hotel alternatives; leads added by the 2026-12-18 public-research pass follow the earlier leads in each group. Tier 3 covers leads with no dated public offer, which need a supplier quote. Villa Berawa is not in the checklist because its identity is unresolved.",
+  "tiers": [
+    {
+      "tier": 1,
+      "leads": [
+        {
+          "priority": 1,
+          "seed_id": "ubud--komaneka-at-tanggayuda",
+          "destination": "ubud",
+          "property": "Komaneka at Tanggayuda",
+          "lead_type": "villa",
+          "observation": { "unit": "Valley Pool Villa", "rate_plan": "Discover Komaneka at Tanggayuda More Flexible (Deal of the Day)", "displayed_total": 24093300, "currency": "IDR", "claim_ids": ["KT-L02", "KT-L06"] },
+          "comparable_total": null,
+          "already_clear": [
+            { "category": "cancellation_deadline_timezone", "note": "Deadline stated with an explicit timezone: before 26 Feb 2027, 12:00 AM (UTC+08:00).", "claim_ids": ["KT-L03"] }
+          ],
+          "questions": [
+            { "id": "KT-Q1", "category": "unit_and_plan", "question": "Please confirm that the Valley Pool Villa (179 sqm) has a private pool used only by that villa's guests, sleeps 2 adults, and is available on the 'Discover Komaneka at Tanggayuda More Flexible' plan at IDR 24,093,300 (3 x IDR 8,031,100) for these dates.", "claim_ids": ["KT-04", "KT-L05", "KT-L06"] },
+            { "id": "KT-Q2", "category": "first_time_eligibility", "question": "This plan is shown as 'Deal of the Day'. Can a first-time guest booking direct, without membership or a promo code, book it at this price, and until what date? If the public code GETMORE applies, what is the three-night total with it, and can it be combined with this plan?", "claim_ids": ["KT-L04"] },
+            { "id": "KT-Q3", "category": "final_payable_total", "question": "Is IDR 24,093,300 the final amount payable, including City/Local Tax IDR 2,190,300 and Service Charge IDR 1,991,181.82, with no other mandatory charge for these dates (for example a compulsory meal, holiday supplement, or card fee)? How much is the deposit taken at booking, and in which currency is it charged?", "claim_ids": ["KT-L02", "KT-L03", "KT-L06"] }
+          ]
+        },
+        {
+          "priority": 2,
+          "seed_id": "ubud--alaya-resort-ubud",
+          "destination": "ubud",
+          "property": "Alaya Resort Ubud",
+          "lead_type": "hotel_alternative",
+          "observations": [
+            { "ref": "AL-P1", "unit": "Deluxe Room (King or Twin)", "rate_plan": "Promotion Rates - Room Only (cancellable, pay later)", "displayed_total": 9868650, "currency": "IDR", "total_basis": "Rate list: IDR 8,155,909.09 plus excluded taxes and fees IDR 1,712,740.91; not taken to the extras cart", "claim_ids": ["AL-L02"], "comparable_total": null },
+            { "ref": "AL-P2", "unit": "Deluxe Room (King or Twin)", "rate_plan": "Ubud Escape - Room Only (non-cancellable, pay now)", "displayed_total": 8182008, "currency": "IDR", "total_basis": "Extras cart: IDR 6,761,990.08 (3 x 2,253,996.69) with service IDR 676,199.01 and VAT IDR 743,818.91 listed as not included", "claim_ids": ["AL-L06"], "comparable_total": null }
+          ],
+          "comparable_total": null,
+          "already_clear": [],
+          "questions": [
+            { "id": "AL-Q1", "plan_ref": "AL-P1", "category": "unit_and_plan", "question": "Please confirm a Deluxe Room (King or Twin) is available on 'Promotion Rates - Room Only' for these dates at IDR 8,155,909.09 for three nights before taxes and fees.", "claim_ids": ["AL-L02", "AL-L05"] },
+            { "id": "AL-Q2", "plan_ref": "AL-P1", "category": "first_time_eligibility", "question": "Is the -45% 'Promotion Rates - Room Only' plan open to any first-time guest booking direct, and is there a date by which it must be booked?", "claim_ids": ["AL-L04"] },
+            { "id": "AL-Q3", "plan_ref": "AL-P1", "category": "final_payable_total", "question": "For 'Promotion Rates - Room Only', is the final payable total IDR 9,868,650.00 (IDR 8,155,909.09 plus the IDR 1,712,740.91 taxes and fees shown as excluded)? How is the IDR 1,712,740.91 split between service charge and VAT, and does any other mandatory charge apply?", "claim_ids": ["AL-L02"] },
+            { "id": "AL-Q4", "plan_ref": "AL-P1", "category": "cancellation_deadline_timezone", "question": "For 'Promotion Rates - Room Only', the terms allow free cancellation before 9 March 2027, 11:59 PM (WIB), and also say cancellations within 3 days of arrival incur the first night. Is the deadline in WIB (UTC+7) or Bali time (WITA, UTC+8), which paragraph governs, and is the first-night penalty IDR 2,718,636.36 before tax or with tax added?", "claim_ids": ["AL-L03", "AL-L02"] },
+            { "id": "AL-Q5", "plan_ref": "AL-P2", "category": "final_payable_total", "question": "For 'Ubud Escape - Room Only', the cart before guest details shows IDR 6,761,990.08 and lists service charge IDR 676,199.01 and VAT IDR 743,818.91 as not included. Is the final payable total IDR 8,182,008.00, and does any other mandatory charge apply?", "claim_ids": ["AL-L06"] },
+            { "id": "AL-Q6", "plan_ref": "AL-P2", "category": "first_time_eligibility", "question": "Is 'Ubud Escape - Room Only' open to any first-time guest booking direct, and is there a date by which it must be booked?", "claim_ids": ["AL-L04", "AL-L06"] }
+          ]
+        },
+        {
+          "priority": 3,
+          "seed_id": "seminyak--impiana-private-villas-seminyak",
+          "destination": "seminyak",
+          "property": "Impiana Private Villas Seminyak",
+          "lead_type": "villa",
+          "observation": { "unit": "One Bedroom Villa", "rate_plan": "Stay minimun 3 nights and enjoy more benefits (cart label: Best Available Rate)", "displayed_total": 12393000, "currency": "IDR", "claim_ids": ["IP-L02", "IP-L06", "IP-L07"] },
+          "comparable_total": null,
+          "already_clear": [],
+          "questions": [
+            { "id": "IP-Q1", "category": "unit_and_plan", "question": "For the One Bedroom Villa at IDR 12,393,000, the results page names the plan 'Stay minimun 3 nights and enjoy more benefits' but the cart shows 'Best Available Rate'. Which plan and inclusions apply? In which section of the estate (main, sunset, or another) would the villa be, and is its pool private to the villa?", "claim_ids": ["IP-L07", "IP-L05", "IP-02", "IP-13"] },
+            { "id": "IP-Q2", "category": "first_time_eligibility", "question": "Can a first-time guest booking direct book this plan at this price, and is there a booking-by date?", "claim_ids": ["IP-L04", "IP-L07"] },
+            { "id": "IP-Q3", "category": "final_payable_total", "question": "Is IDR 12,393,000 the final amount payable, including service charge IDR 1,024,214.88 and VAT IDR 1,126,636.36, with no other mandatory charge? The terms say the full amount is charged shortly after confirmation; is that charge made in IDR?", "claim_ids": ["IP-L06", "IP-L03"] },
+            { "id": "IP-Q4", "category": "cancellation_deadline_timezone", "question": "Free cancellation ends 10 February 2027, 12:00 AM (WIB). Is that WIB (UTC+7) or Bali time (WITA, UTC+8), and does 12:00 AM mean the start of 10 February?", "claim_ids": ["IP-L03"] }
+          ]
+        },
+        {
+          "priority": 4,
+          "seed_id": "seminyak--ize-seminyak",
+          "destination": "seminyak",
+          "property": "IZE Seminyak",
+          "lead_type": "hotel_alternative",
+          "observation": { "unit": "Deluxe Double Room with Pool Access", "rate_plan": "Early Bird 60 Days, Room Only (non-refundable)", "displayed_total": 5522688, "currency": "IDR", "claim_ids": ["IZ-L02"] },
+          "comparable_total": null,
+          "already_clear": [],
+          "questions": [
+            { "id": "IZ-Q1", "category": "unit_and_plan", "question": "What is the maximum occupancy of the Deluxe Double Room with Pool Access, and what is the exact three-night total for its Flexible plan for these dates (the page shows 'Price from: IDR 7,159,040')?", "claim_ids": ["IZ-09", "IZ-L02", "IZ-L05"] },
+            { "id": "IZ-Q2", "category": "first_time_eligibility", "question": "The Early Bird 60 Days plan (IDR 5,522,688) is offered for these dates, but its text says 'Valid for stays 01 Oct 2026 - 20 Dec 2026'. Is it valid for 12-15 March 2027? Which plans need PassionforLife membership, and can a first-time non-member book the Early Bird and Flexible plans?", "claim_ids": ["IZ-L03", "IZ-L06"] },
+            { "id": "IZ-Q3", "category": "final_payable_total", "question": "Please itemise the 10% government tax and 10% service charge included in each total and confirm that no other mandatory charge applies.", "claim_ids": ["IZ-L02", "IZ-L06"] },
+            { "id": "IZ-Q4", "category": "cancellation_deadline_timezone", "question": "The Flexible plan says 'Free cancellation until 03/04/2027!'. Does this mean 4 March 2027? At what time and in which timezone does it end, and what is charged afterwards?", "claim_ids": ["IZ-L04", "IZ-L06"] }
+          ]
+        },
+        {
+          "priority": 5,
+          "seed_id": "ubud--the-samaya-ubud",
+          "destination": "ubud",
+          "property": "The Samaya Ubud",
+          "lead_type": "villa",
+          "observation": { "unit": "Ayung Villa", "rate_plan": "Best Available Rate (cancellable)", "displayed_total": 39900000, "currency": "IDR", "claim_ids": ["SU-L05"] },
+          "comparable_total": null,
+          "already_clear": [
+            { "category": "unit_and_plan", "note": "Booking screen named The Samaya Ubud Bali at Banjar Baung, Desa Sayan (D-EDGE idbal27609); every villa type has a private pool.", "claim_ids": ["SU-L03", "SU-06"] }
+          ],
+          "questions": [
+            { "id": "SU-Q1", "category": "first_time_eligibility", "question": "The terms shown with the Ayung Villa 'Best Available Rate' (IDR 39,900,000) describe a 'Repeater Rate ... specially designed for returning guests'. Can a first-time guest book this plan at this price for these dates?", "claim_ids": ["SU-L07", "SU-L05"] },
+            { "id": "SU-Q2", "category": "final_payable_total", "question": "Is IDR 39,900,000 the final amount payable, including service charge IDR 3,297,520.66 and VAT IDR 3,627,272.73, with no other mandatory charge? Is the 50% deposit (IDR 19,950,000) charged in IDR at booking?", "claim_ids": ["SU-L05", "SU-L06"] },
+            { "id": "SU-Q3", "category": "cancellation_deadline_timezone", "question": "Free cancellation is allowed before 26 February 2027, 2:00 PM (WIB). Is that WIB (UTC+7) or Bali time (WITA, UTC+8)?", "claim_ids": ["SU-L06"] }
+          ]
+        },
+        {
+          "priority": 6,
+          "seed_id": "seminyak--alila-seminyak",
+          "destination": "seminyak",
+          "property": "Alila Seminyak",
+          "lead_type": "hotel_alternative",
+          "observation": { "unit": "Terrace Suite, 1 King Bed", "rate_plan": "Standard Rate", "displayed_total": null, "displayed_average_nightly": 6997320, "currency": "IDR", "claim_ids": ["AS-L02", "AS-L06"] },
+          "comparable_total": null,
+          "already_clear": [
+            { "category": "first_time_eligibility", "note": "The Standard Rate ('Regularly published room rates') needs no sign-in; member plans need World of Hyatt.", "claim_ids": ["AS-L03"] },
+            { "category": "cancellation_deadline_timezone", "note": "Deadline stated in hotel time: '3 days before 11:59PM local hotel time on arrival day or 1 night fee'.", "claim_ids": ["AS-L04"] }
+          ],
+          "questions": [
+            { "id": "AS-Q1", "category": "unit_and_plan", "question": "For a Terrace Suite, 1 King Bed, on the Standard Rate for these dates, please give each of the three nightly rates in IDR (the site shows an average of IDR 6,997,320 per night).", "claim_ids": ["AS-L02", "AS-L06", "AS-L01"] },
+            { "id": "AS-Q2", "category": "final_payable_total", "question": "Please state the tax and service charge amounts and the final payable total in IDR for the stay, and confirm that no resort fee or other mandatory charge applies.", "claim_ids": ["AS-L07", "AS-L06"] }
+          ]
+        }
+      ]
+    },
+    {
+      "tier": 2,
+      "leads": [
+        {
+          "priority": 7, "seed_id": "seminyak--the-samaya-seminyak", "destination": "seminyak", "property": "The Samaya Seminyak", "lead_type": "villa",
+          "observation": { "unit": "One Bed Room Pool Villa", "rate_plan": "Best Flexible Rate", "displayed_total": 44286000, "currency": "IDR", "claim_ids": ["SS-L02"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "SS-Q1", "category": "unit_and_plan", "question": "Is the One Bed Room Pool Villa priced at IDR 44,286,000 in the beachside complex or the Royal Courtyard section across the road, and is its pool private?", "claim_ids": ["SS-L06"] },
+            { "id": "SS-Q2", "category": "first_time_eligibility", "question": "Can a first-time guest book the Best Flexible Rate at this price, and is there a booking-by date?", "claim_ids": ["SS-L05"] },
+            { "id": "SS-Q3", "category": "final_payable_total", "question": "Is IDR 44,286,000 final, including the IDR 7,686,000 tax and service, with no other mandatory charge?", "claim_ids": ["SS-L02"] },
+            { "id": "SS-Q4", "category": "cancellation_deadline_timezone", "question": "Is the 26 February 2027, 12:00 PM (WIB) deadline in WIB (UTC+7) or Bali time (WITA, UTC+8)?", "claim_ids": ["SS-L03"] }
+          ]
+        },
+        {
+          "priority": 8, "seed_id": "seminyak--the-wolas-villas", "destination": "seminyak", "property": "The Wolas Villas", "lead_type": "villa",
+          "observation": { "unit": "One Bedroom Royal Pool Villa", "rate_plan": "ROOM WITH DAILY BREAKFAST", "displayed_total": null, "displayed_nightly_sum": 11730043, "currency": "IDR", "claim_ids": ["WO-L02"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "WO-Q1", "category": "final_payable_total", "question": "Is the stay total for the One Bedroom Royal Pool Villa with daily breakfast IDR 11,730,043 (IDR 3,908,462 + 3,780,066 + 4,041,515), including tax and service, with no other mandatory charge?", "claim_ids": ["WO-L02"] },
+            { "id": "WO-Q2", "category": "first_time_eligibility", "question": "Two promotions share the name 'BOOK NOW STAY LATER & GET AFTERNOON TEA, MASSAGE & BEST VALUE GUARANTEED !!!' at different prices. How do they differ, and can a first-time guest book either?", "claim_ids": ["WO-L04"] },
+            { "id": "WO-Q3", "category": "cancellation_deadline_timezone", "question": "Free cancellation is allowed 'before 25 Feb 2027'. At what time and in which timezone does that end?", "claim_ids": ["WO-L03"] }
+          ]
+        },
+        {
+          "priority": 9, "seed_id": "seminyak--disini-luxury-spa-villas", "destination": "seminyak", "property": "DISINI Luxury Spa Villas", "lead_type": "villa",
+          "observation": { "unit": "One Bedroom Luxury Spa Villa With Private Pool", "rate_plan": "Best Available Rate", "displayed_total": 17550000, "currency": "IDR", "claim_ids": ["DS-L02"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "DS-Q1", "category": "final_payable_total", "question": "Please split the IDR 17,550,000 total into room, tax and service, and confirm no other mandatory charge applies.", "claim_ids": ["DS-L05"] },
+            { "id": "DS-Q2", "category": "cancellation_deadline_timezone", "question": "Which season (high, peak, or low) applies to 12-15 March 2027 for the cancellation schedule, and at what time and timezone does each penalty step start?", "claim_ids": ["DS-L04"] }
+          ]
+        },
+        {
+          "priority": 10, "seed_id": "seminyak--pradha-villas-seminyak", "destination": "seminyak", "property": "Pradha Villas Seminyak", "lead_type": "villa",
+          "observation": { "unit": "One Bedroom Pool Villas", "rate_plan": "RACK RATE (breakfast)", "displayed_total": 16500000, "currency": "IDR", "claim_ids": ["PR-L02"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "PR-Q1", "category": "unit_and_plan", "question": "Is the One Bedroom Pool Villa a standalone villa or one side of a lock-off two-bedroom villa?", "claim_ids": ["PR-14"] },
+            { "id": "PR-Q2", "category": "first_time_eligibility", "question": "Are the discounted plans on your booking page public rates a first-time guest can book directly, or agent rates?", "claim_ids": ["PR-L04"] },
+            { "id": "PR-Q3", "category": "final_payable_total", "question": "How much tax and service is included in the IDR 16,500,000 RACK RATE total, and does any other mandatory charge apply?", "claim_ids": ["PR-L02"] }
+          ]
+        },
+        {
+          "priority": 11, "seed_id": "ubud--hanging-gardens-of-bali", "destination": "ubud", "property": "Hanging Gardens of Bali", "lead_type": "villa",
+          "observation": { "unit": "Riverside Pool Villa", "rate_plan": "Early Escape Privilege", "displayed_total": 46080019, "currency": "IDR", "claim_ids": ["HG-L03"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "HG-Q1", "category": "first_time_eligibility", "question": "Does the 'Early Escape Privilege' plan have a booking window or advance-purchase requirement, and can a first-time guest book it without a loyalty account?", "claim_ids": ["HG-L06"] },
+            { "id": "HG-Q2", "category": "final_payable_total", "question": "Your engine labels the 11% line 'Goods and Services Tax' and the 10% line 'Value Added Tax'. Which line is the service charge, and is the IDR 46,080,019 total final with no other mandatory charge?", "claim_ids": ["HG-L07"] },
+            { "id": "HG-Q3", "category": "cancellation_deadline_timezone", "question": "Free cancellation is allowed 14 days before arrival. What is the exact cut-off time and timezone, and what is charged after it?", "claim_ids": ["HG-L05"] }
+          ]
+        },
+        {
+          "priority": 12, "seed_id": "ubud--ubud-padi-villas", "destination": "ubud", "property": "Ubud Padi Villas", "lead_type": "villa",
+          "observation": { "unit": "One Bedroom Private Pool Villa with Valley View", "rate_plan": "Ubud Padi Escape Saver (flash sale)", "displayed_total": 4785840, "currency": "IDR", "claim_ids": ["UP-L03"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "UP-Q1", "category": "final_payable_total", "question": "Please split the IDR 4,785,840 total into room, tax and service, and confirm no other mandatory charge applies.", "claim_ids": ["UP-L04"] },
+            { "id": "UP-Q2", "category": "first_time_eligibility", "question": "Is the Escape Saver flash sale open to first-time guests, and until when can it be booked?", "claim_ids": ["UP-L05"] },
+            { "id": "UP-Q3", "category": "cancellation_deadline_timezone", "question": "The plan allows free cancellation before 5 March 2027, 13:00 hotel time, but also says cancellation 7 days before arrival is charged one night. Which applies on 5 March?", "claim_ids": ["UP-L06"] }
+          ]
+        },
+        {
+          "priority": 13, "seed_id": "ubud--adiwana-dara-ayu-villas", "destination": "ubud", "property": "Adiwana Dara Ayu Villas", "lead_type": "villa",
+          "observation": { "unit": "One Bedroom Private Pool Villa", "rate_plan": "Dara Offer (Flexible 5 Days)", "displayed_total": 6864750, "currency": "IDR", "claim_ids": ["DA-08"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "DA-Q1", "category": "first_time_eligibility", "question": "Is IDR 6,864,750 the price for a non-member first-time guest, with the lower 'Special Member Price' requiring membership?", "claim_ids": ["DA-L03"] },
+            { "id": "DA-Q2", "category": "final_payable_total", "question": "Please split the total into room, tax and service, and confirm no other mandatory charge applies.", "claim_ids": ["DA-L05"] },
+            { "id": "DA-Q3", "category": "cancellation_deadline_timezone", "question": "The 'Flexible 5 Days' policy says 'Refundable' but also that the one-night deposit is non-refundable. What is refunded if cancelled more than 5 days before arrival, and at what time and timezone does the 5-day cut-off fall?", "claim_ids": ["DA-L04"] }
+          ]
+        },
+        {
+          "priority": 14, "seed_id": "canggu--ametis-villa", "destination": "canggu", "property": "Ametis Villa", "lead_type": "villa",
+          "observation": { "unit": "Premiere Villa", "rate_plan": "several (see ledger)", "displayed_total": null, "currency": "IDR", "claim_ids": ["A-07"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "AM-Q1", "category": "first_time_eligibility", "question": "Your page says 'The indicated rates below only apply to signed in members'. Which Premiere Villa rates for these dates can a non-member first-time guest book, and at what totals?", "claim_ids": ["A-08"] },
+            { "id": "AM-Q2", "category": "final_payable_total", "question": "Besides the Government Tax and Service Charge shown, does any other mandatory charge apply?", "claim_ids": ["A-14"] }
+          ]
+        },
+        {
+          "priority": 15, "seed_id": "canggu--theanna-villa-and-spa-canggu", "destination": "canggu", "property": "Theanna Villa and Spa", "lead_type": "villa",
+          "observation": { "unit": "Aine One Bedroom Private Pool Villa", "rate_plan": "Room Only", "displayed_total": null, "currency": "IDR", "claim_ids": ["T-09"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "TH-Q1", "category": "unit_and_plan", "question": "Your engine takes 'Guests 2' only. Please confirm the Aine villa rate applies to 2 adults.", "claim_ids": ["T-10", "T-06"] },
+            { "id": "TH-Q2", "category": "final_payable_total", "question": "Besides the 11% tax and 10% service, does any other mandatory charge apply to the Aine Room Only total?", "claim_ids": ["T-15"] }
+          ]
+        },
+        {
+          "priority": 16, "seed_id": "canggu--the-bali-dream-villa-resort-echo-beach-canggu", "destination": "canggu", "property": "The Bali Dream Villa Resort Echo Beach Canggu", "lead_type": "villa",
+          "observation": { "unit": "1 Bedroom Private Pool Villa", "rate_plan": "Room Only", "displayed_total": 3996000, "currency": "IDR", "claim_ids": ["D-08"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "BD-Q1", "category": "unit_and_plan", "question": "Please confirm the 1 Bedroom Private Pool Villa Room Only rate (IDR 3,996,000 for 3 nights) applies to 2 adults.", "claim_ids": ["D-08"] },
+            { "id": "BD-Q2", "category": "final_payable_total", "question": "The booking summary says 'Includes taxes + fees', but your policies page says rates are subject to an additional 21% service charge and tax. Which is correct for this booking?", "claim_ids": ["D-10"] },
+            { "id": "BD-Q3", "category": "cancellation_deadline_timezone", "question": "What are the cancellation, deposit and no-show terms for this rate, including the cut-off time and timezone?", "claim_ids": ["D-11"] }
+          ]
+        },
+        {
+          "priority": 17, "seed_id": "uluwatu--uluwatu-surf-villas", "destination": "uluwatu", "property": "Uluwatu Surf Villas", "lead_type": "villa",
+          "observation": { "unit": "Cliff Front 1 - Meru (and 30 other priced units)", "rate_plan": "Villa Only", "displayed_total": 3357.75, "currency": "USD", "claim_ids": ["U-07"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "US-Q1", "category": "final_payable_total", "question": "Your rate breakdown says 'Additional rates and fees may apply'. Beyond the 21% tax and service included, does a card or PayPal fee or a security deposit apply to an accommodation booking?", "claim_ids": ["U-10", "U-11", "U-12"] },
+            { "id": "US-Q2", "category": "cancellation_deadline_timezone", "question": "For the Villa Only rate, what are the amendment, no-show, deposit and balance terms, and at what time and timezone does the 30-day cut-off fall?", "claim_ids": ["U-13", "U-14"] }
+          ]
+        },
+        {
+          "priority": 18, "seed_id": "uluwatu--hideaway-villas-bali-uluwatu", "destination": "uluwatu", "property": "Hideaway Villas Bali Uluwatu", "lead_type": "villa",
+          "observation": { "unit": "One Bedroom Garden Pool Villa", "rate_plan": "Book Direct, Save More (reschedulable before 26 Feb 2027)", "displayed_total": 4991250, "currency": "IDR", "claim_ids": ["H-L03"] },
+          "comparable_total": null,
+          "already_clear": [
+            { "category": "unit_and_plan", "note": "The official engine names the unit for these dates with '2 Persons', '129 m2' and 'Private Swimming Pool'.", "claim_ids": ["H-L03"] }
+          ],
+          "questions": [
+            { "id": "HV-Q1", "category": "first_time_eligibility", "question": "For these dates your engine shows 'Book Direct, Save More' at IDR 4,991,250 (45% off) and 'Unlock Early Bird 60 Days' at IDR 4,356,000. Can a first-time guest booking direct book either plan at that price, and until what date is each plan bookable?", "claim_ids": ["H-L04"] },
+            { "id": "HV-Q2", "category": "final_payable_total", "question": "Is IDR 4,991,250 the final amount payable for the One Bedroom Garden Pool Villa, and how is it split between room, tax and service? Does any other mandatory charge apply, and is the IDR 1,000,000 deposit refundable at check-out and payable in cash?", "claim_ids": ["H-L05", "H-12", "H-13"] },
+            { "id": "HV-Q3", "category": "cancellation_deadline_timezone", "question": "'Book Direct, Save More' is non-refundable but reschedulable before 26 Feb 2027. At what time and in which timezone does that window end, and what is charged if the stay is cancelled instead?", "claim_ids": ["H-L03"] }
+          ]
+        },
+        {
+          "priority": 19, "seed_id": "uluwatu--mahi-mahi-villa-suites", "destination": "uluwatu", "property": "Mahi Mahi Villa & Suites", "lead_type": "villa",
+          "observation": { "unit": "Villa, 100 m2, private pool (unnamed Booking.com row)", "rate_plan": "Booking.com, free cancellation before 9 March 2027", "displayed_total": 11301444, "currency": "IDR", "claim_ids": ["M-L03"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "MM-Q1", "category": "unit_and_plan", "question": "Booking.com shows a 100 m2 'Villa' with a private pool for 2 adults on these dates. Is this your One Bedroom Villa With Private Pool, is the pool used only by that villa's guests, and can it be booked with you directly for these dates at what three-night total?", "claim_ids": ["M-L04", "M-L01", "M-01", "M-02"] },
+            { "id": "MM-Q2", "category": "final_payable_total", "question": "Does Rp 11,301,444 cover every mandatory charge? Your listings mention both cash payment and bank-transfer prepayment before arrival; which applies, and is any card or transfer fee added?", "claim_ids": ["M-L05", "M-06"] },
+            { "id": "MM-Q3", "category": "cancellation_deadline_timezone", "question": "The listing allows free cancellation before 9 March 2027. At what time and in which timezone does that end, and do your own property terms add any deposit or penalty?", "claim_ids": ["M-L03"] }
+          ]
+        },
+        {
+          "priority": 20, "seed_id": "uluwatu--alila-villas-uluwatu", "destination": "uluwatu", "property": "Alila Villas Uluwatu", "lead_type": "villa",
+          "observation": { "unit": "Two-Bedroom Cliff Edge Villa", "rate_plan": "Save 10% + Breakfast", "displayed_total": null, "displayed_average_nightly": 55506150, "currency": "IDR", "claim_ids": ["A-L02"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "AV-Q1", "category": "unit_and_plan", "question": "For a Two-Bedroom Cliff Edge Villa on 'Save 10% + Breakfast' for these dates, please give each of the three nightly rates in IDR (the site shows an average of IDR 55,506,150 per night) and the villa's maximum occupancy.", "claim_ids": ["A-L02", "A-05"] },
+            { "id": "AV-Q2", "category": "first_time_eligibility", "question": "Can a first-time guest book 'Save 10% + Breakfast' without World of Hyatt membership? The member plan is shown separately at IDR 53,840,966 per night.", "claim_ids": ["A-L02"] },
+            { "id": "AV-Q3", "category": "final_payable_total", "question": "Please state the tax and service amounts and the final payable total in IDR for the stay, and confirm that no resort fee or other mandatory charge applies.", "claim_ids": ["A-L03"] },
+            { "id": "AV-Q4", "category": "cancellation_deadline_timezone", "question": "The One-Bedroom Pool Villa terms for these dates take a one-night non-refundable deposit and make the balance non-refundable from 11:59 PM hotel time 7 days before arrival. Do the same terms apply to the Two-Bedroom Cliff Edge Villa on this plan?", "claim_ids": ["A-L04"] }
+          ]
+        },
+        {
+          "priority": 21, "seed_id": "ubud--adiwana-bisma", "destination": "ubud", "property": "Adiwana Bisma", "lead_type": "hotel_alternative",
+          "observation": { "unit": "Grand Deluxe", "rate_plan": "Stay Longer Save More (Free cancellation 7 Days)", "displayed_total": 10234350, "currency": "IDR", "claim_ids": ["AB-05"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "AB-Q1", "category": "first_time_eligibility", "question": "Is IDR 10,234,350 the price for a non-member first-time guest, with the lower 'Special Member Price' requiring membership?", "claim_ids": ["AB-L04"] },
+            { "id": "AB-Q2", "category": "final_payable_total", "question": "Is the total final with tax and service included and no other mandatory charge?", "claim_ids": ["AB-08"] },
+            { "id": "AB-Q3", "category": "cancellation_deadline_timezone", "question": "The policy panel says the one-night deposit is non-refundable within 7 days, while the inclusions panel says 50% of the deposit within 6 days. Which applies, and at what time and timezone?", "claim_ids": ["AB-L05"] }
+          ]
+        },
+        {
+          "priority": 22, "seed_id": "canggu--eastin-ashta-resort-canggu", "destination": "canggu", "property": "Eastin Ashta Resort Canggu", "lead_type": "hotel_alternative",
+          "observation": { "unit": "Deluxe King", "rate_plan": "24-Hour Stay, Kick Off 2027 Room Only", "displayed_total": 3121800, "currency": "IDR", "claim_ids": ["E-04"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "EA-Q1", "category": "first_time_eligibility", "question": "The Kick Off 2027 description says the discount is for 'a stay in the current month'. Is it valid for 12-15 March 2027 if booked now?", "claim_ids": ["E-05"] },
+            { "id": "EA-Q2", "category": "final_payable_total", "question": "Is Rp 3,121,800 the final total with no mandatory charge beyond the Rp 541,800 taxes line?", "claim_ids": ["E-09"] }
+          ]
+        },
+        {
+          "priority": 23, "seed_id": "canggu--frii-bali-echo-beach", "destination": "canggu", "property": "FRii Bali Echo Beach", "lead_type": "hotel_alternative",
+          "observation": { "unit": "FRII POOL VIEW", "rate_plan": "Flexible Breakfast (free cancellation before Fri, Mar 05 2027)", "displayed_total": 2873923, "currency": "IDR", "claim_ids": ["F-L01"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "FR-Q1", "category": "final_payable_total", "question": "Is IDR 2,873,923 the final amount payable for FRII POOL VIEW with Flexible Breakfast? Please split it into room, tax and service, and confirm that no other mandatory charge applies.", "claim_ids": ["F-L03"] },
+            { "id": "FR-Q2", "category": "cancellation_deadline_timezone", "question": "Flexible Breakfast allows free cancellation before Fri, Mar 05 2027. At what time and in which timezone does that end, and what is charged afterwards?", "claim_ids": ["F-L01"] }
+          ]
+        },
+        {
+          "priority": 24, "seed_id": "uluwatu--pinkcoco-uluwatu", "destination": "uluwatu", "property": "PinkCoco Uluwatu", "lead_type": "hotel_alternative",
+          "observation": { "unit": "Grande Pool", "rate_plan": "ALL-IN (non-refundable, non-reschedulable)", "displayed_total": 19123.48, "currency": "EGP", "claim_ids": ["P-L02"] },
+          "comparable_total": null,
+          "already_clear": [
+            { "category": "cancellation_deadline_timezone", "note": "Every plan for these dates is stated as non-refundable and non-reschedulable, so no cancellation deadline applies.", "claim_ids": ["P-L02"] }
+          ],
+          "questions": [
+            { "id": "PC-Q1", "category": "final_payable_total", "question": "Your engine displayed only EGP for these dates (Grande Pool ALL-IN EGP 19,123.48). What is the three-night total in IDR as charged, how is it split between room, tax and service, and does any other mandatory charge apply?", "claim_ids": ["P-L03", "P-L02"] },
+            { "id": "PC-Q2", "category": "first_time_eligibility", "question": "The 'Book Now' link on your contact page adds the promo code ILOVEPINK. Is the price shown without a code open to any first-time guest booking direct, and does the code change it?", "claim_ids": ["P-L02"] }
+          ]
+        }
+      ]
+    },
+    {
+      "tier": 3,
+      "leads": [
+        {
+          "priority": 25, "seed_id": "uluwatu--karma-kandara", "destination": "uluwatu", "property": "Karma Kandara", "lead_type": "villa",
+          "observation": { "unit": "Two-Bedroom Garden View Pool Villa (target)", "rate_plan": "none", "displayed_total": null, "currency": null, "displayed_note": "no dated public offer; the group booking engine no longer lists Kandara", "claim_ids": ["K-L02", "K-L04"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "KK-Q1", "category": "unit_and_plan", "question": "Is a Two-Bedroom Garden View Pool Villa available for these dates? Please confirm its maximum occupancy and that its pool is used only by that villa's guests.", "claim_ids": ["K-L04", "K-04", "K-02"] },
+            { "id": "KK-Q2", "category": "first_time_eligibility", "question": "Your site says the resort is for members, with complimentary membership through the Karma Subito app (code KARMAKANDARA). Can a first-time guest book directly, and does joining change the price?", "claim_ids": ["K-L03"] },
+            { "id": "KK-Q3", "category": "final_payable_total", "question": "What is the three-night total in IDR for that villa, including tax and service (the page shows 'Start From Rp 20,000,000++' per night), and does any other mandatory charge apply?", "claim_ids": ["K-L04", "K-05"] },
+            { "id": "KK-Q4", "category": "cancellation_deadline_timezone", "question": "What are the deposit, cancellation and no-show terms for that rate, including the cut-off time and timezone?", "claim_ids": ["K-L04"] }
+          ]
+        },
+        {
+          "priority": 26, "seed_id": "canggu--villa-m-bali-umalas", "destination": "canggu", "property": "Villa M Bali (Umalas)", "lead_type": "villa",
+          "observation": { "unit": "1 Bed Pool Villa (target)", "rate_plan": "none", "displayed_total": null, "currency": null, "displayed_note": "no dated public offer; official rates are undated and name no March season, and the one OTA showed a sign-in wall. Removal from the Canggu shortlist is proposed (research status only)", "claim_ids": ["V-L01", "V-L03"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "VM-Q1", "category": "unit_and_plan", "question": "Is a 1 Bed Pool Villa available for these dates, which season applies to 12-15 March 2027, and what is the villa's maximum occupancy?", "claim_ids": ["V-L01", "V-06", "V-03"] },
+            { "id": "VM-Q2", "category": "final_payable_total", "question": "What is the three-night total in IDR or USD, including the 15.5% government tax and service charge, and does any other mandatory charge apply? Does the US$360.06 deposit shown on Trip.com also apply to a direct booking?", "claim_ids": ["V-L01", "V-04", "V-L04"] },
+            { "id": "VM-Q3", "category": "cancellation_deadline_timezone", "question": "What are the deposit, cancellation and no-show terms, including the cut-off time and timezone?", "claim_ids": ["V-L03"] }
+          ]
+        },
+        {
+          "priority": 27, "seed_id": "uluwatu--radisson-blu-bali-uluwatu", "destination": "uluwatu", "property": "Radisson Blu Resort & Villas, Bali Uluwatu", "lead_type": "hotel_alternative",
+          "observation": { "unit": "One Bedroom Villa with Pool - Ocean View (target)", "rate_plan": "none", "displayed_total": null, "currency": null, "displayed_note": "no dated public offer; the official widget did not return a dated search and Booking.com showed the property unavailable for these dates", "claim_ids": ["R-L03", "R-L04"] },
+          "comparable_total": null, "already_clear": [],
+          "questions": [
+            { "id": "RB-Q1", "category": "unit_and_plan", "question": "Is a One Bedroom Villa with Pool - Ocean View (224 m2) available for these dates for 2 adults, and is its pool used only by that villa's guests? If not, which villa or room type is available?", "claim_ids": ["R-L04", "R-L02", "R-02"] },
+            { "id": "RB-Q2", "category": "first_time_eligibility", "question": "Which rate plans can a first-time guest booking direct use for these dates without Radisson Rewards membership or a promo code?", "claim_ids": ["R-L03"] },
+            { "id": "RB-Q3", "category": "final_payable_total", "question": "What is the three-night total in IDR including tax and service, and does any other mandatory charge apply? Is the IDR 1,000,000 per night deposit refundable, and is it separate from the total?", "claim_ids": ["R-18", "R-06"] },
+            { "id": "RB-Q4", "category": "cancellation_deadline_timezone", "question": "What are the cancellation, deposit and no-show terms for that rate, including the cut-off time and timezone?", "claim_ids": ["R-L03"] }
+          ]
+        }
+      ]
+    }
+  ]
+}

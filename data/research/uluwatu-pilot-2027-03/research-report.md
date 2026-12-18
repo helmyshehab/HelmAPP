@@ -2,7 +2,7 @@
 
 Status: research only. Not publishable. No database writes, no shared catalog access, no live SerpApi, no publication, no UI or traveler changes, no code changes, no push.
 Seed: `data/research/helm_expansion_seed_v2.json`. SHA-256 `17042FB8DBC18F3E9C519B93DA1E7657C680FE530E06D5F0B34AD6EEEA2E49AE`, unchanged (checked 2026-12-18).
-Checked: 2026-12-18. Machine-readable ledger: `proposed-normalized-records.json` (49 sources, 118 claims, 16 contract gaps). Claim IDs below (for example `U-07`) refer to that file.
+Checked: 2026-12-18. Machine-readable ledger: `proposed-normalized-records.json` (60 sources, 145 claims, 16 contract gaps). Claim IDs below (for example `U-07`) refer to that file.
 
 ## Target and rules
 
@@ -23,15 +23,30 @@ Checked: 2026-12-18. Machine-readable ledger: `proposed-normalized-records.json`
 9. **USV pool list corrected.** Cliff Front 6 Karang's 22 m infinity pool is private to that 5-bedroom house, not "shared with the house" (`U-04`).
 10. **USV March totals recovered** from the RMS booking engine (see below).
 
+## Public-research pass for the six remaining leads (2026-12-18)
+
+Signed-out live checks for 12-15 March 2027, 2 adults, 0 children. Official booking route first, at most one public alternative, about 90 seconds per property. Every check stopped at the rate list, before guest details, reservation, or payment. Averages and off-date prices are excluded from exact-stay totals. Comparable totals stay blank.
+
+| Lead | Route | Outcome | Gap closed by public evidence | Still open |
+| --- | --- | --- | --- | --- |
+| Hideaway | Official engine (HWVU) | Exact-date offer. 1BR Garden Pool Villa IDR 4,991,250 (Book Direct, Save More) or IDR 4,356,000 (Early Bird, non-refundable) for 3 nights, 'Includes Taxes & Fees' (`H-L02`, `H-L03`) | March price (`H-19`); official address and map pin (`H-L01`) | Fee split (`H-L05`); promotion windows (`H-L04`) |
+| Mahi Mahi | Official site (no engine), then Booking.com | Exact-date OTA offer for an unnamed 100 m2 private-pool 'Villa' row: Rp 11,301,444 (free cancellation before 9 Mar 2027) or Rp 9,498,817 (non-refundable) incl. taxes and charges (`M-L03`) | March price (`M-14`); booking route (`M-L01`); public address (`M-L02`) | Unit mapping (`M-L04`); payment and fee conflict (`M-L05`); official coordinates |
+| Alila Villas Uluwatu | Hyatt | Dated average only. 2BR Cliff Edge IDR 55,506,150 Avg/Night (Save 10% + Breakfast) (`A-L02`) | Official address (`A-L01`); deposit and cancellation for the 1BR panel (`A-L04`) | Stay total and taxes (`A-L03`, `A-18`) |
+| Karma Kandara | Guestline engine, then official page | No offer: the KARMA engine now lists only Karma Bavaria and Karma St. Martin's (`K-L02`) | Official address and map pin (`K-L01`); member-only access (`K-L03`) | Any dated price (`K-L04`, `K-15`) |
+| Radisson Blu | Official page, then Booking.com (follow-up at 15:59 UTC) | No offer. The official widget did not return a dated search within the budget (`R-L03`). Booking.com confirmed the property, Fri 12 Mar - Mon 15 Mar, 2 adults, 0 children, 1 room, and stated 'This property is unavailable on our site for your dates' (`R-L04`). Its suggested other dates (10-13 or 11-14 Mar 'From Rp 9,990,000', no room named) are off-date and excluded (`R-L05`) | Official address and coordinates (`R-L01`); villa types (`R-L02`); both public routes tried | Supplier quote (`R-18`); pool privacy (`R-02`) |
+| PinkCoco | Official engine (PCUL) | Exact-date offer in the EGP display currency only: Surfer Room EGP 14,676.16, Grande Pool EGP 19,123.48, ALL-IN, non-refundable (`P-L02`) | March observation (`P-14`); official address confirmed (`P-L01`) | IDR amount (`P-L03`); fee split |
+
 ## March 12-15 2027, 2 adults: check results
 
 | Lead | Unit or room | Availability shown | Three-night price | Fees and tax | Cancellation | Comparable total |
 | --- | --- | --- | --- | --- | --- | --- |
 | USV | Cliff Front 1 - Meru (3BR, sleeps 6, `Villa Only`). Also verified: Ocean View 5 - Nila (`$2,722.50`), Jungle View 27 - Manis (`$2,268.75`). 31 units priced in total | "Only 1 left" (`31 Available`); 7 sold out | `$3,357.75 USD` (`$2,775.00` Room Subtotal + `$582.75` Tax & Service, 21%) | 21% Tax & Service included in Rate Total (`Additional rates and fees may apply`). Events PDF lists 5% card/PayPal fee and IDR 4,000,000 deposit (events only) | RMS modal: *"If Reservation cancelled less than 30 days prior to arrival payments are non-refundable"*. Amendment, no-show, deposit, and balance schedule pending pre-checkout (general website Terms & Conditions: all payments non-refundable, 50% deposit >1 month ahead, balance auto-charged 30 days prior) | **Blank.** Mandatory-fee completeness is unknown (`Additional rates and fees may apply`), so no all-in total and no all-in ranking. The three totals are exact-date public price observations (`U-07`), checked `2026-12-18T11:05:18Z`: search bar and Meru Cart summary show `Fri, Mar 12, 2027` to `Mon, Mar 15, 2027`, `3 Nights`, `2` Adults, `0` Children, `0` Infants |
-| Hideaway | Not identified | Room types listed; no availability or price for target dates | None | Extra-bed charge conflicts (Rp 847,000 Booking vs IDR 950,000 Trip.com per night). Deposit IDR 1,000,000 refundable | Not captured | **Blank.** No dated price (`H-08`) |
-| Mahi Mahi | Not identified | Room lists only | None | Payment method conflicts (`M-06`) | Not captured | **Blank** (`M-14`) |
-| Radisson | Not identified. TravelDeals rows do not name a room | Per-night "Recorded price" rows, refundable | None. Per-night rows: 12-13 Mar $126; 13-14 Mar $129; 14-15 Mar $152 (sum $407, **not a stay quote**) | Deposit IDR 1,000,000 per night (Trip.com) | Per-night rows refundable | **Blank** (`R-18`) |
-| PinkCoco | Not identified | Room lists only | None | Cash only; extra bed Rp 850,000 per adult per night | Not captured | **Blank** (`P-14`) |
+| Hideaway | 1BR Garden Pool Villa (129 m2, private pool), Book Direct, Save More; also Early Bird 60 Days | Available; five villa types priced | `IDR 4,991,250` (Early Bird `IDR 4,356,000`) (`H-L03`) | 'Includes Taxes & Fees', not itemized (`H-L05`) | Book Direct: non-refundable, reschedulable before 26 Feb 2027; Early Bird: non-refundable, non-reschedulable | **Blank.** Fee split and promotion windows unverified (`H-L04`, `H-L05`) |
+| Mahi Mahi | Unnamed 100 m2 private-pool 'Villa' row on Booking.com (unit mapping pending, `M-L04`) | 'We have 1 left' | `Rp 11,301,444` (non-refundable `Rp 9,498,817`) (`M-L03`) | 'Includes taxes and charges'; payment method conflicts (`M-06`, `M-L05`) | Free cancellation before 9 Mar 2027 | **Blank.** OTA row unnamed; payment and fee conflict (`M-L04`, `M-L05`) |
+| Alila Villas Uluwatu | 2BR Cliff Edge Villa | Rates shown for all six villa types | None. `IDR 55,506,150` Avg/Night only, **not a stay total** (`A-L02`) | Not shown before sign-in | 1BR panel: 1-night non-refundable deposit; balance non-refundable from 7 days before arrival (`A-L04`) | **Blank** (`A-L03`) |
+| Karma Kandara | Not identified | Kandara not listed on the engine (`K-L02`) | None | Not shown | Not shown | **Blank** (`K-L04`) |
+| Radisson | Not identified. TravelDeals rows do not name a room | Booking.com: unavailable for the dates (`R-L04`); official widget not reached (`R-L03`); TravelDeals per-night "Recorded price" rows, refundable | None. Per-night rows: 12-13 Mar $126; 13-14 Mar $129; 14-15 Mar $152 (sum $407, **not a stay quote**) | Deposit IDR 1,000,000 per night (Trip.com) | Per-night rows refundable | **Blank** (`R-18`) |
+| PinkCoco | Grande Pool (no private pool); also Surfer Room | Available; several 'Our Last 1 Rooms' | `EGP 19,123.48` (Surfer Room `EGP 14,676.16`), display currency only (`P-L02`) | 'Includes Taxes & Fees', not itemized | Non-refundable, non-reschedulable | **Blank.** No IDR amount (`P-L03`) |
 
 USV date check: the same engine returns "Sold out" for every unit on 10-13 May 2027 and 20-23 Mar 2027 (`U-08`). The dates change availability, so the March result is date-specific. The price for those dates is still unverified, because no priced page exists for the control dates.
 
@@ -58,13 +73,13 @@ The other 23 priced units and the full list are in the JSON (`priced_units`). Ju
 
 | Lead | Type | Verdict | Main reason |
 | --- | --- | --- | --- |
-| Alila Villas Uluwatu | Villa | Pending | 2BR cliff villa identity and private 22 m pool are supported (`A-01`, `A-02`). Area and occupancy conflict (`A-04`, `A-05`). Undated prices only. No March price. |
-| Karma Kandara | Villa | Pending | Private pool for the 2BR Garden View Pool Villa is an operator claim (`K-02`). Food-illness and heat reports, no operator reply captured (`K-09`, `K-11`, `K-12`). No occupancy, no March price (`K-04`, `K-15`). |
-| Hideaway Villas Bali Uluwatu | Villa | Keep for further review | Six unit types with sizes and pool dimensions; private pool per villa is supported (`H-01` to `H-05`). Pest complaints corroborated across three sources, with a manager reply (`H-14` to `H-16`). Undated rates conflict internally. No March price. |
+| Alila Villas Uluwatu | Villa | Pending | 2BR cliff villa identity and private 22 m pool are supported (`A-01`, `A-02`). Area and occupancy conflict (`A-04`, `A-05`). Hyatt shows only a dated nightly average for March, no stay total (`A-L02`, `A-L03`). |
+| Karma Kandara | Villa | Pending | Private pool for the 2BR Garden View Pool Villa is an operator claim (`K-02`). Food-illness and heat reports, no operator reply captured (`K-09`, `K-11`, `K-12`). No occupancy; no public booking route lists Kandara, so no March price (`K-04`, `K-L02`, `K-15`). |
+| Hideaway Villas Bali Uluwatu | Villa | Keep for further review | Six unit types with sizes and pool dimensions; private pool per villa is supported (`H-01` to `H-05`). Exact-date official-engine observation for the 1BR Garden Pool Villa (`H-L03`). Pest complaints corroborated across three sources, with a manager reply (`H-14` to `H-16`). Fee split and promotion windows open (`H-L04`, `H-L05`). |
 | Uluwatu Surf Villas | Villa | Keep for further review | Strongest comparable candidate: live browser check verified `Fri, Mar 12, 2027` to `Mon, Mar 15, 2027`, 2 adults, 0 children, and exact-date public price observations for Meru (`$3,357.75`), Nila (`$2,722.50`), and Manis (`$2,268.75`) incl. 21% Tax & Service (`U-07`, `U-10`, `U-19`). RMS modal states <30-day non-refundable; amendment, no-show, deposit, and balance schedule pending pre-checkout (`U-13`, `U-14`). |
-| Mahi Mahi Villa & Suites | Villa | Keep for further review | 1BR private-pool room supported across sources (`M-01`, `M-02`). Payment and star-class conflicts. Prices are aggregates or snippets. No March price. |
-| Radisson Blu Resort & Villas, Bali Uluwatu | Hotel alternative | Pending | No three-night stay price for March. Pool privacy unknown (`R-02`). Bedding and villa cleanliness complaints; main-pool closure in Nov 2026 (`R-11`, `R-12`). |
-| PinkCoco Uluwatu ALL-IN | Hotel alternative | Pending | No private pool (`P-02`). ALL-IN inclusions confirmed at room level (`P-03`). No March price. Off-target Jan 2027 totals only. |
+| Mahi Mahi Villa & Suites | Villa | Keep for further review | 1BR private-pool room supported across sources (`M-01`, `M-02`). Payment and star-class conflicts. Exact-date Booking.com observation for an unnamed private-pool Villa row; unit mapping pending (`M-L03`, `M-L04`). |
+| Radisson Blu Resort & Villas, Bali Uluwatu | Hotel alternative | Pending | No three-night stay price for March: official widget not reached and Booking.com unavailable for the dates, so a supplier quote is needed (`R-L03`, `R-L04`). Villa types listed but pool privacy unknown (`R-L02`, `R-02`). Bedding and villa cleanliness complaints; main-pool closure in Nov 2026 (`R-11`, `R-12`). |
+| PinkCoco Uluwatu ALL-IN | Hotel alternative | Pending | No private pool (`P-02`). ALL-IN inclusions confirmed at room level (`P-03`). Exact-date official-engine totals in EGP display currency only (`P-L02`, `P-L03`). Off-target Jan 2027 totals kept separate. |
 
 Reject: none. Pending means an evidence gap remains open.
 
@@ -121,13 +136,13 @@ Note on G-02: today, research rows would be `comparable` with `priceKind` estima
 
 These claims stay in the ledger with a reason. They are not used in comparison.
 
-- Karma: occupancy (`K-04`), Long Weekend and Trip.com corroboration (`K-10`), Google and Booking network ratings (`K-14`), operator reply (`K-12`), March price (`K-15`).
-- Alila: operator reply text (`A-15`), HonestHotels mould report (`A-17`), March price (`A-18`).
-- Hideaway: TripAdvisor 4.6 (`H-18`), March price (`H-19`).
+- Karma: occupancy (`K-04`), Long Weekend and Trip.com corroboration (`K-10`), Google and Booking network ratings (`K-14`), operator reply (`K-12`), March price (`K-15`, `K-L04`).
+- Alila: operator reply text (`A-15`), HonestHotels mould report (`A-17`), March stay total (`A-18`, `A-L03`).
+- Hideaway: TripAdvisor 4.6 (`H-18`), fee split for the March observation (`H-L05`).
 - USV: RMS penalty schedule (`U-14`), events-only deposit applicability (`U-12`), older Balisama, Ultimate Bali, and Trioffe figures (`U-17`), older ratings and reviews (`U-18`), pool exclusivity for 17 units (`U-06`).
-- Mahi Mahi: MakeMyTrip and Balitophotels prices, TripAdvisor range (`M-09`, `M-10`), March price (`M-14`).
-- Radisson: official 2BR pool-villa size (`R-03`), pool privacy (`R-02`), KAYAK, HotelsCombined, Expedia UK, MakeMyTrip (`R-10`), complaint review URLs (`R-13`, `R-14`), March price (`R-18`).
-- PinkCoco: Expedia Korea, KKday, MakeMyTrip prices (`P-10`), March price (`P-14`).
+- Mahi Mahi: MakeMyTrip and Balitophotels prices, TripAdvisor range (`M-09`, `M-10`), unit mapping and payment for the March observation (`M-L04`, `M-L05`).
+- Radisson: official 2BR pool-villa size (`R-03`), pool privacy (`R-02`), KAYAK, HotelsCombined, Expedia UK, MakeMyTrip (`R-10`), complaint review URLs (`R-13`, `R-14`), March price, supplier quote needed (`R-18`, `R-L03`, `R-L04`).
+- PinkCoco: Expedia Korea, KKday, MakeMyTrip prices (`P-10`), IDR amount for the March observation (`P-L03`).
 
 ## Not done
 
