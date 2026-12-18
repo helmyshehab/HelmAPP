@@ -2,11 +2,21 @@
 
 ## Current handoff
 
-The adapter now runs on `codex/expansion-v2-research-main`, based on `origin/main` at `1d031076`. The original Cursor worktree and its uncommitted files were preserved. The earlier baseline and capability notes below describe that original worktree.
+The adapter was committed as `ccaba5f` on `codex/expansion-v2-research-main`, based on `origin/main` at `1d031076`. The original Cursor worktree and its uncommitted files were preserved. The earlier baseline and capability notes below describe that original worktree.
 
 Run the research-only preview from `services/helm-backend` with `node --import tsx scripts/expansion-research-dry-run.ts`. It writes its reports to `data/research/out/` by default. For an identity-aware preview, set `HELM_EXPANSION_IDENTITY_DATABASE_URL` to a migrated, disposable local database named `helm_qa_*`. The loader uses a read-only transaction and indexes canonical place keys, approved non-supplier mapping keys, and normalized names. Name matches remain review suggestions. This loader does not infer trust from website URLs or translate supplier tokens or protected pricing records. Production-compatible adapters and evidence-backed enrichment remain separate work.
 
 On this baseline, all 20 research and existing import tests passed, as did backend type checking. The read-only preview was run against a fresh UTF-8 PostgreSQL database with repository migrations, seed, and one synthetic matching place. It indexed five catalog places, retained the synthetic place's ID, reported one skip and 618 blocked proposed creates, and left zero records applicable. Catalog row counts were unchanged. This was a synthetic identity test, not a reconciliation against the staging catalog.
+
+To reproduce that database check, set `HELM_EXPANSION_TEST_SERVER_URL` to a loopback PostgreSQL connection to the `postgres` maintenance database. Use a local development server whose role can create databases and apply the repo's migrations. From `services/helm-backend`, run:
+
+```sh
+node --import tsx --test test/expansion-research-identity.integration.test.ts
+```
+
+The test creates a unique UTF-8 `helm_qa_*` database, applies the plain PostgreSQL migrations and seed, adds a synthetic place and approval examples, and compares full place and identity-mapping snapshots before and after the read-only preview. It drops only the test database it created. Without the local server URL the test reports a skip. The JSON output includes the identity counts so a subsequent run can compare them directly.
+
+The committed test reproduced five indexed places, one identity link, one skip, and 618 blocked proposed creates across 1,015 records, with zero applicable. It excluded the unapproved identity key and verified that the catalog snapshots matched exactly. All 21 tests passed with zero skips when it ran alongside the research adapter and catalog import tests.
 
 Checkpoint for the versioned research adapter. This is not a publication, verification, or release record. No shared database was changed.
 
@@ -81,7 +91,7 @@ Identity matching, when an index is supplied, is ordered: HELM or approved exter
 
 ## First batch
 
-Implemented on `feat/expansion-v2-research-adapter`. Not committed.
+The first batch is preserved in `ccaba5f` on `codex/expansion-v2-research-main`. The original `feat/expansion-v2-research-adapter` worktree retains its earlier uncommitted files. The original preview reports listed below are generated outputs from that worktree.
 
 | Path | Role |
 |---|---|
@@ -162,4 +172,4 @@ Database integration tests were not run. `DATABASE_URL` was not set, and this ba
 
 ## Next batch, after this preview is accepted
 
-Rebase onto public `main`, then run the same preview against a disposable database identity index. Still no production apply, no live SerpApi, and no publication. Accommodation exact-unit work comes after that index exists, because a property-level seed row cannot become an exact villa or a price.
+Use the committed branch based on `main` and run the disposable identity integration test at the start of the accommodation batch. Next, extend the existing accommodation-unit contract for exclusive-pool evidence and date-specific exact-unit prices, and verify the relevant manual-price protection paths on disposable fixtures. A property-level lead still requires evidence before it can become a verified exact unit or rate. Shared database apply, live SerpApi and publication require separate authorization.
