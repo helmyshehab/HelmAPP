@@ -70,7 +70,7 @@ Reject: none. Pending means an evidence gap remains open.
 
 ## Complaints: apartment vs villa, corroboration, operator response
 
-- **Karma apartment reviews** (`K-06`, `K-07`): Voyager (Sept 2026 stay, apartment room) and Marianne R (Sept 2026, Mentari apartments, no private pool; snippet cut off at "didn't have a pr"). Apartment-specific.
+- **Karma apartment reviews** (`K-06`, `K-07`): Voyager (Sept 2026 stay, apartment room) and a guest reviewer (Sept 2026, Mentari apartments, no private pool; snippet cut off at "didn't have a pr"). Apartment-specific.
 - **Karma villa or suite review** (`K-08`): michael k (Aug 2026 stay), "Deluxe Suite with our own private pool". Unit type not confirmed as the 2BR Garden View Pool Villa.
 - **Karma food-illness and heat** (`K-09`, `K-11`): Voyager reports property-wide food-poisoning and a heat-exhaustion incident. Corroboration (Long Weekend Apr 2026, Trip.com Aug 2026) has no recovered URL (`K-10`, pending). No operator reply captured (`K-12`).
 - **Alila tiles** (`A-13`, `A-14`): Hyatt review (Sept 2026, repeated on TripAdvisor as Manero13) and Nonstop Dan (about 20% of the main infinity pool). Scope: shared pool. Hyatt GM reply dated Oct 5 2026, text not captured (`A-15`).
