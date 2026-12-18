@@ -513,3 +513,60 @@ Tests added:
   - Eight adults make the villa ineligible, and it gets no lines and no total.
 
 Results on a fresh CI-style database, `helm_qa_ci_1797590152116`: catalog enrichment HTTP 5 of 5, catalog provenance HTTP 1 of 1, catalog D9 authorization 1 of 1, unit admin 2 of 2, pricing 24 of 24, catalog import and research 21 of 21, planner stay comparison 4 of 4, and planner and Phuket checkout 60 of 60. That is 118 tests, 118 passed, 0 failed, 0 skipped. Backend type checking exited 0.
+
+## Uluwatu research pilot (research only)
+
+Status: research only. Local report files under data/research/uluwatu-pilot-2027-03/. No database writes, no publication, no UI or traveler changes, no SerpApi, no commit or push. data/research/helm_expansion_seed_v2.json unchanged (SHA-256 17042FB8DBC18F3E9C519B93DA1E7657C680FE530E06D5F0B34AD6EEEA2E49AE).
+
+Batch 2 (2026-12-18): source ledger completed for all seven leads; March 12-15 2027 checks run for all five leads that needed one.
+
+- Target stay: 2027-03-12 to 2027-03-15 (3 nights), 2 adults, 0 children. No comparable total is filled: the USV RMS page does not print its stay dates, so the March totals stay observations.
+- USV RMS booking engine priced 31 units for the target dates (Cliff Front 1 - Meru $3,357.75 incl. 21% tax and service; 7 units sold out). Control dates 10-13 May and 20-23 Mar show all units sold out, so availability is date-specific. Price-by-date and the RMS penalty schedule are still unverified.
+- Hideaway, Mahi Mahi, Radisson, and PinkCoco: no three-night price for the target dates. Radisson TravelDeals gives 1-night refundable rows only (not a stay quote).
+- Identity: read-only dry run found 0 Bali identities and 0 proposed links in the local CI DB. The shared catalog was not checked.
+- Verdicts: Alila Villas Uluwatu, Karma Kandara, Radisson Blu (hotel alt.), PinkCoco (hotel alt.): pending. Hideaway Villas Bali Uluwatu, Uluwatu Surf Villas, Mahi Mahi Villa & Suites: keep for further review. No rejects.
+- Corrections in batch 2: Karma pool conflict withdrawn (apartment reviews, not the pool villa); Alila tile complaint is shared-pool scope; Soulful $1,200 is a 1BR; PinkCoco Sanur address removed; USV Cliff Front 6 Karang pool is private to the house.
+- Contract gaps (16 in the JSON). Blocking: stay dates and observation date on rate rows (effectiveFrom/effectiveUntil only); the `comparable` flag ignores date confidence; no cancellation or refund field; no optional-extra or refundable-deposit component; no rate-level inclusions; no stay-date availability or unit count; no aggregate type for monthly lowest or median prices; no price-scope field for property-level "from" prices; occupancy conflicts have no winning rule.
+- Validation: proposed-normalized-records.json parses; 49 sources, 118 claims (80 supported, 12 conflict, 26 pending), each retained claim cites a source and each pending claim gives a reason; all lead and gap references resolve; the 31 USV totals match their 21% tax split.
+- Report: data/research/uluwatu-pilot-2027-03/research-report.md. Proposed normalized records: data/research/uluwatu-pilot-2027-03/proposed-normalized-records.json.
+
+## Exact-unit public rate observations (2026-12-18)
+
+Ownership decision:
+
+- `catalog.accommodation_price_observations` remains property-level candidate enrichment (keyed by `helm_id` + `property_token`, no `accommodation_unit_id`).
+- `pricing.rate_observations` owns exact-unit public observations (linked to `catalog.accommodation_units`, staff-only RLS, isolated from supplier-confirmed `pricing.offer_rate_versions` and package checkout).
+
+Schema, `supabase/migrations/20261218140000_exact_unit_public_rate_observations.sql` (additive, reapplies cleanly):
+
+- `observation_scope` defaults to `legacy`, so existing rows keep `legacy` and their monthly-profile behavior. Other scopes: `exact_unit_stay`, `undated`, `monthly_median`, `property_level`.
+- New columns: `rate_plan_name`, `check_in`, `check_out`, `adults`, `children`, `observed_at`, `resolved_source_url`, `displayed_subtotal`, `tax_and_service_amount`, `displayed_total`, `mandatory_fee_completeness` (`complete`, `incomplete`, `unknown`; default `unknown`), `availability_shown`, `optional_extras` (array), `refundable_deposits` (array), `terms` (object).
+- `rate_observations_public_never_comparable`: every non-legacy row must be `is_comparable = false` with a reason. `pricing.derive_sampled_monthly_profile` reads only comparable rows, so public observations cannot reach monthly profiles. The function is unchanged.
+- `rate_observations_exact_stay_complete`: an `exact_unit_stay` row needs stay dates, adults, children, `observed_at`, a source URL or reference, a displayed total, `price_unit = 'per_stay'`, and `amount = displayed_total`.
+- Also checks the stay window, party, non-negative displayed amounts, and the JSON shapes.
+
+Read path:
+
+- `pricing/domain/public-rate-observation.ts`: the evaluator, plus parsers for stored terms, extras, and deposits. Missing or malformed terms become `pending`. Every item reports `priceKind: 'public_observation'`, `supplierConfirmed: false`, `bookableAvailability: false`, `packageTotalEligible: false`. An item ranks only with an exact unit and the exact stay, an exact party match, and `complete` fees. The RMS cancellation modal and the property's general terms stay separate fields, each with its own source.
+- `pricing/application/public-rate-observation-preview.service.ts`: read-only query of non-legacy observations for one place. It does not read offer rates or monthly profiles.
+- `POST /v1/admin/planner/stay-comparison/public-observations`: same roles (`operator`, `administrator`, `super-administrator`) and feature flags as the staff stay comparison.
+
+Fixtures:
+
+- RMS rows for Meru, Nila, and Manis use `mandatory_fee_completeness = 'unknown'`, because the Rate Breakdown says "Additional rates and fees may apply".
+- Ranking is tested only with synthetic records marked `complete`.
+
+Tests (disposable databases only):
+
+- `test/public-rate-observations.test.ts`: 5 unit tests.
+- `test/public-rate-observations-http.integration.test.ts`:
+  - Database constraints reject a comparable public row and exact-stay rows missing dates, party, timestamp, source, displayed total, or the per-stay amount match.
+  - Legacy rows default to `legacy` and still produce a monthly profile (2 samples, mean 600).
+  - The staff route returns 401 without a token, 403 for a customer, 400 for bad dates, and 404 with the flag off.
+  - All three RMS observations show their displayed subtotal, tax and service, total, source, observation time, and availability, with `mandatory_fees_unknown` and no ranking. Only the synthetic complete-fee record ranks.
+  - A different party or different dates leave nothing rankable.
+  - `derive_sampled_monthly_profile` finds no input for these units in the observed month or the stay month, and no profiles exist for them.
+  - Stay comparison excludes them with `no_exact_unit_offer`.
+  - Estimate isolation: for each of these units, `EstimateService.calculate()` returns without error an incomplete estimate. It reports `missing_month_rate` for `stay.night.2027-03-12`, `2027-03-13`, and `2027-03-14`, three `accommodation_night` lines with null totals, and null `groupSubtotalMinor` and `groupTotalMinor`. Any thrown error fails the test. The checkout prepare endpoint is not called in this test. Checkout already rejects incomplete estimates, and that is covered by the separate Phuket checkout regression below.
+- Regression: `npm run typecheck` passed. Pricing, staff comparison, planner, and checkout suites passed (36 top-level tests, including the Phuket checkout HTTP suite with 10 subtests and the Phuket live checkout walkthrough). `supabase/tests/rls_pricing_offers.sql` passed as `helm_authenticated`.
+- `data/research/helm_expansion_seed_v2.json` is unchanged, and the Uluwatu research records are unchanged.

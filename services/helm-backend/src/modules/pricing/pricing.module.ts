@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { EstimateService } from './application/estimate.service';
 import { ManualPriceOverrideService } from './application/manual-price-override.service';
+import { PublicRateObservationPreviewService } from './application/public-rate-observation-preview.service';
 import { StayComparisonService } from './application/stay-comparison.service';
 import { UnitRateIngestService } from './application/unit-rate-ingest.service';
 import { PricingRepository } from './infrastructure/pricing.repository';
@@ -16,6 +17,7 @@ import { PricingRepository } from './infrastructure/pricing.repository';
     StayComparisonService,
     ManualPriceOverrideService,
     UnitRateIngestService,
+    PublicRateObservationPreviewService,
   ],
   exports: [
     PricingRepository,
@@ -23,6 +25,7 @@ import { PricingRepository } from './infrastructure/pricing.repository';
     StayComparisonService,
     ManualPriceOverrideService,
     UnitRateIngestService,
+    PublicRateObservationPreviewService,
   ],
 })
 export class PricingModule {}
