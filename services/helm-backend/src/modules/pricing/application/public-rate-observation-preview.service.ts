@@ -5,12 +5,17 @@ import { DRIZZLE, type DrizzleClient } from '../../../infrastructure/adapters/dr
 import { fromMinorUnits, minorUnitsForCurrency, toMinorUnits } from '../domain/estimate-money';
 import {
   buildStaffPublicObservationPreview,
+  parseStoredBundledServices,
+  parseStoredFeeStatements,
   parseStoredOptionalExtras,
   parseStoredRefundableDeposits,
   parseStoredTerms,
+  type DateWindow,
   type MandatoryFeeCompleteness,
   type ObservationScope,
   type PublicRateObservation,
+  type RateAccess,
+  type RateRestrictionStatus,
   type StaffPreviewQuery,
 } from '../domain/public-rate-observation';
 
@@ -37,7 +42,27 @@ type ObservationRow = {
   optionalExtras: unknown;
   refundableDeposits: unknown;
   terms: unknown;
+  rateAccess: RateAccess;
+  rateAccessStatement: string | null;
+  rateAccessSourceUrl: string | null;
+  displayedGuestCount: number | null;
+  feeStatements: unknown;
+  restrictionStatus: RateRestrictionStatus;
+  restrictionStatement: string | null;
+  restrictionSourceUrl: string | null;
+  minStayNights: number | null;
+  bookingWindowStart: string | null;
+  bookingWindowEnd: string | null;
+  bookingWindowTimezone: string | null;
+  travelWindowStart: string | null;
+  travelWindowEnd: string | null;
+  offerExpiresAt: string | null;
+  bundledServices: unknown;
+  isPackage: boolean;
 };
+
+const dateWindow = (start: string | null, end: string | null): DateWindow | null =>
+  start == null && end == null ? null : { start, end };
 
 /**
  * Read-only staff view of stored public rate observations for one place.
@@ -47,7 +72,7 @@ type ObservationRow = {
 export class PublicRateObservationPreviewService {
   constructor(@Inject(DRIZZLE) private readonly db: DrizzleClient) {}
 
-  async preview(input: StaffPreviewQuery & { placeId: string }) {
+  async preview(input: StaffPreviewQuery & { placeId: string }, evaluatedAt: string = new Date().toISOString()) {
     const [place] = await this.db.execute<{ id: string }>(sql`
       select id::text from catalog.places where id = ${input.placeId}::uuid and category = 'accommodation'
     `);
@@ -67,7 +92,19 @@ export class PublicRateObservationPreviewService {
         o.mandatory_fee_completeness as "feeCompleteness",
         o.availability_shown as "availabilityShown",
         o.optional_extras as "optionalExtras", o.refundable_deposits as "refundableDeposits",
-        o.terms
+        o.terms,
+        o.rate_access as "rateAccess", o.rate_access_statement as "rateAccessStatement",
+        o.rate_access_source_url as "rateAccessSourceUrl",
+        o.displayed_guest_count as "displayedGuestCount", o.fee_statements as "feeStatements",
+        o.rate_restriction_status as "restrictionStatus",
+        o.rate_restriction_statement as "restrictionStatement",
+        o.rate_restriction_source_url as "restrictionSourceUrl",
+        o.min_stay_nights as "minStayNights",
+        o.booking_window_start::text as "bookingWindowStart", o.booking_window_end::text as "bookingWindowEnd",
+        o.booking_window_timezone as "bookingWindowTimezone",
+        o.travel_window_start::text as "travelWindowStart", o.travel_window_end::text as "travelWindowEnd",
+        to_char(o.offer_expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "offerExpiresAt",
+        o.bundled_services as "bundledServices", o.is_package as "isPackage"
       from pricing.rate_observations o
       join catalog.accommodation_units u on u.id = o.accommodation_unit_id
       where u.place_id = ${input.placeId}::uuid
@@ -105,6 +142,25 @@ export class PublicRateObservationPreviewService {
       terms: parseStoredTerms(row.terms, row.ratePlanName),
       optionalExtras: parseStoredOptionalExtras(row.optionalExtras),
       refundableDeposits: parseStoredRefundableDeposits(row.refundableDeposits),
+      rateAccess: {
+        access: row.rateAccess,
+        statement: row.rateAccessStatement,
+        sourceUrl: row.rateAccessSourceUrl,
+      },
+      displayedGuestCount: row.displayedGuestCount,
+      feeStatements: parseStoredFeeStatements(row.feeStatements),
+      rateRestrictions: {
+        status: row.restrictionStatus,
+        statement: row.restrictionStatement,
+        sourceUrl: row.restrictionSourceUrl,
+        minStayNights: row.minStayNights,
+        bookingWindow: dateWindow(row.bookingWindowStart, row.bookingWindowEnd),
+        bookingWindowTimezone: row.bookingWindowTimezone,
+        travelWindow: dateWindow(row.travelWindowStart, row.travelWindowEnd),
+        expiresAt: row.offerExpiresAt,
+        bundledServices: parseStoredBundledServices(row.bundledServices),
+        isPackage: row.isPackage,
+      },
     }));
 
     const { placeId: _placeId, ...query } = input;
@@ -112,7 +168,7 @@ export class PublicRateObservationPreviewService {
       placeId: input.placeId,
       priceSource: 'public_rate_observations' as const,
       researchOnly: true as const,
-      ...buildStaffPublicObservationPreview(query, observations),
+      ...buildStaffPublicObservationPreview(query, observations, evaluatedAt),
     };
   }
 }

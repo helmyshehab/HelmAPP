@@ -87,9 +87,24 @@ function syntheticComplete(overrides: Partial<PublicRateObservation> & Pick<Publ
     mandatoryFeeCompleteness: 'complete',
     availabilityShown: null,
     terms: parseStoredTerms({}, 'Room Only'),
+    rateAccess: { access: 'public', statement: 'Synthetic public rate', sourceUrl: 'https://example.test/synthetic' },
+    rateRestrictions: {
+      status: 'verified',
+      statement: 'Synthetic: no restrictions shown',
+      sourceUrl: 'https://example.test/synthetic',
+      minStayNights: null,
+      bookingWindow: null,
+      bookingWindowTimezone: null,
+      travelWindow: null,
+      expiresAt: null,
+      bundledServices: [],
+      isPackage: false,
+    },
     ...overrides,
   };
 }
+
+const RMS_EXCLUSIONS = ['mandatory_fees_unknown', 'rate_access_unknown', 'rate_restrictions_unverified'];
 
 test('RMS observations show displayed totals and source but stay out of all-in ranking', () => {
   const preview = buildStaffPublicObservationPreview(MARCH_QUERY, RMS_OBSERVATIONS);
@@ -111,7 +126,7 @@ test('RMS observations show displayed totals and source but stay out of all-in r
     assert.equal(item.bookableAvailability, false);
     assert.equal(item.packageTotalEligible, false);
     assert.equal(item.eligibleForAllInRanking, false);
-    assert.deepEqual(item.rankingExclusions, ['mandatory_fees_unknown']);
+    assert.deepEqual(item.rankingExclusions, RMS_EXCLUSIONS);
     assert.equal(item.sourceUrl, RMS_SOURCE_URL);
     assert.equal(item.resolvedSourceUrl, RMS_RESOLVED_URL);
     assert.equal(item.observedAt, OBSERVED_AT);

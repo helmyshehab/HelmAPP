@@ -614,3 +614,92 @@ Tests (disposable databases only):
   - Estimate isolation: for each of these units, `EstimateService.calculate()` returns without error an incomplete estimate. It reports `missing_month_rate` for `stay.night.2027-03-12`, `2027-03-13`, and `2027-03-14`, three `accommodation_night` lines with null totals, and null `groupSubtotalMinor` and `groupTotalMinor`. Any thrown error fails the test. The checkout prepare endpoint is not called in this test. Checkout already rejects incomplete estimates, and that is covered by the separate Phuket checkout regression below.
 - Regression: `npm run typecheck` passed. Pricing, staff comparison, planner, and checkout suites passed (36 top-level tests, including the Phuket checkout HTTP suite with 10 subtests and the Phuket live checkout walkthrough). `supabase/tests/rls_pricing_offers.sql` passed as `helm_authenticated`.
 - `data/research/helm_expansion_seed_v2.json` is unchanged, and the Uluwatu research records are unchanged.
+
+## Public rate observation eligibility (Canggu acceptance criteria AC-1 to AC-4)
+
+Built on `73d2a47`. This implements the four acceptance criteria from `data/research/canggu-pilot-2027-03/proposed-normalized-records.json` through the existing observation path: `pricing.rate_observations`, the evaluator in `public-rate-observation.ts`, and the staff preview. Only disposable databases were used. The staff flag `PLANNER_STAY_COMPARISON_ENABLED` still defaults to `false`. There are no traveler or UI changes and no SerpApi calls. The seed and both pilot ledgers are unchanged.
+
+Schema: `supabase/migrations/20261218150000_public_rate_observation_eligibility.sql` is additive, adding columns with defaults and widening two checks. Existing rows default to `rate_access = 'unknown'` and `rate_restriction_status = 'unverified'`, so legacy rows and monthly profiles behave as before. `rate_observations_public_never_comparable` and `rate_observations_exact_stay_complete` are unchanged.
+
+- **AC-1, rate access.**
+  - `rate_access` is one of `public`, `members_only`, or `unknown`.
+  - Any value other than `unknown` needs `rate_access_statement` and `rate_access_source_url`.
+  - Only `public` with both evidence fields can rank. Otherwise the preview reports `rate_access_members_only` or `rate_access_unknown`, and still shows the displayed amounts and the source.
+- **AC-2, party evidence.**
+  - New scope `unit_stay_guest_count` holds an exact unit and dates with `displayed_guest_count`. It requires `adults` and `children` to be null, so "Guests 2" cannot be stored as 2 adults and 0 children.
+  - An `exact_unit_stay` row without adults and children is still rejected.
+  - When adults and children are stored, a displayed guest count must equal their sum.
+  - The preview reports `party_breakdown_unknown`, plus `mismatched_party` when the count differs from the request.
+- **AC-3, fee conflicts.**
+  - `mandatory_fee_completeness` gains `conflict`.
+  - `fee_statements` is an array of `{statement, sourceUrl}`, and a conflict needs at least two statements.
+  - The preview returns both statements and reports `mandatory_fees_conflict`.
+- **AC-4, rate restrictions.**
+  - New columns:
+    - `rate_restriction_status`: `verified`, `unverified`, or `conflict`. Anything other than `unverified` needs a statement and a source.
+    - `min_stay_nights`.
+    - Half-open `booking_window_*` and `travel_window_*`.
+    - `offer_expires_at`.
+    - `bundled_services` (strings).
+    - `is_package`.
+  - A row ranks only when its restrictions are `verified` and the requested stay satisfies them.
+  - Exclusions: `rate_restrictions_unverified`, `rate_restrictions_conflict`, `package_not_room_only`, `minimum_stay_not_met`, `travel_window_not_met`, `booking_window_timezone_unverified`, `booking_window_not_met`, `offer_expired`.
+  - Breakfast as a bundled service does not exclude a non-package rate.
+- **Booking-window timezone.**
+  - Date-only booking windows are evaluated in the timezone established by the rate source, stored as an IANA name in `booking_window_timezone`. The preview's `evaluatedAt` instant is converted to a local date in that zone, then compared with the half-open window.
+  - Example: a Bali window ending `2026-12-11` still ranks at `2026-12-10T15:59:59Z` and is excluded from `2026-12-10T16:00:00Z`, which is local midnight in `Asia/Makassar` (UTC+8).
+  - A booking window without a verified timezone stays visible and reports `booking_window_timezone_unverified` instead of ranking. A null, blank, or unknown timezone counts as unverified.
+  - The database accepts only null or a name PostgreSQL recognises (`pricing.is_known_timezone`, constraint `rate_observations_booking_window_timezone_valid`).
+  - `offer_expires_at` remains a `timestamptz` and is compared as an instant, independent of the booking-window timezone.
+- **Blank evidence.**
+  - Evidence must contain a non-whitespace character. Empty or whitespace-only access statements, restriction statements, and source URLs are rejected by `rate_observations_evidence_text_not_blank`. The rules `rate_observations_rate_access_evidence` and `rate_observations_restriction_evidence` now require non-blank text, not just non-null values.
+  - `rate_observations_fee_statements_shape` rejects fee statements whose `statement` or `sourceUrl` is blank.
+  - The evaluator applies the same rule. A `public` access record or `verified` restriction record with blank evidence reports `rate_access_unknown` or `rate_restrictions_unverified`, and `parseStoredFeeStatements` drops blank fee statements.
+
+Code:
+
+- `pricing/domain/public-rate-observation.ts` adds:
+  - the types `RateAccessEvidence`, `FeeStatement`, and `RateRestrictions`;
+  - the parsers `parseStoredFeeStatements` and `parseStoredBundledServices`, which drop malformed values;
+  - the four exclusion families above;
+  - an `evaluatedAt` argument, which defaults to now;
+  - new preview fields: `adults`, `children`, `displayedGuestCount`, `rateAccess`, `feeStatements`, `rateRestrictions`, and `evaluatedAt`.
+- If an observation lacks access or restriction data, it is treated as `unknown` access and `unverified` restrictions, never as eligible.
+- `pricing/application/public-rate-observation-preview.service.ts` reads the new columns. The route, roles, and feature flag are unchanged.
+
+Fixtures and tests:
+
+- `test/public-rate-observation-eligibility.test.ts`, 7 unit tests. The Canggu fixtures come from the pilot ledger; synthetic records are labelled as such.
+
+  | Fixture | Exclusions |
+  | --- | --- |
+  | Ametis Premiere FLEXIBLE, IDR 22,398,282 | members only, fees unknown, restrictions unverified |
+  | Ametis Extended Stay, IDR 18,878,553 | members only, fees unknown, restrictions unverified (minimum 3 nights; breakfast) |
+  | Theanna Aine, Rp 5,436,936 | party breakdown unknown, fees unknown, restrictions unverified |
+  | The Bali Dream 1BR, IDR 3,996,000 | party breakdown unknown, fee conflict (both statements and sources kept), restrictions unverified |
+  | Eastin Kick Off 2027, Rp 3,121,800 | fees unknown, restriction conflict (current-month wording) |
+
+  - A 2-night query adds `minimum_stay_not_met` to Extended Stay.
+  - 25 single-change variants of a synthetic eligible public room-only stay each produce exactly the expected exclusions. These include a missing, blank, or unknown booking-window timezone, and blank access or restriction statements and sources.
+  - Three satisfied variants rank cheapest first: verified windows (in `Asia/Makassar`) and expiry, breakfast included, and the base.
+  - Bali midnight boundary: a window ending `2026-12-11` ranks at 15:59:59Z and is excluded at 16:00:00Z and 16:30:00Z on 10 December. A window opening on `2026-12-11` is open at 16:00:00Z.
+  - Expiry compares instants: an offer expiring at `2026-12-10T16:00:00Z` is live one second earlier and expired at that instant, whatever the booking-window timezone.
+- `test/public-rate-observations.test.ts`: the synthetic complete-fee fixture now carries public-access and verified-restriction evidence. RMS rows now also report `rate_access_unknown` and `rate_restrictions_unverified`, because the Uluwatu ledger recorded neither.
+- `test/public-rate-observations-http.integration.test.ts` uses a disposable database.
+  - It checks the new constraint rejections, and that new columns on a legacy-style row take their defaults. For empty, spaces-only, and tab-and-newline strings, the database rejects blank access and restriction statements and sources, blank fee statements and fee sources, and a blank timezone. It also rejects the unknown timezone `Bali/Canggu`.
+  - The Canggu fixtures are stored through SQL and read through the staff route with their exclusions, displayed totals, and sources. Only the synthetic eligible row ranks.
+  - Twelve stored single-blocker rows each report exactly the expected exclusions through the HTTP preview. The booking-window row is stored with `Asia/Makassar`, and an added row with no timezone reports `booking_window_timezone_unverified`.
+  - A stored Bali booking window read through the preview service at fixed instants ranks at 15:59:59Z and is excluded at 16:00:00Z and 16:30:00Z, and its timezone round-trips.
+  - The Canggu units produce no monthly profile, have no offer rate versions, are excluded from stay comparison with `no_exact_unit_offer`, and get incomplete IDR estimates.
+  - The legacy monthly-profile assertion is unchanged.
+
+Isolation: the preview is still the only reader of these columns. No checkout, package, offer-rate, or monthly-profile code reads `pricing.rate_observations` public scopes. Every preview item keeps `supplierConfirmed: false`, `bookableAvailability: false`, and `packageTotalEligible: false`.
+
+Results after the timezone and blank-evidence fixes, on a fresh CI-style database (`helm_qa_ci_1797596688844`, all plain migrations and the seed applied twice): catalog enrichment HTTP 5 of 5, catalog provenance HTTP 1 of 1, catalog D9 authorization 1 of 1, unit admin 2 of 2, pricing 24 of 24, catalog import and research 21 of 21, public observations 13 of 13, planner stay comparison 4 of 4, and planner and Phuket checkout 60 of 60. That is 131 tests, 131 passed, 0 failed, 0 skipped. `supabase/tests/rls_pricing_offers.sql` passed as `helm_authenticated` in a rolled-back transaction, with the `psql` meta line stripped. Backend type checking exited 0.
+
+Remaining:
+
+- Booking windows are checked against the preview time in the source's timezone, not against a planned booking date.
+- No Canggu or Uluwatu ledger entry records a booking-window timezone, so any real date-only booking window stays excluded until its source timezone is verified.
+- No writer or admin route records these fields yet; fixtures are inserted by SQL in tests.
+- Re-running `20261218140000` on its own after this migration would narrow the scope and fee checks again. Applying the full migration sequence, as CI does, restores them.
