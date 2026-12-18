@@ -530,6 +530,50 @@ Batch 2 (2026-12-18): source ledger completed for all seven leads; March 12-15 2
 - Validation: proposed-normalized-records.json parses; 49 sources, 118 claims (80 supported, 12 conflict, 26 pending), each retained claim cites a source and each pending claim gives a reason; all lead and gap references resolve; the 31 USV totals match their 21% tax split; 0 unused sources; 67 report claim references, 0 unresolved; USV comparable_total null, mandatory_fee_completeness unknown, all_in_ranking empty; no local paths or capture artifacts in either file.
 - Report: data/research/uluwatu-pilot-2027-03/research-report.md. Proposed normalized records: data/research/uluwatu-pilot-2027-03/proposed-normalized-records.json.
 
+## Canggu research pilot (research only)
+
+Status: research only. Report and ledger are under `data/research/canggu-pilot-2027-03/` and are committed locally as a research-only record. The batch made no database writes, no shared catalog access, no SerpApi calls, no publication, no UI, traveler, or code changes, and no push. `data/research/helm_expansion_seed_v2.json` is unchanged (SHA-256 17042FB8DBC18F3E9C519B93DA1E7657C680FE530E06D5F0B34AD6EEEA2E49AE). It follows the Uluwatu report and ledger structure.
+
+- **Target stay:** the same as Uluwatu, 2027-03-12 to 2027-03-15, 2 adults, 0 children.
+- **Leads:**
+  - Villas: Ametis Villa, Theanna Villa and Spa Canggu, The Bali Dream Villa Resort Echo Beach Canggu, Villa Berawa, Villa M Bali Umalas.
+  - Hotel alternatives: FRii Bali Echo Beach, Eastin Ashta Resort Canggu.
+- **Browse-region decisions.** These are recorded in the ledger only and not applied to the catalog or the seed:
+  - Pererenan is a distinct sub-area of the Canggu browse region; The Bali Dream is filed there.
+  - Villa M keeps seed ID `canggu--villa-m-bali-umalas`, with researched location Umalas, Kerobokan. Its removal from the Canggu shortlist is proposed, not applied.
+  - Villa Berawa has two identity candidates, kept separate and pending: the Joglo resort at Gg. Sri Kahyangan, and the Nova Oasis two-bedroom villa. Neither is linked to the seed ID.
+- **Identity:** existing HELM matches are pending for all seven leads; the shared catalog was not checked.
+- **Exact-date public price observations.** These were checked on 2026-12-18 in the direct engines, stopping before guest details:
+  - Ametis Premiere Villa FLEXIBLE: IDR 22,398,282.
+  - Theanna Aine Room Only: Rp 5,436,936.
+  - The Bali Dream one-bedroom villa Room Only: IDR 3,996,000.
+  - Eastin Deluxe King Kick Off 2027 Room Only: Rp 3,121,800.
+  - Villa Berawa, Villa M, and FRii have no target-date price.
+  - All nine displayed price observations are preserved with blank comparable totals and an empty all-in ranking.
+- **Comparison blockers recorded per displayed price:**
+  - members-only eligibility: Ametis, 3 prices;
+  - unspecified adult/child split: Theanna 3, The Bali Dream 2;
+  - contradictory taxes or fees: The Bali Dream, 2;
+  - unverified booking window or package restrictions: Ametis Extended Stay, Eastin Kick Off 2027;
+  - fee completeness unconfirmed at checkout, and rate terms not shown, where applicable.
+- **New contract gaps G-17 to G-24.** These extend Uluwatu G-01 to G-16. Uluwatu gaps G-11, G-12, G-15, and G-16 were seen again.
+- **Acceptance criteria for the next pricing-contract batch:**
+  - AC-1 (G-17): record rate eligibility (public, members only, or unknown); anything other than public never ranks.
+  - AC-2 (G-18): store a guest count with adults and children unknown, without assuming a split; it never satisfies the exact-stay check.
+  - AC-3 (G-19): fee completeness gains a conflict state that keeps both statements and their sources, and it blocks comparison.
+  - AC-4 (G-22): record minimum stay, booking or stay window, expiry, and bundled services; packages and unverified windows are not comparable with room-only rates.
+- **Leads still needing research:** 7 of 7, with no rejects. Six remain on the Canggu shortlist, and Villa M is proposed for removal.
+- **Validation:**
+  - The ledger parses: 58 sources, 84 claims (57 supported, 13 conflict, 14 pending).
+  - Every retained claim cites a source and every pending claim gives a reason.
+  - All lead, candidate, decision, blocker, gap, and acceptance-criteria references resolve, and no source is unused.
+  - The report has 71 claim references and 6 source references, all resolved.
+  - Every comparable total is null and every all-in ranking is empty.
+  - Neither file contains local paths or capture artifacts.
+- **Files:**
+  - Report: `data/research/canggu-pilot-2027-03/research-report.md`.
+  - Proposed normalized records: `data/research/canggu-pilot-2027-03/proposed-normalized-records.json`.
+
 ## Exact-unit public rate observations (2026-12-18)
 
 Ownership decision:
