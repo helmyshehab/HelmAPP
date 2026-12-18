@@ -516,18 +516,18 @@ Results on a fresh CI-style database, `helm_qa_ci_1797590152116`: catalog enrich
 
 ## Uluwatu research pilot (research only)
 
-Status: research only. Local report files under data/research/uluwatu-pilot-2027-03/. No database writes, no publication, no UI or traveler changes, no SerpApi, no commit or push. data/research/helm_expansion_seed_v2.json unchanged (SHA-256 17042FB8DBC18F3E9C519B93DA1E7657C680FE530E06D5F0B34AD6EEEA2E49AE).
+Status: research only. Local report files under data/research/uluwatu-pilot-2027-03/. No database writes, no publication, no UI or traveler changes, no SerpApi, no push. Report and ledger committed locally as a research-only record. data/research/helm_expansion_seed_v2.json unchanged (SHA-256 17042FB8DBC18F3E9C519B93DA1E7657C680FE530E06D5F0B34AD6EEEA2E49AE).
 
 Batch 2 (2026-12-18): source ledger completed for all seven leads; March 12-15 2027 checks run for all five leads that needed one.
 
-- Target stay: 2027-03-12 to 2027-03-15 (3 nights), 2 adults, 0 children. No comparable total is filled: the USV RMS page does not print its stay dates, so the March totals stay observations.
-- USV RMS booking engine priced 31 units for the target dates (Cliff Front 1 - Meru $3,357.75 incl. 21% tax and service; 7 units sold out). Control dates 10-13 May and 20-23 Mar show all units sold out, so availability is date-specific. Price-by-date and the RMS penalty schedule are still unverified.
+- Target stay: 2027-03-12 to 2027-03-15 (3 nights), 2 adults, 0 children. No comparable total and no all-in ranking: the USV RMS page shows the dates and party, but its rate breakdown says "Additional rates and fees may apply", so mandatory-fee completeness is unknown.
+- USV RMS booking engine priced 31 units for the target dates (7 sold out). Meru $3,357.75, Nila $2,722.50, and Manis $2,268.75 (Villa Only, USD, incl. 21% tax and service) are recorded as exact-date public price observations, checked 2026-12-18T11:05:18Z with the public RMS URL. Control dates 10-13 May and 20-23 Mar show all units sold out, so availability is date-specific. Amendment, no-show, deposit, and balance terms for the rate plan remain pending.
 - Hideaway, Mahi Mahi, Radisson, and PinkCoco: no three-night price for the target dates. Radisson TravelDeals gives 1-night refundable rows only (not a stay quote).
 - Identity: read-only dry run found 0 Bali identities and 0 proposed links in the local CI DB. The shared catalog was not checked.
 - Verdicts: Alila Villas Uluwatu, Karma Kandara, Radisson Blu (hotel alt.), PinkCoco (hotel alt.): pending. Hideaway Villas Bali Uluwatu, Uluwatu Surf Villas, Mahi Mahi Villa & Suites: keep for further review. No rejects.
 - Corrections in batch 2: Karma pool conflict withdrawn (apartment reviews, not the pool villa); Alila tile complaint is shared-pool scope; Soulful $1,200 is a 1BR; PinkCoco Sanur address removed; USV Cliff Front 6 Karang pool is private to the house.
 - Contract gaps (16 in the JSON). Blocking: stay dates and observation date on rate rows (effectiveFrom/effectiveUntil only); the `comparable` flag ignores date confidence; no cancellation or refund field; no optional-extra or refundable-deposit component; no rate-level inclusions; no stay-date availability or unit count; no aggregate type for monthly lowest or median prices; no price-scope field for property-level "from" prices; occupancy conflicts have no winning rule.
-- Validation: proposed-normalized-records.json parses; 49 sources, 118 claims (80 supported, 12 conflict, 26 pending), each retained claim cites a source and each pending claim gives a reason; all lead and gap references resolve; the 31 USV totals match their 21% tax split.
+- Validation: proposed-normalized-records.json parses; 49 sources, 118 claims (80 supported, 12 conflict, 26 pending), each retained claim cites a source and each pending claim gives a reason; all lead and gap references resolve; the 31 USV totals match their 21% tax split; 0 unused sources; 67 report claim references, 0 unresolved; USV comparable_total null, mandatory_fee_completeness unknown, all_in_ranking empty; no local paths or capture artifacts in either file.
 - Report: data/research/uluwatu-pilot-2027-03/research-report.md. Proposed normalized records: data/research/uluwatu-pilot-2027-03/proposed-normalized-records.json.
 
 ## Exact-unit public rate observations (2026-12-18)
