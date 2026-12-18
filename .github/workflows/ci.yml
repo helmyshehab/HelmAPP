@@ -482,6 +482,8 @@ jobs:
             test/planner-stay-comparison-http.integration.test.ts \
             test/public-rate-observations-http.integration.test.ts \
             test/expansion-research-identity.integration.test.ts | tee "$out"
+          grep -E '^# tests 5$' "$out"
+          grep -E '^# pass 5$' "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
 

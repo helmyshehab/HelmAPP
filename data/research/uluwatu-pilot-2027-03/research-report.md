@@ -70,10 +70,10 @@ Reject: none. Pending means an evidence gap remains open.
 
 ## Complaints: apartment vs villa, corroboration, operator response
 
-- **Karma apartment reviews** (`K-06`, `K-07`): Voyager (Sept 2026 stay, apartment room) and a guest reviewer (Sept 2026, Mentari apartments, no private pool; snippet cut off at "didn't have a pr"). Apartment-specific.
-- **Karma villa or suite review** (`K-08`): michael k (Aug 2026 stay), "Deluxe Suite with our own private pool". Unit type not confirmed as the 2BR Garden View Pool Villa.
-- **Karma food-illness and heat** (`K-09`, `K-11`): Voyager reports property-wide food-poisoning and a heat-exhaustion incident. Corroboration (Long Weekend Apr 2026, Trip.com Aug 2026) has no recovered URL (`K-10`, pending). No operator reply captured (`K-12`).
-- **Alila tiles** (`A-13`, `A-14`): Hyatt review (Sept 2026, repeated on TripAdvisor as Manero13) and Nonstop Dan (about 20% of the main infinity pool). Scope: shared pool. Hyatt GM reply dated Oct 5 2026, text not captured (`A-15`).
+- **Karma apartment reviews** (`K-06`, `K-07`): Karma guest reviewer A (Sept 2026 stay, apartment room) and Karma guest reviewer B (Sept 2026, Mentari apartments, no private pool; snippet cut off at "didn't have a pr"). Apartment-specific.
+- **Karma villa or suite review** (`K-08`): Karma guest reviewer C (Aug 2026 stay), "Deluxe Suite with our own private pool". Unit type not confirmed as the 2BR Garden View Pool Villa.
+- **Karma food-illness and heat** (`K-09`, `K-11`): Karma guest reviewer A reports property-wide food-poisoning and a heat-exhaustion incident. Corroboration (Long Weekend Apr 2026, Trip.com Aug 2026) has no recovered URL (`K-10`, pending). No operator reply captured (`K-12`).
+- **Alila tiles** (`A-13`, `A-14`): Hyatt review (Sept 2026, repeated on TripAdvisor by the same guest reviewer) and Nonstop Dan (about 20% of the main infinity pool). Scope: shared pool. Hyatt GM reply dated Oct 5 2026, text not captured (`A-15`).
 - **Hideaway pests** (`H-14` to `H-16`): unit-attributed reports on 1BR types (ants, bugs in pool, snails and worms at pool edge, mould). Corroborated by Skyscanner themes (`H-15`). Resort manager reply on insects and pest control (`H-16`). No 2BR complaint found.
 - **Radisson** (`R-11`, `R-12`, `R-13`): main-pool closure (Nov 2026) and villa-pool status are supported only partly. Trip.com supports "villa pools are now open" and the Nov 2026 bedding complaint. The Oct 2026 GM reply has no captured URL. Single-source items marked pending (`R-13`, `R-14`).
 - **Mahi Mahi** (`M-11`): loft ladder safety (Sept 2025), Bingin beach stairs (May 2026), pool lights (Trip.com, undated). No corroboration, no operator reply captured.
