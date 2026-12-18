@@ -465,6 +465,27 @@ jobs:
             test/planner-preview-issuer-expiry.test.ts | tee "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
+      - name: Expansion exact-unit pricing, staff comparison, and public observations (must not skip)
+        timeout-minutes: 15
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          HELM_EXPANSION_TEST_SERVER_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          SUPABASE_JWT_SECRET: test-only-helm-jwt-secret-min-32-chars!!
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          pnpm --filter @helm/helm-backend exec node --import tsx --test \
+            --test-reporter=tap --test-concurrency=1 --test-force-exit \
+            --test-timeout=180000 \
+            test/accommodation-unit-evidence-pricing.integration.test.ts \
+            test/accommodation-unit-admin-http.integration.test.ts \
+            test/planner-stay-comparison-http.integration.test.ts \
+            test/public-rate-observations-http.integration.test.ts \
+            test/expansion-research-identity.integration.test.ts | tee "$out"
+          grep -E '^# tests 5$' "$out"
+          grep -E '^# pass 5$' "$out"
+          grep -E '^# fail 0$' "$out"
+          grep -E '^# skipped 0$' "$out"
 
       - name: Bangkok–Krabi–Phuket checkout and Trip Mode walkthroughs
         timeout-minutes: 5

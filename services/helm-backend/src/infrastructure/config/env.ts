@@ -77,6 +77,8 @@ const envSchema = z.object({
   HOTEL_LIVE_QUOTES_ENABLED: z.enum(['true', 'false']).default('false'),
   HOTEL_TRAVELER_QUOTES_ENABLED: z.enum(['true', 'false']).default('false'),
   PLANNER_LIVE_QUOTE_PILOT_ENABLED: z.enum(['true', 'false']).default('false'),
+  /** Exact-unit whole-stay comparison preview. Default off. Requires PLANNER_DETERMINISTIC_ENABLED. */
+  PLANNER_STAY_COMPARISON_ENABLED: z.enum(['true', 'false']).default('false'),
   /**
    * Live Cairo↔Phuket itinerary (hotel + flight + transfers + activities → EGP).
    * Default off. Requires PLANNER_DETERMINISTIC_ENABLED and HOTEL_LIVE_QUOTES_ENABLED.

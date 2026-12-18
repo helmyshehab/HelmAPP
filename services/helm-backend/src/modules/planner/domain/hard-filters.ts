@@ -125,6 +125,7 @@ function checkMandatoryFacts(
 export function filterStayCandidates(
   candidates: StayCandidate[],
   req: NormalizedPlannerRequest,
+  options: { deferOccupancy?: boolean } = {},
 ): FilterResult<StayCandidate> {
   const limitations: PlannerLimitation[] = [];
   const accepted: StayCandidate[] = [];
@@ -154,9 +155,10 @@ export function filterStayCandidates(
       continue;
     }
     if (
-      partySize > c.maxOccupancy ||
+      !options.deferOccupancy &&
+      (partySize > c.maxOccupancy ||
       req.adults > c.maxAdults ||
-      req.childCount > c.maxChildren
+      req.childCount > c.maxChildren)
     ) {
       anyUnitTooSmall = true;
       continue;

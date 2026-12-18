@@ -19,6 +19,16 @@ export type PriceUnit = 'per_night' | 'per_person' | 'per_group' | 'per_stay' | 
 
 export type PartyBasis = 'adult' | 'child' | 'group' | 'unit';
 
+export type RateOrigin =
+  | 'legacy'
+  | 'automated_observation'
+  | 'research_import'
+  | 'estimate'
+  | 'manual_override'
+  | 'supplier_confirmed';
+
+export type PoolAccess = 'unknown' | 'none' | 'shared_only' | 'private_exclusive';
+
 export type EstimateParty = {
   adults: number;
   children: number;
@@ -123,6 +133,7 @@ export type OfferRateView = {
   effectiveFrom: string;
   effectiveUntil: string | null;
   verificationStatus: string;
+  rateOrigin?: RateOrigin;
 };
 
 export type OfferView = {
@@ -144,6 +155,8 @@ export type AccommodationUnitView = {
   maxOccupancy: number;
   maxAdults: number;
   maxChildren: number;
+  poolAccess?: PoolAccess;
+  verifiedPrivatePoolVilla?: boolean;
 };
 
 export type EstimateLineItem = {
