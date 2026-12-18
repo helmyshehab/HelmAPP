@@ -411,13 +411,30 @@ test('exact-unit evidence, private-pool qualification, and manual price protecti
     assert.ok(blocked.get(sharedRoomId)?.includes('room_is_not_a_private_pool_villa'));
     assert.ok(blocked.get(unverifiedVillaId)?.includes('not_verified_private_pool_villa'));
 
-    // Staff can still release the override deliberately; the old row stays in history.
+    // Release goes through the release function; the row keeps its dates and amount.
+    const releasedBy = randomUUID();
     await client.begin(async (tx) => {
-      await tx`select set_config('pricing.manual_override_release', 'on', true)`;
-      await tx`update pricing.offer_rate_versions set effective_until = '2027-07-20' where id = ${manual!.id}::uuid`;
+      await tx`
+        select id from pricing.release_manual_override(
+          ${poolVillaId}::uuid, ${villaOfferId}::uuid, ${manual!.id}::uuid, 'Negotiated rate withdrawn', ${releasedBy}::uuid
+        )
+      `;
+      const [inTx] = await tx`select coalesce(current_setting('pricing.manual_override_release', true), '') as value`;
+      assert.equal(inTx!.value, 'off');
     });
-    const [after] = await client`select id::text, amount::text, effective_until::text from pricing.offer_rate_versions where id = ${manual!.id}::uuid`;
-    assert.deepEqual({ ...after }, { id: manual!.id, amount: '350.000000', effective_until: '2027-07-20' });
+    const [after] = await client`
+      select id::text, amount::text, effective_from::text, effective_until::text, verification_status,
+        released_by::text, release_reason
+      from pricing.offer_rate_versions where id = ${manual!.id}::uuid
+    `;
+    assert.deepEqual({ ...after }, {
+      id: manual!.id, amount: '350.000000', effective_from: '2027-07-01', effective_until: '2027-08-01',
+      verification_status: 'rejected', released_by: releasedBy, release_reason: 'Negotiated rate withdrawn',
+    });
+    await assert.rejects(
+      () => client!`delete from pricing.offer_rate_versions where id = ${manual!.id}::uuid`,
+      rejectsWith(/cannot be deleted/),
+    );
     const [setting] = await client`select coalesce(current_setting('pricing.manual_override_release', true), '') as value`;
     assert.equal(setting!.value, '');
   } catch (err) {

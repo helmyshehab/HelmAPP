@@ -18,7 +18,7 @@ The test creates a unique UTF-8 `helm_qa_*` database, applies the plain PostgreS
 
 The committed test reproduced five indexed places, one identity link, one skip, and 618 blocked proposed creates across 1,015 records, with zero applicable. It excluded the unapproved identity key and verified that the catalog snapshots matched exactly. All 21 tests passed with zero skips when it ran alongside the research adapter and catalog import tests.
 
-The exact-unit accommodation evidence and pricing batch is described in [Accommodation batch](#accommodation-batch-exact-unit-evidence-and-pricing) below. It was built on `356d25c`.
+The exact-unit accommodation evidence and pricing batch is described in [Accommodation batch](#accommodation-batch-exact-unit-evidence-and-pricing) below. It was built on `356d25c` and committed as `f16b8d5`. The admin API, manual override workflow, and guarded unit-rate ingest are described in [Admin batch](#admin-batch-unit-evidence-api-manual-overrides-and-rate-ingest), built on `f16b8d5`.
 
 Checkpoint for the versioned research adapter. This is not a publication, verification, or release record. No shared database was changed.
 
@@ -210,7 +210,7 @@ Built on `codex/expansion-v2-research-main` from `356d25c`. Only disposable loca
   - `estimate` must use an estimate `amount_kind`.
 - Trigger `pricing.protect_manual_override_rate`:
   - Origin and approval fields are immutable.
-  - An approved manual override's window and status cannot change, and the row cannot be deleted, unless `pricing.manual_override_release` is set to `on` for that transaction.
+  - An approved manual override's window and status cannot change, and the row cannot be deleted, unless `pricing.manual_override_release` is set to `on` for that transaction. The admin batch below tightens this: deletion is always blocked and release goes through `pricing.release_manual_override`.
 - `pricing.record_offer_rate(...)` is the guarded automated write path. Public execute is revoked.
   - It refuses the `manual_override` origin.
   - A null amount returns `skipped_null_amount`.
@@ -315,8 +315,8 @@ To check reapplication, all 72 plain PostgreSQL migrations were applied to a fre
 
 ### Remaining gaps
 
-- No admin API or UI records unit evidence, approves manual overrides, or releases them. Writes are SQL-only for now. Any UI must follow the HELM design and interaction rules and get approval first.
-- `pricing.record_offer_rate` has no Nest caller yet. The only backend writer that inserts rate versions directly is `activity-seed.writer.ts`, and it writes experience offers, not accommodation units. Any direct writer is still blocked from changing an approved manual window by the trigger and the overlap exclusion constraint.
+- No admin API or UI records unit evidence, approves manual overrides, or releases them. Writes are SQL-only for now. Any UI must follow the HELM design and interaction rules and get approval first. *(The admin API now exists; see the next section. The UI is still not built.)*
+- `pricing.record_offer_rate` has no Nest caller yet. *(It now has a guarded internal boundary; see the next section.)* The only backend writer that inserts rate versions directly is `activity-seed.writer.ts`, and it writes experience offers, not accommodation units. Any direct writer is still blocked from changing an approved manual window by the trigger and the overlap exclusion constraint.
 - Several planner and catalog read queries join `pricing.offer_rate_versions` directly instead of calling `pricing.select_offer_rate`, for example in `planner.repository.ts` and `catalog.repository.ts`. They order by `version_no`, so manual override rows still win there, but they do not read `rate_origin`.
 - The planner, checkout, and Discover do not consume `StayComparisonService` yet. There is no HTTP endpoint for it.
 - Tax amounts are not modelled. Only `tax_inclusion` is tracked, and an option that is not tax-inclusive is reported as not comparable rather than estimated.
@@ -324,4 +324,108 @@ To check reapplication, all 72 plain PostgreSQL migrations were applied to a fre
 - The comparison uses selling-price rate rows. It does not separate supplier cost from selling price or apply margin.
 - SerpApi quotes remain property-level. There is no mapping from a `property_token` or vacation-rental listing to an exact unit, so live quotes cannot become unit rates.
 - No real Bali unit, private pool, or rate is verified. The four villa targets and all accommodation leads are still research. Field and supplier verification has not been authorized or done.
+- Shared database apply, live SerpApi calls, paid supplier verification, and publication each still need separate approval.
+
+## Admin batch: unit evidence API, manual overrides, and rate ingest
+
+Built on `f16b8d5`. This adds backend entry points only. There is no admin UI; any UI still needs design approval under the HELM UI rules.
+
+### Schema change
+
+Migration `supabase/migrations/20261218130000_accommodation_unit_admin_workflows.sql`:
+
+- `pricing.offer_rate_versions` gains `released_at`, `released_by`, and `release_reason`. Check constraints require all three together, and require a released manual override to be `rejected`.
+- `offer_rate_versions_no_overlap` now ignores `rejected` rows, so a released override keeps its dates and amount as history without blocking a replacement price.
+- `pricing.protect_manual_override_rate` is redefined:
+  - A manual override row can never be deleted.
+  - Origin and approval fields stay immutable.
+  - Release fields can be set once, and only while the release setting is on.
+  - The window and status of a manual row are frozen unless the release setting is on and the row has not been released.
+- `pricing.trim_offer_rate_window` and `pricing.next_offer_rate_version` hold the trimming and versioning logic shared by the writers. Trimming skips rejected rows, raises `exclusion_violation` when it meets a manual row, and keeps any tail after the window as a new version.
+- `pricing.record_offer_rate` keeps its signature and outcomes and now uses those helpers.
+- `pricing.approve_manual_override(...)` checks that the offer belongs to the unit, trims overlapping non-manual rows, inserts the `manual_verified` row with the actor, reason, and approval time, and returns the new row ID, version, and the superseded rows.
+- `pricing.release_manual_override(...)` turns the release setting on and off inside the function, marks the row `rejected`, and records who released it, when, and why. It returns `no_data_found` for a wrong unit, offer, or non-manual row, and `unique_violation` for a second release.
+- Public execute is revoked on all new functions.
+
+### Code change
+
+| Path | Change |
+|---|---|
+| `services/helm-backend/src/modules/catalog/domain/accommodation-unit-evidence.ts` | Zod schemas for recording evidence, with a typed claimed value per field, and for linking evidence. A source URL or reference is required, and verified evidence needs a retrieval date. |
+| `services/helm-backend/src/modules/catalog/application/accommodation-unit-evidence.service.ts` | Reads evidence history, records evidence, and links verified evidence to the unit, writing an audit event for each write. |
+| `services/helm-backend/src/modules/catalog/api/accommodation-unit-admin.controller.ts` | Admin routes under `admin/catalog/accommodation-units`. |
+| `services/helm-backend/src/modules/catalog/catalog.module.ts` | Imports `PricingModule` and registers the controller and service. |
+| `services/helm-backend/src/modules/pricing/domain/unit-rate-input.ts` | Zod schemas for unit-rate ingest, override approval, and release. |
+| `services/helm-backend/src/modules/pricing/infrastructure/pricing-write-errors.ts` | Maps PostgreSQL write errors to 404, 409, or 400. |
+| `services/helm-backend/src/modules/pricing/application/manual-price-override.service.ts` | Lists, approves, and releases unit-scoped manual overrides, with audit events. |
+| `services/helm-backend/src/modules/pricing/application/unit-rate-ingest.service.ts` | `UnitRateIngestService.recordUnitRate`, the guarded internal boundary for automated unit rates. |
+| `services/helm-backend/src/modules/pricing/pricing.module.ts` | Registers and exports both pricing services. |
+
+Routes, all under `admin/catalog/accommodation-units/:unitId`:
+
+| Method and path | Role | Audit action |
+|---|---|---|
+| `GET evidence` | operator or admin | none |
+| `POST evidence` | operator for `claimed`; admin for `verified` or `rejected` | `catalog.accommodation_unit.evidence_record` |
+| `PUT evidence-links` | admin | `catalog.accommodation_unit.evidence_link` |
+| `GET manual-prices` | operator or admin | none |
+| `POST offers/:offerId/manual-prices` | admin | `pricing.manual_override.approve` |
+| `POST offers/:offerId/manual-prices/:rateVersionId/release` | admin | `pricing.manual_override.release` |
+
+Rules enforced:
+
+- Roles come from the database role source through the existing `RolesGuard`. Forbidden requests write no audit rows.
+- Evidence is append-only. Verifying or rejecting sets `verified_by` to the actor and `verified_at` to today. Rejecting a claim that is currently linked unlinks it in the same transaction.
+- A link must point at verified evidence of the right field for the same unit; evidence from another unit returns 400. `pool_access` is derived from the linked evidence value, not from the request.
+- Approving and releasing an override record the actor, reason, time, amount, currency, and dates. The release setting is never exposed through the API.
+
+Unit-rate ingest:
+
+- `UnitRateIngestService` validates input, locks the offer, and requires the offer to be an `accommodation_unit` offer for the given unit before calling `pricing.record_offer_rate`. It rejects the `manual_override` origin and inputs without a source.
+- It has no HTTP route and no caller yet. The scheduled or research import that should feed it has not been chosen.
+- `activity-seed.writer.ts` was inspected and not rerouted. It writes experience offers, which `record_offer_rate` does not cover, and the trigger and exclusion constraint still protect manual windows from it.
+- SerpApi stays property-level. The ingest requires an exact unit, so a property quote cannot enter as a unit rate.
+- Planner and catalog queries that read `pricing.offer_rate_versions` directly either exclude `rejected` rows, require `manual_verified`, or only resolve an offer ID, so released overrides do not reappear as prices there.
+
+### Tests
+
+- `test/accommodation-unit-admin-http.integration.test.ts` creates a `helm_qa_unit_admin_*` database, applies the plain migrations and seed, and boots the real `AppModule` with mock authentication. It covers:
+  - 401 without a token, 403 for a customer and for an operator writing verified evidence or links, and no audit rows from forbidden requests.
+  - Validation errors, an unknown unit returning 404, evidence from another unit returning 400, and unverified evidence that cannot be linked.
+  - A pool-only link does not make a verified private-pool villa; adding identity evidence does. Rejecting the identity evidence unlinks it, and relinking restores it. All four evidence rows remain in history.
+  - Ingest inserts a valid rate and rejects a wrong offer, a missing unit, a missing source, and the `manual_override` origin.
+  - An approved 350 override supersedes an automated 300 row and keeps its August tail. An overlapping approval returns 409 and a wrong offer returns 400. Later null and overlapping automated inputs return `skipped_null_amount` and `preserved_manual_override`, with rate history unchanged. `selectOfferRate` and `EstimateService` return 350.
+  - An operator cannot release (403) and a wrong unit returns 404. An admin release keeps the dates and amount, and a second release returns 409. Afterwards the window is unpriced, and a new automated 295 is inserted and used by the estimate.
+  - The audit actions listed above are written.
+- `test/accommodation-unit-evidence-pricing.integration.test.ts` now releases through `pricing.release_manual_override`. The row stays with its dates and amount, deletion stays blocked, and the release setting is off inside and after the transaction.
+
+### Commands and results
+
+Logs and temporary files went to `D:\HelmTestData`. The disposable PostgreSQL container is `helm-qa-expansion-pg` (postgres 15.14 on `127.0.0.1:55432`), and its Docker data lives on D:.
+
+The database was prepared the same way as the CI migration job: every plain PostgreSQL migration except the six storage-only files, then `seed.sql`, all applied twice. It was a fresh database named `helm_qa_ci_1797588763361`, and the check confirmed `geo.countries`, five published destinations, the `EG_OUTBOUND` market, and no storage schema. Each group then ran with the CI flags `--test-reporter=tap --test-concurrency=1 --test-force-exit --test-timeout=180000`, with `DATABASE_URL` pointing at that database and `HELM_EXPANSION_TEST_SERVER_URL` at the maintenance database.
+
+| Group | Files | Tests | Pass | Fail | Skipped |
+|---|---|---:|---:|---:|---:|
+| Catalog enrichment HTTP | `catalog-enrichment-http.test.ts` | 5 | 5 | 0 | 0 |
+| Catalog provenance HTTP | `catalog-provenance-http.test.ts` | 1 | 1 | 0 | 0 |
+| Catalog D9 authorization | `catalog-d9-authz-integration.test.ts` | 1 | 1 | 0 | 0 |
+| Unit admin | the two accommodation unit integration tests | 2 | 2 | 0 | 0 |
+| Pricing | `estimate-money`, `estimate-calculator`, `pricing-offers-estimates.integration`, `estimate-service-accommodation-cases`, `stay-comparison` | 22 | 22 | 0 | 0 |
+| Catalog import and research | `catalog-import`, `expansion-research-seed`, `expansion-research-identity.integration` | 21 | 21 | 0 | 0 |
+| Planner and Phuket checkout | `planner-integration`, `hotel-live-quotes`, `planner-http`, `planner-drafts`, `phuket-checkout-flow`, `phuket-live-select-walkthrough`, `phuket-live-checkout-walkthrough` | 60 | 60 | 0 | 0 |
+
+Total: 112 tests, 112 passed, 0 failed, 0 cancelled, 0 skipped. `npx tsc -p tsconfig.json --noEmit` exited 0.
+
+Earlier catalog HTTP failures were caused by the environment, not this batch:
+
+- The enrichment run had `DATABASE_URL` pointing at the unmigrated maintenance database, which gave `relation "geo.countries" does not exist`.
+- D9 and provenance clone a `helm_pr1_fresh_*` template when one exists. Otherwise they call `apply-migrations.sh`, which needs `psql`, and `psql` is not installed on this machine. A template database built by the same CI-style setup let them run.
+
+### Remaining gaps
+
+- No admin UI. It needs design approval first.
+- `UnitRateIngestService` has no caller. The `publish-*` and `ops-*-traveler-proof` scripts still insert a rate row directly when an offer has none; the trigger and exclusion constraint protect manual windows from them.
+- The planner, checkout, and Discover do not use `StayComparisonService` yet.
+- SerpApi quotes are still property-level, with no exact-unit mapping.
 - Shared database apply, live SerpApi calls, paid supplier verification, and publication each still need separate approval.
