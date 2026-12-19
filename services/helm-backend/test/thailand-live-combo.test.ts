@@ -7,6 +7,8 @@ import {
 } from '../src/modules/planner/application/serpapi-thailand-flights.service.ts';
 import type { PlannerGenerateRequest, StayCandidate } from '../src/modules/planner/domain/types.ts';
 import type { ThailandComboQuoteEvidence } from '../src/modules/planner/domain/thailand-combo-quote-evidence.ts';
+import { exactUnitQuoteKey } from '../src/modules/planner/domain/quotes/exact-unit-quote.ts';
+import { loadEnv } from '../src/infrastructure/config/env.ts';
 
 const raw: PlannerGenerateRequest = {
   destination: 'bangkok', dateMode: 'exact', checkIn: '2027-03-16', checkOut: '2027-03-22',
@@ -33,13 +35,26 @@ function staying(id: string, city: string): StayCandidate {
   };
 }
 
+const EXACT_KEY = exactUnitQuoteKey({
+  placeId: 'bkk-base', supplierUnitRef: 'DLX-KING', supplierRatePlanRef: 'flex-breakfast',
+  checkIn: '2027-03-16', checkOut: '2027-03-18', adults: 2, children: 0,
+});
+const exactQuote = (overrides: Record<string, unknown> = {}) => ({
+  status: 'priced', supplier: 'mock', placeId: 'bkk-base', supplierUnitRef: 'DLX-KING',
+  supplierRatePlanRef: 'flex-breakfast', checkIn: '2027-03-16', checkOut: '2027-03-18', adults: 2, children: 0,
+  currency: 'USD', totalMinor: 21_000, observedAt: new Date().toISOString(),
+  terms: { board: 'breakfast', cancellation: 'free until 2027-03-13' }, ...overrides,
+});
+
 function fixture({
   missingBag = false, missingBangkok = false, noActivity = false, quotaExhausted = false,
   hotelCap = 8, unschedulable = [] as string[], paidActivityHotel = null as string | null, staleQuote = false, localAi = false, returnMinutes = 720,
+  exactUnits = false, unitQuote = null as Record<string, unknown> | null, paymentProvider = 'mock',
 } = {}) {
   const requests: string[] = [];
   const places = {
-    bangkok: [staying('bkk-base', 'bangkok'), staying('bkk-upgrade', 'bangkok'), staying('outside', 'bangkok')],
+    bangkok: [{ ...staying('bkk-base', 'bangkok'), offerId: 'offer-bkk-base' },
+      staying('bkk-upgrade', 'bangkok'), staying('outside', 'bangkok')],
     phuket: [staying('hkt-base', 'phuket')],
   };
   const slots: Record<string, [string, string, number]> = {
@@ -83,6 +98,10 @@ function fixture({
       listAirportAreaTransferRates: async () => ['airport_to_hotel', 'hotel_to_airport'].map((direction) => ({
         direction, totalMinor: 3000, currency: 'USD', driveMinutes: 35, areaRateId: TRANSFER_IDS[direction],
       })),
+      listExactUnitBindings: async (ids: string[]) => ids.includes('bkk-base') ? [{
+        placeId: 'bkk-base', unitId: 'bkk-base', offerId: 'offer-bkk-base', ratePlanCode: 'flex-breakfast',
+        supplierUnitRef: 'DLX-KING', unitName: 'Deluxe King Room',
+      }] : [],
     },
     { getFxReference: async () => localAi ? { rate: '0.03' } : null },
     {
@@ -120,7 +139,9 @@ function fixture({
           currency: 'USD', status: 'priced', supplierConfirmationRequired: true } };
       },
     },
-    { PLANNER_LIVE_SEARCH_DEADLINE_MS: 45_000, PLANNER_THAILAND_LOCAL_AI_MODEL: localAi ? 'test-model' : undefined },
+    { PLANNER_LIVE_SEARCH_DEADLINE_MS: 45_000, PLANNER_THAILAND_LOCAL_AI_MODEL: localAi ? 'test-model' : undefined,
+      PLANNER_THAILAND_EXACT_UNIT_STAYS_ENABLED: exactUnits ? 'true' : 'false', PAYMENT_PROVIDER: paymentProvider },
+    { getFreshEvidence: async (key: string) => key === EXACT_KEY ? unitQuote : null },
   ] as unknown as ConstructorParameters<typeof PlannerThailandLiveComboService>;
   return { service: new PlannerThailandLiveComboService(...dependencies), requests };
 }
@@ -360,6 +381,59 @@ test('paid activity add and removal keep the same two hotels and enforce the tri
   await assert.rejects(service.assemble({
     ...raw, budgetAmountMinor: 99_999, thailandComboChoice: 'activity_add',
   }), { code: 'CONFLICT' });
+});
+
+type Hotels = Array<{ name: string; room: string }>;
+const evidenceOf = (plan: Awaited<ReturnType<PlannerThailandLiveComboService['assemble']>>) =>
+  (plan.estimate?.selectedInventory as { comboQuoteEvidence: ThailandComboQuoteEvidence }).comboQuoteEvidence;
+
+test('exact room stays are off unless explicitly enabled', () => {
+  const env = loadEnv({ NODE_ENV: 'test', SUPABASE_JWT_SECRET: 'test-only-helm-jwt-secret-min-32-chars!!' });
+  assert.equal(env.PLANNER_THAILAND_EXACT_UNIT_STAYS_ENABLED, 'false');
+});
+
+test('a stored exact room quote prices the stay, names the unit, and binds it to the trip evidence', async () => {
+  const { service, requests } = fixture({ exactUnits: true, unitQuote: exactQuote() });
+  const plan = await service.assemble(raw);
+  assert.equal(plan.outcome, 'validated_complete');
+  assert.ok(!requests.some((request) => request.startsWith('hotel:bkk-base')));
+  assert.equal((plan.estimate?.totals as { groupTotalMinor: number }).groupTotalMinor, 91_000);
+  assert.deepEqual((plan.estimate as unknown as { hotels: Hotels }).hotels.map(({ name, room }) => [name, room]),
+    [['bkk-base', 'Deluxe King Room'], ['hkt-base', 'Room for 2 adults']]);
+  const evidence = evidenceOf(plan);
+  assert.deepEqual(evidence.payable, { currency: 'USD', totalMinor: 91_000 });
+  assert.deepEqual(evidence.hotels[0], {
+    basis: 'exact_unit', evidenceKey: EXACT_KEY, unitId: 'bkk-base', offerId: 'offer-bkk-base', supplier: 'mock',
+    supplierUnitRef: 'DLX-KING', supplierRatePlanRef: 'flex-breakfast',
+    terms: { board: 'breakfast', cancellation: 'free until 2027-03-13' },
+    placeId: 'bkk-base', checkIn: '2027-03-16', checkOut: '2027-03-18', adults: 2, children: 0, currency: 'USD',
+    totalMinor: 21_000, observedAt: evidence.hotels[0]!.observedAt, expiresAt: evidence.hotels[0]!.expiresAt,
+  });
+  assert.equal((evidence.hotels[1] as { propertyToken: string }).propertyToken, 'token-hkt-base');
+  const hotelLine = (plan.estimate?.lineItems as Array<{ key: string; label: string }>)
+    .find(({ key }) => key === 'live-hotel-bangkok');
+  assert.equal(hotelLine?.label, 'bkk-base · Deluxe King Room');
+});
+
+test('without a matching exact quote the stay stays property-level and never names a catalog room', async () => {
+  const variants: Array<[string, Parameters<typeof fixture>[0]]> = [
+    ['flag off', { exactUnits: false, unitQuote: exactQuote() }],
+    ['property-level evidence only', { exactUnits: true, unitQuote: null }],
+    ['another room at the same price', { exactUnits: true, unitQuote: exactQuote({ supplierUnitRef: 'DLX-TWIN' }) }],
+    ['another rate plan', { exactUnits: true, unitQuote: exactQuote({ supplierRatePlanRef: 'non-refundable' }) }],
+    ['other dates', { exactUnits: true, unitQuote: exactQuote({ checkOut: '2027-03-19' }) }],
+    ['stale quote', { exactUnits: true, unitQuote: exactQuote({ observedAt: new Date(Date.now() - 20 * 60_000).toISOString() }) }],
+    ['mock supplier without mock payments', { exactUnits: true, unitQuote: exactQuote(), paymentProvider: 'live' }],
+  ];
+  for (const [name, options] of variants) {
+    const { service, requests } = fixture(options);
+    const plan = await service.assemble(raw);
+    assert.ok(requests.includes('hotel:bkk-base:2027-03-16:2027-03-18'), name);
+    assert.deepEqual((plan.estimate as unknown as { hotels: Hotels }).hotels.map(({ room }) => room),
+      ['Room for 2 adults', 'Room for 2 adults'], name);
+    assert.ok(evidenceOf(plan).hotels.every((hotel) => !('basis' in hotel)), name);
+    assert.equal((plan.estimate?.totals as { groupTotalMinor: number }).groupTotalMinor, 90_000, name);
+  }
 });
 
 test('traveler price projection keeps totals and activity prices while preserving staff costs', () => {

@@ -1,9 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppException } from '../../../common/errors/app.exception';
+import { APP_ENV, type AppEnv } from '../../../infrastructure/config/env';
 import {
   thailandComboQuoteEvidence,
+  type ExactUnitStayEvidence,
   type ThailandComboQuoteEvidence,
 } from '../domain/thailand-combo-quote-evidence';
+import { exactUnitQuotePayload, MOCK_UNIT_SUPPLIER, quotesExactUnitStay } from '../domain/quotes/exact-unit-quote';
 import { PlannerLiveQuoteEvidenceRepository } from '../infrastructure/planner-live-quote-evidence.repository';
 import { PlannerRepository } from '../infrastructure/planner.repository';
 import { legResult } from './serpapi-thailand-flights.service';
@@ -11,6 +14,8 @@ import { legResult } from './serpapi-thailand-flights.service';
 const MISSING = 'This trip quote has no supplier evidence to check before payment. Refresh and review the trip';
 const EXPIRED = 'Supplier prices in this trip have expired. Refresh and review the updated total';
 const SUPERSEDED = 'A supplier revised a price in this trip. Refresh and review the updated total';
+const UNIT_CHANGED = 'The room or rate plan selected in this trip changed. Refresh and review the trip';
+const UNIT_UNAVAILABLE = 'The selected room can no longer be booked as quoted. Refresh and review the trip';
 
 type FlightEvidence = ThailandComboQuoteEvidence['flights'][number];
 
@@ -33,14 +38,22 @@ export class ThailandComboQuoteValidator {
   constructor(
     @Inject(PlannerLiveQuoteEvidenceRepository) private readonly evidence: PlannerLiveQuoteEvidenceRepository,
     @Inject(PlannerRepository) private readonly planner: PlannerRepository,
+    @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
-  async assertCurrent(stored: unknown, now = Date.now()): Promise<void> {
+  async assertCurrent(
+    stored: unknown, now = Date.now(), payable?: { currency: string; totalMinor: number },
+  ): Promise<void> {
     const parsed = thailandComboQuoteEvidence.safeParse(stored);
     if (!parsed.success) throw AppException.conflict(MISSING);
     const quote = parsed.data;
+    if (!quote.payable && quote.hotels.some((hotel) => 'basis' in hotel)) throw AppException.conflict(MISSING);
     if ([quote, ...quote.flights, ...quote.hotels].some(({ expiresAt }) => Date.parse(expiresAt) <= now)) {
       throw AppException.conflict(EXPIRED);
+    }
+    if (quote.payable && payable && (quote.payable.currency !== payable.currency ||
+        quote.payable.totalMinor !== payable.totalMinor)) {
+      throw AppException.conflict(SUPERSEDED);
     }
 
     for (const flight of quote.flights) {
@@ -52,6 +65,10 @@ export class ThailandComboQuoteValidator {
     }
 
     for (const hotel of quote.hotels) {
+      if ('basis' in hotel) {
+        await this.assertExactUnit(hotel);
+        continue;
+      }
       let payload: Record<string, unknown> | null = null;
       for (const key of hotel.evidenceKeys) {
         payload ??= await this.evidence.getFreshEvidence(key);
@@ -81,6 +98,30 @@ export class ThailandComboQuoteValidator {
       if (!current || Number(current.amount) !== Number(activity.amount) || current.currency !== activity.currency) {
         throw AppException.conflict(SUPERSEDED);
       }
+    }
+  }
+
+  /** The stored quote and the catalog must still name the same room or villa, rate plan, and terms. */
+  private async assertExactUnit(hotel: ExactUnitStayEvidence): Promise<void> {
+    if (this.env.PLANNER_THAILAND_EXACT_UNIT_STAYS_ENABLED !== 'true') throw AppException.conflict(UNIT_UNAVAILABLE);
+    const payload = await this.evidence.getFreshEvidence(hotel.evidenceKey);
+    if (!payload) throw AppException.conflict(EXPIRED);
+    const current = exactUnitQuotePayload.safeParse(payload);
+    if (!current.success || current.data.supplier !== hotel.supplier ||
+        !quotesExactUnitStay(current.data, hotel) || current.data.currency !== hotel.currency ||
+        current.data.terms.board !== hotel.terms.board ||
+        current.data.terms.cancellation !== hotel.terms.cancellation) {
+      throw AppException.conflict(UNIT_CHANGED);
+    }
+    if (current.data.totalMinor !== hotel.totalMinor) throw AppException.conflict(SUPERSEDED);
+    if (hotel.supplier === MOCK_UNIT_SUPPLIER && this.env.PAYMENT_PROVIDER !== 'mock') {
+      throw AppException.conflict(MISSING);
+    }
+    const binding = (await this.planner.listExactUnitBindings([hotel.unitId]))
+      .find(({ offerId }) => offerId === hotel.offerId);
+    if (binding?.placeId !== hotel.placeId || binding.supplierUnitRef !== hotel.supplierUnitRef ||
+        binding.ratePlanCode !== hotel.supplierRatePlanRef) {
+      throw AppException.conflict(UNIT_CHANGED);
     }
   }
 }

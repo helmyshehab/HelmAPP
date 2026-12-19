@@ -1,12 +1,47 @@
 import { z } from 'zod';
+import { exactUnitTerms } from './quotes/exact-unit-quote';
 
 const timestamp = z.string().datetime();
 const date = z.string().date();
+
+const stayQuote = {
+  placeId: z.string().min(1),
+  checkIn: date,
+  checkOut: date,
+  adults: z.number().int().positive(),
+  children: z.number().int().nonnegative(),
+  currency: z.literal('USD'),
+  totalMinor: z.number().int().positive(),
+  observedAt: timestamp,
+  expiresAt: timestamp,
+};
+
+/** A Google Hotels total for the mapped property; no room or rate identity. */
+const propertyStay = z.object({
+  evidenceKeys: z.array(z.string().min(1)).min(1),
+  propertyToken: z.string().min(1),
+  ...stayQuote,
+}).strict();
+
+/** A supplier quote for one catalog unit and rate plan. */
+const exactUnitStay = z.object({
+  basis: z.literal('exact_unit'),
+  evidenceKey: z.string().min(1),
+  unitId: z.string().min(1),
+  offerId: z.string().min(1),
+  supplier: z.string().min(1),
+  supplierUnitRef: z.string().min(1),
+  supplierRatePlanRef: z.string().min(1),
+  terms: exactUnitTerms,
+  ...stayQuote,
+}).strict();
 
 /** Supplier quotes a live Bangkok–Phuket total was built from; kept server-side in the estimate snapshot. */
 export const thailandComboQuoteEvidence = z.object({
   version: z.literal(1),
   expiresAt: timestamp,
+  /** The traveler total this evidence priced; required when any stay is an exact unit. */
+  payable: z.object({ currency: z.string().length(3), totalMinor: z.number().int().positive() }).strict().optional(),
   flights: z.array(z.object({
     evidenceKey: z.string().min(1),
     seller: z.string(),
@@ -20,19 +55,7 @@ export const thailandComboQuoteEvidence = z.object({
     observedAt: timestamp,
     expiresAt: timestamp,
   }).strict()).length(3),
-  hotels: z.array(z.object({
-    evidenceKeys: z.array(z.string().min(1)).min(1),
-    placeId: z.string().min(1),
-    propertyToken: z.string().min(1),
-    checkIn: date,
-    checkOut: date,
-    adults: z.number().int().positive(),
-    children: z.number().int().nonnegative(),
-    currency: z.literal('USD'),
-    totalMinor: z.number().int().positive(),
-    observedAt: timestamp,
-    expiresAt: timestamp,
-  }).strict()).length(2),
+  hotels: z.array(z.union([exactUnitStay, propertyStay])).length(2),
   transfers: z.array(z.object({
     areaRateId: z.string().uuid(),
     direction: z.string(),
@@ -49,3 +72,4 @@ export const thailandComboQuoteEvidence = z.object({
 }).strict();
 
 export type ThailandComboQuoteEvidence = z.infer<typeof thailandComboQuoteEvidence>;
+export type ExactUnitStayEvidence = z.infer<typeof exactUnitStay>;
