@@ -419,6 +419,44 @@ export class PlannerRepository {
     });
   }
 
+  async getAirportAreaTransferRatesByIds(ids: string[]): Promise<Map<string, { totalMinor: number; currency: string }>> {
+    const rows = await this.db.execute<{ id: string; total_minor: number; currency: string }>(sql`
+      select id::text, total_minor, currency
+      from planner.airport_area_transfer_rates
+      where id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))
+    `);
+    return new Map(rows.map((row) => [row.id, { totalMinor: Number(row.total_minor), currency: row.currency }]));
+  }
+
+  /**
+   * The referenced rate versions that still apply on their service dates: not rejected or stale,
+   * covering the date, and with no later version of the same price component covering it.
+   */
+  async listCurrentOfferRateVersions(refs: Array<{ rateVersionId: string; serviceDate: string }>) {
+    const rows = await this.db.execute<{ id: string; service_date: string; amount: string; currency: string }>(sql`
+      select r.id::text, to_char(ref."serviceDate", 'YYYY-MM-DD') as service_date,
+        r.amount::text as amount, r.currency::text as currency
+      from jsonb_to_recordset(${JSON.stringify(refs)}::jsonb) as ref("rateVersionId" uuid, "serviceDate" date)
+      join pricing.offer_rate_versions r on r.id = ref."rateVersionId"
+      where r.verification_status not in ('rejected', 'stale')
+        and ref."serviceDate" >= r.effective_from
+        and (r.effective_until is null or ref."serviceDate" < r.effective_until)
+        and not exists (
+          select 1 from pricing.offer_rate_versions newer
+          where newer.offer_id = r.offer_id and newer.price_component = r.price_component
+            and newer.party_basis = r.party_basis and newer.price_unit = r.price_unit
+            and newer.occupancy_code is not distinct from r.occupancy_code
+            and newer.version_no > r.version_no
+            and newer.verification_status not in ('rejected', 'stale')
+            and ref."serviceDate" >= newer.effective_from
+            and (newer.effective_until is null or ref."serviceDate" < newer.effective_until)
+        )
+    `);
+    return rows.map((row) => ({
+      rateVersionId: row.id, serviceDate: row.service_date, amount: row.amount, currency: row.currency,
+    }));
+  }
+
   /**
    * Round-trip airport transfer total for each published place whose area has both
    * directions at this party size. The first vehicle per direction is the one charged.

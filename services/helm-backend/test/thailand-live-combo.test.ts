@@ -6,6 +6,7 @@ import {
   SerpApiThailandFlightsService, type ThailandFlightQuote,
 } from '../src/modules/planner/application/serpapi-thailand-flights.service.ts';
 import type { PlannerGenerateRequest, StayCandidate } from '../src/modules/planner/domain/types.ts';
+import type { ThailandComboQuoteEvidence } from '../src/modules/planner/domain/thailand-combo-quote-evidence.ts';
 
 const raw: PlannerGenerateRequest = {
   destination: 'bangkok', dateMode: 'exact', checkIn: '2027-03-16', checkOut: '2027-03-22',
@@ -13,6 +14,12 @@ const raw: PlannerGenerateRequest = {
   budgetAmountMinor: 100_000, interests: ['food', 'nature'],
   segments: [{ destination: 'bangkok', nights: 2 }, { destination: 'phuket', nights: 4 }],
 };
+
+const TRANSFER_IDS: Record<string, string> = {
+  airport_to_hotel: '00000000-0000-4000-8000-0000000000a1',
+  hotel_to_airport: '00000000-0000-4000-8000-0000000000a2',
+};
+const RATE_IDS = { tour: '00000000-0000-4000-8000-0000000000b1', museum: '00000000-0000-4000-8000-0000000000b2' };
 
 function staying(id: string, city: string): StayCandidate {
   return {
@@ -61,8 +68,10 @@ function fixture({
             durationMinutes: 120, experienceId, offerId: 'rate', label: museum ? 'Bangkok National Museum' : 'Market tour' }] : [],
           estimate: { commercialSettingsId: 'settings',
             normalizedInputs: { stay: {}, nights: [], experiences: [] }, selectedInventory: {},
-            lineItems: activity ? [{ key: 'activity', kind: 'experience', label: museum ? 'Bangkok National Museum' : 'Market tour',
-              currency: 'USD', totalMinor: museum ? 2000 : 10_000 }] : [],
+            lineItems: activity ? [{ key: 'experience.' + experienceId + '.adult', kind: 'experience',
+              label: museum ? 'Bangkok National Museum' : 'Market tour', currency: 'USD', sourceCurrency: 'USD',
+              sourceAmount: museum ? '20' : '100', rateVersionRef: museum ? RATE_IDS.museum : RATE_IDS.tour,
+              totalMinor: museum ? 2000 : 10_000 }] : [],
           },
         };
       },
@@ -72,7 +81,7 @@ function fixture({
       listEligibleStayCandidates: async (city: keyof typeof places) => places[city],
       listEligibleExperienceCandidates: async () => [{ experienceSlug: 'bangkok-national-museum', experienceId: 'museum' }],
       listAirportAreaTransferRates: async () => ['airport_to_hotel', 'hotel_to_airport'].map((direction) => ({
-        direction, totalMinor: 3000, currency: 'USD', driveMinutes: 35, areaRateId: direction,
+        direction, totalMinor: 3000, currency: 'USD', driveMinutes: 35, areaRateId: TRANSFER_IDS[direction],
       })),
     },
     { getFxReference: async () => localAi ? { rate: '0.03' } : null },
@@ -99,13 +108,15 @@ function fixture({
     {
       maxHotels: hotelCap,
       loadMappings: async () => Object.fromEntries(
-        (missingBangkok ? ['hkt-base'] : ['bkk-base', 'bkk-upgrade', 'hkt-base']).map((id) => [id, {}]),
+        (missingBangkok ? ['hkt-base'] : ['bkk-base', 'bkk-upgrade', 'hkt-base'])
+          .map((id) => [id, { name: id, token: 'token-' + id, market: 'us', mode: 'hotel' }]),
       ),
       isSupportedParty: () => true,
       search: async (dates: { checkIn: string; checkOut: string }, id: string) => {
         requests.push('hotel:' + id + ':' + dates.checkIn + ':' + dates.checkOut);
         const prices: Record<string, number> = { 'bkk-base': 20_000, 'bkk-upgrade': 30_000, 'hkt-base': 18_000 };
         return { cheapestChecked: { ...dates, placeId: id, hotelName: id, totalMinor: prices[id],
+          observedAt: new Date().toISOString(),
           currency: 'USD', status: 'priced', supplierConfirmationRequired: true } };
       },
     },
@@ -130,6 +141,44 @@ test('live combo prices three flights first, reserves four transfers and a paid 
   assert.ok(plan.schedule?.some((stop) => stop.dayNumber === 3 && stop.label.includes('Bangkok → Phuket')));
   const lines = plan.estimate?.lineItems as { key: string }[];
   assert.equal(lines.filter((line) => line.key.startsWith('live-transfer')).length, 4);
+});
+
+test('the chosen trip keeps supplier evidence for each fare, stay, transfer, and activity rate', async () => {
+  const { service } = fixture();
+  const plan = await service.assemble(raw);
+  const evidence = (plan.estimate?.selectedInventory as { comboQuoteEvidence: ThailandComboQuoteEvidence })
+    .comboQuoteEvidence;
+  assert.equal(evidence.version, 1);
+  assert.equal(evidence.expiresAt, plan.estimate?.quoteExpiresAt);
+  assert.deepEqual(evidence.flights.map(({ evidenceKey, totalMinor, seller, baggageEvidence }) =>
+    [evidenceKey.split('|')[0], totalMinor, seller, baggageEvidence]), [
+    ['thailand-oneway-v3', 10_000, 'Seller', '2 free checked bags'],
+    ['thailand-oneway-v3', 10_000, 'Seller', '2 free checked bags'],
+    ['thailand-oneway-v3', 10_000, 'Seller', '2 free checked bags'],
+  ]);
+  assert.equal(JSON.parse(evidence.flights[1]!.evidenceKey.slice('thailand-oneway-v3|'.length)).to, 'HKT');
+  assert.deepEqual(evidence.flights[0]!.flights.map(({ flightNumber }) => flightNumber), ['XY 123']);
+  assert.deepEqual(evidence.hotels.map(({ placeId, checkIn, checkOut, totalMinor, currency, propertyToken }) =>
+    [placeId, checkIn, checkOut, totalMinor, currency, propertyToken]), [
+    ['bkk-base', '2027-03-16', '2027-03-18', 20_000, 'USD', 'token-bkk-base'],
+    ['hkt-base', '2027-03-18', '2027-03-22', 18_000, 'USD', 'token-hkt-base'],
+  ]);
+  assert.deepEqual(evidence.hotels[0]!.evidenceKeys, [
+    'hotel|bkk-base|2027-03-16|2027-03-18|a2|c0|USD|token-bkk-base', 'hotel|bkk-base|2027-03-16|2027-03-18|a2|c0|USD',
+  ]);
+  assert.ok(evidence.hotels.every(({ expiresAt }) => Date.parse(expiresAt) > Date.now()));
+  assert.deepEqual((plan.estimate as { hotels: Array<{ name: string; room: string }> }).hotels
+    .map(({ name, room }) => [name, room]), [['bkk-base', 'Room for 2 adults'], ['hkt-base', 'Room for 2 adults']]);
+  assert.deepEqual(evidence.transfers.map(({ areaRateId, totalMinor }) => [areaRateId, totalMinor]), [
+    [TRANSFER_IDS.airport_to_hotel, 3000], [TRANSFER_IDS.hotel_to_airport, 3000],
+    [TRANSFER_IDS.airport_to_hotel, 3000], [TRANSFER_IDS.hotel_to_airport, 3000],
+  ]);
+  const lines = plan.estimate?.lineItems as { key: string; rateVersionRef: string | null }[];
+  assert.deepEqual(evidence.activities.map(({ lineKey, rateVersionId, amount }) => [lineKey, rateVersionId, amount]),
+    lines.filter((line) => line.key.includes('-experience.'))
+      .map((line) => [line.key, line.rateVersionRef, '100']));
+  assert.ok(evidence.activities.length > 0);
+  assert.ok(evidence.activities.every(({ serviceDate }) => /^2027-03-\d\d$/.test(serviceDate)));
 });
 
 test('domestic checked baggage is required and observed prices remain diagnostic', async () => {

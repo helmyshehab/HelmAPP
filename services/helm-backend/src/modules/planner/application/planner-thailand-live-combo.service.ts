@@ -12,12 +12,14 @@ import { transferMatrixVersionFor } from '../domain/transfers/destination-transf
 import { PLANNER_SCORING_VERSION, PLANNER_TEMPLATE_VERSION } from '../domain/types';
 import type { PlannerGenerateRequest, PlannerGenerateResponse, PlannerScheduleStop, StayCandidate } from '../domain/types';
 import { PlannerRepository } from '../infrastructure/planner.repository';
-import { HotelLiveQuotesService, type HotelLiveQuote } from './hotel-live-quotes.service';
+import { thailandComboQuoteEvidence } from '../domain/thailand-combo-quote-evidence';
+import { HotelLiveQuotesService, hotelEvidenceKeys, type HotelLiveQuote } from './hotel-live-quotes.service';
 import { PlannerGenerateService } from './planner-generate.service';
 import { suggestThailandTrip } from './thailand-local-ai';
 import {
   chooseThailandFlightCards, THAILAND_FAST_LEG_MAX_MINUTES, THAILAND_LIVE_CHECKOUT_MIN_MS,
-  THAILAND_LIVE_QUOTE_TTL_MINUTES, SerpApiThailandFlightsService, thailandRouteLegs, type ThailandFlightQuote,
+  THAILAND_LIVE_QUOTE_TTL_MINUTES, SerpApiThailandFlightsService, thailandFlightEvidenceKey, thailandRouteLegs,
+  type ThailandFlightQuote,
 } from './serpapi-thailand-flights.service';
 import type { ThailandComboGenerateResult } from './planner-thailand-combo.service';
 
@@ -26,6 +28,7 @@ const domesticLeg = { from: 'BKK', to: 'HKT' } as const;
 type Transfer = Awaited<ReturnType<PlannerRepository['listAirportAreaTransferRates']>>[number];
 type PricedStay = {
   hotel: HotelLiveQuote;
+  hotelEvidence: { evidenceKeys: string[]; propertyToken: string };
   transfers: [Transfer, Transfer];
   plan: PlannerGenerateResponse;
   activities: EstimateLineItem[];
@@ -295,6 +298,34 @@ export class PlannerThailandLiveComboService {
       });
       return result;
     }
+    const expiresAfter = (at: string) => new Date(Date.parse(at) + THAILAND_LIVE_QUOTE_TTL_MINUTES * 60_000).toISOString();
+    const pricedStays = [['bangkok', chosen.b], ['phuket', chosen.h]] as const;
+    const quoteEvidence = thailandComboQuoteEvidence.safeParse({
+      version: 1,
+      expiresAt: new Date(quoteExpiryMs).toISOString(),
+      flights: chosen.flights.map((quote, index) => ({
+        evidenceKey: thailandFlightEvidenceKey(legs[index]!), seller: quote.seller, currency: quote.currency,
+        totalMinor: quote.totalMinor, baggageEvidence: quote.baggageEvidence, durationMinutes: quote.durationMinutes,
+        flights: quote.flights.map(({ from, to, departureLocal, arrivalLocal, flightNumber }) =>
+          ({ from, to, departureLocal, arrivalLocal, flightNumber })),
+        observedAt: quote.observedAt, expiresAt: expiresAfter(quote.observedAt),
+      })),
+      hotels: pricedStays.map(([, { hotel, hotelEvidence }]) => ({
+        ...hotelEvidence, placeId: hotel.placeId, checkIn: hotel.checkIn, checkOut: hotel.checkOut,
+        adults: raw.adults, children: 0, currency: hotel.currency, totalMinor: hotel.totalMinor,
+        observedAt: hotel.observedAt, expiresAt: hotel.observedAt && expiresAfter(hotel.observedAt),
+      })),
+      transfers: pricedStays.flatMap(([, { transfers }]) => transfers.map((transfer) => ({
+        areaRateId: transfer.areaRateId, direction: transfer.direction,
+        currency: transfer.currency, totalMinor: transfer.totalMinor,
+      }))),
+      activities: pricedStays.flatMap(([destination, stay]) => stay.activities.map((line) => ({
+        lineKey: destination + '-' + line.key, rateVersionId: line.rateVersionRef,
+        serviceDate: stay.plan.selected?.experiences.find(({ experienceId }) =>
+          line.key.startsWith('experience.' + experienceId + '.'))?.serviceDate,
+        amount: line.sourceAmount, currency: line.sourceCurrency,
+      }))),
+    });
     const estimate: EstimateResult = {
       ...sourceEstimate,
       calculationVersion: version,
@@ -309,7 +340,8 @@ export class PlannerThailandLiveComboService {
         ],
       },
       selectedInventory: { ...sourceEstimate.selectedInventory,
-        stayPlaceIds: [chosen.b.hotel.placeId, chosen.h.hotel.placeId], synthetic: false },
+        stayPlaceIds: [chosen.b.hotel.placeId, chosen.h.hotel.placeId], synthetic: false,
+        ...(quoteEvidence.success ? { comboQuoteEvidence: quoteEvidence.data } : {}) },
       rateVersions: { lines: chosen.lines.map((line) => line.rateVersionRef) },
       lineItems: chosen.lines,
       totals: { currency, groupSubtotalMinor: chosen.total, groupTotalMinor: chosen.total,
@@ -338,7 +370,7 @@ export class PlannerThailandLiveComboService {
     const describeHotels = (pair: { b: PricedStay; h: PricedStay }) =>
       ([['Bangkok', pair.b], ['Phuket', pair.h]] as const).map(([destination, value]) => ({
         destination, name: value.hotel.hotelName, area: value.stay.areaSlug,
-        room: value.stay.unitSlug,
+        room: 'Room for ' + raw.adults + ' adults',
       }));
     const comparison = chosen.b.museumVisit ? pairs.find(({ b, h, total }) =>
       !b.museumVisit && total > chosen.total &&
@@ -435,8 +467,14 @@ export class PlannerThailandLiveComboService {
       const hotel = hotelResult.cheapestChecked;
       if (!hotel || hotel.totalMinor == null) continue;
       out.hotels.push(hotel);
+      const mapping = mapped[stay.placeId]!;
+      const hotelEvidence = {
+        evidenceKeys: hotelEvidenceKeys(stay.placeId, mapping, { checkIn: raw.checkIn!, checkOut: raw.checkOut! },
+          { adults: raw.adults, children: 0 }),
+        propertyToken: mapping.token,
+      };
       for (const { plan, activities, museumVisit } of plans) {
-        out.plans.push({ hotel, transfers, plan, activities, museumVisit, stay });
+        out.plans.push({ hotel, hotelEvidence, transfers, plan, activities, museumVisit, stay });
       }
     }
     return out;

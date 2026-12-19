@@ -89,10 +89,14 @@ export type ThailandFlightLeg = {
   latestArrivalLocal?: string;
 };
 
-const legResult = z.object({
+export const legResult = z.object({
   checked: z.array(flightQuote), providerAvailable: z.boolean(), quotaExhausted: z.boolean().optional(),
 });
 type LegResult = z.infer<typeof legResult>;
+
+export function thailandFlightEvidenceKey(leg: ThailandFlightLeg): string {
+  return 'thailand-oneway-v3|' + JSON.stringify(leg);
+}
 export const THAILAND_FAST_LEG_MAX_MINUTES = 18 * 60;
 export const THAILAND_LEG_MAX_MINUTES = MAX_LEG_MINUTES;
 export const THAILAND_LIVE_QUOTE_TTL_MINUTES = 10;
@@ -184,7 +188,7 @@ export class SerpApiThailandFlightsService {
   ) {}
 
   search(leg: ThailandFlightLeg, deadline: number): Promise<LegResult> {
-    const key = 'thailand-oneway-v3|' + JSON.stringify(leg);
+    const key = thailandFlightEvidenceKey(leg);
     const pending = this.pending.get(key);
     if (pending) return pending;
     const result = this.searchOnce(leg, key, deadline).finally(() => this.pending.delete(key));

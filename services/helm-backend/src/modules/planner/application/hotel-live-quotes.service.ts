@@ -24,6 +24,21 @@ export function hotelProviderContext(mapping: LiveHotelMapping): string | undefi
   return mapping.market === 'us' && mapping.mode === 'hotel' ? undefined : mapping.market + ':' + mapping.mode;
 }
 
+/** Evidence keys a priced stay is read from, in lookup order; the first is the one written. */
+export function hotelEvidenceKeys(
+  placeId: string,
+  mapping: LiveHotelMapping,
+  dates: { checkIn: string; checkOut: string },
+  party: { adults: number; children: number },
+): string[] {
+  const parts = { placeId, ...dates, ...party, currency: 'USD' };
+  const providerContext = hotelProviderContext(mapping);
+  return [
+    hotelQuoteEvidenceKey({ ...parts, propertyToken: mapping.token, providerContext }),
+    ...(providerContext == null ? [hotelQuoteEvidenceKey(parts)] : []),
+  ];
+}
+
 const responseSchema = z.object({
   name: z.string(),
   property_token: z.string(),
@@ -496,28 +511,11 @@ export class HotelLiveQuotesService {
     ): Omit<HotelLiveQuote, 'hotelName' | 'currency' | 'supplierConfirmationRequired'> => ({
       placeId, ...dates, status, totalMinor: null,
     });
-    const quoteKey = hotelQuoteEvidenceKey({
-      placeId,
-      checkIn: dates.checkIn,
-      checkOut: dates.checkOut,
-      adults: party.adults,
-      children: party.children,
-      currency: 'USD',
-      propertyToken: hotel.token,
-      providerContext: hotelProviderContext(hotel),
-    });
-    const legacyKey = hotelQuoteEvidenceKey({
-      placeId,
-      checkIn: dates.checkIn,
-      checkOut: dates.checkOut,
-      adults: party.adults,
-      children: party.children,
-      currency: 'USD',
-    });
+    const [quoteKey, legacyKey] = hotelEvidenceKeys(placeId, hotel, dates, party);
     if (this.evidence) {
       const cached =
-        (await this.evidence.getFreshEvidence(quoteKey)) ??
-        (hotelProviderContext(hotel) == null ? await this.evidence.getFreshEvidence(legacyKey) : null);
+        (await this.evidence.getFreshEvidence(quoteKey!)) ??
+        (legacyKey != null ? await this.evidence.getFreshEvidence(legacyKey) : null);
       const sameRoom =
         cached?.propertyToken == null || cached.propertyToken === hotel.token;
       const sameStay =
@@ -607,7 +605,7 @@ export class HotelLiveQuotesService {
           Math.floor((this.env.PLANNER_PREVIEW_TTL_SECONDS ?? LIVE_PILOT_EVIDENCE_TTL_MINUTES * 60) / 60),
         );
         await this.evidence.putEvidence({
-          quoteKey,
+          quoteKey: quoteKey!,
           provider: 'google_hotels',
           payload: { ...priced, hotelName: hotel.name, propertyToken: hotel.token },
           ttlMinutes,
