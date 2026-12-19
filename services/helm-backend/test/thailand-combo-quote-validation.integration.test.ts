@@ -136,13 +136,16 @@ test('Live Thailand combo checkout validates supplier evidence before payment (H
       flights: [{ from: LEGS[index]!.from, to: LEGS[index]!.to, departureLocal: FLIGHT_TIMES[index]![0],
         arrivalLocal: FLIGHT_TIMES[index]![1], flightNumber: FLIGHT_TIMES[index]![2] }],
     });
-    const putFlight = (index: number, totalMinor: number, observedAt = new Date().toISOString()) =>
+    type FlightQuote = ReturnType<typeof flightQuote>;
+    const putFlight = (index: number, totalMinor: number, observedAt = new Date().toISOString(),
+      options: (quote: FlightQuote) => FlightQuote[] = (quote) => [quote]) =>
       evidenceRepo.putEvidence({ quoteKey: flightKeys[index]!, provider: 'google_flights', ttlMinutes: 10,
-        payload: { checked: [flightQuote(index, totalMinor, observedAt)], providerAvailable: true } });
-    const putHotel = (index: number, totalMinor: number, observedAt = new Date().toISOString()) =>
+        payload: { checked: options(flightQuote(index, totalMinor, observedAt)), providerAvailable: true } });
+    const putHotel = (index: number, totalMinor: number, observedAt = new Date().toISOString(),
+      propertyToken = hotels[index]!.token) =>
       evidenceRepo.putEvidence({ quoteKey: hotelKeys[index]![0]!, provider: 'google_hotels', ttlMinutes: 10,
         payload: { placeId: hotels[index]!.placeId, checkIn: hotels[index]!.checkIn, checkOut: hotels[index]!.checkOut,
-          status: 'priced', totalMinor, observedAt, hotelName: 'Fixture hotel', propertyToken: hotels[index]!.token } });
+          status: 'priced', totalMinor, observedAt, hotelName: 'Fixture hotel', propertyToken } });
     const resetSuppliers = async () => {
       for (const index of [0, 1, 2]) await putFlight(index, 40_000);
       for (const index of [0, 1]) await putHotel(index, hotels[index]!.totalMinor);
@@ -282,6 +285,45 @@ test('Live Thailand combo checkout validates supplier evidence before payment (H
     });
 
     const superseded = /supplier revised a price/i;
+    await t.test('a newer observation of the same fares and rooms at the same price still pays once', async () => {
+      const { draftId, offer } = await preparedDraft();
+      const later = new Date(Date.now() + 1000).toISOString();
+      for (const index of [0, 1, 2]) {
+        await putFlight(index, 40_000, later, (quote) => [{ ...quote, totalMinor: 39_000, seller: 'Other seller' }, quote]);
+      }
+      for (const index of [0, 1]) await putHotel(index, hotels[index]!.totalMinor, later);
+      const result = await pay(offer);
+      assert.equal(result.status, 200, JSON.stringify(result.json));
+      assert.deepEqual(await ledger(draftId), { bookings: 1, intents: 1, succeeded: 1 });
+      await resetSuppliers();
+    });
+
+    await t.test('another fare on the same route cannot stand in for the selected fare', async () => {
+      const { draftId, offer } = await preparedDraft();
+      await putFlight(1, 40_000, undefined, (quote) => [{ ...quote,
+        flights: [{ ...quote.flights[0]!, flightNumber: 'TG203' }] }]);
+      await assertRejected(draftId, offer, superseded);
+      await resetSuppliers();
+    });
+
+    await t.test('the same flight from another seller or with different baggage terms is not the selected fare', async () => {
+      const { draftId, offer } = await preparedDraft();
+      await putFlight(0, 40_000, undefined, (quote) => [{ ...quote, seller: 'Other seller' }]);
+      await assertRejected(draftId, offer, superseded);
+      await resetSuppliers();
+      const second = await preparedDraft();
+      await putFlight(2, 40_000, undefined, (quote) => [{ ...quote, baggageEvidence: 'Carry-on only' }]);
+      await assertRejected(second.draftId, second.offer, superseded);
+      await resetSuppliers();
+    });
+
+    await t.test('another property at the same price cannot stand in for the selected hotel', async () => {
+      const { draftId, offer } = await preparedDraft();
+      await putHotel(0, hotels[0]!.totalMinor, undefined, 'other-property');
+      await assertRejected(draftId, offer, superseded);
+      await resetSuppliers();
+    });
+
     await t.test('a superseded flight fare blocks payment with no booking or payment', async () => {
       const { draftId, offer } = await preparedDraft();
       await putFlight(1, 46_000);
@@ -323,6 +365,13 @@ test('Live Thailand combo checkout validates supplier evidence before payment (H
       await db!`update planner.provider_quote_evidence
         set fetched_at = now() - interval '11 minutes', expires_at = now() - interval '1 minute'
         where quote_key = ${hotelKeys[0]![0]!}`;
+      await assertRejected(draftId, offer, /expired/i);
+      await resetSuppliers();
+    });
+
+    await t.test('a missing supplier evidence row blocks payment with no booking or payment', async () => {
+      const { draftId, offer } = await preparedDraft();
+      await db!`delete from planner.provider_quote_evidence where quote_key = ${flightKeys[2]!}`;
       await assertRejected(draftId, offer, /expired/i);
       await resetSuppliers();
     });

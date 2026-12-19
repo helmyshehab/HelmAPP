@@ -24,7 +24,10 @@ function sameFlight(evidence: FlightEvidence, quote: Omit<FlightEvidence, 'evide
     });
 }
 
-/** Rejects a live Bangkok–Phuket total whose supplier quotes or catalog rates no longer match. */
+/**
+ * Rejects a live Bangkok–Phuket total whose supplier quotes or catalog rates no longer match.
+ * Reads only stored provider evidence and catalog rows; it never calls a supplier.
+ */
 @Injectable()
 export class ThailandComboQuoteValidator {
   constructor(
@@ -50,13 +53,17 @@ export class ThailandComboQuoteValidator {
 
     for (const hotel of quote.hotels) {
       let payload: Record<string, unknown> | null = null;
-      for (const key of hotel.evidenceKeys) {
-        payload ??= await this.evidence.getFreshEvidence(key);
+      let fromLegacyKey = false;
+      for (const [index, key] of hotel.evidenceKeys.entries()) {
+        if (payload) break;
+        payload = await this.evidence.getFreshEvidence(key);
+        fromLegacyKey = index > 0;
       }
       if (!payload) throw AppException.conflict(EXPIRED);
-      const unchanged = payload.status === 'priced' && payload.totalMinor === hotel.totalMinor &&
-        payload.placeId === hotel.placeId && payload.checkIn === hotel.checkIn && payload.checkOut === hotel.checkOut &&
-        (payload.propertyToken == null || payload.propertyToken === hotel.propertyToken);
+      const sameProperty = payload.propertyToken === hotel.propertyToken ||
+        (fromLegacyKey && payload.propertyToken == null);
+      const unchanged = payload.status === 'priced' && payload.totalMinor === hotel.totalMinor && sameProperty &&
+        payload.placeId === hotel.placeId && payload.checkIn === hotel.checkIn && payload.checkOut === hotel.checkOut;
       if (!unchanged) throw AppException.conflict(SUPERSEDED);
     }
 
