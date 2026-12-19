@@ -53,17 +53,14 @@ export class ThailandComboQuoteValidator {
 
     for (const hotel of quote.hotels) {
       let payload: Record<string, unknown> | null = null;
-      let fromLegacyKey = false;
-      for (const [index, key] of hotel.evidenceKeys.entries()) {
-        if (payload) break;
-        payload = await this.evidence.getFreshEvidence(key);
-        fromLegacyKey = index > 0;
+      for (const key of hotel.evidenceKeys) {
+        payload ??= await this.evidence.getFreshEvidence(key);
       }
       if (!payload) throw AppException.conflict(EXPIRED);
-      const sameProperty = payload.propertyToken === hotel.propertyToken ||
-        (fromLegacyKey && payload.propertyToken == null);
-      const unchanged = payload.status === 'priced' && payload.totalMinor === hotel.totalMinor && sameProperty &&
-        payload.placeId === hotel.placeId && payload.checkIn === hotel.checkIn && payload.checkOut === hotel.checkOut;
+      // The legacy key has no property token, so the payload must name the selected property itself.
+      const unchanged = payload.status === 'priced' && payload.totalMinor === hotel.totalMinor &&
+        payload.propertyToken === hotel.propertyToken && payload.placeId === hotel.placeId &&
+        payload.checkIn === hotel.checkIn && payload.checkOut === hotel.checkOut;
       if (!unchanged) throw AppException.conflict(SUPERSEDED);
     }
 

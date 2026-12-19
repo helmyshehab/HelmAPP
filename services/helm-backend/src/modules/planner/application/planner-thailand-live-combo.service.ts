@@ -370,7 +370,7 @@ export class PlannerThailandLiveComboService {
     const describeHotels = (pair: { b: PricedStay; h: PricedStay }) =>
       ([['Bangkok', pair.b], ['Phuket', pair.h]] as const).map(([destination, value]) => ({
         destination, name: value.hotel.hotelName, area: value.stay.areaSlug,
-        room: value.stay.unitSlug,
+        room: 'Room for ' + raw.adults + ' adults',
       }));
     const comparison = chosen.b.museumVisit ? pairs.find(({ b, h, total }) =>
       !b.museumVisit && total > chosen.total &&

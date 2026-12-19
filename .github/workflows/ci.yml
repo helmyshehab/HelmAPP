@@ -542,10 +542,10 @@ jobs:
             --test-timeout=180000 \
             test/thailand-combo-quote-validation.integration.test.ts | tee "$out"
           grep -E '^ok [0-9]+ - Live Thailand combo checkout validates supplier evidence before payment \(HTTP, disposable DB\)$' "$out"
-          test "$(grep -cE '^    ok [0-9]+ - ' "$out")" -eq 13
+          test "$(grep -cE '^    ok [0-9]+ - ' "$out")" -eq 14
           if grep -E '# SKIP' "$out"; then exit 1; fi
-          grep -E '^# tests 14$' "$out"
-          grep -E '^# pass 14$' "$out"
+          grep -E '^# tests 15$' "$out"
+          grep -E '^# pass 15$' "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
 

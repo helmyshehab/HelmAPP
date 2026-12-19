@@ -148,6 +148,7 @@ test('Live Thailand combo checkout validates supplier evidence before payment (H
           status: 'priced', totalMinor, observedAt, hotelName: 'Fixture hotel', propertyToken } });
     const resetSuppliers = async () => {
       for (const index of [0, 1, 2]) await putFlight(index, 40_000);
+      await db!`delete from planner.provider_quote_evidence where quote_key = any(${hotelKeys.flatMap((keys) => keys.slice(1))})`;
       for (const index of [0, 1]) await putHotel(index, hotels[index]!.totalMinor);
       await db!`update planner.airport_area_transfer_rates set total_minor = 3000 where id = ${transfer.id}::uuid`;
       await db!`delete from pricing.offer_rate_versions where offer_id = ${catalog.offerId}::uuid and version_no > 1`;
@@ -321,6 +322,29 @@ test('Live Thailand combo checkout validates supplier evidence before payment (H
       const { draftId, offer } = await preparedDraft();
       await putHotel(0, hotels[0]!.totalMinor, undefined, 'other-property');
       await assertRejected(draftId, offer, superseded);
+      await resetSuppliers();
+    });
+
+    await t.test('the legacy hotel key validates only evidence that names the selected property', async () => {
+      assert.equal(hotelKeys[0]!.length, 2);
+      const putLegacy = async (propertyToken: string | undefined) => {
+        await db!`delete from planner.provider_quote_evidence where quote_key = any(${hotelKeys[0]!})`;
+        await evidenceRepo.putEvidence({ quoteKey: hotelKeys[0]![1]!, provider: 'google_hotels', ttlMinutes: 10,
+          payload: { placeId: hotels[0]!.placeId, checkIn: hotels[0]!.checkIn, checkOut: hotels[0]!.checkOut,
+            status: 'priced', totalMinor: hotels[0]!.totalMinor, observedAt: new Date().toISOString(),
+            hotelName: 'Fixture hotel', ...(propertyToken ? { propertyToken } : {}) } });
+      };
+      for (const token of ['other-property', undefined]) {
+        const { draftId, offer } = await preparedDraft();
+        await putLegacy(token);
+        await assertRejected(draftId, offer, superseded);
+        await resetSuppliers();
+      }
+      const { draftId, offer } = await preparedDraft();
+      await putLegacy(hotels[0]!.token);
+      const result = await pay(offer);
+      assert.equal(result.status, 200, JSON.stringify(result.json));
+      assert.deepEqual(await ledger(draftId), { bookings: 1, intents: 1, succeeded: 1 });
       await resetSuppliers();
     });
 

@@ -167,6 +167,8 @@ test('the chosen trip keeps supplier evidence for each fare, stay, transfer, and
     'hotel|bkk-base|2027-03-16|2027-03-18|a2|c0|USD|token-bkk-base', 'hotel|bkk-base|2027-03-16|2027-03-18|a2|c0|USD',
   ]);
   assert.ok(evidence.hotels.every(({ expiresAt }) => Date.parse(expiresAt) > Date.now()));
+  assert.deepEqual((plan.estimate as { hotels: Array<{ name: string; room: string }> }).hotels
+    .map(({ name, room }) => [name, room]), [['bkk-base', 'Room for 2 adults'], ['hkt-base', 'Room for 2 adults']]);
   assert.deepEqual(evidence.transfers.map(({ areaRateId, totalMinor }) => [areaRateId, totalMinor]), [
     [TRANSFER_IDS.airport_to_hotel, 3000], [TRANSFER_IDS.hotel_to_airport, 3000],
     [TRANSFER_IDS.airport_to_hotel, 3000], [TRANSFER_IDS.hotel_to_airport, 3000],
