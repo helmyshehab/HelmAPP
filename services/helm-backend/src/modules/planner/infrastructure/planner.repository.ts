@@ -137,14 +137,14 @@ export class PlannerRepository {
 
   /**
    * Resolve a Thailand planner destination id (published ancestry required).
-   * Prefer exact slug; fall back to any published TH destination whose slug
+   * Prefer exact slug; fall back to any published destination in the country whose slug
    * starts with `${slug}-` (Phuket sub-destinations).
    */
-  async resolveDestinationIdBySlug(slug: string): Promise<string | null> {
+  async resolveDestinationIdBySlug(slug: string, countryCode = 'TH'): Promise<string | null> {
     const rows = await this.db.execute(sql`
       select d.id
       from catalog.destinations d
-      where d.country_code = 'TH'
+      where d.country_code = ${countryCode}
         and catalog.destination_ancestry_is_public(d.id)
         and (d.slug = ${slug} or d.slug like ${`${slug}-%`})
       order by case when d.slug = ${slug} then 0 else 1 end, d.slug

@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { APP_ENV, type AppEnv } from '../../infrastructure/config/env';
 import { PricingModule } from '../pricing/pricing.module';
+import { BaliStayMockAdminController, BaliStayMockController } from './api/bali-stay-mock.controller';
 import { PlannerController } from './api/planner.controller';
+import { BaliStayMockService } from './application/bali-stay-mock.service';
 import { PlannerStayComparisonAdminController } from './api/planner-stay-comparison-admin.controller';
 import { ThailandExpansionSupplierQuotesController } from './api/thailand-expansion-supplier-quotes.controller';
 import { ItineraryScheduleValidator } from './application/itinerary-schedule.validator';
@@ -35,8 +37,15 @@ import { PlannerRepository } from './infrastructure/planner.repository';
  */
 @Module({
   imports: [PricingModule],
-  controllers: [PlannerController, PlannerStayComparisonAdminController, ThailandExpansionSupplierQuotesController],
+  controllers: [
+    PlannerController,
+    PlannerStayComparisonAdminController,
+    ThailandExpansionSupplierQuotesController,
+    BaliStayMockController,
+    BaliStayMockAdminController,
+  ],
   providers: [
+    BaliStayMockService,
     PlannerRepository,
     PlannerPreviewRepository,
     PlannerQuotaRepository,
@@ -74,6 +83,7 @@ import { PlannerRepository } from './infrastructure/planner.repository';
     PlannerAssemblyService,
     PlannerRepository,
     ThailandExpansionLiveService,
+    BaliStayMockService,
     ItineraryScheduleValidator,
   ],
 })
