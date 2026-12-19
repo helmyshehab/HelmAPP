@@ -112,6 +112,10 @@ export class TripDraftsRepository {
           'kind' in draft.constraints && draft.constraints.kind === 'thailand_expansion_demo_v1') {
         throw AppException.conflict('Sample Thailand itineraries are unavailable for checkout');
       }
+      if (draft.constraints && typeof draft.constraints === 'object' &&
+          'kind' in draft.constraints && draft.constraints.kind === 'bali_stay_mock_v1') {
+        throw AppException.conflict('Bali mock stays use planner checkout');
+      }
       const price = calculateUbudDraftQuote(draft.constraints);
       const rows = await tx.execute<{ quote: TripDraftQuote }>(sql`
         insert into trips.trip_draft_quotes as q (

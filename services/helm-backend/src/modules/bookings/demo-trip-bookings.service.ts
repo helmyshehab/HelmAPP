@@ -51,7 +51,7 @@ type DemoTripBooking = {
   quote: TripDraftQuote;
   constraints: Record<string, unknown>;
   createdAt: string;
-  bookingKind?: 'ubud_demo' | 'phuket_planner' | 'thailand_combo';
+  bookingKind?: 'ubud_demo' | 'phuket_planner' | 'thailand_combo' | 'bali_stay_mock';
   paymentStatus?: 'awaiting_payment' | 'deposit_paid' | 'paid_in_full';
   fulfillmentStatus?: 'awaiting_operations' | 'confirmed';
   currency?: string;
@@ -103,7 +103,7 @@ const bookingHeaderProjection = sql`
   id::text as id,
   draft_id::text as "draftId",
   title,
-  case when booking_kind in ('phuket_planner', 'thailand_combo')
+  case when booking_kind in ('phuket_planner', 'thailand_combo', 'bali_stay_mock')
     then quote_json || jsonb_build_object('id', quote_id::text)
     else quote_json end as quote,
   constraints_json as constraints,
@@ -286,7 +286,8 @@ export class DemoTripBookingsService {
     const services = await this.loadServices(header.id, tx);
     const status = bookingStatus(services);
     const quote = { ...header.quote, transferTotalEgp: header.quote.transferTotalEgp ?? 0 };
-    if (header.bookingKind === 'phuket_planner' || header.bookingKind === 'thailand_combo') {
+    if (header.bookingKind === 'phuket_planner' || header.bookingKind === 'thailand_combo' ||
+        header.bookingKind === 'bali_stay_mock') {
       const itinerary = header.constraints.itinerary as {
         nights: number;
         answers: { adults: number; childrenAges?: number[] };
