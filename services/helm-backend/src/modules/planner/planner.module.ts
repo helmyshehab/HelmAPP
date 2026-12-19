@@ -18,6 +18,7 @@ import { PlannerStayComparisonService } from './application/planner-stay-compari
 import { PlannerThailandComboService } from './application/planner-thailand-combo.service';
 import { ThailandExpansionLiveService } from './application/thailand-expansion-live.service';
 import { PlannerThailandLiveComboService } from './application/planner-thailand-live-combo.service';
+import { ThailandComboQuoteValidator } from './application/thailand-combo-quote.validator';
 import { SerpApiThailandFlightsService } from './application/serpapi-thailand-flights.service';
 import { LiveItineraryBudgetService } from './application/live-itinerary-budget.service';
 import { LiveItinerarySearchOrchestrator } from './application/live-itinerary-search.orchestrator';
@@ -64,6 +65,7 @@ import { PlannerRepository } from './infrastructure/planner.repository';
     PlannerThailandComboService,
     ThailandExpansionLiveService,
     PlannerThailandLiveComboService,
+    ThailandComboQuoteValidator,
     SerpApiThailandFlightsService,
     PlannerPersonalizeService,
     PlannerDraftsService,
@@ -83,6 +85,7 @@ import { PlannerRepository } from './infrastructure/planner.repository';
     PlannerAssemblyService,
     PlannerRepository,
     ThailandExpansionLiveService,
+    ThailandComboQuoteValidator,
     BaliStayMockService,
     ItineraryScheduleValidator,
   ],

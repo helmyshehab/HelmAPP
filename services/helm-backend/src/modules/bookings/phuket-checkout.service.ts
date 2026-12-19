@@ -22,6 +22,7 @@ import { PlannerAssemblyService } from '../planner/application/planner-assembly.
 import { buildThailandExpansionItinerary, type EstimatedSpendingAbroad } from '../planner/application/thailand-expansion-itinerary';
 import { ThailandExpansionLiveService } from '../planner/application/thailand-expansion-live.service';
 import { BaliStayMockService } from '../planner/application/bali-stay-mock.service';
+import { ThailandComboQuoteValidator } from '../planner/application/thailand-combo-quote.validator';
 import { BALI_STAY_MOCK_KIND, baliStayMockRequest } from '../planner/domain/bali-stay-mock';
 import type { LivePilotProviderEvidence } from '../planner/domain/quotes/compose-live-pilot-estimate';
 import {
@@ -153,6 +154,7 @@ export class PhuketCheckoutService {
     @Inject(PAYMENT_PORT) private readonly payments: PaymentPort,
     @Optional() @Inject(ThailandExpansionLiveService) private readonly thailandLive?: ThailandExpansionLiveService,
     @Optional() @Inject(BaliStayMockService) private readonly baliStay?: BaliStayMockService,
+    @Optional() @Inject(ThailandComboQuoteValidator) private readonly comboQuotes?: ThailandComboQuoteValidator,
   ) {}
 
   private requireBaliStayMock(): BaliStayMockService {
@@ -409,6 +411,15 @@ export class PhuketCheckoutService {
       ];
     } else if (thailandCombo && plannerDraft) {
       // Staged live combo offers are valid only for the observed quote window.
+      if (liveThailandCombo) {
+        if (!this.comboQuotes) throw AppException.conflict('Live Thailand trip checks are not configured');
+        const [snap] = estimateSnapshotId ? await this.requireDb().execute<{ evidence: unknown }>(sql`
+          select selected_inventory->'comboQuoteEvidence' as evidence
+          from pricing.estimate_snapshots
+          where id = ${estimateSnapshotId}::uuid
+        `) : [];
+        await this.comboQuotes.assertCurrent(snap?.evidence);
+      }
       estimateSummary = (plannerDraft.estimateSummary ?? {}) as Record<string, unknown>;
       itinerary = plannerDraft;
       liveFingerprintParts = {
