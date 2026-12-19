@@ -10,6 +10,7 @@ import type { NearbyCafe, PlacePoint } from '../domain/templates/place-nearest-c
 import { listingHoursSpan } from '../domain/opening-hours';
 import { nightlifeDurationMinutes } from '../domain/nightlife-preferences';
 import type { ExperienceCandidate, StayCandidate } from '../domain/types';
+import type { ExactUnitBinding } from '../domain/quotes/exact-unit-quote';
 
 function asRecord(row: unknown): Record<string, unknown> {
   return (row ?? {}) as Record<string, unknown>;
@@ -426,6 +427,35 @@ export class PlannerRepository {
       where id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))
     `);
     return new Map(rows.map((row) => [row.id, { totalMinor: Number(row.total_minor), currency: row.currency }]));
+  }
+
+  /** Active rate plans of active units whose linked, verified exact-unit identity names a supplier room. */
+  async listExactUnitBindings(unitIds: string[]): Promise<ExactUnitBinding[]> {
+    if (unitIds.length === 0) return [];
+    const rows = await this.db.execute<{
+      place_id: string; unit_id: string; offer_id: string; rate_plan_code: string;
+      supplier_unit_ref: string; unit_name: string;
+    }>(sql`
+      select u.place_id::text as place_id, u.id::text as unit_id, o.id::text as offer_id,
+        o.code as rate_plan_code, e.claimed_value->>'supplierUnitRef' as supplier_unit_ref,
+        e.claimed_value->>'unitName' as unit_name
+      from catalog.accommodation_units u
+      join catalog.accommodation_unit_evidence e
+        on e.id = u.exact_unit_evidence_id and e.accommodation_unit_id = u.id
+        and e.field_key = 'exact_unit_identity' and e.evidence_state = 'verified'
+      join pricing.offers o
+        on o.accommodation_unit_id = u.id and o.is_active
+        and o.availability_status is distinct from 'unavailable'
+      where u.is_active
+        and u.id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(unitIds)}::jsonb))
+        and coalesce(e.claimed_value->>'supplierUnitRef', '') <> ''
+        and coalesce(e.claimed_value->>'unitName', '') <> ''
+      order by u.id, o.code
+    `);
+    return rows.map((row) => ({
+      placeId: row.place_id, unitId: row.unit_id, offerId: row.offer_id, ratePlanCode: row.rate_plan_code,
+      supplierUnitRef: row.supplier_unit_ref, unitName: row.unit_name,
+    }));
   }
 
   /**

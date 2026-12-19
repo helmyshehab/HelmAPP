@@ -410,6 +410,7 @@ export class PhuketCheckoutService {
         ...priced.activities.map((item) => ({ key: item.id, kind: 'activity' as const, label: item.name })),
       ];
     } else if (thailandCombo && plannerDraft) {
+      estimateSummary = (plannerDraft.estimateSummary ?? {}) as Record<string, unknown>;
       // Staged live combo offers are valid only for the observed quote window.
       if (liveThailandCombo) {
         if (!this.comboQuotes) throw AppException.conflict('Live Thailand trip checks are not configured');
@@ -418,9 +419,10 @@ export class PhuketCheckoutService {
           from pricing.estimate_snapshots
           where id = ${estimateSnapshotId}::uuid
         `) : [];
-        await this.comboQuotes.assertCurrent(snap?.evidence);
+        await this.comboQuotes.assertCurrent(snap?.evidence, undefined, {
+          currency: String(estimateSummary.currency), totalMinor: Number(estimateSummary.groupTotalMinor),
+        });
       }
-      estimateSummary = (plannerDraft.estimateSummary ?? {}) as Record<string, unknown>;
       itinerary = plannerDraft;
       liveFingerprintParts = {
         kind: 'thailand_combo_v1',

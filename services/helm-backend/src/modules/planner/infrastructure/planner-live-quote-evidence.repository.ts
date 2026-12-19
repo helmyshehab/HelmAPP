@@ -7,7 +7,7 @@ import {
 import type { LiveSearchMetrics } from '../domain/quotes/live-search-metrics';
 import type { PlannerGenerateResponse } from '../domain/types';
 
-export type ProviderKind = 'google_hotels' | 'google_flights';
+export type ProviderKind = 'google_hotels' | 'google_flights' | 'hotel_unit_rates';
 
 export type LiveSearchStatus =
   | 'comparing'
