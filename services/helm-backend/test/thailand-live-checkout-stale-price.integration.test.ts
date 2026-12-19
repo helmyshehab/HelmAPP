@@ -137,9 +137,14 @@ test('Thailand live checkout rejects a revised supplier quote before payment (HT
       return String(draft.json.id);
     };
     const prepare = (draftId: string) => post('/planner/checkout/prepare', { draftId, clientRequestKey: randomUUID() });
-    const pay = (offer: Record<string, any>) => post('/planner/checkout/pay', {
-      offerToken: offer.offerToken, offerFingerprint: offer.offerFingerprint, clientRequestKey: randomUUID(),
+    const pay = (offer: Record<string, any>, clientRequestKey: string = randomUUID()) => post('/planner/checkout/pay', {
+      offerToken: offer.offerToken, offerFingerprint: offer.offerFingerprint, clientRequestKey,
     });
+    const makeLegacy = (liveQuoteId: string) => db!`
+      update planner.thailand_live_package_quotes set payload = payload - 'supplierQuoteIds'
+      where id = ${liveQuoteId}::uuid
+    `;
+    let paidLegacy: { liveQuoteId: string; offer: Record<string, any>; key: string; result: Record<string, any> } | undefined;
     const ledger = async (draftId: string) => {
       const [row] = await db!`
         select count(distinct b.id)::int as bookings, count(i.id)::int as intents,
@@ -160,10 +165,12 @@ test('Thailand live checkout rejects a revised supplier quote before payment (HT
       const offer = await prepare(draftId);
       assert.equal(offer.status, 200, JSON.stringify(offer.json));
       assert.equal(offer.json.payment.totalMinor, quote.packageTotal.totalMinor);
-      const paid = await pay(offer.json);
+      const key = randomUUID();
+      const paid = await pay(offer.json, key);
       assert.equal(paid.status, 200, JSON.stringify(paid.json));
       assert.equal(paid.json.paymentStatus, 'deposit_paid');
       assert.deepEqual(await ledger(draftId), { bookings: 1, intents: 1, succeeded: 1 });
+      paidLegacy = { liveQuoteId: quote.liveQuoteId, offer: offer.json, key, result: paid.json };
     });
 
     const reviewed = await preview();
@@ -199,6 +206,50 @@ test('Thailand live checkout rejects a revised supplier quote before payment (HT
       assert.equal((await pay(staleOffer.json)).status, 409);
       assert.deepEqual(await ledger(draftId), { bookings: 1, intents: 1, succeeded: 1 });
       assert.deepEqual(await ledger(staleDraftId), { bookings: 0, intents: 0, succeeded: 0 });
+    });
+
+    await t.test('an unpaid legacy snapshot without supplier references needs a fresh quote', async () => {
+      const legacy = await preview();
+      const legacyDraftId = await saveDraft({ ...REQUEST, liveQuoteId: legacy.liveQuoteId });
+      const offer = await prepare(legacyDraftId);
+      assert.equal(offer.status, 200, JSON.stringify(offer.json));
+      await makeLegacy(legacy.liveQuoteId);
+      const rejected = await pay(offer.json);
+      assert.equal(rejected.status, 409, JSON.stringify(rejected.json));
+      assert.match(JSON.stringify(rejected.json), /cannot be checked against current supplier prices/i);
+      assert.deepEqual(await ledger(legacyDraftId), { bookings: 0, intents: 0, succeeded: 0 });
+      assert.equal((await prepare(legacyDraftId)).status, 409);
+
+      const fresh = await preview();
+      const draftId = await saveDraft({ ...REQUEST, liveQuoteId: fresh.liveQuoteId,
+        reviewedTotalMinor: legacy.packageTotal.totalMinor });
+      const freshOffer = await prepare(draftId);
+      assert.equal(freshOffer.status, 200, JSON.stringify(freshOffer.json));
+      assert.equal(freshOffer.json.payment.totalMinor, fresh.packageTotal.totalMinor);
+      const paid = await pay(freshOffer.json);
+      assert.equal(paid.status, 200, JSON.stringify(paid.json));
+      assert.equal(paid.json.amountPaidMinor, freshOffer.json.payment.dueNowMinor);
+      const retry = await pay(freshOffer.json);
+      assert.equal(retry.status, 200, JSON.stringify(retry.json));
+      assert.equal(retry.json.paymentAttempt.reused, true);
+      assert.deepEqual(await ledger(draftId), { bookings: 1, intents: 1, succeeded: 1 });
+      assert.deepEqual(await ledger(legacyDraftId), { bookings: 0, intents: 0, succeeded: 0 });
+    });
+
+    await t.test('a retry of a successful payment on a legacy snapshot returns the original result', async () => {
+      assert.ok(paidLegacy);
+      await makeLegacy(paidLegacy.liveQuoteId);
+      const retry = await pay(paidLegacy.offer, paidLegacy.key);
+      assert.equal(retry.status, 200, JSON.stringify(retry.json));
+      assert.equal(retry.json.bookingId, paidLegacy.result.bookingId);
+      assert.equal(retry.json.paymentStatus, paidLegacy.result.paymentStatus);
+      assert.equal(retry.json.amountPaidMinor, paidLegacy.result.amountPaidMinor);
+      assert.equal(retry.json.paymentAttempt.reused, true);
+      assert.equal(retry.json.paymentAttempt.amountMinor, paidLegacy.result.paymentAttempt.amountMinor);
+      const [row] = await db!`
+        select count(*)::int as n from bookings.payment_intents where booking_id = ${paidLegacy.result.bookingId}::uuid
+      `;
+      assert.equal(row?.n, 1);
     });
   } finally {
     await app?.close().catch(() => undefined);

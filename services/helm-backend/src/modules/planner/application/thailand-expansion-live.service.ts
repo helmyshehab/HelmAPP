@@ -85,22 +85,23 @@ export class ThailandExpansionLiveService {
     `);
     if (!stored) throw AppException.conflict('The live trip quote expired or the itinerary changed. Refresh and review it');
     const quoteIds = [...new Set(stored.payload.supplierQuoteIds ?? [])];
-    if (quoteIds.length) {
-      const [current] = await this.db.execute<{ n: number }>(sql`
-        select count(*)::int as n
-        from planner.thailand_live_supplier_quotes q
-        where q.id in (${sql.join(quoteIds.map((id) => sql`${id}::uuid`), sql`, `)}) and q.expires_at > now()
-          and not exists (
-            select 1 from planner.thailand_live_supplier_quotes newer
-            where newer.route_key = q.route_key and newer.adults = q.adults
-              and newer.service_key = q.service_key and newer.service_date = q.service_date
-              and newer.confirmed_at <= now()
-              and (newer.confirmed_at > q.confirmed_at or (newer.confirmed_at = q.confirmed_at and newer.id < q.id))
-          )
-      `);
-      if (Number(current?.n) !== quoteIds.length) {
-        throw AppException.conflict('A supplier revised a price in this trip. Refresh and review the updated total');
-      }
+    if (!quoteIds.length) {
+      throw AppException.conflict('This live trip quote cannot be checked against current supplier prices. Refresh and review it');
+    }
+    const [current] = await this.db.execute<{ n: number }>(sql`
+      select count(*)::int as n
+      from planner.thailand_live_supplier_quotes q
+      where q.id in (${sql.join(quoteIds.map((id) => sql`${id}::uuid`), sql`, `)}) and q.expires_at > now()
+        and not exists (
+          select 1 from planner.thailand_live_supplier_quotes newer
+          where newer.route_key = q.route_key and newer.adults = q.adults
+            and newer.service_key = q.service_key and newer.service_date = q.service_date
+            and newer.confirmed_at <= now()
+            and (newer.confirmed_at > q.confirmed_at or (newer.confirmed_at = q.confirmed_at and newer.id < q.id))
+        )
+    `);
+    if (Number(current?.n) !== quoteIds.length) {
+      throw AppException.conflict('A supplier revised a price in this trip. Refresh and review the updated total');
     }
     return stored.payload;
   }
