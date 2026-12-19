@@ -55,6 +55,33 @@ type OfferPayment = {
   syntheticPricing: boolean;
 };
 
+type OwnedDraft = {
+  id: string;
+  planVersion: number;
+  estimateSnapshotId: string | null;
+  constraints: Record<string, unknown>;
+};
+
+type DraftQuote = {
+  draftId: string;
+  planVersion: number;
+  estimateSnapshotId: string | null;
+  itinerary: CheckoutItinerary;
+  estimateSummary: Record<string, unknown>;
+  payment: OfferPayment;
+  offerFingerprint: string;
+  priceLines: Array<{ key: string; kind?: string; label: string; totalMinor: number | null; currency: string }>;
+  sampleServices: SampleService[];
+  quoteExpiresAt: string | null | undefined;
+  requiresAcceptance: boolean;
+  previousTotalMinor: number | undefined;
+  tripStart: string;
+  syntheticPricing: boolean;
+  bookingKind: 'bali_stay_mock' | 'thailand_combo' | 'phuket_planner';
+  expansionDemo: boolean;
+  baliStayMock: boolean;
+};
+
 export type PhuketCheckoutOffer = {
   offerToken: string;
   expiresAt: string;
@@ -169,14 +196,8 @@ export class PhuketCheckoutService {
     },
   ): Promise<PhuketCheckoutOffer> {
     this.requireEnabled();
-    const db = this.requireDb();
 
     let draftId = input.draftId ?? null;
-    let planVersion = input.expectedPlanVersion ?? 1;
-    let itinerary: CheckoutItinerary;
-    let estimateSnapshotId: string | null = null;
-    let estimateSummary: Record<string, unknown>;
-    let liveFingerprintParts: unknown;
 
     if (input.previewToken && !draftId) {
       const liveItinerary =
@@ -192,33 +213,13 @@ export class PhuketCheckoutService {
         title: input.title,
       });
       draftId = saved.draft.id;
-      planVersion = saved.planVersion;
     }
 
     if (!draftId) {
       throw AppException.validation('draftId or previewToken is required');
     }
 
-    const owned = await db.execute<{
-      id: string;
-      planVersion: number;
-      estimateSnapshotId: string | null;
-      constraints: Record<string, unknown>;
-      selectedCheckIn: string;
-    }>(sql`
-      select
-        id::text as id,
-        plan_version as "planVersion",
-        estimate_snapshot_id::text as "estimateSnapshotId",
-        constraints_json as constraints,
-        (constraints_json #>> '{phuket,selectedCheckIn}') as "selectedCheckIn"
-      from trips.trip_drafts
-      where id = ${draftId}::uuid and user_id = ${principal.userId}::uuid
-        and deleted_at is null
-        and (planner_source is not null
-          or constraints_json->>'kind' in (${THAILAND_EXPANSION_DEMO_KIND}, ${BALI_STAY_MOCK_KIND}))
-    `);
-    const row = owned[0];
+    const row = await this.loadOwnedDraft(principal.userId, draftId);
     if (!row) throw AppException.notFound('Phuket planner draft not found');
     if (
       input.expectedPlanVersion != null &&
@@ -228,8 +229,33 @@ export class PhuketCheckoutService {
         'Plan version changed; accept the refreshed offer before payment',
       );
     }
-    planVersion = Number(row.planVersion);
-    estimateSnapshotId = row.estimateSnapshotId;
+    return this.storeOffer(principal.userId, row, await this.quoteDraft(principal, row));
+  }
+
+  private async loadOwnedDraft(userId: string, draftId: string): Promise<OwnedDraft | undefined> {
+    const owned = await this.requireDb().execute<OwnedDraft>(sql`
+      select
+        id::text as id,
+        plan_version as "planVersion",
+        estimate_snapshot_id::text as "estimateSnapshotId",
+        constraints_json as constraints
+      from trips.trip_drafts
+      where id = ${draftId}::uuid and user_id = ${userId}::uuid
+        and deleted_at is null
+        and (planner_source is not null
+          or constraints_json->>'kind' in (${THAILAND_EXPANSION_DEMO_KIND}, ${BALI_STAY_MOCK_KIND}))
+    `);
+    return owned[0];
+  }
+
+  /** Prices a draft from its current sources; prepare and pay must agree on the result. */
+  private async quoteDraft(principal: AuthPrincipal, row: OwnedDraft): Promise<DraftQuote> {
+    const draftId = row.id;
+    const planVersion = Number(row.planVersion);
+    const estimateSnapshotId = row.estimateSnapshotId;
+    let itinerary: CheckoutItinerary;
+    let estimateSummary: Record<string, unknown>;
+    let liveFingerprintParts: unknown;
     const plannerDraft = extractPhuketPlannerDraftContent(row.constraints);
     const expansionDemo = row.constraints.kind === THAILAND_EXPANSION_DEMO_KIND;
     const baliStayMock = row.constraints.kind === BALI_STAY_MOCK_KIND;
@@ -453,7 +479,20 @@ export class PhuketCheckoutService {
       payment,
       bookingKind,
     });
+    return {
+      draftId, planVersion, estimateSnapshotId, itinerary, estimateSummary, payment, offerFingerprint,
+      priceLines, sampleServices, quoteExpiresAt, requiresAcceptance, previousTotalMinor, tripStart,
+      syntheticPricing, bookingKind, expansionDemo, baliStayMock,
+    };
+  }
 
+  private async storeOffer(userId: string, row: OwnedDraft, quote: DraftQuote): Promise<PhuketCheckoutOffer> {
+    const db = this.requireDb();
+    const {
+      draftId, planVersion, estimateSnapshotId, itinerary, estimateSummary, payment, offerFingerprint,
+      priceLines, sampleServices, quoteExpiresAt, requiresAcceptance, previousTotalMinor, tripStart,
+      syntheticPricing, bookingKind, expansionDemo, baliStayMock,
+    } = quote;
     const offerToken = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
     const now = Date.now();
     const expiryMs = Math.min(
@@ -477,10 +516,7 @@ export class PhuketCheckoutService {
         itinerary.estimateSummary.supplierConfirmationRequired,
       limitations: itinerary.limitations,
       ...(expansionDemo ? { sampleServices, expansionDemo: true, sampleRequest: row.constraints.request } : {}),
-      ...(baliStayMock
-        ? { sampleServices, baliStayMock: true, sampleRequest: row.constraints.request,
-            quoteFingerprint: fingerprintOffer((liveFingerprintParts as { lines: unknown }).lines) }
-        : {}),
+      ...(baliStayMock ? { sampleServices, baliStayMock: true, sampleRequest: row.constraints.request } : {}),
       priceLines,
       payment,
       syntheticPricing,
@@ -494,7 +530,7 @@ export class PhuketCheckoutService {
         offer_fingerprint, payload_json, status, expires_at
       ) values (
         ${hashToken(offerToken)},
-        ${principal.userId}::uuid,
+        ${userId}::uuid,
         ${draftId}::uuid,
         ${planVersion},
         ${estimateSnapshotId}::uuid,
@@ -529,6 +565,38 @@ export class PhuketCheckoutService {
     };
   }
 
+  /** Reprices the offer's draft so a supplier change after prepare cannot be charged at the old total. */
+  private async rejectStaleOffer(
+    principal: AuthPrincipal,
+    input: { offerToken: string; offerFingerprint: string },
+  ) {
+    const offers = await this.requireDb().execute<{
+      draftId: string;
+      planVersion: number;
+      offerFingerprint: string;
+      totalMinor: number;
+    }>(sql`
+      select draft_id::text as "draftId", plan_version as "planVersion",
+        offer_fingerprint as "offerFingerprint",
+        (payload_json #>> '{payment,totalMinor}')::bigint as "totalMinor"
+      from bookings.checkout_offers
+      where token_hash = ${hashToken(input.offerToken)}
+        and user_id = ${principal.userId}::uuid
+        and status = 'open' and expires_at > now()
+    `);
+    const offer = offers[0];
+    if (!offer || offer.offerFingerprint !== input.offerFingerprint) return;
+    const row = await this.loadOwnedDraft(principal.userId, offer.draftId);
+    if (!row || Number(row.planVersion) !== Number(offer.planVersion)) return;
+    const current = await this.quoteDraft(principal, row);
+    if (current.payment.totalMinor !== Number(offer.totalMinor)) {
+      throw AppException.conflict('Supplier prices changed; review and accept the updated total before payment');
+    }
+    if (current.offerFingerprint !== offer.offerFingerprint) {
+      throw AppException.conflict('Offer terms changed; prepare a fresh checkout offer before payment');
+    }
+  }
+
   async payOffer(
     principal: AuthPrincipal,
     input: {
@@ -540,6 +608,7 @@ export class PhuketCheckoutService {
   ) {
     this.requireEnabled();
     const db = this.requireDb();
+    await this.rejectStaleOffer(principal, input);
 
     const result = await db.transaction(async (tx) => {
       const offers = await tx.execute<{
@@ -573,7 +642,7 @@ export class PhuketCheckoutService {
       const frozenPreview = offer.payload.frozenPreview as Record<string, unknown>;
       if (frozenPreview.expansionDemo === true) this.requireExpansionMockCheckout();
       const baliStayMock = frozenPreview.baliStayMock === true;
-      const bali = baliStayMock ? this.requireBaliStayMock() : null;
+      if (baliStayMock) this.requireBaliStayMock();
       if (offer.offerFingerprint !== input.offerFingerprint) {
         throw AppException.conflict('Offer changed; review and accept the updated totals before payment');
       }
@@ -605,15 +674,6 @@ export class PhuketCheckoutService {
           (currentDraft[0].constraints.kind !== sampleKind ||
            !isDeepStrictEqual(currentDraft[0].constraints.request, frozenPreview.sampleRequest)))) {
         throw AppException.conflict('Draft changed; prepare a fresh offer');
-      }
-      if (bali) {
-        const quote = await bali.quote(baliStayMockRequest.parse(frozenPreview.sampleRequest));
-        const current = quote.packageTotal?.checkoutAllowed
-          ? fingerprintOffer(quote.lines.map(({ key, totalMinor, reference }) => ({ key, totalMinor, reference })))
-          : null;
-        if (current !== frozenPreview.quoteFingerprint) {
-          throw AppException.conflict('Supplier prices changed; review and accept the updated total before payment');
-        }
       }
 
       const payload = offer.payload;

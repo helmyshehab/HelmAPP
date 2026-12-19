@@ -36,7 +36,7 @@ type Currency = 'EGP' | 'USD' | 'THB';
 type Supply = { id: string; serviceKey: string; serviceDate: string; totalMinor: number;
   currency: Currency; expiresAt: string; sourceRef: string };
 type Line = { key: string; label: string; kind: 'transport' | 'accommodation_night' | 'experience';
-  totalMinor: number; currency: 'EGP'; expiresAt: string; reference: string };
+  totalMinor: number; currency: 'EGP'; expiresAt: string; reference: string; supplierQuoteId?: string };
 type Storage = Awaited<ReturnType<ThailandExpansionLiveService['assemble']>>['snapshot'];
 
 function canonical(value: unknown): unknown {
@@ -84,6 +84,24 @@ export class ThailandExpansionLiveService {
         and selection_hash = ${selectionHash(request)} and expires_at > now()
     `);
     if (!stored) throw AppException.conflict('The live trip quote expired or the itinerary changed. Refresh and review it');
+    const quoteIds = [...new Set(stored.payload.supplierQuoteIds ?? [])];
+    if (quoteIds.length) {
+      const [current] = await this.db.execute<{ n: number }>(sql`
+        select count(*)::int as n
+        from planner.thailand_live_supplier_quotes q
+        where q.id in (${sql.join(quoteIds.map((id) => sql`${id}::uuid`), sql`, `)}) and q.expires_at > now()
+          and not exists (
+            select 1 from planner.thailand_live_supplier_quotes newer
+            where newer.route_key = q.route_key and newer.adults = q.adults
+              and newer.service_key = q.service_key and newer.service_date = q.service_date
+              and newer.confirmed_at <= now()
+              and (newer.confirmed_at > q.confirmed_at or (newer.confirmed_at = q.confirmed_at and newer.id < q.id))
+          )
+      `);
+      if (Number(current?.n) !== quoteIds.length) {
+        throw AppException.conflict('A supplier revised a price in this trip. Refresh and review the updated total');
+      }
+    }
     return stored.payload;
   }
 
@@ -239,7 +257,8 @@ export class ThailandExpansionLiveService {
     const hotelFor = (city: string) => city === 'phuket' ? currentHotel.id : rules.segments.find((s) => s.city === city)!.hotels[0]!.id;
     const supplierLine = (key: string, date: string, label: string, kind: Line['kind']) => {
       const quote = supply.find((row) => row.serviceKey === key && row.serviceDate === date);
-      return quote ? line(key, label, kind, quote.totalMinor, quote.currency, quote.expiresAt, quote.sourceRef + '/' + quote.id) : null;
+      const priced = quote && line(key, label, kind, quote.totalMinor, quote.currency, quote.expiresAt, quote.sourceRef + '/' + quote.id);
+      return priced ? { ...priced, supplierQuoteId: quote!.id } : null;
     };
     const roomLine = (id: string, checkIn: string, checkOut: string) => {
       const observation = stayObservation(id);
@@ -349,7 +368,9 @@ export class ThailandExpansionLiveService {
         checkoutAllowed, hotelUpgradeAccepted: acceptedUpgrade, overBudgetMinor: budget ? Math.max(0, running - budget) : 0 } : null,
       quoteExpiresAt: expiresAt,
     };
-    return { response, snapshot: expiresAt ? { stays, activities, days, itinerary, lines: required, totalMinor: running,
+    return { response, snapshot: expiresAt ? { stays, activities, days, itinerary, totalMinor: running,
+      lines: required.map(({ supplierQuoteId: _id, ...item }) => item),
+      supplierQuoteIds: required.flatMap(({ supplierQuoteId }) => supplierQuoteId ? [supplierQuoteId] : []),
       expiresAt, international: plan.international, legs: plan.legs, airportTransfers: plan.airportTransfers } : null };
   }
 }
