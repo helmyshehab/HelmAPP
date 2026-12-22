@@ -788,7 +788,7 @@ Tests:
 | Real supplier quotes for `supplier_rates`, and written pilot quotes for `written_quote` | Needs a supplier feed or written replies |
 | FX beyond USD and THB for supplier currencies such as IDR | Pending. Quotes in those currencies fall back to property level |
 | Admin route or scheduled job for mapping import and quote recording | Staff routes added in the staff intake batch below. No scheduled job |
-| Supplier record management (contracts, credentials, active state) beyond `pricing.suppliers` | Pending |
+| Supplier record management (contracts, credentials, active state) beyond `pricing.suppliers` | Verified accommodation agreements and an authority lookup added in the agreements batch below. Credentials and contract documents stay outside the database. Not yet consulted by binding or checkout |
 | Availability, allotment, and booking confirmation with the supplier after payment | Pending |
 | Cancellation and refund execution against the quoted terms | Pending. Terms are recorded, not enforced |
 | Exact-unit flag on, and Bali or other new destinations published | Not started. Needs separate approval |
@@ -838,6 +838,10 @@ Tests: `test/supplier-intake-admin-http.integration.test.ts` boots the API with 
 - catalog, evidence, rate, and observation snapshots, which match before and after.
 
 CI runs it as a must-not-skip step with 11 tests.
+
+### CI note: catalog-enrichment parallel-start failure
+
+Main CI run 51141606040 (first attempt) failed `catalog-enrichment-integration` test 6, "parallel starts reuse job". This was reproduced locally on a dedicated disposable Postgres 15.14 instance: one failure in three runs, with the same error. It is a real race, not infrastructure. When two starts race, the losing insert into `catalog.enrichment_jobs` hits the fingerprint unique index. `CatalogEnrichmentRepository.insertJob` is meant to reuse the existing job in that case, but it matches `duplicate key` against `err.message`. Drizzle wraps the Postgres error, so the message is "Failed query: …" and the job is not reused. Proposed fix, not yet made: detect `23505` with `postgresErrorFields(err)` instead of the message.
 
 ## Next database decision: supplier booking contract (2026-12-22, proposal only)
 
@@ -895,3 +899,64 @@ All of this is additive. It reuses the mapping-chain trigger pattern, the frozen
 Excluded until a supplier requires them: dated allotments and holds (the frozen quote plus the supplier's confirmation response is the availability record), FX conversion beyond the existing USD and THB, and a separate supplier call log (`ops.audit_events` is enough unless it must be tamper-evident).
 
 Suggested order: agreements first, since nothing else needs them to exist. Then supplier bookings with mock confirmation and cancellation, then refunds through the mock payment adapter. Each is a separate PR with disposable-database tests, and none flips the exact-unit flag.
+
+## Agreements batch: verified supplier agreements and authority lookup (2026-12-22)
+
+Built on `main` at `99964dc` (PR #143). This is a backend API only, with no UI. Disposable databases and mock payments only. The exact-unit flag stays off and Bali stays unpublished. No supplier, SerpApi, or payment provider was called. Supplier booking, cancellation, refunds, and live activation are later PRs.
+
+### Schema change
+
+Migration `20261222150000_supplier_agreements.sql` adds `pricing.supplier_agreements`, one row per agreement version, linked to an existing `pricing.suppliers` row:
+
+- scope (`accommodation` only), `contract_ref`, and provenance: source type, source reference, and the date it was retrieved;
+- `merchant_of_record` (`helm` or `supplier`), `pricing_model` (`net`, or `commission` with a percentage above 0 and at most 100), free-text pricing terms, and `booking_channel` (`api`, `extranet`, or `email`);
+- `effective_from` and an optional `effective_until`, both inclusive, with the end on or after the start;
+- `verification_status` and the verified, rejected, and revoked actor, time, and reason fields;
+- `supersedes_agreement_id` for a new version of an earlier agreement.
+
+Credentials and contract documents stay outside the database: references are single-line, bounded text, and the API refuses references or terms that look like URL credentials, passwords, secrets, tokens, or API keys.
+
+A trigger keeps the records auditable:
+
+- New rows start as `claimed`.
+- `claimed` can move to `verified` or `rejected`, and `verified` can move to `revoked`. Nothing else is allowed, so a rejected or revoked agreement cannot return.
+- Terms and provenance are immutable; a change is a new row that supersedes the old one.
+- Verifying requires an active supplier and a retrieval date.
+- Rows cannot be deleted.
+
+The proposal had only `rejected`. Revocation is a separate status so that a verified agreement keeps its verification record when it ends. An exclusion constraint refuses two verified agreements for the same supplier and scope whose date ranges overlap. Because it is enforced by Postgres, a second concurrent approval waits for the first and then fails. RLS is forced, staff can read, and the traveler and anonymous roles cannot write.
+
+`pricing.supplier_authority_on(supplier_id, scope, date)` returns the verified agreement covering that date for an active supplier, or nothing.
+
+### API
+
+Routes under `/admin/supplier-agreements`. Each has a role check on the route and again in `SupplierAgreementService` (database roles only). Every write also rechecks an unrevoked `identity.user_roles` grant inside its transaction and writes one `ops.audit_events` row in the same transaction.
+
+| Route | Role | What it does |
+| --- | --- | --- |
+| `POST /` | Operator or above | Records a claimed agreement for a supplier code. Unknown suppliers return 404 and invalid terms return 400. |
+| `POST /:agreementId/verify` | Administrator or above | Verifies a claimed agreement, with an optional retrieval date. If it supersedes a verified agreement, that one is revoked in the same transaction with a reason naming the new agreement, so there is no gap. An overlap, an inactive supplier, or a wrong status returns 409. |
+| `POST /:agreementId/reject` | Administrator or above | Rejects a claimed agreement with a required reason. |
+| `POST /:agreementId/revoke` | Administrator or above | Revokes a verified agreement with a required reason. |
+| `GET /?supplier=code` | Operator or above | Lists every version for a supplier, including rejected and revoked ones. |
+| `GET /authority?supplier=code&date=YYYY-MM-DD` | Operator or above | Answers whether the supplier has verified accommodation authority on that booking date. It returns the agreement, merchant of record, pricing model, commission, booking channel, and dates, or `authorized: false` with `unknown_supplier`, `inactive_supplier`, or `no_verified_agreement`. Claimed, rejected, revoked, and expired agreements give no authority. |
+
+The authority lookup is a read path only. Exact-unit binding, property-level checkout, and the mock flows do not consult it yet; that wiring belongs with supplier bookings.
+
+### Tests
+
+`test/supplier-agreements-http.integration.test.ts` uses its own disposable databases and boots the API with mock auth and payments. It covers:
+
+- a fresh install, applied twice with the seed;
+- an upgrade over existing suppliers, a hotel, a unit with verified evidence, an offer, an approved manual override rate, and a verified mapping chain. The agreement migration changes no existing row, and after every migration and the seed are reapplied, IDs and content match apart from seed `updated_at` bumps;
+- role checks: 401 without a token, 403 for a traveler, 403 for an operator on verify, reject, and revoke, 403 inside the transaction for a role the database does not grant, and permission denied for the traveler database role;
+- invalid claims: commission mismatches, reversed dates, impossible dates, other scopes, unknown fields, and credential-like references or terms. None writes a row;
+- date boundaries: the day before the start and the day after the end have no authority, the start and end dates do, and an open-ended agreement covers later dates. An agreement starting the day after another ends does not overlap it;
+- an overlapping approval that returns 409, and a concurrent approval that waits for an uncommitted one on the same dates and is then refused. Two simultaneous approvals give one 200 and one 409;
+- revocation, which removes authority and leaves the claim, verify, and revoke audit rows with actors and reason;
+- a superseding version that revokes the old one in the same approval, and a version that names another supplier's agreement, which is refused;
+- inactive suppliers: verification refused, no authority, and authority restored when the supplier is reactivated;
+- database-level refusal of term edits, illegal transitions, deletes, inserts that skip the claim, and reversed dates;
+- catalog, evidence, offer, rate, and mapping snapshots, and the approved manual rate, which match before and after.
+
+CI runs it as a must-not-skip step with 12 tests.

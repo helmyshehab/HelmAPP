@@ -3,6 +3,8 @@ import { EstimateService } from './application/estimate.service';
 import { ManualPriceOverrideService } from './application/manual-price-override.service';
 import { PublicRateObservationPreviewService } from './application/public-rate-observation-preview.service';
 import { StayComparisonService } from './application/stay-comparison.service';
+import { SupplierAgreementAdminController } from './api/supplier-agreement-admin.controller';
+import { SupplierAgreementService } from './application/supplier-agreement.service';
 import { SupplierMappingImportService } from './application/supplier-mapping-import.service';
 import { UnitRateIngestService } from './application/unit-rate-ingest.service';
 import { PricingRepository } from './infrastructure/pricing.repository';
@@ -12,6 +14,7 @@ import { PricingRepository } from './infrastructure/pricing.repository';
  * Keeps the estimate boundary separate from booking/payment workflows.
  */
 @Module({
+  controllers: [SupplierAgreementAdminController],
   providers: [
     PricingRepository,
     EstimateService,
@@ -19,6 +22,7 @@ import { PricingRepository } from './infrastructure/pricing.repository';
     ManualPriceOverrideService,
     UnitRateIngestService,
     SupplierMappingImportService,
+    SupplierAgreementService,
     PublicRateObservationPreviewService,
   ],
   exports: [
@@ -28,6 +32,7 @@ import { PricingRepository } from './infrastructure/pricing.repository';
     ManualPriceOverrideService,
     UnitRateIngestService,
     SupplierMappingImportService,
+    SupplierAgreementService,
     PublicRateObservationPreviewService,
   ],
 })
