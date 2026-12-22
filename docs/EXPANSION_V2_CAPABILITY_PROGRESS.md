@@ -838,3 +838,60 @@ Tests: `test/supplier-intake-admin-http.integration.test.ts` boots the API with 
 - catalog, evidence, rate, and observation snapshots, which match before and after.
 
 CI runs it as a must-not-skip step with 11 tests.
+
+## Next database decision: supplier booking contract (2026-12-22, proposal only)
+
+Recorded on `main` at `cf1f4ac` (PR #142). This is a decision record only: no migration, code, flag, or publication change. The exact-unit flag stays off and Bali stays unpublished.
+
+### What existing records can already represent
+
+| Area | Existing records | What they cannot say |
+| --- | --- | --- |
+| Supplier authority | `pricing.suppliers` (code, names, `is_active`). `pricing.supplier_inventory_mappings` gives verified property, unit, and rate-plan IDs with provenance, a one-way status chain, cascading rejection, no delete, and audited staff intake. `offer_rate_versions.rate_origin = 'supplier_confirmed'`. | Any contract or permission to sell. There's no merchant of record, net or commission model, booking channel, contract reference, or validity window. `is_active` is the only authority signal. |
+| Availability | `pricing.offers.availability_status` (`unknown`, `available`, `unavailable`, undated). The `planner.provider_quote_evidence` cache holds v2 quotes for one stay and party until expiry. The immutable `pricing.estimate_snapshots` freezes the paid quote and its digest. `bookings.checkout_offers.expires_at` is HELM's own price hold. `pricing.rate_observations` is public research only. | Dated availability, allotments, or a supplier hold. Supplier availability isn't recorded separately from price. The quote cache is overwritten on refresh, so only the frozen snapshot is durable. |
+| Booking confirmation | `bookings.demo_trip_bookings` (idempotent on `quote_id`, frozen quote, payment status). `bookings.demo_booking_services`: status `pending`, `confirmed`, or `needs_attention`, plus `confirmed_at` and `confirmed_by`. A confirmed stay needs a free-text `reservationReference` inside `details`. | A supplier booking reference, a supplier ID, or a link to the rate-plan mapping and frozen quote on the service. There's no supplier-side state machine and no idempotency key for supplier calls. Staff can move a service from confirmed back to pending, which clears `confirmed_at` with no history, and service updates write no audit row. |
+| Cancellation | `terms.cancellation` in the v2 quote, as free text. Rate-observation terms (research). `balance_due_date`. | Structured penalties or deadlines, a booking or service cancellation status, a cancellation flow, a supplier cancellation reference, or a penalty amount. |
+| Refunds | `bookings.payment_intents`: purpose `deposit`, `balance`, or `full`; `amount_minor > 0`; status `created`, `failed`, or `succeeded`; unique `(booking_id, client_request_key)`. The payment port has `createSession` and `confirmSession` only, mock only. | Any refund record, refunded amount, refund status, or provider refund ID, and no refund method on the payment port. There's no split between the supplier penalty and the traveler refund, and no FX treatment between the EGP charge and the supplier's currency. |
+
+Two existing risks matter before any real supplier booking:
+
+- Bookings, services, and payment intents cascade-delete with the user account.
+- `ops.audit_events` rows can be changed or deleted by the backend's elevated role.
+
+### Proposed smallest contract
+
+All of this is additive. It reuses the mapping-chain trigger pattern, the frozen quote and digest, the payment idempotency keys, and audited staff writes.
+
+1. **`pricing.supplier_agreements`** (append-only, one-way `claimed` to `verified` or `rejected`). Columns:
+   - `supplier_id`, `scope` (`accommodation`);
+   - `merchant_of_record` (`helm` or `supplier`), `pricing_model` (`net` or `commission`) with its rate, `booking_channel` (`api`, `extranet`, or `email`);
+   - `contract_ref`, plus `effective_from` and `effective_until` with no overlaps;
+   - verification fields.
+
+   Exact-unit binding would also require a verified agreement covering the booking date. Credentials stay out of Postgres.
+2. **`bookings.supplier_bookings`**, one row per stay service. Columns:
+   - links: `service_id` (unique), `supplier_id`, `rate_plan_mapping_id`;
+   - the frozen quote: payload, `quote_sha256`, `supplier_quote_ref`, supplier currency and total;
+   - `cancellation_policy`, a JSON list of `{until, penalty_minor}` entries, plus `free_cancellation_until`;
+   - supplier call fields: `request_idempotency_key` (unique per supplier), `supplier_booking_ref` (unique per supplier once confirmed), `supplier_cancellation_ref`, `penalty_minor`;
+   - `status`: `requested` to `confirmed` or `failed`, then `confirmed` to `cancel_requested` to `cancelled` or `cancel_failed`.
+
+   A trigger enforces those transitions, freezes identity and quote fields, and forbids deletes. Each transition writes an `ops.audit_events` row in the same transaction. A stay service could then be marked confirmed only with a confirmed supplier booking, replacing the free-text reference.
+3. **`bookings.payment_refunds`** (append-only). Columns:
+   - `payment_intent_id`, `supplier_booking_id`;
+   - `amount_minor > 0`, currency, reason;
+   - `client_request_key`, unique per booking;
+   - `provider_refund_id`;
+   - status `created`, `succeeded`, or `failed`.
+
+   This keeps `payment_intents` as charges only. It also needs a `refund` method on the payment port and the mock adapter.
+4. **Booking columns.** On `demo_trip_bookings`:
+   - add `amount_refunded_minor`, between 0 and the amount paid;
+   - widen `payment_status` with `partially_refunded` and `refunded`;
+   - add a `booking_status` of `active` or `cancelled`, with `cancelled_at`.
+
+   Change the user-account cascade to `restrict` for bookings that have a non-mock supplier booking or payment.
+
+Excluded until a supplier requires them: dated allotments and holds (the frozen quote plus the supplier's confirmation response is the availability record), FX conversion beyond the existing USD and THB, and a separate supplier call log (`ops.audit_events` is enough unless it must be tamper-evident).
+
+Suggested order: agreements first, since nothing else needs them to exist. Then supplier bookings with mock confirmation and cancellation, then refunds through the mock payment adapter. Each is a separate PR with disposable-database tests, and none flips the exact-unit flag.
