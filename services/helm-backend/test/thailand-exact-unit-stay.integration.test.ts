@@ -1,6 +1,7 @@
 /**
- * A live Bangkok–Phuket trip can sell one exact room from a stored supplier quote while the Phuket stay
- * stays property-level (real assembly, mock unit supplier evidence, no SerpApi, mock payments, disposable DB).
+ * A live Bangkok–Phuket trip can sell one exact room from a stored supplier quote, reached through verified
+ * supplier mappings, while the Phuket stay stays property-level (real assembly, mock unit supplier evidence,
+ * no SerpApi, mock payments, disposable DB).
  */
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
@@ -24,7 +25,8 @@ const FLIGHT_TIMES = [
   ['2027-05-15 13:00', '2027-05-15 20:00', 'MS961', 600],
 ] as const;
 const RATE_PLAN = 'flex-breakfast';
-const TERMS = { board: 'breakfast', cancellation: 'free until 2027-05-07' };
+const PROPERTY_REF = 'MOCK-HTL-BKK';
+const TERMS = { board: 'breakfast', cancellation: 'free until 2027-05-07', payment: 'pay at booking' };
 
 test('Live Thailand combo sells one exact room from a stored supplier quote (HTTP, disposable DB)', async (t) => {
   if (!databaseUrl) {
@@ -68,6 +70,7 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
       insert into pricing.fx_references (base_currency, quote_currency, rate, effective_on, source)
       values ('USD', 'EGP', 50, '2026-01-01', 'exact-unit-fixture'), ('THB', 'EGP', 1.5, '2026-01-01', 'exact-unit-fixture')
     `;
+    await db`insert into pricing.suppliers (code, name_en) values ('mock', 'Mock unit supplier')`;
 
     // Synthetic disposable-database catalog: two rooms with verified supplier identities at the Bangkok hotel,
     // and a Phuket hotel with no unit identity, so it can only be priced at property level.
@@ -116,7 +119,7 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
           `;
         }
       }
-      const units: Record<string, { unitId: string; offerId: string }> = {};
+      const units: Record<string, { unitId: string; offerId: string; evidenceId?: string }> = {};
       for (const [place, slug, name, ref] of [
         [ids.bangkok, 'deluxe-king', 'Deluxe King Room', 'DLX-KING'],
         [ids.bangkok, 'deluxe-twin', 'Deluxe Twin Room', 'DLX-TWIN'],
@@ -132,18 +135,20 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
           values ('accommodation_unit', ${unit!.id}::uuid, ${RATE_PLAN}, 'Flexible with breakfast', 'available')
           returning id::text
         `;
+        let evidenceId: string | undefined;
         if (ref) {
           const [evidence] = await tx<{ id: string }[]>`
             insert into catalog.accommodation_unit_evidence (accommodation_unit_id, field_key, claimed_value,
               evidence_state, source_type, source_ref, retrieved_on, verified_at)
-            values (${unit!.id}::uuid, 'exact_unit_identity', ${tx.json({ unitName: name, supplierUnitRef: ref })},
+            values (${unit!.id}::uuid, 'exact_unit_identity', ${tx.json({ unitName: name })},
               'verified', 'direct_confirmation', 'mock-unit-supplier', '2026-12-19', '2026-12-19')
             returning id::text
           `;
           await tx`update catalog.accommodation_units set exact_unit_evidence_id = ${evidence!.id}::uuid
             where id = ${unit!.id}::uuid`;
+          evidenceId = evidence!.id;
         }
-        units[slug] = { unitId: unit!.id, offerId: offer!.id };
+        units[slug] = { unitId: unit!.id, offerId: offer!.id, evidenceId };
       }
       return { ...ids, units };
     });
@@ -173,7 +178,12 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
       '../src/modules/planner/application/thailand-combo-quote.validator.ts');
     const { PlannerLiveQuoteEvidenceRepository } = await import(
       '../src/modules/planner/infrastructure/planner-live-quote-evidence.repository.ts');
-    const { exactUnitQuoteKey } = await import('../src/modules/planner/domain/quotes/exact-unit-quote.ts');
+    const { exactUnitQuoteDigest, exactUnitQuoteKey } = await import(
+      '../src/modules/planner/domain/quotes/exact-unit-quote.ts');
+    const { ExactUnitQuoteRecorderService } = await import(
+      '../src/modules/planner/application/exact-unit-quote-recorder.service.ts');
+    const { SupplierMappingImportService } = await import(
+      '../src/modules/pricing/application/supplier-mapping-import.service.ts');
     const nestApp = await NestFactory.create(AppModule, { logger: false });
     nestApp.setGlobalPrefix('v1');
     await nestApp.listen(0, '127.0.0.1');
@@ -246,15 +256,36 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
             flights: [{ from: leg.from, to: leg.to, departureLocal, arrivalLocal, flightNumber }] }] } });
       }
     };
-    const unitKey = (supplierUnitRef: string) => exactUnitQuoteKey({ placeId: fixture.bangkok, supplierUnitRef,
-      supplierRatePlanRef: RATE_PLAN, checkIn: CHECK_IN, checkOut: MOVE, adults: 2, children: 0 });
-    /** Mock unit supplier: writes a room quote under the key for `keyRef`. */
+    const unitKey = (supplierUnitRef: string) => exactUnitQuoteKey({ supplier: 'mock', supplierPropertyRef: PROPERTY_REF,
+      supplierUnitRef, supplierRatePlanRef: RATE_PLAN, checkIn: CHECK_IN, checkOut: MOVE, adults: 2, childAges: [] });
+    let quoteSeq = 0;
+    const unitQuote = (supplierUnitRef: string, overrides: Record<string, unknown> = {}) => ({
+      contract: 'helm.exact-unit-quote.v2', status: 'priced', quoteSource: 'supplier_rates', supplier: 'mock',
+      supplierQuoteRef: 'MOCK-Q-' + ++quoteSeq, supplierPropertyRef: PROPERTY_REF, supplierUnitRef,
+      supplierRatePlanRef: RATE_PLAN, checkIn: CHECK_IN, checkOut: MOVE, adults: 2, children: 0, childAges: [], units: 1,
+      currency: 'USD', totalMinor: 21_000, mandatoryFeeCompleteness: 'complete', terms: TERMS,
+      observedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(), ...overrides,
+    });
+    /** Mock unit supplier writing straight to the cache, under the key for `keyRef`. */
     const putUnitQuote = (supplierUnitRef: string, overrides: Record<string, unknown> = {}, keyRef = supplierUnitRef) =>
-      evidenceRepo.putEvidence({ quoteKey: unitKey(keyRef), provider: 'hotel_unit_rates', ttlMinutes: 10, payload: {
-        status: 'priced', supplier: 'mock', placeId: fixture.bangkok, supplierUnitRef, supplierRatePlanRef: RATE_PLAN,
-        checkIn: CHECK_IN, checkOut: MOVE, adults: 2, children: 0, currency: 'USD', totalMinor: 21_000,
-        observedAt: new Date().toISOString(), terms: TERMS, ...overrides,
-      } });
+      evidenceRepo.putEvidence({ quoteKey: unitKey(keyRef), provider: 'hotel_unit_rates', ttlMinutes: 10,
+        payload: unitQuote(supplierUnitRef, overrides) });
+    const mappings = nestApp.get(SupplierMappingImportService);
+    const recorder = nestApp.get(ExactUnitQuoteRecorderService);
+    const king = fixture.units['deluxe-king']!;
+    const twin = fixture.units['deluxe-twin']!;
+    const importMappings = async () => {
+      const result = await mappings.importMappings({
+        supplier: 'mock', source: { type: 'supplier_api', ref: 'mock-unit-supplier', retrievedOn: '2026-12-22' },
+        properties: [{ externalId: PROPERTY_REF, placeId: fixture.bangkok, status: 'verified', units: [
+          { externalId: 'DLX-KING', unitId: king.unitId, unitEvidenceId: king.evidenceId, status: 'verified',
+            ratePlans: [{ externalId: RATE_PLAN, offerId: king.offerId, status: 'verified' }] },
+          { externalId: 'DLX-TWIN', unitId: twin.unitId, unitEvidenceId: twin.evidenceId, status: 'verified',
+            ratePlans: [{ externalId: RATE_PLAN, offerId: twin.offerId, status: 'verified' }] },
+        ] }],
+      });
+      assert.equal(result.applied, true, JSON.stringify(result));
+    };
     const putProperty = (placeId: string, totalMinor = properties[placeId]!.totalMinor) => evidenceRepo.putEvidence({
       quoteKey: propertyKey(placeId), provider: 'google_hotels', ttlMinutes: 10, payload: {
         placeId, checkIn: properties[placeId]!.checkIn, checkOut: properties[placeId]!.checkOut, status: 'priced',
@@ -263,12 +294,14 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
     const putPhuket = (totalMinor?: number) => putProperty(fixture.phuket, totalMinor);
     const resetSuppliers = async () => {
       await putFlights();
-      await db!`delete from planner.provider_quote_evidence where provider = 'hotel_unit_rates'`;
-      await putUnitQuote('DLX-KING');
-      await putProperty(fixture.bangkok);
-      await putPhuket();
       await db!`update pricing.offers set is_active = true
         where id = ${fixture.units['deluxe-king']!.offerId}::uuid`;
+      await db!`delete from planner.provider_quote_evidence where provider = 'hotel_unit_rates'`;
+      await importMappings();
+      const recorded = await recorder.record(unitQuote('DLX-KING'));
+      assert.equal(recorded.outcome, 'recorded', JSON.stringify(recorded));
+      await putProperty(fixture.bangkok);
+      await putPhuket();
     };
 
     const auth = nestApp.get(MockAuthAdapter);
@@ -331,7 +364,7 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
       assert.equal(again.status, 409, JSON.stringify(again.json));
       assert.match(JSON.stringify(again.json), message);
     };
-    const internal = /DLX-KING|DLX-TWIN|supplierUnitRef|supplierRatePlanRef|comboQuoteEvidence|selectedInventory|sourceAmount|exact-unit-(?:bkk|hkt)\b/;
+    const internal = /DLX-KING|DLX-TWIN|MOCK-HTL-BKK|MOCK-Q-|supplierUnitRef|supplierRatePlanRef|supplierPropertyRef|supplierQuoteRef|mappingIds|quoteSha256|comboQuoteEvidence|selectedInventory|sourceAmount|exact-unit-(?:bkk|hkt)\b/;
     const travelerLines = (lines: Array<{ key: string; kind?: string }>) => lines.map(({ key, kind }) => [key, kind]);
     const unitChanged = /room or rate plan selected in this trip changed/i;
     const superseded = /supplier revised a price/i;
@@ -357,12 +390,22 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
       const draftId = await save(preview);
       const evidence = await snapshotEvidence(draftId);
       assert.deepEqual(evidence.payable, { currency: 'EGP', totalMinor: 8_580_000 });
+      const stay = evidence.hotels[0];
+      const [chain] = await db!<{ property: string; unit: string; ratePlan: string }[]>`
+        select pm.id::text as property, um.id::text as unit, rm.id::text as "ratePlan"
+        from pricing.supplier_inventory_mappings rm
+        join pricing.supplier_inventory_mappings um on um.id = rm.parent_mapping_id
+        join pricing.supplier_inventory_mappings pm on pm.id = um.parent_mapping_id
+        where rm.offer_id = ${king.offerId}::uuid and rm.verification_status = 'verified'
+      `;
+      assert.deepEqual([stay.basis, stay.unitId, stay.offerId, stay.placeId, stay.mappingIds],
+        ['exact_unit', king.unitId, king.offerId, fixture.bangkok, { ...chain }]);
       assert.deepEqual(
-        [evidence.hotels[0].basis, evidence.hotels[0].unitId, evidence.hotels[0].offerId,
-          evidence.hotels[0].supplierUnitRef, evidence.hotels[0].supplierRatePlanRef, evidence.hotels[0].totalMinor],
-        ['exact_unit', fixture.units['deluxe-king']!.unitId, fixture.units['deluxe-king']!.offerId,
-          'DLX-KING', RATE_PLAN, 21_000]);
-      assert.deepEqual(evidence.hotels[0].terms, TERMS);
+        [stay.quote.supplier, stay.quote.supplierPropertyRef, stay.quote.supplierUnitRef, stay.quote.supplierRatePlanRef,
+          stay.quote.currency, stay.quote.totalMinor, stay.quote.mandatoryFeeCompleteness, stay.quote.quoteSource],
+        ['mock', PROPERTY_REF, 'DLX-KING', RATE_PLAN, 'USD', 21_000, 'complete', 'supplier_rates']);
+      assert.deepEqual(stay.quote.terms, TERMS);
+      assert.equal(stay.quoteSha256, exactUnitQuoteDigest(stay.quote));
       assert.equal(evidence.hotels[1].basis, undefined);
       assert.equal(evidence.hotels[1].propertyToken, 'exact-unit-hkt');
 
@@ -385,6 +428,36 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
       assert.match(booking!.quote, /Deluxe King Room/);
       assert.equal(booking!.snapshotMatches, true);
       paid = { offer: offer.json, key, result: result.json };
+    });
+
+    await t.test('the paid room quote stays on record after the quote cache is refreshed and expires', async () => {
+      assert.ok(paid);
+      const paidQuote = async () => {
+        const [row] = await db!<{ snapshotId: string; stay: Record<string, any> }[]>`
+          select s.id::text as "snapshotId", s.selected_inventory #> '{comboQuoteEvidence,hotels,0}' as stay
+          from bookings.demo_trip_bookings b join pricing.estimate_snapshots s on s.id = b.estimate_snapshot_id
+          where b.id = ${paid!.result.bookingId}::uuid
+        `;
+        return row!;
+      };
+      const before = await paidQuote();
+      assert.equal(before.stay.quoteSha256, exactUnitQuoteDigest(before.stay.quote));
+
+      await putUnitQuote('DLX-KING', { totalMinor: 24_000 });
+      await db!`update planner.provider_quote_evidence
+        set fetched_at = now() - interval '2 hours', expires_at = now() - interval '1 hour'
+        where quote_key = ${unitKey('DLX-KING')}`;
+      await db!`delete from planner.provider_quote_evidence where expires_at <= now()`;
+      const [cached] = await db!`select count(*)::int as n from planner.provider_quote_evidence
+        where quote_key = ${unitKey('DLX-KING')}`;
+      assert.equal(cached!.n, 0);
+
+      const after = await paidQuote();
+      assert.deepEqual(after, before);
+      assert.equal(after.stay.quote.totalMinor, 21_000);
+      await assert.rejects(db!`update pricing.estimate_snapshots set selected_inventory = '{}'::jsonb
+        where id = ${after.snapshotId}::uuid`, /immutable/);
+      await resetSuppliers();
     });
 
     await t.test('with the flag off, new trips are property-level and a saved exact room needs a refresh', async () => {
@@ -432,6 +505,17 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
       await db!`update pricing.offers set is_active = false where id = ${fixture.units['deluxe-king']!.offerId}::uuid`;
       await assertRejected(third.draftId, third.offer, unitChanged);
       await resetSuppliers();
+
+      // Staff reject the rate plan mapping; a later corrected mapping is a different record, so the saved trip
+      // still needs a refresh.
+      const fourth = await preparedDraft();
+      await db!`update pricing.supplier_inventory_mappings
+        set verification_status = 'rejected', rejected_at = now(), rejection_reason = 'Supplier retired the plan code'
+        where offer_id = ${king.offerId}::uuid and verification_status = 'verified'`;
+      await assertRejected(fourth.draftId, fourth.offer, unitChanged);
+      await importMappings();
+      await assertRejected(fourth.draftId, fourth.offer, unitChanged);
+      await resetSuppliers();
     });
 
     await t.test('a revised room price or an expired room quote needs a refresh before payment', async () => {
@@ -445,6 +529,13 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
         set fetched_at = now() - interval '11 minutes', expires_at = now() - interval '1 minute'
         where quote_key = ${unitKey('DLX-KING')}`;
       await assertRejected(second.draftId, second.offer, /expired/i);
+      await resetSuppliers();
+
+      // The cache row is fresh but the supplier's own quote validity has passed.
+      const third = await preparedDraft();
+      await putUnitQuote('DLX-KING', { observedAt: new Date(Date.now() - 120_000).toISOString(),
+        expiresAt: new Date(Date.now() - 1_000).toISOString() });
+      await assertRejected(third.draftId, third.offer, /expired/i);
       await resetSuppliers();
     });
 

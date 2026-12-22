@@ -15,7 +15,8 @@ import { PlannerRepository } from '../infrastructure/planner.repository';
 import { PlannerLiveQuoteEvidenceRepository } from '../infrastructure/planner-live-quote-evidence.repository';
 import { thailandComboQuoteEvidence, type ExactUnitStayEvidence } from '../domain/thailand-combo-quote-evidence';
 import {
-  exactUnitQuoteKey, exactUnitQuotePayload, MOCK_UNIT_SUPPLIER, quotesExactUnitStay, type ExactUnitBinding,
+  exactUnitQuoteDigest, exactUnitQuoteKey, exactUnitQuotePayload, exactUnitQuoteValidUntil, MOCK_UNIT_SUPPLIER,
+  quotesExactUnitStay, type ExactUnitBinding,
 } from '../domain/quotes/exact-unit-quote';
 import { HotelLiveQuotesService, hotelEvidenceKeys, type HotelLiveQuote } from './hotel-live-quotes.service';
 import { PlannerGenerateService } from './planner-generate.service';
@@ -30,10 +31,7 @@ import type { ThailandComboGenerateResult } from './planner-thailand-combo.servi
 const version = 'thailand-live-combo-v1';
 const domesticLeg = { from: 'BKK', to: 'HKT' } as const;
 type Transfer = Awaited<ReturnType<PlannerRepository['listAirportAreaTransferRates']>>[number];
-type ExactUnitStay = Pick<ExactUnitStayEvidence,
-  'basis' | 'evidenceKey' | 'unitId' | 'offerId' | 'supplier' | 'supplierUnitRef' | 'supplierRatePlanRef' | 'terms'> & {
-  unitName: string;
-};
+type ExactUnitStay = ExactUnitStayEvidence & { unitName: string };
 type StayEvidence = { basis: 'property'; evidenceKeys: string[]; propertyToken: string } | ExactUnitStay;
 type ExactUnitMatch = { stay: StayCandidate; hotel: HotelLiveQuote; evidence: ExactUnitStay };
 type PricedStay = {
@@ -166,9 +164,10 @@ export class PlannerThailandLiveComboService {
     const first = (index: number) => displays[index]?.flights[0]?.departureLocal;
     const bkkRequest = segmentToPlannerRequest(raw, bangkok, checkIn);
     const hktRequest = segmentToPlannerRequest(raw, phuket, moveDate);
+    const convertible = (source: string) => fx(1, source) != null;
     const [bkk, hkt] = await Promise.all([
-      this.searchCity(bkkRequest, bangkok.stayAreaSlug, 'BKK', last(0), first(1), deadline),
-      this.searchCity(hktRequest, phuket.stayAreaSlug, 'HKT', last(1), first(2), deadline),
+      this.searchCity(bkkRequest, bangkok.stayAreaSlug, 'BKK', last(0), first(1), deadline, convertible),
+      this.searchCity(hktRequest, phuket.stayAreaSlug, 'HKT', last(1), first(2), deadline, convertible),
     ]);
 
     const flightLines = (flights: ThailandFlightQuote[]) => flights.map((flight, index) => sourceLine({
@@ -304,9 +303,12 @@ export class PlannerThailandLiveComboService {
       });
     }
     const sourceEstimate = chosen.b.plan.estimate as unknown as EstimateResult;
-    const observedAt = Math.min(...chosen.flights.map((flight) => Date.parse(flight.observedAt)),
-      ...[chosen.b.hotel, chosen.h.hotel].flatMap((hotel) => hotel.observedAt ? [Date.parse(hotel.observedAt)] : []));
-    const quoteExpiryMs = observedAt + THAILAND_LIVE_QUOTE_TTL_MINUTES * 60_000;
+    const liveWindowMs = THAILAND_LIVE_QUOTE_TTL_MINUTES * 60_000;
+    const quoteExpiryMs = Math.min(
+      ...chosen.flights.map((flight) => Date.parse(flight.observedAt) + liveWindowMs),
+      ...[chosen.b, chosen.h].flatMap(({ hotel, hotelEvidence }) => hotelEvidence.basis === 'exact_unit'
+        ? [Date.parse(hotelEvidence.expiresAt)]
+        : hotel.observedAt ? [Date.parse(hotel.observedAt) + liveWindowMs] : []));
     if (quoteExpiryMs <= Date.now() + THAILAND_LIVE_CHECKOUT_MIN_MS) {
       result.combo.live!.status = 'incomplete';
       result.blockingConstraints.push({
@@ -329,17 +331,16 @@ export class PlannerThailandLiveComboService {
         observedAt: quote.observedAt, expiresAt: expiresAfter(quote.observedAt),
       })),
       hotels: pricedStays.map(([, { hotel, hotelEvidence }]) => {
-        const quote = {
-          placeId: hotel.placeId, checkIn: hotel.checkIn, checkOut: hotel.checkOut,
+        if (hotelEvidence.basis === 'exact_unit') {
+          const { unitName: _unitName, ...unit } = hotelEvidence;
+          return unit;
+        }
+        const { basis: _basis, ...property } = hotelEvidence;
+        return {
+          ...property, placeId: hotel.placeId, checkIn: hotel.checkIn, checkOut: hotel.checkOut,
           adults: raw.adults, children: 0, currency: hotel.currency, totalMinor: hotel.totalMinor,
           observedAt: hotel.observedAt, expiresAt: hotel.observedAt && expiresAfter(hotel.observedAt),
         };
-        if (hotelEvidence.basis === 'exact_unit') {
-          const { unitName: _unitName, ...unit } = hotelEvidence;
-          return { ...unit, ...quote };
-        }
-        const { basis: _basis, ...property } = hotelEvidence;
-        return { ...property, ...quote };
       }),
       transfers: pricedStays.flatMap(([, { transfers }]) => transfers.map((transfer) => ({
         areaRateId: transfer.areaRateId, direction: transfer.direction,
@@ -435,6 +436,7 @@ export class PlannerThailandLiveComboService {
   private async searchCity(
     raw: PlannerGenerateRequest, area: string | undefined, airport: string,
     arrive: string | undefined, depart: string | undefined, deadline: number,
+    convertible: (currency: string) => boolean,
   ): Promise<StaySearch> {
     const out: StaySearch = { hotels: [], plans: [] };
     const destination = await this.planner.resolveDestinationIdBySlug(raw.destination);
@@ -469,7 +471,8 @@ export class PlannerThailandLiveComboService {
       if (Date.now() >= deadline) break;
       if (shortlistedPlaces.has(ranking.placeId)) continue;
       const exact = boundPlaces.has(ranking.placeId) ? await this.exactUnitQuote(
-        ranked.filter(({ placeId }) => placeId === ranking.placeId), bindings, raw, hotelEvidenceAge) : null;
+        ranked.filter(({ placeId }) => placeId === ranking.placeId), bindings, raw,
+        deadline + THAILAND_LIVE_CHECKOUT_MIN_MS, convertible) : null;
       if (!exact && !Object.hasOwn(mapped, ranking.placeId)) continue;
       const stay = exact?.stay ?? ranking;
       const areaId = stay.areaId!;
@@ -526,41 +529,41 @@ export class PlannerThailandLiveComboService {
   }
 
   /**
-   * The first unit at this place, in ranking order, with a fresh stored supplier quote naming its bound room
-   * and rate plan for these dates and party. Never calls a supplier.
+   * The first unit at this place, in ranking order, with a stored supplier quote for its verified supplier
+   * inventory, these dates, and this party that includes every mandatory fee, is in a currency the trip can
+   * convert, and stays payable until `payableUntil`. Never calls a supplier.
    */
   private async exactUnitQuote(
-    stays: StayCandidate[], bindings: ExactUnitBinding[], raw: PlannerGenerateRequest, maxAgeMinutes: number,
+    stays: StayCandidate[], bindings: ExactUnitBinding[], raw: PlannerGenerateRequest, payableUntil: number,
+    convertible: (currency: string) => boolean,
   ): Promise<ExactUnitMatch | null> {
     const checkIn = raw.checkIn!;
     const checkOut = raw.checkOut!;
     for (const stay of stays) {
-      const binding = bindings.find(({ unitId, offerId }) => unitId === stay.unitId && offerId === stay.offerId);
-      if (!binding) continue;
-      const parts = {
-        placeId: stay.placeId, supplierUnitRef: binding.supplierUnitRef, supplierRatePlanRef: binding.ratePlanCode,
-        checkIn, checkOut, adults: raw.adults, children: 0,
-      };
-      const evidenceKey = exactUnitQuoteKey(parts);
-      const parsed = exactUnitQuotePayload.safeParse(await this.evidence!.getFreshEvidence(evidenceKey));
-      if (!parsed.success) continue;
-      const quote = parsed.data;
-      const observed = Date.parse(quote.observedAt);
-      if (!quotesExactUnitStay(quote, parts) || observed > Date.now() ||
-          observed + maxAgeMinutes * 60_000 <= Date.now() ||
-          (quote.supplier === MOCK_UNIT_SUPPLIER && this.env.PAYMENT_PROVIDER !== 'mock')) continue;
-      return {
-        stay,
-        hotel: {
-          placeId: stay.placeId, hotelName: stay.placeNameEn, checkIn, checkOut, totalMinor: quote.totalMinor,
-          observedAt: quote.observedAt, currency: 'USD', status: 'priced', supplierConfirmationRequired: true,
-        },
-        evidence: {
-          basis: 'exact_unit', evidenceKey, unitId: stay.unitId, offerId: binding.offerId,
-          supplier: quote.supplier, supplierUnitRef: quote.supplierUnitRef,
-          supplierRatePlanRef: quote.supplierRatePlanRef, terms: quote.terms, unitName: binding.unitName,
-        },
-      };
+      for (const binding of bindings.filter(({ unitId, offerId }) => unitId === stay.unitId && offerId === stay.offerId)) {
+        if (binding.supplier === MOCK_UNIT_SUPPLIER && this.env.PAYMENT_PROVIDER !== 'mock') continue;
+        const parts = { ...binding, checkIn, checkOut, adults: raw.adults, childAges: [] };
+        const evidenceKey = exactUnitQuoteKey(parts);
+        const parsed = exactUnitQuotePayload.safeParse(await this.evidence!.getFreshEvidence(evidenceKey));
+        if (!parsed.success) continue;
+        const quote = parsed.data;
+        const validUntil = exactUnitQuoteValidUntil(quote, THAILAND_LIVE_QUOTE_TTL_MINUTES);
+        if (!quotesExactUnitStay(quote, parts) || quote.mandatoryFeeCompleteness !== 'complete' ||
+            !convertible(quote.currency) || Date.parse(quote.observedAt) > Date.now() ||
+            validUntil <= payableUntil) continue;
+        return {
+          stay,
+          hotel: {
+            placeId: stay.placeId, hotelName: stay.placeNameEn, checkIn, checkOut, totalMinor: quote.totalMinor,
+            observedAt: quote.observedAt, currency: quote.currency, status: 'priced', supplierConfirmationRequired: true,
+          },
+          evidence: {
+            basis: 'exact_unit', evidenceKey, placeId: stay.placeId, unitId: stay.unitId, offerId: binding.offerId,
+            mappingIds: binding.mappingIds, quote, quoteSha256: exactUnitQuoteDigest(quote),
+            expiresAt: new Date(validUntil).toISOString(), unitName: binding.unitName,
+          },
+        };
+      }
     }
     return null;
   }

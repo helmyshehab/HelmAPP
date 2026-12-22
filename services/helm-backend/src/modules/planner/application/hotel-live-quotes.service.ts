@@ -81,7 +81,8 @@ export type HotelLiveQuote = {
   checkOut: string;
   totalMinor: number | null;
   observedAt?: string;
-  currency: 'USD';
+  /** Google Hotels quotes are USD; an exact-unit supplier quote keeps its original currency. */
+  currency: string;
   status: HotelQuoteStatus;
   supplierConfirmationRequired: true;
 };

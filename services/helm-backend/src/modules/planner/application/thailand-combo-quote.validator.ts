@@ -6,7 +6,9 @@ import {
   type ExactUnitStayEvidence,
   type ThailandComboQuoteEvidence,
 } from '../domain/thailand-combo-quote-evidence';
-import { exactUnitQuotePayload, MOCK_UNIT_SUPPLIER, quotesExactUnitStay } from '../domain/quotes/exact-unit-quote';
+import {
+  exactUnitQuoteDigest, exactUnitQuoteKey, exactUnitQuotePayload, materialQuoteTerms, MOCK_UNIT_SUPPLIER,
+} from '../domain/quotes/exact-unit-quote';
 import { PlannerLiveQuoteEvidenceRepository } from '../infrastructure/planner-live-quote-evidence.repository';
 import { PlannerRepository } from '../infrastructure/planner.repository';
 import { legResult } from './serpapi-thailand-flights.service';
@@ -101,26 +103,34 @@ export class ThailandComboQuoteValidator {
     }
   }
 
-  /** The stored quote and the catalog must still name the same room or villa, rate plan, and terms. */
+  /**
+   * The cached supplier quote must still offer what the snapshot recorded, and the catalog must still reach the
+   * same room or villa and rate plan through the same verified supplier mappings.
+   */
   private async assertExactUnit(hotel: ExactUnitStayEvidence): Promise<void> {
     if (this.env.PLANNER_THAILAND_EXACT_UNIT_STAYS_ENABLED !== 'true') throw AppException.conflict(UNIT_UNAVAILABLE);
+    const saved = hotel.quote;
+    if (saved.mandatoryFeeCompleteness !== 'complete' || exactUnitQuoteDigest(saved) !== hotel.quoteSha256 ||
+        exactUnitQuoteKey(saved) !== hotel.evidenceKey) {
+      throw AppException.conflict(MISSING);
+    }
+    if (saved.supplier === MOCK_UNIT_SUPPLIER && this.env.PAYMENT_PROVIDER !== 'mock') {
+      throw AppException.conflict(MISSING);
+    }
     const payload = await this.evidence.getFreshEvidence(hotel.evidenceKey);
     if (!payload) throw AppException.conflict(EXPIRED);
     const current = exactUnitQuotePayload.safeParse(payload);
-    if (!current.success || current.data.supplier !== hotel.supplier ||
-        !quotesExactUnitStay(current.data, hotel) || current.data.currency !== hotel.currency ||
-        current.data.terms.board !== hotel.terms.board ||
-        current.data.terms.cancellation !== hotel.terms.cancellation) {
+    if (!current.success || materialQuoteTerms(current.data) !== materialQuoteTerms(saved)) {
       throw AppException.conflict(UNIT_CHANGED);
     }
-    if (current.data.totalMinor !== hotel.totalMinor) throw AppException.conflict(SUPERSEDED);
-    if (hotel.supplier === MOCK_UNIT_SUPPLIER && this.env.PAYMENT_PROVIDER !== 'mock') {
-      throw AppException.conflict(MISSING);
-    }
-    const binding = (await this.planner.listExactUnitBindings([hotel.unitId]))
-      .find(({ offerId }) => offerId === hotel.offerId);
-    if (binding?.placeId !== hotel.placeId || binding.supplierUnitRef !== hotel.supplierUnitRef ||
-        binding.ratePlanCode !== hotel.supplierRatePlanRef) {
+    if (current.data.totalMinor !== saved.totalMinor) throw AppException.conflict(SUPERSEDED);
+    if (Date.parse(current.data.expiresAt) <= Date.now()) throw AppException.conflict(EXPIRED);
+    const binding = (await this.planner.listExactUnitBindings([hotel.unitId])).find(({ mappingIds }) =>
+      mappingIds.property === hotel.mappingIds.property && mappingIds.unit === hotel.mappingIds.unit &&
+      mappingIds.ratePlan === hotel.mappingIds.ratePlan);
+    if (binding?.placeId !== hotel.placeId || binding.offerId !== hotel.offerId || binding.supplier !== saved.supplier ||
+        binding.supplierPropertyRef !== saved.supplierPropertyRef || binding.supplierUnitRef !== saved.supplierUnitRef ||
+        binding.supplierRatePlanRef !== saved.supplierRatePlanRef) {
       throw AppException.conflict(UNIT_CHANGED);
     }
   }
