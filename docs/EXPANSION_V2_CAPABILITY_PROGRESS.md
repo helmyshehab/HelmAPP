@@ -998,7 +998,7 @@ A second trigger, on `bookings.demo_booking_services`, refuses to confirm a stay
 
 ### Supplier port
 
-`SupplierBookingPort` has `book` and `cancel`, each with an idempotency key. A thrown error means the outcome is unknown. The only adapter is `MockSupplierBookingAdapter`, which handles the `mock` supplier only and keeps bookings in memory. A repeated key returns the first outcome. Tests can script declines, outages, and lost responses. A request is refused unless the booking has mock payments, `PAYMENT_PROVIDER` is `mock`, and the quote's supplier is `mock`.
+`SupplierBookingPort` has `book` and `cancel`, each with an idempotency key, and an optional `lookupBooking` that reads an earlier request's outcome by its key without booking. A thrown error means the outcome is unknown. The only adapter is `MockSupplierBookingAdapter`, which handles the `mock` supplier only and keeps bookings in memory. A repeated key returns the first outcome. Tests can script declines, outages, and lost responses. A request is refused unless the booking has mock payments, `PAYMENT_PROVIDER` is `mock`, and the quote's supplier is `mock`.
 
 ### API
 
@@ -1007,8 +1007,8 @@ Routes under `/admin/supplier-bookings`. Each has a role check on the route and 
 | Route | Role | What it does |
 | --- | --- | --- |
 | `POST /` with `serviceId` and `quoteSha256` | Operator or above | Records the request after checking every binding above, then calls the supplier with the stored key outside the transaction and records the confirmation or failure. If the stay already has a live supplier booking for the same quote, that booking is returned, and resubmitted if it is still open. A different quote returns 409. If the supplier does not answer, the response is 503 and the request stays open. |
-| `POST /:id/submit` | Operator or above | Retries an open request with the same key. Before calling, it rechecks that verified agreements still cover every night. If not, it records the request as failed without calling the supplier. |
-| `POST /:id/cancel` with `reason` | Administrator or above | Cancels a confirmed booking with a stored cancellation key, or retries an open or refused cancellation with the same key. A cancelled booking is returned unchanged. On cancellation the stay moves to `needs_attention` with a traveler-visible note. |
+| `POST /:id/submit` | Operator or above | Retries an open request with the same key. Before calling, it rechecks that verified agreements still cover every night. If not, it sends no booking. Instead it looks up the earlier request by its key: a booking the supplier holds is recorded as confirmed, so staff can cancel it, and one it never received is recorded as failed. If the supplier cannot say, or offers no lookup, the request stays open for staff review with a 409. |
+| `POST /:id/cancel` with `reason` | Administrator or above | Cancels a confirmed booking with a stored cancellation key, or retries an open or refused cancellation with the same key. A cancelled booking is returned unchanged. Only when the supplier confirms the cancellation does the stay move to `needs_attention`, with the traveler-visible note "This stay was cancelled with the hotel. HELM will contact you about next steps." The note promises no refund or amount. |
 | `GET /?bookingId=` | Operator or above | Lists every attempt for a booking. Idempotency keys and the quote payload are not returned. |
 
 Exact-unit checkout itself is unchanged. It still runs only behind `PLANNER_THAILAND_EXACT_UNIT_STAYS_ENABLED`, which stays off.
@@ -1026,8 +1026,15 @@ Exact-unit checkout itself is unchanged. It still runs only behind `PLANNER_THAI
 - three concurrent requests for one stay, which create one supplier booking. A lost supplier response followed by a retry reaches the same supplier booking with the same key. A settled booking is not sent again;
 - a declined request recorded as failed, followed by a second attempt;
 - cancellations: a repeated cancel that does not call the supplier again, an outage retried with the same key, a refused cancellation retried, and three concurrent cancels that give one cancellation. The stay reopens and cannot be reconfirmed;
-- an agreement revoked while a request is open, which fails the request without calling the supplier and blocks new requests;
+- an agreement revoked while requests are open:
+  - a booking the supplier accepted before its answer was lost is reconciled as confirmed by its key;
+  - a request the supplier never received is recorded as failed;
+  - one whose lookup fails stays open with no audit row.
+
+  No booking is sent after revocation, and new requests and new attempts are refused. A lost cancellation answer for the reconciled booking is then settled by retrying with the same key;
+- the traveler's view: no cancellation note while a cancellation is pending or refused, and "cancelled with the hotel" only after the supplier confirms. The note mentions no refund, amount, or currency;
+- delete restrictions: a booking, stay service, or user with a supplier booking cannot be deleted, while a booking without one still deletes with its services;
 - database-level refusal of quote edits, illegal transitions, outcome rewrites, deletes, and inserts without a covering agreement;
 - catalog, mapping, and rate snapshots, and the approved manual rate, which match before and after.
 
-CI runs it as a must-not-skip step with 13 tests.
+CI runs it as a must-not-skip step with 14 tests.

@@ -640,8 +640,8 @@ jobs:
             test/supplier-bookings-http.integration.test.ts | tee "$out"
           grep -E '^ok [0-9]+ - supplier bookings: migrations, agreement and quote binding, idempotent booking and cancellation$' "$out"
           if grep -E '# SKIP' "$out"; then exit 1; fi
-          grep -E '^# tests 13$' "$out"
-          grep -E '^# pass 13$' "$out"
+          grep -E '^# tests 14$' "$out"
+          grep -E '^# pass 14$' "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
 

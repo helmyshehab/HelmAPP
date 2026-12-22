@@ -230,9 +230,13 @@ export class SupplierBookingsService {
     const covered = await this.db.transaction(async (tx) =>
       this.agreementFor(tx, open.supplierId, open.checkIn, open.checkOut).then(() => true, () => false));
     if (!covered) {
-      return this.settleOpen(actor, open.id, {
-        status: 'failed', reason: 'No verified supplier agreement covers this stay any more; the supplier was not called',
-      });
+      // No new booking is sent, but an earlier call may have booked before its answer was lost.
+      const earlier = await this.reconcile(open);
+      if (!earlier) {
+        throw AppException.conflict('No verified supplier agreement covers this stay any more, and the supplier could '
+          + 'not say whether the earlier request was booked. It is left open for staff review; nothing was sent.');
+      }
+      return this.settleOpen(actor, open.id, earlier);
     }
     const outcome = await this.callSupplier(() => this.supplier.book({
       idempotencyKey: open.requestKey, supplier: open.supplier, supplierPropertyRef: quote.supplierPropertyRef,
@@ -264,6 +268,22 @@ export class SupplierBookingsService {
       await this.record(tx, actor, outcome.status === 'confirmed' ? 'confirm' : 'fail', row, after);
       return publicView(after);
     });
+  }
+
+  /** The earlier request's outcome by its idempotency key, or null when the supplier cannot tell. */
+  private async reconcile(open: Stored): Promise<SupplierBookingResult | null> {
+    if (!this.supplier.lookupBooking) return null;
+    try {
+      const found = await this.supplier.lookupBooking({ idempotencyKey: open.requestKey, supplier: open.supplier });
+      if (found.status !== 'not_found') return found;
+      return {
+        status: 'failed',
+        reason: 'No verified supplier agreement covers this stay any more, and the supplier holds no booking for this '
+          + 'request; nothing was sent',
+      };
+    } catch {
+      return null;
+    }
   }
 
   private async callSupplier<T>(call: () => Promise<T>): Promise<T> {

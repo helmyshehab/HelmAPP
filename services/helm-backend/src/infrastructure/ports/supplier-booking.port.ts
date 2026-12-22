@@ -29,6 +29,12 @@ export type SupplierCancellationResult =
   | { status: 'cancelled'; supplierCancellationRef: string; penaltyMinor: number }
   | { status: 'failed'; reason: string };
 
+/** What the supplier holds for an earlier booking request; `not_found` means it never booked that key. */
+export type SupplierBookingLookup =
+  | { status: 'confirmed'; supplierBookingRef: string }
+  | { status: 'failed'; reason: string }
+  | { status: 'not_found' };
+
 /**
  * Port for booking and cancelling a stay with its supplier. A thrown error means the outcome is unknown, so the
  * caller keeps the request open and retries with the same idempotency key. Real suppliers require Helmy approval.
@@ -37,6 +43,8 @@ export interface SupplierBookingPort {
   readonly mock: boolean;
   book(request: SupplierBookingRequest): Promise<SupplierBookingResult>;
   cancel(request: SupplierCancellationRequest): Promise<SupplierCancellationResult>;
+  /** Reads an earlier request's outcome without booking. Optional: not every supplier offers it. */
+  lookupBooking?(request: { idempotencyKey: string; supplier: string }): Promise<SupplierBookingLookup>;
 }
 
 export const SUPPLIER_BOOKING_PORT = Symbol('SUPPLIER_BOOKING_PORT');

@@ -292,6 +292,7 @@ test('supplier bookings: migrations, agreement and quote binding, idempotent boo
       assert.equal((await requestStay(fx, customer)).status, 403);
       assert.equal((await httpJson(root, 'GET', `/supplier-bookings?bookingId=${fx.bookingId}`, customer)).status, 403);
       assert.equal((await post(`/${randomUUID()}/cancel`, operator, { reason: 'x' })).status, 403);
+      assert.equal((await httpJson(root, 'GET', `/supplier-bookings?bookingId=${fx.bookingId}`, operator)).status, 200);
       assert.equal((await post(`/${randomUUID()}/cancel`, customer, { reason: 'x' })).status, 403);
       const ungranted = { userId: randomUUID(), email: 'ungranted@helm.local', roles: ['customer', 'administrator'],
         rolesSource: 'database', tokenUse: 'access' } as never;
@@ -444,6 +445,9 @@ test('supplier bookings: migrations, agreement and quote binding, idempotent boo
       const refused = await cancel(declined.id);
       assert.deepEqual([refused.status, refused.json.status, refused.json.cancelFailureReason],
         [200, 'cancel_failed', 'MOCK: supplier refused the cancellation']);
+      const refusedView = ((await httpJson(root.replace('/admin', ''), 'GET', `/trips/demo-bookings/${declined.bookingId}`,
+        customer)).json.services as Json[]).find((s) => s.id === declined.stayId)!;
+      assert.equal(refusedView.attentionNote, null, 'a refused cancellation shows the traveler nothing');
       const concurrent = await Promise.all([0, 1, 2].map(() => cancel(declined.id)));
       assert.deepEqual(concurrent.map(({ json }) => json.status), ['cancelled', 'cancelled', 'cancelled']);
       assert.equal(new Set(concurrent.map(({ json }) => json.supplierCancellationRef)).size, 1);
@@ -453,19 +457,75 @@ test('supplier bookings: migrations, agreement and quote binding, idempotent boo
       assert.equal(listed.json.some((row: Json) => 'requestKey' in row || 'quote' in row), false);
     });
 
-    await t.test('an agreement revoked before the supplier answers stops the booking without calling it', async () => {
-      const fx = await makeBooking({ checkIn: '2027-11-01', checkOut: '2027-11-03' });
-      supplier.bookScript.push('unreachable');
-      assert.equal((await requestStay(fx)).status, 503);
-      const [{ id }] = await client<{ id: string }[]>`select id::text from bookings.supplier_bookings where service_id = ${fx.stayId}::uuid`;
+    await t.test('after revocation, lost answers are reconciled by key, unknown ones stay open, and nothing new is booked', async () => {
+      const openId = async (fx: Fixture) => (await client<{ id: string }[]>`
+        select id::text from bookings.supplier_bookings where service_id = ${fx.stayId}::uuid and status <> 'failed'`)[0]!.id;
+      // Accepted by the supplier but the answer was lost; never reached the supplier; accepted with an unreadable lookup.
+      const booked = await makeBooking({ checkIn: '2027-11-01', checkOut: '2027-11-03' });
+      const unsent = await makeBooking({ checkIn: '2027-11-05', checkOut: '2027-11-07' });
+      const unknown = await makeBooking({ checkIn: '2027-11-09', checkOut: '2027-11-11' });
+      supplier.bookScript.push('lost_response', 'unreachable', 'lost_response');
+      for (const fx of [booked, unsent, unknown]) assert.equal((await requestStay(fx)).status, 503);
+      const [bookedId, unsentId, unknownId] = [await openId(booked), await openId(unsent), await openId(unknown)];
       await client`update pricing.supplier_agreements set verification_status = 'revoked', revoked_at = now(),
         revoked_by = ${ADMIN_ID}::uuid, revocation_reason = 'QA: contract withdrawn' where id = ${agreement!.id}::uuid`;
-      const callsBefore = supplier.calls.length;
-      const stopped = await post(`/${id}/submit`, operator);
-      assert.deepEqual([stopped.status, stopped.json.status], [200, 'failed']);
-      assert.match(stopped.json.failureReason, /supplier was not called/);
-      assert.equal(supplier.calls.length, callsBefore);
+      const bookCalls = () => supplier.calls.filter(({ op }) => op === 'book').length;
+      const booksBefore = bookCalls();
+
+      supplier.lookupScript.push('unreachable');
+      const undetermined = await post(`/${unknownId}/submit`, operator);
+      assert.equal(undetermined.status, 409);
+      assert.match(undetermined.json.detail, /left open for staff review/);
+      assert.deepEqual((await rowsFor(unknown.stayId)).map(({ status }) => status), ['requested']);
+      assert.deepEqual(await history(unknownId), ['request'], 'an undetermined outcome writes no audit row');
+      supplier.lookupScript.push('unreachable');
+      assert.equal((await requestStay(unknown)).status, 409, 'resubmitting through a new request does not book either');
+      assert.deepEqual((await rowsFor(unknown.stayId)).map(({ status }) => status), ['requested']);
+
+      const reconciled = await post(`/${bookedId}/submit`, operator);
+      assert.deepEqual([reconciled.status, reconciled.json.status], [200, 'confirmed']);
+      assert.equal(callsFor(`helm-sb-${booked.stayId}-1`), 2, 'the original book call and one lookup');
+      assert.deepEqual(await history(bookedId), ['request', 'confirm']);
+      const notBooked = await post(`/${unsentId}/submit`, operator);
+      assert.deepEqual([notBooked.status, notBooked.json.status], [200, 'failed']);
+      assert.match(notBooked.json.failureReason, /holds no booking for this request/);
+      assert.equal(bookCalls(), booksBefore, 'no booking was sent after revocation');
+      assert.equal((await requestStay(unsent)).status, 409, 'no new attempt after revocation');
       assert.equal((await requestStay(await makeBooking())).status, 409, 'no new request without a verified agreement');
+      assert.equal(bookCalls(), booksBefore);
+
+      // The reconciled booking can still be cancelled; a lost cancellation answer is reconciled by the same key.
+      const traveler = async () => ((await httpJson(root.replace('/admin', ''), 'GET', `/trips/demo-bookings/${booked.bookingId}`,
+        customer)).json.services as Json[]).find((s) => s.id === booked.stayId)!;
+      supplier.cancelScript.push('lost_response');
+      assert.equal((await cancel(bookedId)).status, 503);
+      assert.deepEqual((await rowsFor(booked.stayId)).map(({ status }) => status), ['cancel_requested']);
+      const pendingView = await traveler();
+      assert.deepEqual([pendingView.status, pendingView.attentionNote], ['pending', null], 'no cancellation notice yet');
+      const cancelled = await cancel(bookedId);
+      assert.deepEqual([cancelled.status, cancelled.json.status], [200, 'cancelled']);
+      assert.equal(callsFor(`helm-sbc-${bookedId}`), 2);
+      const cancelledView = await traveler();
+      assert.equal(cancelledView.status, 'needs_attention');
+      assert.match(cancelledView.attentionNote, /cancelled with the hotel/);
+      assert.doesNotMatch(cancelledView.attentionNote, /refund|amount|\d|EGP|USD|THB/i);
+    });
+
+    await t.test('delete restrictions keep supplier booking history and leave unrelated bookings deletable', async () => {
+      const count = async () => (await client`select count(*)::int as n from bookings.supplier_bookings`)[0]!.n;
+      const n = await count();
+      await assert.rejects(client`delete from bookings.demo_trip_bookings where id = ${first.bookingId}::uuid`,
+        rejectsWith(/foreign key/));
+      await assert.rejects(client`delete from bookings.demo_booking_services where id = ${first.stayId}::uuid`,
+        rejectsWith(/foreign key/));
+      await assert.rejects(client`delete from identity.user_accounts where id = ${CUSTOMER_ID}::uuid`,
+        rejectsWith(/foreign key/));
+      assert.equal(await count(), n);
+      const unrelated = await makeBooking();
+      await client`delete from bookings.demo_trip_bookings where id = ${unrelated.bookingId}::uuid`;
+      const [{ left }] = await client`select count(*)::int as left from bookings.demo_booking_services
+        where booking_id = ${unrelated.bookingId}::uuid`;
+      assert.equal(left, 0, 'a booking without supplier bookings still deletes with its services');
     });
 
     await t.test('supplier booking records cannot be edited, skipped ahead, or deleted in the database', async () => {

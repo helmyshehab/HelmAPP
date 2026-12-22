@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import type {
+  SupplierBookingLookup,
   SupplierBookingPort,
   SupplierBookingRequest,
   SupplierBookingResult,
@@ -26,7 +27,8 @@ export class MockSupplierBookingAdapter implements SupplierBookingPort {
   /** Test seams: outcomes for the next new calls (default accept), and every call received. */
   readonly bookScript: MockSupplierOutcome[] = [];
   readonly cancelScript: MockSupplierOutcome[] = [];
-  readonly calls: Array<{ op: 'book' | 'cancel'; idempotencyKey: string }> = [];
+  readonly lookupScript: Array<'answer' | 'unreachable'> = [];
+  readonly calls: Array<{ op: 'book' | 'cancel' | 'lookup'; idempotencyKey: string }> = [];
   private readonly bookings = new Map<string, SupplierBookingResult>();
   private readonly cancellations = new Map<string, SupplierCancellationResult>();
 
@@ -43,6 +45,13 @@ export class MockSupplierBookingAdapter implements SupplierBookingPort {
     this.bookings.set(request.idempotencyKey, result);
     if (outcome === 'lost_response') throw new Error('MOCK: supplier response lost');
     return result;
+  }
+
+  async lookupBooking(request: { idempotencyKey: string; supplier: string }): Promise<SupplierBookingLookup> {
+    this.calls.push({ op: 'lookup', idempotencyKey: request.idempotencyKey });
+    if (request.supplier !== MOCK_SUPPLIER) throw new Error('MOCK: only the mock supplier can be looked up');
+    if ((this.lookupScript.shift() ?? 'answer') === 'unreachable') throw new Error('MOCK: supplier unreachable');
+    return this.bookings.get(request.idempotencyKey) ?? { status: 'not_found' };
   }
 
   async cancel(request: SupplierCancellationRequest): Promise<SupplierCancellationResult> {
