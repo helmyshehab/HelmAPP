@@ -371,6 +371,57 @@ test('verified supplier agreements: migrations, staff workflow, authority lookup
       assert.equal(foreign.status, 409, 'a version must supersede an agreement of the same supplier');
     });
 
+    await t.test('a later-starting version takes over on its start date with no gap in authority', async () => {
+      const current = await authority('qa-bedbank', '2027-08-01');
+      assert.equal(current.authorized, true);
+      const future = await claim({ contractRef: 'QA-BB-2027-10', commissionPercent: 10, pricingTerms: '10% commission',
+        effectiveFrom: '2027-10-01', effectiveUntil: undefined, supersedesAgreementId: current.agreementId });
+      assert.equal((await authority('qa-bedbank', '2027-10-01')).agreementId, current.agreementId, 'claimed only');
+
+      const verified = await post(`/${future.id}/verify`, administrator, {});
+      assert.equal(verified.status, 200, JSON.stringify(verified.json));
+      assert.deepEqual([verified.json.superseded.id, verified.json.superseded.status, verified.json.superseded.endedOn,
+        verified.json.superseded.endedByAgreementId], [current.agreementId, 'verified', '2027-09-30', future.id]);
+      const beforeStart = await authority('qa-bedbank', '2027-08-01');
+      assert.deepEqual([beforeStart.agreementId, beforeStart.commissionPercent], [current.agreementId, '12.50']);
+      const lastDay = await authority('qa-bedbank', '2027-09-30');
+      assert.deepEqual([lastDay.agreementId, lastDay.effectiveUntil], [current.agreementId, '2027-09-30']);
+      const startDay = await authority('qa-bedbank', '2027-10-01');
+      assert.deepEqual([startDay.agreementId, startDay.commissionPercent], [future.id, '10.00']);
+      assert.equal((await authority('qa-bedbank', '2030-01-01')).agreementId, future.id);
+      const ended = (await history(current.agreementId)).at(-1)!;
+      assert.deepEqual([ended.action, ended.actor, ended.after.endedOn], ['pricing.supplier_agreement.end', ADMIN_ID, '2027-09-30']);
+      assert.match(String(ended.reason), new RegExp(`${future.id} from 2027-10-01`));
+
+      // Coverage can be ended only by a later version of the agreement, and only shortened.
+      await assert.rejects(client`update pricing.supplier_agreements set ended_on = '2027-12-31'
+        where id = ${current.agreementId}::uuid`, rejectsWith(/coverage ends only when a later version/));
+      await assert.rejects(client`update pricing.supplier_agreements
+        set ended_on = '2027-09-01', ended_at = now(), ended_by = ${ADMIN_ID}::uuid, ended_by_agreement_id = ${first.id}::uuid
+        where id = ${future.id}::uuid`, rejectsWith(/coverage ends only when a later version/));
+
+      // Two later versions approved at once: one wins and coverage never overlaps.
+      const rivals = await Promise.all(['2029-01-01', '2029-06-01'].map((from, i) => claim({
+        contractRef: `QA-BB-2029-${i}`, effectiveFrom: from, effectiveUntil: undefined, supersedesAgreementId: future.id,
+      })));
+      const raced = await Promise.all(rivals.map(({ id }) => post(`/${id}/verify`, administrator, {})));
+      assert.deepEqual(raced.map(({ status }) => status).sort(), [200, 409]);
+      const [{ overlaps }] = await client`
+        select count(*)::int as overlaps from pricing.supplier_agreements a join pricing.supplier_agreements b
+          on a.supplier_id = b.supplier_id and a.scope = b.scope and a.id < b.id
+        where a.verification_status = 'verified' and b.verification_status = 'verified'
+          and daterange(a.effective_from, least(a.effective_until, a.ended_on), '[]')
+            && daterange(b.effective_from, least(b.effective_until, b.ended_on), '[]')`;
+      assert.equal(overlaps, 0);
+      assert.equal((await authority('qa-bedbank', '2028-06-01')).agreementId, future.id);
+
+      // Immediate revocation still removes authority at once.
+      const revoked = await post(`/${current.agreementId}/revoke`, administrator, { reason: 'Contract withdrawn early' });
+      assert.equal(revoked.status, 200);
+      assert.equal((await authority('qa-bedbank', '2027-09-30')).reason, 'no_verified_agreement');
+      assert.equal((await authority('qa-bedbank', '2027-10-01')).agreementId, future.id);
+    });
+
     await t.test('inactive suppliers have no authority and cannot be verified', async () => {
       const dormant = await claim({ supplier: 'qa-dormant', contractRef: 'QA-DORMANT' });
       const refused = await post(`/${dormant.id}/verify`, administrator, {});

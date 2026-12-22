@@ -37,6 +37,8 @@ export type SupplierAgreement = {
   rejectionReason: string | null;
   revokedAt: string | null;
   revocationReason: string | null;
+  endedOn: string | null;
+  endedByAgreementId: string | null;
   createdAt: string;
   createdBy: string | null;
 };
@@ -72,7 +74,9 @@ const agreementColumns = sql`
   to_char(a.effective_until, 'YYYY-MM-DD') as "effectiveUntil", a.supersedes_agreement_id::text as "supersedesAgreementId",
   a.verification_status as status, a.verified_at::text as "verifiedAt", a.verified_by::text as "verifiedBy",
   a.rejected_at::text as "rejectedAt", a.rejection_reason as "rejectionReason", a.revoked_at::text as "revokedAt",
-  a.revocation_reason as "revocationReason", a.created_at::text as "createdAt", a.created_by::text as "createdBy"
+  a.revocation_reason as "revocationReason", to_char(a.ended_on, 'YYYY-MM-DD') as "endedOn",
+  a.ended_by_agreement_id::text as "endedByAgreementId", a.created_at::text as "createdAt",
+  a.created_by::text as "createdBy"
 `;
 
 /**
@@ -123,7 +127,11 @@ export class SupplierAgreementService {
     });
   }
 
-  /** Verifies a claimed agreement. A verified agreement it supersedes is revoked in the same transaction. */
+  /**
+   * Verifies a claimed agreement in one transaction with the verified version it supersedes. A version starting on
+   * or before the prior one replaces it, so the prior is revoked. A later-starting version ends the prior's coverage
+   * the day before it starts, so authority has no gap; a prior that already ends earlier is left unchanged.
+   */
   async verify(actor: AuthPrincipal, agreementId: string, input: { retrievedOn?: string } = {}) {
     assertRole(actor, ADMINS);
     return this.db.transaction(async (tx) => {
@@ -132,7 +140,8 @@ export class SupplierAgreementService {
       let superseded: SupplierAgreement | null = null;
       if (before.supersedesAgreementId) {
         const prior = await this.load(tx, before.supersedesAgreementId, true);
-        if (prior?.status === 'verified') {
+        const priorLastDay = prior && [prior.effectiveUntil, prior.endedOn].filter((d): d is string => !!d).sort()[0];
+        if (prior?.status === 'verified' && prior.effectiveFrom >= before.effectiveFrom) {
           await tx.execute(sql`
             update pricing.supplier_agreements
             set verification_status = 'revoked', revoked_at = now(), revoked_by = ${actor.userId}::uuid,
@@ -142,6 +151,18 @@ export class SupplierAgreementService {
           await this.audit.record({
             actorUserId: actor.userId, action: 'pricing.supplier_agreement.revoke', entityType: 'supplier_agreement',
             entityId: prior.id, before: prior, after: superseded, reason: superseded.revocationReason ?? undefined,
+          }, tx);
+        } else if (prior?.status === 'verified' && (!priorLastDay || priorLastDay >= before.effectiveFrom)) {
+          await tx.execute(sql`
+            update pricing.supplier_agreements
+            set ended_on = ${before.effectiveFrom}::date - 1, ended_at = now(), ended_by = ${actor.userId}::uuid,
+                ended_by_agreement_id = ${agreementId}::uuid
+            where id = ${prior.id}::uuid`);
+          superseded = (await this.load(tx, prior.id))!;
+          await this.audit.record({
+            actorUserId: actor.userId, action: 'pricing.supplier_agreement.end', entityType: 'supplier_agreement',
+            entityId: prior.id, before: prior, after: superseded,
+            reason: `Superseded by agreement ${agreementId} from ${before.effectiveFrom}`,
           }, tx);
         }
       }

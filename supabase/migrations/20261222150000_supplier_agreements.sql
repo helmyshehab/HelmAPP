@@ -2,8 +2,10 @@
 -- commercial terms. Additive only; no supplier, mapping, catalog, offer, or rate row is written or changed.
 -- Contract documents and connection credentials stay outside the database; rows hold references only.
 -- Rows are append-only: terms never change after insert, and a new version is a new row. Status moves
--- claimed -> verified | rejected, and verified -> revoked. Verified agreements for the same supplier and scope
--- never overlap in time; the exclusion constraint also serializes concurrent approvals.
+-- claimed -> verified | rejected, and verified -> revoked. A verified version that a later-starting version
+-- supersedes stays verified and records the last day it covers (ended_on), so authority has no gap. Verified
+-- coverage for the same supplier and scope never overlaps; the exclusion constraint also serializes concurrent
+-- approvals.
 
 create table if not exists pricing.supplier_agreements (
   id uuid primary key default gen_random_uuid(),
@@ -31,6 +33,11 @@ create table if not exists pricing.supplier_agreements (
   revoked_at timestamptz null,
   revoked_by uuid null,
   revocation_reason text null,
+  -- Set when a verified later-starting version takes over: coverage ends on ended_on, inclusive.
+  ended_on date null,
+  ended_at timestamptz null,
+  ended_by uuid null,
+  ended_by_agreement_id uuid null references pricing.supplier_agreements(id) on delete restrict,
   notes text null,
   created_at timestamptz not null default now(),
   created_by uuid null,
@@ -68,10 +75,15 @@ create table if not exists pricing.supplier_agreements (
     verification_status <> 'revoked'
     or (revoked_at is not null and revoked_by is not null and coalesce(revocation_reason ~ '\S', false))
   ),
+  constraint supplier_agreements_ended check (
+    (ended_on is null and ended_at is null and ended_by is null and ended_by_agreement_id is null)
+    or (ended_on is not null and ended_at is not null and ended_by is not null and ended_by_agreement_id is not null
+      and ended_on >= effective_from and (effective_until is null or ended_on < effective_until))
+  ),
   constraint supplier_agreements_no_verified_overlap exclude using gist (
     supplier_id with =,
     scope with =,
-    daterange(effective_from, effective_until, '[]') with &&
+    daterange(effective_from, least(effective_until, ended_on), '[]') with &&
   ) where (verification_status = 'verified')
 );
 
@@ -87,7 +99,7 @@ as $$
 begin
   if tg_op = 'INSERT' then
     if new.verification_status <> 'claimed' or new.verified_at is not null or new.rejected_at is not null
-       or new.revoked_at is not null then
+       or new.revoked_at is not null or new.ended_on is not null or new.ended_by_agreement_id is not null then
       raise exception 'supplier agreements are recorded as claimed and verified separately'
         using errcode = 'check_violation';
     end if;
@@ -119,6 +131,24 @@ begin
   then
     raise exception 'supplier agreement terms and provenance are immutable; record a new agreement'
       using errcode = 'read_only_sql_transaction';
+  end if;
+
+  if (new.ended_on, new.ended_at, new.ended_by, new.ended_by_agreement_id)
+     is distinct from (old.ended_on, old.ended_at, old.ended_by, old.ended_by_agreement_id) then
+    -- Coverage may only be shortened, while verified, by a verified version of this agreement starting the next day.
+    if not (old.verification_status = 'verified' and new.verification_status = 'verified'
+      and (new.verified_at, new.verified_by, new.retrieved_on) is not distinct from
+        (old.verified_at, old.verified_by, old.retrieved_on)
+      and new.ended_on is not null and (old.ended_on is null or new.ended_on < old.ended_on)
+      and exists (
+        select 1 from pricing.supplier_agreements n
+        where n.id = new.ended_by_agreement_id and n.supersedes_agreement_id = old.id
+          and n.effective_from = new.ended_on + 1
+      )) then
+      raise exception 'supplier agreement % coverage ends only when a later version of it takes over', old.id
+        using errcode = 'read_only_sql_transaction';
+    end if;
+    return new;
   end if;
 
   if not (
@@ -166,7 +196,7 @@ create trigger supplier_agreements_no_delete
   for each row execute function pricing.forbid_supplier_agreement_delete();
 
 -- Whether a supplier has verified authority for a scope on a date: an active supplier and one verified agreement
--- covering that date. Claimed, rejected, revoked, expired, or not-yet-effective agreements give no authority.
+-- covering that date. Claimed, rejected, revoked, expired, ended, or not-yet-effective agreements give no authority.
 create or replace function pricing.supplier_authority_on(p_supplier_id uuid, p_scope text, p_on date)
 returns table (agreement_id uuid, merchant_of_record text, pricing_model text, commission_percent numeric,
   booking_channel text, effective_from date, effective_until date)
@@ -175,11 +205,11 @@ stable
 set search_path = pricing, pg_temp
 as $$
   select a.id, a.merchant_of_record, a.pricing_model, a.commission_percent, a.booking_channel,
-    a.effective_from, a.effective_until
+    a.effective_from, least(a.effective_until, a.ended_on)
   from pricing.supplier_agreements a
   join pricing.suppliers s on s.id = a.supplier_id and s.is_active
   where a.supplier_id = p_supplier_id and a.scope = p_scope and a.verification_status = 'verified'
-    and daterange(a.effective_from, a.effective_until, '[]') @> p_on
+    and daterange(a.effective_from, least(a.effective_until, a.ended_on), '[]') @> p_on
 $$;
 
 alter table pricing.supplier_agreements enable row level security;

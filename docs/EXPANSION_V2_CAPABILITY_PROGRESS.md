@@ -921,6 +921,7 @@ A trigger keeps the records auditable:
 - New rows start as `claimed`.
 - `claimed` can move to `verified` or `rejected`, and `verified` can move to `revoked`. Nothing else is allowed, so a rejected or revoked agreement cannot return.
 - Terms and provenance are immutable; a change is a new row that supersedes the old one.
+- When a superseding version starts later than the verified one, the old version stays verified and records `ended_on`, the day before the new one starts, so authority has no gap. Only a version that supersedes it and starts the next day can set `ended_on`, and it can only move earlier. A version starting on or before the old one revokes it instead.
 - Verifying requires an active supplier and a retrieval date.
 - Rows cannot be deleted.
 
@@ -935,7 +936,7 @@ Routes under `/admin/supplier-agreements`. Each has a role check on the route an
 | Route | Role | What it does |
 | --- | --- | --- |
 | `POST /` | Operator or above | Records a claimed agreement for a supplier code. Unknown suppliers return 404 and invalid terms return 400. |
-| `POST /:agreementId/verify` | Administrator or above | Verifies a claimed agreement, with an optional retrieval date. If it supersedes a verified agreement, that one is revoked in the same transaction with a reason naming the new agreement, so there is no gap. An overlap, an inactive supplier, or a wrong status returns 409. |
+| `POST /:agreementId/verify` | Administrator or above | Verifies a claimed agreement, with an optional retrieval date. If it supersedes a verified agreement, the same transaction ends that agreement the day before the new one starts, or revokes it if the new one starts on or before it. Either way it writes an audit row naming the new agreement. An overlap, an inactive supplier, or a wrong status returns 409. |
 | `POST /:agreementId/reject` | Administrator or above | Rejects a claimed agreement with a required reason. |
 | `POST /:agreementId/revoke` | Administrator or above | Revokes a verified agreement with a required reason. |
 | `GET /?supplier=code` | Operator or above | Lists every version for a supplier, including rejected and revoked ones. |
@@ -955,8 +956,11 @@ The authority lookup is a read path only. Exact-unit binding, property-level che
 - an overlapping approval that returns 409, and a concurrent approval that waits for an uncommitted one on the same dates and is then refused. Two simultaneous approvals give one 200 and one 409;
 - revocation, which removes authority and leaves the claim, verify, and revoke audit rows with actors and reason;
 - a superseding version that revokes the old one in the same approval, and a version that names another supplier's agreement, which is refused;
+- a future-dated version: the current agreement keeps authority before and on the day before the new start date, and the new version has it from its start date on. Two later versions approved at once give one 200 and one 409 with no overlapping coverage. Ending coverage directly in the database is refused, and revoking the current agreement still removes its authority at once;
 - inactive suppliers: verification refused, no authority, and authority restored when the supplier is reactivated;
 - database-level refusal of term edits, illegal transitions, deletes, inserts that skip the claim, and reversed dates;
 - catalog, evidence, offer, rate, and mapping snapshots, and the approved manual rate, which match before and after.
 
-CI runs it as a must-not-skip step with 12 tests.
+CI runs it as a must-not-skip step with 13 tests.
+
+If a superseding version is revoked before it starts, the version it ended keeps its shortened coverage, and staff must record a new version to cover the gap.
