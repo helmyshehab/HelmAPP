@@ -204,8 +204,10 @@ export class PlannerLiveQuoteEvidenceRepository {
     return new Set(rows.map((row) => String(row.quote_key)));
   }
 
-  async getFreshEvidence(quoteKey: string): Promise<Record<string, unknown> | null> {
-    const rows = await this.db.execute<{ payload: Record<string, unknown> }>(sql`
+  async getFreshEvidence(
+    quoteKey: string, executor: Pick<DrizzleClient, 'execute'> = this.db,
+  ): Promise<Record<string, unknown> | null> {
+    const rows = await executor.execute<{ payload: Record<string, unknown> }>(sql`
       select payload
       from planner.provider_quote_evidence
       where quote_key = ${quoteKey}
@@ -243,8 +245,8 @@ export class PlannerLiveQuoteEvidenceRepository {
     provider: ProviderKind;
     payload: Record<string, unknown>;
     expiresAt: string;
-  }): Promise<void> {
-    await this.db.execute(sql`
+  }, executor: Pick<DrizzleClient, 'execute'> = this.db): Promise<void> {
+    await executor.execute(sql`
       insert into planner.provider_quote_evidence
         (quote_key, provider, payload, fetched_at, expires_at)
       values (${args.quoteKey}, ${args.provider}, ${JSON.stringify(args.payload)}::jsonb, now(),

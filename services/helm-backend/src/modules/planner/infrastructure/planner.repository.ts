@@ -441,18 +441,24 @@ export class PlannerRepository {
   }
 
   /** The binding a supplier's own property, unit, and rate plan IDs resolve to, if every link is verified. */
+  /**
+   * With `lock`, the mappings, supplier, unit, evidence, and offer rows are share-locked until `executor`'s
+   * transaction ends, so a concurrent rejection or deactivation waits and the binding cannot change under a write.
+   */
   async findExactUnitBinding(ref: {
     supplier: string; supplierPropertyRef: string; supplierUnitRef: string; supplierRatePlanRef: string;
-  }): Promise<ExactUnitBinding | null> {
+  }, options: { executor?: Pick<DrizzleClient, 'execute'>; lock?: boolean } = {}): Promise<ExactUnitBinding | null> {
     const [binding] = await this.exactUnitBindings(sql`
       s.code = ${ref.supplier} and pm.external_id = ${ref.supplierPropertyRef}
       and um.external_id = ${ref.supplierUnitRef} and rm.external_id = ${ref.supplierRatePlanRef}
-    `);
+    `, options.executor, options.lock === true);
     return binding ?? null;
   }
 
-  private async exactUnitBindings(filter: ReturnType<typeof sql>): Promise<ExactUnitBinding[]> {
-    const rows = await this.db.execute<{
+  private async exactUnitBindings(
+    filter: ReturnType<typeof sql>, executor: Pick<DrizzleClient, 'execute'> = this.db, lock = false,
+  ): Promise<ExactUnitBinding[]> {
+    const rows = await executor.execute<{
       place_id: string; unit_id: string; offer_id: string; unit_name: string; supplier: string;
       property_ref: string; unit_ref: string; rate_plan_ref: string;
       property_mapping_id: string; unit_mapping_id: string; rate_plan_mapping_id: string;
@@ -479,6 +485,7 @@ export class PlannerRepository {
       where rm.mapping_level = 'rate_plan' and rm.verification_status = 'verified' and u.is_active
         and ${filter}
       order by u.id, s.code, rm.external_id
+      ${lock ? sql`for share of rm, um, pm, s, u, e, o` : sql``}
     `);
     return rows.map((row) => ({
       placeId: row.place_id, unitId: row.unit_id, offerId: row.offer_id, unitName: row.unit_name,

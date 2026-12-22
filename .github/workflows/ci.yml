@@ -588,6 +588,25 @@ jobs:
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
 
+      - name: Staff supplier intake (must not skip)
+        timeout-minutes: 10
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          SUPABASE_JWT_SECRET: test-only-helm-jwt-secret-min-32-chars!!
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          pnpm --filter @helm/helm-backend exec node --import tsx --test \
+            --test-reporter=tap --test-concurrency=1 --test-force-exit \
+            --test-timeout=180000 \
+            test/supplier-intake-admin-http.integration.test.ts | tee "$out"
+          grep -E '^ok [0-9]+ - staff supplier intake previews, applies with an audit record, and enforces roles$' "$out"
+          if grep -E '# SKIP' "$out"; then exit 1; fi
+          grep -E '^# tests 11$' "$out"
+          grep -E '^# pass 11$' "$out"
+          grep -E '^# fail 0$' "$out"
+          grep -E '^# skipped 0$' "$out"
+
       - name: Bangkok–Krabi–Phuket checkout and Trip Mode walkthroughs
         timeout-minutes: 5
         env:
