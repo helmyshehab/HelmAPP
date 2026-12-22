@@ -23,6 +23,8 @@ export type SupplierMappingImportResult = {
   rows: SupplierMappingRowResult[];
 };
 
+export type RejectedMapping = { mappingId: string; level: SupplierMappingLevel; externalId: string; reason: string };
+
 type Source = SupplierMappingImport['source'];
 type Tx = Pick<DrizzleClient, 'execute'>;
 
@@ -41,8 +43,16 @@ class RollbackImport extends Error {
 export class SupplierMappingImportService {
   constructor(@Inject(DRIZZLE) private readonly db: DrizzleClient) {}
 
+  /**
+   * `onApplied` runs inside the import transaction after every row succeeded, so an audit record commits or rolls
+   * back with the mappings it describes.
+   */
   async importMappings(
-    raw: unknown, options: { actorId?: string; dryRun?: boolean } = {},
+    raw: unknown,
+    options: {
+      actorId?: string; dryRun?: boolean;
+      onApplied?: (tx: Tx, rows: SupplierMappingRowResult[]) => Promise<void>;
+    } = {},
   ): Promise<SupplierMappingImportResult> {
     const parsed = supplierMappingImportSchema.safeParse(raw);
     if (!parsed.success) {
@@ -58,6 +68,7 @@ export class SupplierMappingImportService {
         if (dryRun || results.some(({ outcome }) => outcome === 'conflict' || outcome === 'invalid')) {
           throw new RollbackImport(results);
         }
+        await options.onApplied?.(tx, results);
         return results;
       });
       return { applied: true, dryRun, rows };
@@ -65,6 +76,45 @@ export class SupplierMappingImportService {
       if (err instanceof RollbackImport) return { applied: false, dryRun, rows: err.rows };
       throw err;
     }
+  }
+
+  /**
+   * Rejects one mapping; the database rejects every mapping under it. Returns the rejected chain. `onRejected` runs
+   * in the same transaction.
+   */
+  async rejectMapping(
+    mappingId: string,
+    input: { reason: string; actorId: string },
+    onRejected?: (tx: Tx, rows: RejectedMapping[]) => Promise<void>,
+  ): Promise<RejectedMapping[]> {
+    return this.db.transaction(async (tx) => {
+      const [current] = await tx.execute<{ status: string }>(sql`
+        select verification_status as status from pricing.supplier_inventory_mappings
+        where id = ${mappingId}::uuid for update
+      `);
+      if (!current) throw AppException.notFound('Supplier mapping not found');
+      if (current.status === 'rejected') throw AppException.conflict('This supplier mapping is already rejected');
+      await tx.execute(sql`
+        update pricing.supplier_inventory_mappings
+        set verification_status = 'rejected', rejected_at = now(), rejected_by = ${input.actorId}::uuid,
+            rejection_reason = ${input.reason}
+        where id = ${mappingId}::uuid
+      `);
+      const rows = [...await tx.execute<RejectedMapping>(sql`
+        with recursive chain as (
+          select m.* from pricing.supplier_inventory_mappings m where m.id = ${mappingId}::uuid
+          union all
+          select c.* from pricing.supplier_inventory_mappings c join chain p on c.parent_mapping_id = p.id
+        )
+        select id::text as "mappingId", mapping_level as level, external_id as "externalId",
+          rejection_reason as reason
+        from chain
+        where verification_status = 'rejected' and rejected_at = now()
+        order by array_position(array['property', 'unit', 'rate_plan'], mapping_level), external_id
+      `)];
+      await onRejected?.(tx, rows);
+      return rows;
+    });
   }
 
   private async apply(tx: Tx, input: SupplierMappingImport, actorId: string | null) {

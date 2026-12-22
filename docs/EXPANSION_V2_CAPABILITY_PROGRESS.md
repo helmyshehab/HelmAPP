@@ -787,8 +787,44 @@ Tests:
 | Real supplier mapping files (property, room, and plan IDs per supplier) | Needs a supplier feed or extranet export |
 | Real supplier quotes for `supplier_rates`, and written pilot quotes for `written_quote` | Needs a supplier feed or written replies |
 | FX beyond USD and THB for supplier currencies such as IDR | Pending. Quotes in those currencies fall back to property level |
-| Admin route or scheduled job for mapping import and quote recording | Pending. Services exist; there are no callers |
+| Admin route or scheduled job for mapping import and quote recording | Staff routes added in the staff intake batch below. No scheduled job |
 | Supplier record management (contracts, credentials, active state) beyond `pricing.suppliers` | Pending |
 | Availability, allotment, and booking confirmation with the supplier after payment | Pending |
 | Cancellation and refund execution against the quoted terms | Pending. Terms are recorded, not enforced |
 | Exact-unit flag on, and Bali or other new destinations published | Not started. Needs separate approval |
+
+## Staff intake batch: mapping import and quote recording (2026-12-22)
+
+Built on `main` at `528941e` (PR #141). This is a backend API only, with no UI. Disposable databases and mock payments only. The exact-unit flag stays off and Bali stays unpublished. No supplier, SerpApi, or payment provider was called.
+
+Routes under `POST /admin/supplier-intake`, each with a role check on the route and again in `SupplierIntakeService` (database roles only):
+
+| Route | Role | What it does |
+| --- | --- | --- |
+| `mappings/preview` | Operator or above | Dry-runs the existing importer. Returns each row's outcome, the HELM place, unit, and offer names it targets, whether the whole batch is applicable, and a digest of the parsed batch. Writes nothing. |
+| `mappings/apply` | Administrator or above | Needs the preview digest and the same batch, otherwise 409. Applies all-or-nothing through `SupplierMappingImportService`. If no row would change, it still records the audit row and returns the unchanged outcomes. A conflicting or invalid batch returns 409 and writes nothing. |
+| `mappings/:mappingId/reject` | Administrator or above | Rejects a mapping with a required reason. The existing trigger rejects its child mappings. Already rejected returns 409, and an unknown ID returns 404. |
+| `quotes/preview` | Operator or above | Evaluates a v2 quote with the recorder's checks. Returns the bound place, unit, and offer, the stay, party, currency, total, fee completeness, terms, and the time it stays payable until, plus the quote digest. Writes nothing. |
+| `quotes/apply` | Operator or above | Needs the quote digest and the same quote. Stores it as stay-specific evidence through `ExactUnitQuoteRecorderService` until its expiry. Refused quotes return 400 and write nothing. |
+
+Each apply and reject writes one `ops.audit_events` row in the same transaction as the change. A repeated apply that changes nothing is also audited:
+
+- `pricing.supplier_mappings.apply` records the supplier, preview digest, outcome counts, and each row.
+- `pricing.supplier_mapping.reject` records the reason and every mapping rejected with it.
+- `planner.exact_unit_quote.record` records the outcome, cache key, quote digest, source, supplier refs, bound IDs, stay, party, total, and validity.
+
+The recorder still writes no offers, rate versions, or observations, so a written supplier reply stays evidence for its own stay and party only. Existing place, unit, evidence, and offer IDs and approved manual rates are unchanged.
+
+Tests: `test/supplier-intake-admin-http.integration.test.ts` boots the API with mock auth and payments on its own disposable database and seeds a hotel with two verified units, offers, a manual override rate, a public observation, and a test supplier. It covers:
+
+- role checks (401 without a token, 403 for a traveler, and 403 for an operator on mapping apply and reject);
+- previews that write nothing;
+- digest mismatches and changed payloads, which return 409;
+- a conflicting batch that applies nothing;
+- the payable-until time for live and written quotes;
+- written quotes that do not cover other dates or parties;
+- unmapped, fee-incomplete, expired, and v1 quotes, which are refused;
+- a property reject that rejects five mappings and stops quotes binding;
+- catalog, evidence, rate, and observation snapshots, which match before and after.
+
+CI runs it as a must-not-skip step with 9 tests.

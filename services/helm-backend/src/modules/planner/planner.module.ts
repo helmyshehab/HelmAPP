@@ -6,6 +6,8 @@ import { PlannerController } from './api/planner.controller';
 import { BaliStayMockService } from './application/bali-stay-mock.service';
 import { PlannerStayComparisonAdminController } from './api/planner-stay-comparison-admin.controller';
 import { ThailandExpansionSupplierQuotesController } from './api/thailand-expansion-supplier-quotes.controller';
+import { SupplierIntakeAdminController } from './api/supplier-intake-admin.controller';
+import { SupplierIntakeService } from './application/supplier-intake.service';
 import { ItineraryScheduleValidator } from './application/itinerary-schedule.validator';
 import { PlannerAssemblyService } from './application/planner-assembly.service';
 import { PlannerDraftsService } from './application/planner-drafts.service';
@@ -43,6 +45,7 @@ import { PlannerRepository } from './infrastructure/planner.repository';
     PlannerController,
     PlannerStayComparisonAdminController,
     ThailandExpansionSupplierQuotesController,
+    SupplierIntakeAdminController,
     BaliStayMockController,
     BaliStayMockAdminController,
   ],
@@ -68,6 +71,7 @@ import { PlannerRepository } from './infrastructure/planner.repository';
     PlannerThailandLiveComboService,
     ThailandComboQuoteValidator,
     ExactUnitQuoteRecorderService,
+    SupplierIntakeService,
     SerpApiThailandFlightsService,
     PlannerPersonalizeService,
     PlannerDraftsService,

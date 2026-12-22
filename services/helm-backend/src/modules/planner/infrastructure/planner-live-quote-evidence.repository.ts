@@ -243,8 +243,8 @@ export class PlannerLiveQuoteEvidenceRepository {
     provider: ProviderKind;
     payload: Record<string, unknown>;
     expiresAt: string;
-  }): Promise<void> {
-    await this.db.execute(sql`
+  }, executor: Pick<DrizzleClient, 'execute'> = this.db): Promise<void> {
+    await executor.execute(sql`
       insert into planner.provider_quote_evidence
         (quote_key, provider, payload, fetched_at, expires_at)
       values (${args.quoteKey}, ${args.provider}, ${JSON.stringify(args.payload)}::jsonb, now(),
