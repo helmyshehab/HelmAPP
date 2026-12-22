@@ -126,3 +126,13 @@ For the private destination cover rollout, deploy the backend that issues signed
 - In Traveler staging, submit a test Ubud draft and Istanbul draft. Review each request in Admin, then refresh Trips as the traveler and check the updated status.
 - On a dedicated test place, upload, replace, and remove a cover in Admin. Refresh Explore after each change, and check a hotel and activity in Build. Use a draft test record to confirm staff can preview the cover before publication.
 - Signed covers expire after five minutes. Reopen the catalog to fetch a fresh URL when checking an expired link.
+
+## Trip Mode redesign pending release verification
+
+The Trip Mode UI redesign on `feature/trip-mode-ui` is ready for review. These items remain pending before merging to `main`:
+
+- Native iOS and Android camera, permissions, cancellation, and private-file persistence.
+- Physical-device keyboard and composer behavior.
+- Fully local authenticated end-to-end testing.
+- Mixed local/staging environment configuration.
+- Full application regression before merging to `main`.

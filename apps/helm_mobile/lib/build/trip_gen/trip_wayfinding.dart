@@ -6,8 +6,11 @@ import 'package:helm_api_client/helm_api_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../theme/helm_tokens.dart';
+import '../../theme/helm_typography.dart';
 import 'breathtaking_trip.dart';
 import 'driver_destination.dart';
+import 'trip_mode_theme.dart';
 
 typedef DirectionsLauncher = Future<bool> Function(Uri);
 
@@ -261,6 +264,13 @@ Future<void> showNextStop(
     showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
+        backgroundColor: TripModeTheme.deepTeal,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(HelmRadius.sheet),
+          ),
+          side: BorderSide(color: TripModeTheme.border),
+        ),
         builder: (context) {
           final messenger = ScaffoldMessenger.of(context);
           final map = next.directions;
@@ -276,90 +286,122 @@ Future<void> showNextStop(
             if (next.operator != null) 'Operator · ${next.operator}',
             ...?driver?.lines,
           ];
-          return SafeArea(
+          return Theme(
+            data: TripModeTheme.data(),
+            child: SafeArea(
               child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            children: [
-              Text(details.first,
-                  style: Theme.of(context).textTheme.titleLarge),
-              for (final line in details.skip(1))
-                Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: SelectableText(line)),
-              const SizedBox(height: 16),
-              if (map != null)
-                FilledButton.icon(
-                  icon: const Icon(Icons.directions_outlined),
-                  label: const Text('Open directions'),
-                  onPressed: () async {
-                    var opened = false;
-                    try {
-                      opened = await launch(map);
-                    } catch (_) {
-                      // The traveler can still copy the saved instructions.
-                    }
-                    if (!opened && context.mounted) {
-                      messenger.showSnackBar(const SnackBar(
-                          content: Text(
-                              'Maps could not open. You can copy the details.')));
-                    }
-                  },
-                )
-              else
-                const Text('A map destination isn’t available for this stop.'),
-              OutlinedButton.icon(
-                  icon: const Icon(Icons.copy_outlined),
-                  label: const Text('Copy stop details'),
-                  onPressed: () async {
-                    await Clipboard.setData(
-                        ClipboardData(text: details.join('\n')));
-                    if (context.mounted) {
-                      messenger.showSnackBar(const SnackBar(
-                          content: Text('Stop details copied.')));
-                    }
-                  }),
-              if (next.service != null &&
-                  (onVoucher != null ||
-                      onSupport != null ||
-                      dial != null ||
-                      dialDriver != null))
-                ExpansionTile(
-                    title: const Text('I need help with my next stop'),
-                    children: [
-                      if (onVoucher != null)
-                        ListTile(
-                            leading:
-                                const Icon(Icons.confirmation_number_outlined),
-                            title: const Text('Show voucher'),
-                            onTap: onVoucher),
-                      for (final (number, label) in [
-                        (dialDriver, 'Call driver'),
-                        (dial, 'Call operator')
-                      ])
-                        if (number != null)
-                          ListTile(
-                              leading: const Icon(Icons.call_outlined),
-                              title: Text(label),
-                              onTap: () async {
-                                var opened = false;
-                                try {
-                                  opened = await launch(number);
-                                } catch (_) {}
-                                if (!opened && context.mounted) {
-                                  messenger.showSnackBar(const SnackBar(
-                                      content: Text(
-                                          'The phone app could not open. You can copy the contact details.')));
-                                }
-                              }),
-                      if (onSupport != null)
-                        ListTile(
-                            leading: const Icon(Icons.support_agent),
-                            title: const Text('Contact HELM'),
-                            onTap: onSupport),
-                    ]),
-            ],
-          ));
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                children: [
+                  Text(
+                    details.first,
+                    style: const TextStyle(
+                      color: TripModeTheme.ivory,
+                      fontFamily: HelmFonts.fraunces,
+                      fontFamilyFallback: HelmFonts.arabicFallback,
+                      fontSize: HelmTypeSize.section,
+                      height: 1.15,
+                    ),
+                  ),
+                  for (final line in details.skip(1))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: SelectableText(
+                        line,
+                        style: const TextStyle(
+                          color: TripModeTheme.sage,
+                          fontFamily: HelmFonts.outfit,
+                          fontFamilyFallback: HelmFonts.arabicFallback,
+                          fontSize: HelmTypeSize.bodySmall,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 16),
+                  if (map != null)
+                    FilledButton.icon(
+                      icon: const Icon(Icons.directions_outlined),
+                      label: const Text('Open directions'),
+                      onPressed: () async {
+                        var opened = false;
+                        try {
+                          opened = await launch(map);
+                        } catch (_) {
+                          // The traveler can still copy the saved instructions.
+                        }
+                        if (!opened && context.mounted) {
+                          messenger.showSnackBar(const SnackBar(
+                              content: Text(
+                                  'Maps could not open. You can copy the details.')));
+                        }
+                      },
+                    )
+                  else
+                    const Text(
+                      'A map destination isn’t available for this stop.',
+                      style: TextStyle(
+                        color: TripModeTheme.sage,
+                        fontFamily: HelmFonts.outfit,
+                        fontFamilyFallback: HelmFonts.arabicFallback,
+                        fontSize: HelmTypeSize.bodySmall,
+                        height: 1.4,
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                      icon: const Icon(Icons.copy_outlined),
+                      label: const Text('Copy stop details'),
+                      onPressed: () async {
+                        await Clipboard.setData(
+                            ClipboardData(text: details.join('\n')));
+                        if (context.mounted) {
+                          messenger.showSnackBar(const SnackBar(
+                              content: Text('Stop details copied.')));
+                        }
+                      }),
+                  if (next.service != null &&
+                      (onVoucher != null ||
+                          onSupport != null ||
+                          dial != null ||
+                          dialDriver != null))
+                    ExpansionTile(
+                        title: const Text('I need help with my next stop'),
+                        children: [
+                          if (onVoucher != null)
+                            ListTile(
+                                leading: const Icon(
+                                    Icons.confirmation_number_outlined),
+                                title: const Text('Show voucher'),
+                                onTap: onVoucher),
+                          for (final (number, label) in [
+                            (dialDriver, 'Call driver'),
+                            (dial, 'Call operator')
+                          ])
+                            if (number != null)
+                              ListTile(
+                                  leading: const Icon(Icons.call_outlined),
+                                  title: Text(label),
+                                  onTap: () async {
+                                    var opened = false;
+                                    try {
+                                      opened = await launch(number);
+                                    } catch (_) {}
+                                    if (!opened && context.mounted) {
+                                      messenger.showSnackBar(const SnackBar(
+                                          content: Text(
+                                              'The phone app could not open. You can copy the contact details.')));
+                                    }
+                                  }),
+                          if (onSupport != null)
+                            ListTile(
+                                leading: const Icon(Icons.support_agent),
+                                title: const Text('Contact HELM'),
+                                onTap: onSupport),
+                        ]),
+                ],
+              ),
+            ),
+          );
         });
 
 class OfflineTripCard {
