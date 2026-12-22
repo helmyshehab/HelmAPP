@@ -789,8 +789,8 @@ Tests:
 | FX beyond USD and THB for supplier currencies such as IDR | Pending. Quotes in those currencies fall back to property level |
 | Admin route or scheduled job for mapping import and quote recording | Staff routes added in the staff intake batch below. No scheduled job |
 | Supplier record management (contracts, credentials, active state) beyond `pricing.suppliers` | Verified accommodation agreements and an authority lookup added in the agreements batch below. Credentials and contract documents stay outside the database. Not yet consulted by binding or checkout |
-| Availability, allotment, and booking confirmation with the supplier after payment | Pending |
-| Cancellation and refund execution against the quoted terms | Pending. Terms are recorded, not enforced |
+| Availability, allotment, and booking confirmation with the supplier after payment | Supplier booking records with the mock supplier added in the supplier booking batch below. No live supplier adapter, allotments, or holds |
+| Cancellation and refund execution against the quoted terms | Supplier cancellation records with the mock supplier added in the supplier booking batch below. Refunds pending. Penalties are recorded as the supplier reports them, not computed from the terms |
 | Exact-unit flag on, and Bali or other new destinations published | Not started. Needs separate approval |
 
 ## Staff intake batch: mapping import and quote recording (2026-12-22)
@@ -964,3 +964,70 @@ The authority lookup is a read path only. Exact-unit binding, property-level che
 CI runs it as a must-not-skip step with 13 tests.
 
 If a superseding version is revoked before it starts, the version it ended keeps its shortened coverage, and staff must record a new version to cover the gap.
+
+## Supplier booking batch: booking and cancellation records with a mock supplier (2026-12-22)
+
+Built on `main` at `70ee438` (PR #144). This is a backend API only, with no UI. Disposable databases, mock payments, and an in-memory mock supplier only. The exact-unit flag stays off and Bali stays unpublished. No supplier, SerpApi, or payment provider was called. Refunds are a later PR.
+
+### Schema change
+
+Migration `20261222170000_supplier_bookings.sql` adds `bookings.supplier_bookings`, one row per attempt to book one paid stay service with its supplier. Each row binds:
+
+- the booking and its stay service;
+- the booking's estimate snapshot, plus a copy of the frozen exact-unit quote, its digest, supplier quote reference, stay dates, supplier currency and total, and cancellation terms;
+- the verified rate-plan mapping the quote came through, and its supplier;
+- the verified agreement covering the check-in date.
+
+On insert, a trigger refuses the row unless:
+
+- the service is an unconfirmed stay of a paid booking, and the snapshot is the booking's own;
+- the rate-plan mapping chain is verified for the same supplier;
+- verified agreements cover every night.
+
+The status chain is enforced by the trigger:
+
+- `requested` moves to `confirmed` (with the supplier booking reference) or `failed` (with a reason).
+- `confirmed` moves to `cancel_requested` (with a cancellation idempotency key and reason).
+- `cancel_requested` moves to `cancelled` (with the supplier cancellation reference and penalty) or `cancel_failed`. `cancel_failed` moves back to `cancel_requested` to retry.
+
+Each outcome is written only by its own transition and then kept. Identity and quote fields never change, and rows cannot be deleted.
+
+Unique indexes allow one live (not failed) row per stay service, one row per request idempotency key and per cancellation key, and one row per supplier booking reference. A failed attempt can be followed by a new attempt. Foreign keys use `restrict`, so a supplier booking cannot disappear through a booking or user cascade. RLS is forced, staff can read, and the traveler and anonymous roles have no access.
+
+A second trigger, on `bookings.demo_booking_services`, refuses to confirm a stay that has a live supplier booking unless that booking is `confirmed`, and requires the stay's `reservationReference` to be the supplier booking reference. Stays without a supplier booking, including property-level checkout, the mock flows, and stays whose only attempts failed, confirm as before. The existing staff route returns 409 for these refusals.
+
+### Supplier port
+
+`SupplierBookingPort` has `book` and `cancel`, each with an idempotency key. A thrown error means the outcome is unknown. The only adapter is `MockSupplierBookingAdapter`, which handles the `mock` supplier only and keeps bookings in memory. A repeated key returns the first outcome. Tests can script declines, outages, and lost responses. A request is refused unless the booking has mock payments, `PAYMENT_PROVIDER` is `mock`, and the quote's supplier is `mock`.
+
+### API
+
+Routes under `/admin/supplier-bookings`. Each has a role check on the route and again in `SupplierBookingsService` (database roles only). Every state change rechecks an unrevoked `identity.user_roles` grant inside its transaction and writes one `ops.audit_events` row in the same transaction. A retry that changes nothing writes none.
+
+| Route | Role | What it does |
+| --- | --- | --- |
+| `POST /` with `serviceId` and `quoteSha256` | Operator or above | Records the request after checking every binding above, then calls the supplier with the stored key outside the transaction and records the confirmation or failure. If the stay already has a live supplier booking for the same quote, that booking is returned, and resubmitted if it is still open. A different quote returns 409. If the supplier does not answer, the response is 503 and the request stays open. |
+| `POST /:id/submit` | Operator or above | Retries an open request with the same key. Before calling, it rechecks that verified agreements still cover every night. If not, it records the request as failed without calling the supplier. |
+| `POST /:id/cancel` with `reason` | Administrator or above | Cancels a confirmed booking with a stored cancellation key, or retries an open or refused cancellation with the same key. A cancelled booking is returned unchanged. On cancellation the stay moves to `needs_attention` with a traveler-visible note. |
+| `GET /?bookingId=` | Operator or above | Lists every attempt for a booking. Idempotency keys and the quote payload are not returned. |
+
+Exact-unit checkout itself is unchanged. It still runs only behind `PLANNER_THAILAND_EXACT_UNIT_STAYS_ENABLED`, which stays off.
+
+### Tests
+
+`test/supplier-bookings-http.integration.test.ts` uses its own disposable databases and boots the API with mock auth, mock payments, and the mock supplier. It covers:
+
+- a fresh install, applied twice with the seed;
+- an upgrade over existing paid bookings, services, snapshots, catalog, mappings, and an approved manual rate. The supplier booking migration changes no existing row. After every migration and the seed are reapplied, the existing rows match. The only additions are the empty services from rerunning the legacy `20261128150000` backfill;
+- role checks: 401 without a token, 403 for a traveler, 403 for an operator on cancel, 403 inside the transaction for a role the database does not grant, and permission denied for the traveler database role;
+- the agreement requirement: an uncovered stay, a stay running past the agreement's end date, and a claimed-only agreement are refused without calling the supplier;
+- binding refusals that write nothing: an unknown digest, an activity service, an unpaid booking, a real-payment booking, a different property, and an already confirmed stay;
+- a supplier outage that leaves the request open and the stay unconfirmable, then a retry that confirms it. Confirming the stay with another reference is refused, and confirming it with the supplier reference is accepted;
+- three concurrent requests for one stay, which create one supplier booking. A lost supplier response followed by a retry reaches the same supplier booking with the same key. A settled booking is not sent again;
+- a declined request recorded as failed, followed by a second attempt;
+- cancellations: a repeated cancel that does not call the supplier again, an outage retried with the same key, a refused cancellation retried, and three concurrent cancels that give one cancellation. The stay reopens and cannot be reconfirmed;
+- an agreement revoked while a request is open, which fails the request without calling the supplier and blocks new requests;
+- database-level refusal of quote edits, illegal transitions, outcome rewrites, deletes, and inserts without a covering agreement;
+- catalog, mapping, and rate snapshots, and the approved manual rate, which match before and after.
+
+CI runs it as a must-not-skip step with 13 tests.

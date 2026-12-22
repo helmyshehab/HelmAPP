@@ -10,6 +10,8 @@ import { DemoTripBookingsController, DemoTripBookingStaffController } from './de
 import { DemoTripBookingsService } from './demo-trip-bookings.service';
 import { PhuketCheckoutController } from './phuket-checkout.controller';
 import { PhuketCheckoutService } from './phuket-checkout.service';
+import { SupplierBookingsAdminController } from './supplier-bookings-admin.controller';
+import { SupplierBookingsService } from './supplier-bookings.service';
 
 @Module({
   imports: [forwardRef(() => PlannerModule)],
@@ -20,8 +22,9 @@ import { PhuketCheckoutService } from './phuket-checkout.service';
     BookingSupportStaffController,
     PhuketCheckoutController,
     BreathtakingController,
+    SupplierBookingsAdminController,
   ],
-  providers: [DemoTripBookingsService, BookingSupportService, PhuketCheckoutService],
+  providers: [DemoTripBookingsService, BookingSupportService, PhuketCheckoutService, SupplierBookingsService],
   exports: [DemoTripBookingsService, PhuketCheckoutService],
 })
 export class BookingsModule {}

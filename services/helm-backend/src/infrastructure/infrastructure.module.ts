@@ -10,6 +10,7 @@ import { MockFlightAdapter } from './adapters/mock/mock-flight.adapter';
 import { MockNotifyAdapter } from './adapters/mock/mock-notify.adapter';
 import { MockPaymentAdapter } from './adapters/mock/mock-payment.adapter';
 import { MockStorageAdapter } from './adapters/mock/mock-storage.adapter';
+import { MockSupplierBookingAdapter } from './adapters/mock/mock-supplier-booking.adapter';
 import { SupabaseJwtAuthAdapter } from './adapters/supabase/supabase-jwt-auth.adapter';
 import { SupabaseStorageAdapter } from './adapters/supabase/supabase-storage.adapter';
 import { SystemClockAdapter } from './adapters/system/system-clock.adapter';
@@ -21,6 +22,7 @@ import {
   NOTIFY_PORT,
   PAYMENT_PORT,
   STORAGE_PORT,
+  SUPPLIER_BOOKING_PORT,
 } from './ports';
 import { ROLES_PORT } from './ports/roles.port';
 
@@ -90,11 +92,13 @@ export class InfrastructureModule {
         MockAiAdapter,
         MockFlightAdapter,
         MockNotifyAdapter,
+        MockSupplierBookingAdapter,
         { provide: CLOCK_PORT, useExisting: SystemClockAdapter },
         { provide: PAYMENT_PORT, useExisting: MockPaymentAdapter },
         { provide: AI_PORT, useExisting: MockAiAdapter },
         { provide: FLIGHT_PORT, useExisting: MockFlightAdapter },
         { provide: NOTIFY_PORT, useExisting: MockNotifyAdapter },
+        { provide: SUPPLIER_BOOKING_PORT, useExisting: MockSupplierBookingAdapter },
       ],
       exports: [
         ConfigModule,
@@ -107,6 +111,7 @@ export class InfrastructureModule {
         AI_PORT,
         FLIGHT_PORT,
         NOTIFY_PORT,
+        SUPPLIER_BOOKING_PORT,
         ...(useMockAuth ? [MockAuthAdapter] : []),
         ...(useDbRoles ? [DRIZZLE] : [MemoryRolesAdapter]),
       ],
