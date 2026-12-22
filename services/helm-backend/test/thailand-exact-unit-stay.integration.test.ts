@@ -294,6 +294,7 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
     const putPhuket = (totalMinor?: number) => putProperty(fixture.phuket, totalMinor);
     const resetSuppliers = async () => {
       await putFlights();
+      await db!`update pricing.suppliers set is_active = true where code = 'mock'`;
       await db!`update pricing.offers set is_active = true
         where id = ${fixture.units['deluxe-king']!.offerId}::uuid`;
       await db!`delete from planner.provider_quote_evidence where provider = 'hotel_unit_rates'`;
@@ -314,6 +315,11 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
       });
       return { status: res.status, json: await res.json() as Record<string, any> };
     };
+    const get = async (pathName: string) => {
+      const res = await fetch(baseUrl + pathName, { headers: { Authorization: 'Bearer ' + customer } });
+      return { status: res.status, json: await res.json() as Record<string, any> };
+    };
+    const internal = /DLX-KING|DLX-TWIN|MOCK-HTL-BKK|MOCK-Q-|PHK-STD|supplierUnitRef|supplierRatePlanRef|supplierPropertyRef|supplierQuoteRef|quoteSource|written_quote|supplier_rates|hotel-unit\||mappingIds|quoteSha256|comboQuoteEvidence|selectedInventory|selected_inventory|sourceAmount|exact-unit-(?:bkk|hkt)\b/;
     const plan = async () => {
       const result = await post('/planner/personalize', {
         destination: 'bangkok', dateMode: 'exact', checkIn: CHECK_IN, checkOut: CHECK_OUT, adults: 2,
@@ -326,6 +332,7 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
     const save = async (preview: Record<string, any>) => {
       const draft = await post('/planner/previews/' + preview.previewToken + '/save', { clientRequestKey: randomUUID() });
       assert.equal(draft.status, 200, JSON.stringify(draft.json));
+      assert.doesNotMatch(JSON.stringify(draft.json), internal);
       return String(draft.json.draft.id);
     };
     const prepare = (draftId: string) => post('/planner/checkout/prepare', { draftId, clientRequestKey: randomUUID() });
@@ -364,7 +371,6 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
       assert.equal(again.status, 409, JSON.stringify(again.json));
       assert.match(JSON.stringify(again.json), message);
     };
-    const internal = /DLX-KING|DLX-TWIN|MOCK-HTL-BKK|MOCK-Q-|supplierUnitRef|supplierRatePlanRef|supplierPropertyRef|supplierQuoteRef|mappingIds|quoteSha256|comboQuoteEvidence|selectedInventory|sourceAmount|exact-unit-(?:bkk|hkt)\b/;
     const travelerLines = (lines: Array<{ key: string; kind?: string }>) => lines.map(({ key, kind }) => [key, kind]);
     const unitChanged = /room or rate plan selected in this trip changed/i;
     const superseded = /supplier revised a price/i;
@@ -427,6 +433,12 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
       `;
       assert.match(booking!.quote, /Deluxe King Room/);
       assert.equal(booking!.snapshotMatches, true);
+      for (const pathName of ['/planner/drafts/' + draftId, '/planner/checkout/bookings/' + result.json.bookingId,
+        '/trips/demo-bookings', '/trips/demo-bookings/' + result.json.bookingId]) {
+        const read = await get(pathName);
+        assert.equal(read.status, 200, pathName + ' ' + JSON.stringify(read.json));
+        assert.doesNotMatch(JSON.stringify(read.json), internal, pathName);
+      }
       paid = { offer: offer.json, key, result: result.json };
     });
 
@@ -518,6 +530,28 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
       await resetSuppliers();
     });
 
+    await t.test('revoking the property or room mapping, or the supplier, blocks unpaid checkout', async () => {
+      const reject = (level: 'property' | 'unit', reason: string) => db!`
+        update pricing.supplier_inventory_mappings
+        set verification_status = 'rejected', rejected_at = now(), rejection_reason = ${reason}
+        where verification_status = 'verified' and mapping_level = ${level}
+          and ${level === 'property' ? db!`place_id = ${fixture.bangkok}::uuid` : db!`accommodation_unit_id = ${king.unitId}::uuid`}`;
+      for (const [level, reason] of [['property', 'Supplier merged the property'], ['unit', 'Room code reassigned']] as const) {
+        const { draftId, offer } = await preparedDraft();
+        await reject(level, reason);
+        const [open] = await db!`select count(*)::int as n from pricing.supplier_inventory_mappings
+          where accommodation_unit_id = ${king.unitId}::uuid and verification_status <> 'rejected'`;
+        assert.equal(open!.n, 0, `rejecting the ${level} mapping rejects the room and plan mappings under it`);
+        await assertRejected(draftId, offer, unitChanged);
+        await resetSuppliers();
+      }
+
+      const { draftId, offer } = await preparedDraft();
+      await db!`update pricing.suppliers set is_active = false where code = 'mock'`;
+      await assertRejected(draftId, offer, unitChanged);
+      await resetSuppliers();
+    });
+
     await t.test('a revised room price or an expired room quote needs a refresh before payment', async () => {
       const { draftId, offer } = await preparedDraft();
       await putUnitQuote('DLX-KING', { totalMinor: 23_000 });
@@ -560,6 +594,27 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
 
     await t.test('without a room quote the stay is property-level, names no catalog room, and still pays', async () => {
       await db!`delete from planner.provider_quote_evidence where provider = 'hotel_unit_rates'`;
+      // Public observations of the exact rooms and dates, and a written price for a room with no verified
+      // supplier mapping, are evidence only: neither makes a stay bookable as an exact room.
+      for (const [unitId, checkIn, checkOut] of [[king.unitId, CHECK_IN, MOVE],
+        [fixture.units['deluxe-twin']!.unitId, CHECK_IN, MOVE], [fixture.units['standard-double']!.unitId, MOVE, CHECK_OUT]]) {
+        await db!`
+          insert into pricing.rate_observations (
+            accommodation_unit_id, observed_on, year_month, occupancy_code, price_unit, amount, currency,
+            tax_inclusion, is_comparable, noncomparable_reason, source_url, observation_scope, rate_plan_name,
+            check_in, check_out, adults, children, observed_at, displayed_total, mandatory_fee_completeness
+          ) values (
+            ${unitId}::uuid, current_date, date_trunc('month', current_date)::date, '2a', 'per_stay', 150, 'USD',
+            'inclusive', false, 'research_public_observation', 'https://example.test/public-rate', 'exact_unit_stay',
+            'Room Only', ${checkIn}, ${checkOut}, 2, 0, now(), 150, 'complete'
+          )`;
+      }
+      const written = unitQuote('PHK-STD', { quoteSource: 'written_quote', supplierPropertyRef: 'MOCK-HTL-HKT',
+        checkIn: MOVE, checkOut: CHECK_OUT, totalMinor: 9_000,
+        expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
+      assert.deepEqual(await recorder.record(written), { outcome: 'rejected', reason: 'unmapped_inventory' });
+      await db!`insert into planner.provider_quote_evidence (quote_key, provider, payload, fetched_at, expires_at)
+        values (${exactUnitQuoteKey(written)}, 'hotel_unit_rates', ${db!.json(written)}, now(), now() + interval '1 day')`;
       hotelSearches.length = 0;
       const preview = await plan();
       assert.deepEqual(preview.estimate.hotels.map(({ room }: { room: string }) => room),
@@ -588,8 +643,12 @@ test('Live Thailand combo sells one exact room from a stored supplier quote (HTT
       assert.equal(reused.json.paymentAttempt.reused, true);
       assert.deepEqual(await ledger(fresh.draftId), { bookings: 1, intents: 1, succeeded: 1 });
 
+      // A paid trip keeps its result even after the price moves and every supplier mapping behind it is revoked.
       assert.ok(paid);
       await putUnitQuote('DLX-KING', { totalMinor: 25_000 });
+      await db!`update pricing.supplier_inventory_mappings
+        set verification_status = 'rejected', rejected_at = now(), rejection_reason = 'Supplier contract ended'
+        where place_id = ${fixture.bangkok}::uuid and mapping_level = 'property' and verification_status = 'verified'`;
       const retry = await pay(paid.offer, paid.key);
       assert.equal(retry.status, 200, JSON.stringify(retry.json));
       assert.equal(retry.json.bookingId, paid.result.bookingId);

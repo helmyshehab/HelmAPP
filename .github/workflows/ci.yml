@@ -562,10 +562,10 @@ jobs:
             --test-timeout=180000 \
             test/thailand-exact-unit-stay.integration.test.ts | tee "$out"
           grep -E '^ok [0-9]+ - Live Thailand combo sells one exact room from a stored supplier quote \(HTTP, disposable DB\)$' "$out"
-          test "$(grep -cE '^    ok [0-9]+ - ' "$out")" -eq 10
+          test "$(grep -cE '^    ok [0-9]+ - ' "$out")" -eq 11
           if grep -E '# SKIP' "$out"; then exit 1; fi
-          grep -E '^# tests 11$' "$out"
-          grep -E '^# pass 11$' "$out"
+          grep -E '^# tests 12$' "$out"
+          grep -E '^# pass 12$' "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
 

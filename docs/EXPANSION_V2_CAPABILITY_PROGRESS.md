@@ -725,6 +725,7 @@ What changed:
   - Each row records its source type, URL or reference, retrieval date, and verification status.
   - A trigger enforces the parent chain, unit ownership, and offer ownership. A verified child needs a verified parent, and a verified unit needs verified `exact_unit_identity` evidence.
   - Identity and provenance cannot be edited, and rows cannot be deleted. Status only moves from claimed to verified, or to rejected.
+  - Rejecting a property or unit mapping also rejects the mappings under it, so they stop binding and their rooms and plans can be mapped again under a corrected parent.
   - `pricing.record_supplier_mapping` is idempotent. It returns `inserted`, `unchanged`, or `verified`, and raises `unique_violation` on a conflict.
   - `SupplierMappingImportService` rolls back the whole batch on any conflicting or invalid row, and supports dry runs.
 - **Exact-unit binding.** This now goes only through verified property, unit, and plan mappings, an active supplier, an active unit with verified identity evidence, and an active, available offer. A supplier unit ID that appears only inside quote evidence binds nothing.
@@ -763,17 +764,20 @@ Tests:
   - every recorder rejection;
   - a written quote writing no rates and not covering other dates, parties, or plans;
   - the cache constraint;
-  - a rejected mapping followed by its correction;
+  - a rejected mapping followed by its correction, and a rejected property whose rooms and plans are rejected with it and then remapped;
   - a full reapply of all migrations and the seed, with the manual rate preserved.
 - `test/thailand-exact-unit-stay.integration.test.ts` now imports mappings and records quotes through the services. It adds:
   - snapshot quote, digest, and mapping assertions;
   - an audit subtest where the paid quote survives a cache refresh and deletion and the snapshot stays immutable;
   - a rejected rate-plan mapping, which needs a refresh even after re-import;
-  - a supplier expiry that passes while the cache row is still fresh.
+  - rejected property and room mappings and a deactivated supplier, each blocking unpaid checkout;
+  - a supplier expiry that passes while the cache row is still fresh;
+  - public exact-stay observations and a written quote for an unmapped room, which leave the stay property-level;
+  - a paid-offer retry that returns the original booking after the price moves and the property mapping is revoked.
 
-  Property-level Phuket checkout and the traveler-response leak checks still pass. The check now also covers supplier refs, quote refs, mapping IDs, and digests.
+  Property-level Phuket checkout and the traveler-response leak checks still pass. The leak check now covers the save, draft, checkout booking, and trip booking responses, and also matches supplier refs, quote refs, quote sources, cache keys, mapping IDs, and digests.
 - `test/thailand-live-combo.test.ts` adds unit cases for written-quote expiry, unknown and incomplete fees, expiry before checkout, an expired written quote, an unconvertible currency, another party, and the old v1 contract.
-- CI has a new must-not-skip step for the mapping test, and the walkthrough gate is now 10 subtests and 11 tests.
+- CI has a new must-not-skip step for the mapping test, and the walkthrough gate is now 11 subtests and 12 tests.
 
 | Area | Status |
 | --- | --- |

@@ -191,6 +191,30 @@ create trigger supplier_inventory_mappings_enforce
   before insert or update on pricing.supplier_inventory_mappings
   for each row execute function pricing.enforce_supplier_inventory_mapping();
 
+-- Rejecting a property or unit mapping rejects its descendants, so they stop binding and their HELM records can be
+-- mapped again under a corrected parent.
+create or replace function pricing.cascade_supplier_inventory_mapping_rejection()
+returns trigger
+language plpgsql
+set search_path = pricing, pg_temp
+as $$
+begin
+  update pricing.supplier_inventory_mappings
+    set verification_status = 'rejected', rejected_at = new.rejected_at, rejected_by = new.rejected_by,
+        rejection_reason = case when new.rejection_reason like 'Parent mapping rejected: %' then new.rejection_reason
+          else 'Parent mapping rejected: ' || new.rejection_reason end
+    where parent_mapping_id = new.id and verification_status <> 'rejected';
+  return null;
+end;
+$$;
+
+drop trigger if exists supplier_inventory_mappings_cascade_rejection on pricing.supplier_inventory_mappings;
+create trigger supplier_inventory_mappings_cascade_rejection
+  after update of verification_status on pricing.supplier_inventory_mappings
+  for each row
+  when (new.verification_status = 'rejected' and old.verification_status <> 'rejected')
+  execute function pricing.cascade_supplier_inventory_mapping_rejection();
+
 create or replace function pricing.forbid_supplier_inventory_mapping_delete()
 returns trigger
 language plpgsql

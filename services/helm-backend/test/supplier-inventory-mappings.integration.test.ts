@@ -388,6 +388,32 @@ test('supplier inventory mappings upgrade existing data, bind exact units, and r
     const rebound = await planner.findExactUnitBinding(supplierQuote);
     assert.ok(rebound && rebound.mappingIds.ratePlan !== kingPlanRow!.id);
 
+    // Rejecting a property rejects its rooms and plans, so the corrected chain can be imported again.
+    const hotelTwoChain = () => client<{ level: string; status: string; reason: string | null }[]>`
+      select m.mapping_level as level, m.verification_status as status, m.rejection_reason as reason
+      from pricing.supplier_inventory_mappings m
+      where m.supplier_id = (select id from pricing.suppliers where code = ${SUPPLIER}) and m.place_id = ${otherHotel}::uuid
+      order by array_position(array['property', 'unit', 'rate_plan'], m.mapping_level)`;
+    await client`update pricing.supplier_inventory_mappings
+      set verification_status = 'rejected', rejected_at = now(), rejection_reason = 'Wrong property'
+      where place_id = ${otherHotel}::uuid and mapping_level = 'property'
+        and supplier_id = (select id from pricing.suppliers where code = ${SUPPLIER})`;
+    assert.deepEqual([...(await hotelTwoChain())].map((row) => ({ ...row })), [
+      { level: 'property', status: 'rejected', reason: 'Wrong property' },
+      { level: 'unit', status: 'rejected', reason: 'Parent mapping rejected: Wrong property' },
+      { level: 'rate_plan', status: 'rejected', reason: 'Parent mapping rejected: Wrong property' },
+    ]);
+    assert.deepEqual(await planner.listExactUnitBindings([other.id]), []);
+    const remapped = await mappings.importMappings(batch('verified', { properties: [
+      { externalId: 'HOTEL-2B', placeId: otherHotel, status: 'verified', units: [
+        { externalId: 'KING-1', unitId: other.id, unitEvidenceId: other.evidenceId, status: 'verified', ratePlans: [
+          { externalId: 'BAR', offerId: otherBar, status: 'verified' },
+        ] },
+      ] },
+    ] }));
+    assert.ok(remapped.rows.every((row) => row.outcome === 'inserted'), JSON.stringify(remapped.rows));
+    assert.equal((await planner.listExactUnitBindings([other.id]))[0]?.supplierPropertyRef, 'HOTEL-2B');
+
     // Reapply every migration and the seed: mappings, manual rate, and existing rows stay as they are.
     const fullState = async () => ({ legacy: await legacyState(), mappings: await mappingRows() });
     const beforeReapply = await fullState();
