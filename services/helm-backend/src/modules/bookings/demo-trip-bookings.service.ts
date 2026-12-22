@@ -2,6 +2,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { AppException } from '../../common/errors/app.exception';
+import { postgresErrorFields } from '../../common/errors/postgres-error';
 import { DRIZZLE, type DrizzleClient } from '../../infrastructure/adapters/drizzle/drizzle.client';
 
 type DbExecutor = Pick<DrizzleClient, 'execute'>;
@@ -446,16 +447,24 @@ export class DemoTripBookingsService {
           current.status === 'confirmed'
           && JSON.stringify(current.details ?? {}) === detailsJson;
         if (!sameConfirmed) {
-          await tx.execute(sql`
-            update bookings.demo_booking_services
-            set status = 'confirmed',
-                details = ${detailsJson}::jsonb,
-                attention_note = null,
-                confirmed_at = coalesce(confirmed_at, clock_timestamp()),
-                confirmed_by = coalesce(confirmed_by, ${staffId}::uuid),
-                updated_at = clock_timestamp()
-            where id = ${serviceId}::uuid
-          `);
+          try {
+            await tx.execute(sql`
+              update bookings.demo_booking_services
+              set status = 'confirmed',
+                  details = ${detailsJson}::jsonb,
+                  attention_note = null,
+                  confirmed_at = coalesce(confirmed_at, clock_timestamp()),
+                  confirmed_by = coalesce(confirmed_by, ${staffId}::uuid),
+                  updated_at = clock_timestamp()
+              where id = ${serviceId}::uuid
+            `);
+          } catch (err) {
+            const fields = postgresErrorFields(err);
+            if (fields?.pgCode === '23514' && fields.pgMessage?.includes('supplier booking')) {
+              throw AppException.conflict(fields.pgMessage);
+            }
+            throw err;
+          }
         }
       } else if (input.status === 'needs_attention') {
         // Traveler-facing update only — do not require confirmation details yet.
