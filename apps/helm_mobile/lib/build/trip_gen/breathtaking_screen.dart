@@ -18,6 +18,7 @@ import 'driver_destination.dart';
 import 'night_edit.dart';
 import 'trip_detour.dart';
 import 'trip_mode_arrival.dart';
+import 'trip_mode_ask_helm.dart';
 import 'trip_mode_assistance.dart';
 import 'trip_mode_header.dart';
 import 'trip_mode_hero.dart';
@@ -58,8 +59,7 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
   final _moods = <String, TripMood>{};
   final _forecasts = <String, Future<Map<String, dynamic>>>{};
   final _question = TextEditingController();
-  final _chat =
-      <({String question, String answer, String date, bool ollama})>[];
+  final _chat = <TripModeAskTurn>[];
   bool _asking = false;
   bool _alertBusy = false;
   String? _voucherBusy;
@@ -601,28 +601,39 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
     try {
       final response =
           await widget.services.ask(trip.booking.id, date, question);
-      final choices = tripRows(response['choices']);
-      final reply = [
-        for (final item in choices)
-          '${item['name']} · ${item['area'].toString().replaceAll('-', ' ')}',
-        if (response['note'] is String) response['note'] as String,
-      ].join('\n');
+      final places = [
+        for (final item in tripRows(response['choices']))
+          if (item['name'] is String &&
+              (item['name'] as String).trim().isNotEmpty)
+            TripModeAskPlace(
+              name: (item['name'] as String).trim(),
+              area: item['area'] is String
+                  ? (item['area'] as String).replaceAll('-', ' ').trim()
+                  : '',
+            ),
+      ];
       if (mounted) {
-        setState(() => _chat.add((
+        setState(() => _chat.add(TripModeAskTurn(
               question: question,
-              answer: reply,
               date: date,
-              ollama: response['source'] == 'ollama'
+              places: places,
+              source: response['source'] is String
+                  ? response['source'] as String
+                  : 'catalog',
+              note: response['note'] is String
+                  ? response['note'] as String
+                  : null,
             )));
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _chat.add((
+        setState(() => _chat.add(TripModeAskTurn(
               question: question,
-              answer:
-                  'Chat is unavailable. Check your connection and try again.',
               date: date,
-              ollama: false
+              places: const [],
+              source: 'catalog',
+              error:
+                  'Chat is unavailable. Check your connection and try again.',
             )));
       }
     } finally {
@@ -1064,41 +1075,16 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
         onOpenOrSave: _openOrSaveVoucher,
       );
 
-  Widget _chatView() => ListView(padding: const EdgeInsets.all(16), children: [
-        Text('Ask HELM in ${day.cityLabel}',
-            style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 12),
-        Wrap(spacing: 8, children: [
-          for (final prompt in [
-            'Coffee nearby',
-            'Dinner nearby',
-            'Nightlife tonight',
-            'Local markets'
-          ])
-            ActionChip(
-                label: Text(prompt),
-                onPressed: _asking ? null : () => _ask(prompt)),
-        ]),
-        for (final turn in _chat.where((turn) => turn.date == day.date)) ...[
-          ListTile(
-              title: Text(turn.question),
-              leading: const Icon(Icons.person_outline)),
-          Card(
-              child: ListTile(
-                  title: Text(turn.answer),
-                  subtitle:
-                      Text(turn.ollama ? 'Ollama · HELM catalog' : 'HELM'))),
+  Widget _chatView() => TripModeAskHelm(
+        cityLabel: day.cityLabel,
+        turns: [
+          for (final turn in _chat)
+            if (turn.date == day.date) turn,
         ],
-        if (_asking) const LinearProgressIndicator(),
-        TextField(
-            controller: _question,
-            maxLength: 500,
-            textInputAction: TextInputAction.send,
-            decoration: const InputDecoration(labelText: 'Ask about this city'),
-            onSubmitted: (_) => _ask()),
-        FilledButton(
-            onPressed: _asking ? null : _ask, child: const Text('Send')),
-      ]);
+        asking: _asking,
+        controller: _question,
+        onAsk: _ask,
+      );
 
   void _returnToToday() => setState(() {
         _postcardOpen = false;

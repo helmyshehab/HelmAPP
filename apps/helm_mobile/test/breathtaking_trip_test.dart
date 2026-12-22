@@ -1296,7 +1296,9 @@ void main() {
     await tester.tap(find.text('Coffee nearby'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Curated café'), findsOneWidget);
-    expect(find.text('Ollama · HELM catalog'), findsOneWidget);
+    expect(find.text('Check hours.'), findsOneWidget);
+    expect(find.text('HELM'), findsWidgets);
+    expect(find.text('Ollama · HELM catalog'), findsNothing);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     await _scrollAndTap(tester, find.text('Trip vouchers'));

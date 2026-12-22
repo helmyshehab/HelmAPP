@@ -173,7 +173,8 @@ class _PreviewApi {
       return _json({
         'source': 'ollama',
         'choices': [
-          {'name': 'Curated café', 'area': 'asok-nana'}
+          {'name': 'Curated café', 'area': 'asok-nana'},
+          {'name': 'Riverside coffee room', 'area': 'charoen-krung'}
         ],
         'note': 'Check hours.',
       }, status: 201);

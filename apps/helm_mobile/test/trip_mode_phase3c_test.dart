@@ -20,11 +20,11 @@ const _quote = TripDraftQuote(
   nights: 9,
   flightTotalEgp: 0,
   lodgingTotalEgp: 0,
-    activitiesTotalEgp: 0,
-    transferTotalEgp: 0,
-    totalEgp: 110000,
-    createdAt: '',
-    expiresAt: '',
+  activitiesTotalEgp: 0,
+  transferTotalEgp: 0,
+  totalEgp: 110000,
+  createdAt: '',
+  expiresAt: '',
 );
 
 DemoTripBooking _booking({String status = 'confirmed'}) => DemoTripBooking(
@@ -144,7 +144,8 @@ void main() {
     );
   });
 
-  testWidgets('trip card opens in the Trip Mode pane and header back restores Today',
+  testWidgets(
+      'trip card opens in the Trip Mode pane and header back restores Today',
       (tester) async {
     await pumpTrip(tester, current: _booking);
     await tester.scrollUntilVisible(find.text('Open trip card'), 240);
@@ -170,9 +171,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Open trip card'), 240);
     expect(find.text('Booking confirmation needs attention'), findsOneWidget);
-    final button = tester.widget<OutlinedButton>(
-      find.widgetWithText(OutlinedButton, 'Open trip card'),
+    final buttonFinder = find.ancestor(
+      of: find.text('Open trip card'),
+      matching: find.byWidgetPredicate((widget) => widget is OutlinedButton),
     );
-    expect(button.onPressed, isNull);
+    expect(buttonFinder, findsOneWidget);
+    expect(tester.widget<OutlinedButton>(buttonFinder).onPressed, isNull);
   });
 }
