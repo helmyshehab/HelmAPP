@@ -5,7 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../discover/destination_list_item.dart';
 import '../../support/support_conversation_page.dart';
+import '../../theme/helm_tokens.dart';
+import '../../theme/helm_typography.dart';
+import '../../widgets/helm_editorial_row.dart';
 import 'arrival_moments.dart';
 import 'breathtaking_services.dart';
 import 'breathtaking_trip.dart';
@@ -13,6 +17,17 @@ import 'departure_mode.dart';
 import 'driver_destination.dart';
 import 'night_edit.dart';
 import 'trip_detour.dart';
+import 'trip_mode_arrival.dart';
+import 'trip_mode_assistance.dart';
+import 'trip_mode_header.dart';
+import 'trip_mode_hero.dart';
+import 'trip_mode_next_moment.dart';
+import 'trip_mode_recap.dart';
+import 'trip_mode_theme.dart';
+import 'trip_mode_trip_card.dart';
+import 'trip_mode_vouchers.dart';
+import 'trip_mode_timeline.dart';
+import 'trip_mode_weather_briefing.dart';
 import 'trip_postcard.dart';
 import 'trip_wayfinding.dart';
 
@@ -39,7 +54,7 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
     with WidgetsBindingObserver {
   late BreathtakingTrip _trip;
   late int _dayIndex;
-  int _tab = 0;
+  _TripPane _pane = _TripPane.today;
   final _moods = <String, TripMood>{};
   final _forecasts = <String, Future<Map<String, dynamic>>>{};
   final _question = TextEditingController();
@@ -60,6 +75,9 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
   List<String> _driverChanges = [];
   final _detours = <String, TripDetour>{};
   bool _detourBusy = false;
+  final _covers = <String, _DestinationCover>{};
+  final _coverLoads = <String, Future<void>>{};
+  final _coverEpoch = <String, int>{};
 
   BreathtakingTrip get trip => _trip;
   BreathtakingDay get day => trip.days[_dayIndex];
@@ -86,11 +104,15 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
     _restoreArrivals();
     _restore();
     _refreshBooking(quiet: true);
+    _ensureCover(day.city);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refreshBooking(quiet: true);
+    if (state == AppLifecycleState.resumed) {
+      _refreshBooking(quiet: true);
+      _ensureCover(day.city);
+    }
   }
 
   Map<String, String> _savedSummary(
@@ -226,9 +248,6 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
   Future<void> _arrive(BreathtakingDay day, TripStop stop) async {
     if (!_arrivalsReady || _arrivalBusy || _visited(day, stop)) return;
     setState(() => _arrivalBusy = true);
-    final prompt = _moments.any((moment) => moment.city == day.city)
-        ? null
-        : ArrivalMoments.prompts[day.city];
     final moment = ArrivalMoment(
         id: ArrivalMoment.stopId(day, stop),
         city: day.city,
@@ -236,49 +255,37 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
         place: stop['label'] as String);
     try {
       await _saveMoments([..._moments, moment]);
-      if (!mounted || prompt == null) return;
-      final open = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          icon: const Icon(Icons.camera_alt_outlined),
-          title: Text(moment.place),
-          content: Text(prompt),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Skip')),
-            FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Open camera')),
-          ],
+      if (!mounted) return;
+      _ensureCover(day.city);
+      await Navigator.of(context).push<void>(
+        PageRouteBuilder<void>(
+          opaque: true,
+          fullscreenDialog: true,
+          pageBuilder: (routeContext, _, __) => Theme(
+            data: TripModeTheme.data(),
+            child: TripModeArrivalExperience(
+              stopName: moment.place,
+              destinationName: day.cityLabel,
+              dateLabel: _readableDate(day.date),
+              imageUrl: _visibleCoverUrl(),
+              onMaybeLater: () => Navigator.of(routeContext).pop(),
+              onContinue: () => Navigator.of(routeContext).pop(),
+              onCaptureFailed: () {
+                if (routeContext.mounted) Navigator.of(routeContext).pop();
+              },
+              onCapture: () async {
+                try {
+                  return await _captureArrivalPhoto(moment);
+                } catch (_) {
+                  _message(
+                      'Arrival saved. The camera or photo was unavailable on this device.');
+                  rethrow;
+                }
+              },
+            ),
+          ),
         ),
       );
-      if (!mounted || open != true) return;
-      final Uint8List? photo;
-      try {
-        photo = await _arrivalStore.capture();
-      } on PlatformException catch (error) {
-        if (error.code != 'arrival_camera_permission') rethrow;
-        _message('Arrival saved. To take photos, allow Camera in Settings.');
-        return;
-      }
-      if (!mounted || photo == null) return;
-      final key =
-          '${widget.account}.${trip.booking.id}.${moment.date}.${DateTime.now().microsecondsSinceEpoch}';
-      await _arrivalStore.savePhoto(key, photo);
-      try {
-        if (mounted) {
-          await _saveMoments([
-            for (final item in _moments)
-              item.id == moment.id ? item.withPhoto(key) : item,
-          ]);
-        } else {
-          await _arrivalStore.deletePhoto(key);
-        }
-      } catch (_) {
-        await _arrivalStore.deletePhoto(key);
-        rethrow;
-      }
     } catch (_) {
       _message(_visited(day, stop)
           ? 'Arrival saved. The camera or photo was unavailable on this device.'
@@ -286,6 +293,35 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
     } finally {
       if (mounted) setState(() => _arrivalBusy = false);
     }
+  }
+
+  Future<Uint8List?> _captureArrivalPhoto(ArrivalMoment moment) async {
+    final Uint8List? photo;
+    try {
+      photo = await _arrivalStore.capture();
+    } on PlatformException catch (error) {
+      if (error.code != 'arrival_camera_permission') rethrow;
+      _message('Arrival saved. To take photos, allow Camera in Settings.');
+      return null;
+    }
+    if (!mounted || photo == null) return photo;
+    final key =
+        '${widget.account}.${trip.booking.id}.${moment.date}.${DateTime.now().microsecondsSinceEpoch}';
+    await _arrivalStore.savePhoto(key, photo);
+    try {
+      if (mounted) {
+        await _saveMoments([
+          for (final item in _moments)
+            item.id == moment.id ? item.withPhoto(key) : item,
+        ]);
+      } else {
+        await _arrivalStore.deletePhoto(key);
+      }
+    } catch (_) {
+      await _arrivalStore.deletePhoto(key);
+      rethrow;
+    }
+    return photo;
   }
 
   Future<void> _removeArrivalPhoto(ArrivalMoment moment) async {
@@ -594,57 +630,96 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
     }
   }
 
-  Widget _hero() {
-    final image = switch (day.city) {
-      'bangkok' => 'culture',
-      'krabi' => 'nature',
-      _ => 'adventure'
-    };
-    return SizedBox(
-      height: 225,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: Stack(fit: StackFit.expand, children: [
-          Image.asset('assets/build/interests/interest_$image.jpg',
-              fit: BoxFit.cover, excludeFromSemantics: true),
-          const DecoratedBox(
-              decoration: BoxDecoration(
-                  gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x55172A2B), Color(0xF2192929)],
-            stops: [0.05, 1],
-          ))),
-          Positioned(
-              left: 22,
-              right: 22,
-              bottom: 19,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                      'DAY ${_dayIndex + 1} OF ${trip.days.length}  ·  ${day.date}',
-                      style: const TextStyle(
-                          color: Color(0xFFF3DAB1),
-                          letterSpacing: 1.6,
-                          fontSize: 11)),
-                  Text(day.cityLabel,
-                      key: const Key('breathtaking-city'),
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontFamily: 'Fraunces',
-                          fontSize: 42,
-                          height: 1.16)),
-                  const Text('Thailand local time',
-                      style: TextStyle(color: Colors.white70)),
-                ],
-              )),
-        ]),
-      ),
-    );
+  static const _coverFreshFor = Duration(seconds: 240);
+
+  String? _visibleCoverUrl() {
+    final slug = day.city;
+    final cached = _covers[slug];
+    if (cached == null || !cached.isFresh) {
+      _ensureCover(slug);
+      return null;
+    }
+    return cached.url;
   }
 
-  Widget _weather() => FutureBuilder<Map<String, dynamic>>(
+  String? _cachedCoverUrl(String slug) {
+    final cached = _covers[slug];
+    if (cached == null || !cached.isFresh) return null;
+    return cached.url;
+  }
+
+  void _ensureCover(String slug) {
+    final cached = _covers[slug];
+    if (cached != null && cached.isFresh) return;
+    _coverLoads.putIfAbsent(slug, () => _loadCover(slug));
+  }
+
+  Future<void> _loadCover(String slug) async {
+    final epoch = (_coverEpoch[slug] ?? 0) + 1;
+    _coverEpoch[slug] = epoch;
+    String? url;
+    try {
+      final item = DestinationListItem.fromJson(
+          await widget.services.api.getDestination(slug));
+      final cover = item.coverImageUrl;
+      url = helmResolvableMediaUrl(cover) ? cover!.trim() : null;
+    } catch (_) {
+      url = null;
+    }
+    if (!mounted || _coverEpoch[slug] != epoch) {
+      if (_coverEpoch[slug] == epoch) _coverLoads.remove(slug);
+      return;
+    }
+    setState(() {
+      _covers[slug] = _DestinationCover(url, DateTime.now());
+    });
+    _coverLoads.remove(slug);
+  }
+
+  String _timelineTime(TripStop item) {
+    final confirmed = item['confirmedLocal'];
+    if (confirmed is String && confirmed.trim().isNotEmpty) {
+      final parts = confirmed.trim().split(RegExp(r'\s+'));
+      return parts.length > 1 ? parts.last : confirmed.trim();
+    }
+    final start = item['startLocal'];
+    final end = item['endLocal'];
+    if (start is String && end is String && end.trim().isNotEmpty) {
+      return '$start–$end';
+    }
+    return start is String ? start : '';
+  }
+
+  String _readableDate(String isoDate) {
+    final parsed = DateTime.tryParse(isoDate);
+    if (parsed == null) return isoDate;
+    const weekdays = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday'
+    ];
+    const months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December'
+    ];
+    return '${weekdays[parsed.weekday - 1]} ${parsed.day} ${months[parsed.month - 1]}';
+  }
+
+  Widget _hero() => FutureBuilder<Map<String, dynamic>>(
         future: _forecasts.putIfAbsent(
             day.date, () => widget.services.weather(trip.booking.id, day.date)),
         builder: (context, snap) {
@@ -660,27 +735,31 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
                   : (high ?? 0) >= 30
                       ? 'Wear light layers and bring a hat.'
                       : 'Bring a light layer for the evening.';
-          return Card(
-              child: ListTile(
-            leading: Icon((rain ?? 0) >= 45
-                ? Icons.umbrella_outlined
-                : Icons.wb_sunny_outlined),
-            title: Text(loading
-                ? 'Checking the forecast…'
-                : forecast
-                    ? '${(data?['low'] as num?)?.round()}–${high?.round()}°C · $rain% chance of rain'
-                    : data?['status'] == 'outside_forecast_window'
-                        ? 'Forecast opens closer to this date'
-                        : 'Forecast unavailable'),
-            subtitle: clothing == null ? null : Text(clothing),
-            trailing: loading
-                ? null
-                : IconButton(
-                    tooltip: 'Refresh weather',
-                    icon: const Icon(Icons.refresh),
-                    onPressed: () =>
-                        setState(() => _forecasts.remove(day.date))),
-          ));
+          final summary = loading
+              ? 'Checking the forecast…'
+              : forecast
+                  ? '${(data?['low'] as num?)?.round()}–${high?.round()}°C · $rain% chance of rain'
+                  : data?['status'] == 'outside_forecast_window'
+                      ? 'Forecast opens closer to this date'
+                      : 'Forecast unavailable';
+          return TripModeHero(
+            cityLabel: day.cityLabel,
+            countryLabel: 'Thailand',
+            chapterLabel: 'Day ${_dayIndex + 1} of ${trip.days.length}',
+            dateLabel: _readableDate(day.date),
+            progressLabel: 'Thailand local time',
+            dayIndex: _dayIndex,
+            dayCount: trip.days.length,
+            imageUrl: _visibleCoverUrl(),
+            weather: TripModeWeatherBriefing(
+              summary: summary,
+              advice: clothing,
+              raining: (rain ?? 0) >= 45,
+              onRefresh: loading
+                  ? null
+                  : () => setState(() => _forecasts.remove(day.date)),
+            ),
+          );
         },
       );
 
@@ -710,262 +789,280 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
           '${day.date}T${item['startLocal']}:00+07:00');
       return !_visited(day, item) && time != null && time.isAfter(now);
     }).firstOrNull;
+    final momentStop = guided == null
+        ? upcoming
+        : stops.where((item) => item['label'] == guided.title).firstOrNull;
+    final momentTitle = guided?.title ?? upcoming?['label'] as String?;
+    final momentTime = guided != null
+        ? thailandLabel(guided.time).substring(11)
+        : upcoming?['confirmedLocal'] as String? ??
+            upcoming?['startLocal'] as String?;
+    final momentMeeting = guided?.meetingPoint ??
+        (upcoming?['meetingPoint'] is String
+            ? upcoming!['meetingPoint'] as String
+            : null);
+    final momentPayment = momentStop == null
+        ? null
+        : momentStop['prepaid'] == true
+            ? 'Prepaid · fixed time'
+            : momentStop['gateAdmissionMinor'] != null
+                ? 'Pay at the gate'
+                : null;
     return ListView(
         key: const PageStorageKey('breathtaking-today'),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 32),
         children: [
           _hero(),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            TextButton.icon(
-                icon: const Icon(Icons.chevron_left),
-                label: const Text('Previous day'),
-                onPressed:
-                    _dayIndex > 0 ? () => setState(() => _dayIndex--) : null),
-            TextButton(
-                onPressed: _dayIndex + 1 < trip.days.length
-                    ? () => setState(() => _dayIndex++)
-                    : null,
-                child: const Text('Next day')),
-          ]),
-          _weather(),
-          if (!_bookingNeedsAttention)
-            DepartureBoard(
-                date: day.date,
-                booking: trip.booking,
-                onVoucher: _showStopVoucher),
-          if (!_bookingNeedsAttention)
-            Wrap(spacing: 8, children: [
-              OutlinedButton.icon(
-                  icon: const Icon(Icons.umbrella_outlined),
-                  label: const Text('Save My Day'),
-                  onPressed: _detourBusy || revised != null
-                      ? null
-                      : () => _suggestDetour(true)),
-              OutlinedButton.icon(
-                  icon: const Icon(Icons.explore_outlined),
-                  label: const Text('One Good Detour'),
-                  onPressed: _detourBusy || revised != null
-                      ? null
-                      : () => _suggestDetour(false)),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.nights_stay_outlined),
-                label: const Text('The Night Edit'),
-                onPressed: () => openNightEdit(context,
-                    options:
-                        widget.services.nightEdit(trip.booking.id, day.date),
-                    booking: trip.booking,
-                    launch: widget.launchDirections),
-              ),
-            ]),
-          if (revised != null)
-            Card(
-                child: ListTile(
-              leading: const Icon(Icons.timer_outlined),
-              title: Text('Leave by ${savedDetour!.leaveBy}'),
-              subtitle: Text('${savedDetour.fixedLabel} · Thailand time'),
-              trailing: TextButton(
-                  onPressed: _removeDetour, child: const Text('Remove detour')),
-            )),
-          if (_pickupChanges.isNotEmpty)
-            Card(
-                child: ExpansionTile(
-              initiallyExpanded: true,
-              leading: const Icon(Icons.update),
-              title: const Text('Pickup updated'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final change in _pickupChanges)
-                  ListTile(subtitle: Text(change)),
-                TextButton(
-                    onPressed: () => setState(_pickupChanges.clear),
-                    child: const Text('Got it')),
-              ],
-            )),
-          if (!_bookingNeedsAttention && _driverChanges.isNotEmpty)
-            Card(
-                child: ExpansionTile(
-              initiallyExpanded: true,
-              leading: const Icon(Icons.directions_car_outlined),
-              title: const Text('Driver updated'),
-              children: [
-                for (final change in _driverChanges)
-                  ListTile(subtitle: Text(change)),
-                TextButton(
-                    onPressed: () => setState(_driverChanges.clear),
-                    child: const Text('Got it')),
-              ],
-            )),
-          if (_bookingNeedsAttention)
-            const ListTile(
-                leading: Icon(Icons.info_outline),
-                title: Text('Booking confirmation needs attention'),
-                subtitle: Text(
-                    'Refresh the booking before relying on pickup times.')),
-          if (!_bookingNeedsAttention && (guided != null || upcoming != null))
-            Card(
-                child: Column(children: [
-              ListTile(
-                  leading: const Icon(Icons.schedule),
-                  title: Text(
-                      'Up next · ${guided != null ? thailandLabel(guided.time).substring(11) : upcoming!['confirmedLocal'] ?? upcoming['startLocal']}'),
-                  subtitle: Text([
-                    guided?.title ?? upcoming!['label'] as String,
-                    ...?PickupDriver.fromService(guided?.service)?.lines,
-                  ].join('\n'))),
-              if (guided != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  child: FilledButton.icon(
-                      icon: const Icon(Icons.directions_outlined),
-                      label: const Text('Get me to my next stop'),
-                      onPressed: () => showNextStop(
+                Row(children: [
+                  Flexible(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                          icon: const Icon(Icons.chevron_left),
+                          label: const Text('Previous day'),
+                          onPressed: _dayIndex > 0
+                              ? () => setState(() {
+                                    _dayIndex--;
+                                    _ensureCover(day.city);
+                                  })
+                              : null),
+                    ),
+                  ),
+                  TextButton(
+                      onPressed: _dayIndex + 1 < trip.days.length
+                          ? () => setState(() {
+                                _dayIndex++;
+                                _ensureCover(day.city);
+                              })
+                          : null,
+                      child: const Text('Next day')),
+                  IconButton(
+                    tooltip: 'Refresh booking details',
+                    onPressed: _refreshingBooking || _alertBusy
+                        ? null
+                        : () => _refreshBooking(),
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ]),
+                TripModeNextMoment(
+                  key: const Key('trip-mode-next-moment'),
+                  title: _bookingNeedsAttention ? null : momentTitle,
+                  timeLabel: _bookingNeedsAttention ? null : momentTime,
+                  meetingPoint: _bookingNeedsAttention ? null : momentMeeting,
+                  paymentStatus: _bookingNeedsAttention ? null : momentPayment,
+                  detailLines: _bookingNeedsAttention
+                      ? const []
+                      : PickupDriver.fromService(guided?.service)?.lines ??
+                          const [],
+                  loading: _refreshingBooking,
+                  unavailable: _bookingNeedsAttention,
+                  onTakeMeThere: !_bookingNeedsAttention && guided != null
+                      ? () => showNextStop(
                           context, guided, widget.launchDirections,
                           onSupport: guided.service == null
                               ? null
                               : () => _contactHelm(guided),
                           onVoucher: guided.service?.document.available == true
                               ? () => _showStopVoucher(guided.service!)
-                              : null)),
+                              : null)
+                      : null,
+                  onShowDriver: !_bookingNeedsAttention && driver != null
+                      ? () => showDriverCard(context, driver)
+                      : null,
                 ),
-              if (driver != null)
-                TextButton.icon(
-                    icon: const Icon(Icons.local_taxi_outlined),
-                    label: const Text('Show My Driver'),
-                    onPressed: () => showDriverCard(context, driver)),
-            ])),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.badge_outlined),
-            label: const Text('Open trip card'),
-            onPressed: _bookingNeedsAttention
-                ? null
-                : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => TripCardPage(
-                          card: OfflineTripCard.fromTrip(trip),
-                          account: widget.account),
-                    )),
+                if (!_bookingNeedsAttention)
+                  DepartureBoard(
+                      date: day.date,
+                      booking: trip.booking,
+                      onVoucher: _showStopVoucher),
+                if (revised != null)
+                  Card(
+                      child: ListTile(
+                    leading: const Icon(Icons.timer_outlined),
+                    title: Text('Leave by ${savedDetour!.leaveBy}'),
+                    subtitle: Text('${savedDetour.fixedLabel} · Thailand time'),
+                    trailing: TextButton(
+                        onPressed: _removeDetour,
+                        child: const Text('Remove detour')),
+                  )),
+                if (_pickupChanges.isNotEmpty)
+                  Card(
+                      child: ExpansionTile(
+                    initiallyExpanded: true,
+                    leading: const Icon(Icons.update),
+                    title: const Text('Pickup updated'),
+                    children: [
+                      for (final change in _pickupChanges)
+                        ListTile(subtitle: Text(change)),
+                      TextButton(
+                          onPressed: () => setState(_pickupChanges.clear),
+                          child: const Text('Got it')),
+                    ],
+                  )),
+                if (!_bookingNeedsAttention && _driverChanges.isNotEmpty)
+                  Card(
+                      child: ExpansionTile(
+                    initiallyExpanded: true,
+                    leading: const Icon(Icons.directions_car_outlined),
+                    title: const Text('Driver updated'),
+                    children: [
+                      for (final change in _driverChanges)
+                        ListTile(subtitle: Text(change)),
+                      TextButton(
+                          onPressed: () => setState(_driverChanges.clear),
+                          child: const Text('Got it')),
+                    ],
+                  )),
+                Card(
+                    child: ExpansionTile(
+                  title: Text('THB $low–$high for ${trip.adults}',
+                      key: const Key('breathtaking-spend')),
+                  subtitle: const Text(
+                      'Estimated spending today · prepaid items excluded'),
+                  children: [
+                    for (final row in spending)
+                      ListTile(
+                          title: Text(row.label),
+                          trailing: Text(row.low == row.high
+                              ? 'THB ${row.low}'
+                              : 'THB ${row.low}–${row.high}'))
+                  ],
+                )),
+                TripModeTimeline(
+                  stops: [
+                    for (final item in stops)
+                      TripModeTimelineStop(
+                        id: 'trip-stop-${item['startLocal']}-${item['label']}',
+                        title: item['label'] as String? ?? '',
+                        timeLabel: _timelineTime(item),
+                        paymentLabel: item['prepaid'] == true
+                            ? 'Prepaid · fixed time'
+                            : item['gateAdmissionMinor'] != null
+                                ? 'Pay at the gate'
+                                : null,
+                        meetingPoint: item['meetingPoint'] as String?,
+                        locked: BreathtakingDay.locked(item),
+                        upcoming: upcoming != null && identical(item, upcoming),
+                        visited: _visited(day, item),
+                        canArrive: ArrivalMoment.supports(item),
+                        arriveEnabled: _arrivalsReady && !_arrivalBusy,
+                        onArrive: () => _arrive(day, item),
+                        onVoucher: _stopVoucherAction(item),
+                        onShowDriver: _stopDriverAction(item),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: HelmSpacing.lg),
+                _BookingEssentials(
+                  tripCardEnabled: !_bookingNeedsAttention,
+                  onOpenTripCard: () =>
+                      setState(() => _pane = _TripPane.tripCard),
+                  onOpenVouchers: () =>
+                      setState(() => _pane = _TripPane.vouchers),
+                ),
+                const SizedBox(height: HelmSpacing.md),
+                const Divider(height: 1, color: TripModeTheme.border),
+                TripModeAssistance(
+                  mood: mood,
+                  onMood: _changeMood,
+                  showActions: !_bookingNeedsAttention,
+                  detoursEnabled: !_detourBusy && revised == null,
+                  detourBusy: _detourBusy,
+                  onSaveMyDay: () => _suggestDetour(true),
+                  onDetour: () => _suggestDetour(false),
+                  onNightEdit: () => openNightEdit(context,
+                      options:
+                          widget.services.nightEdit(trip.booking.id, day.date),
+                      booking: trip.booking,
+                      launch: widget.launchDirections),
+                ),
+                if (trip.days.any((day) =>
+                        day.original.any((item) => item['prepaid'] == true)) ||
+                    trip.booking.services.any(
+                        (service) => GuidedStop.fromTransfer(service) != null))
+                  OutlinedButton.icon(
+                      onPressed: _alertBusy ||
+                              _refreshingBooking ||
+                              _bookingNeedsAttention
+                          ? null
+                          : _enableAlerts,
+                      icon: const Icon(Icons.notifications_outlined),
+                      label: const Text('Enable paid activity reminders')),
+                if (trip.booking.mockPayment == true)
+                  TextButton.icon(
+                    onPressed: _alertBusy ? null : _testReminder,
+                    icon: const Icon(Icons.notification_add_outlined),
+                    label: const Text('Send test reminder'),
+                  ),
+                const SizedBox(height: HelmSpacing.xl),
+                _JourneyEntry(
+                  title: 'Your living journey',
+                  description:
+                      'Revisit the places you marked and the private recap on this device.',
+                  onTap: () {
+                    for (final moment in _moments) {
+                      _ensureCover(moment.city);
+                    }
+                    setState(() {
+                      _postcardOpen = false;
+                      _pane = _TripPane.recap;
+                    });
+                  },
+                ),
+              ],
+            ),
           ),
-          Card(
-              child: ExpansionTile(
-            title: Text('THB $low–$high for ${trip.adults}',
-                key: const Key('breathtaking-spend')),
-            subtitle:
-                const Text('Estimated spending today · prepaid items excluded'),
-            children: [
-              for (final row in spending)
-                ListTile(
-                    title: Text(row.label),
-                    trailing: Text(row.low == row.high
-                        ? 'THB ${row.low}'
-                        : 'THB ${row.low}–${row.high}'))
-            ],
-          )),
-          Padding(
-              padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
-              child: Text('Today’s mood',
-                  style: Theme.of(context).textTheme.titleLarge)),
-          Wrap(spacing: 8, runSpacing: 4, children: [
-            for (final (option, name) in [
-              (TripMood.original, 'As planned'),
-              (TripMood.slow, 'Take it slow'),
-              (TripMood.explore, 'Explore more'),
-              (TripMood.rainy, 'Rainy day')
-            ])
-              ChoiceChip(
-                  label: Text(name),
-                  selected: mood == option,
-                  onSelected: (_) => _changeMood(option)),
-          ]),
-          if (stops.isEmpty)
-            const ListTile(title: Text('Free time near the hotel')),
-          for (final item in stops)
-            ListTile(
-              key: ValueKey('trip-stop-${item['startLocal']}-${item['label']}'),
-              leading: Icon(BreathtakingDay.locked(item)
-                  ? Icons.lock_outline
-                  : item['role'] == 'meal'
-                      ? Icons.local_cafe_outlined
-                      : Icons.place_outlined),
-              title: Text(item['label'] as String),
-              subtitle: Text(
-                  '${item['confirmedLocal'] ?? "${item['startLocal']}–${item['endLocal']}"}'
-                  '${item['prepaid'] == true ? ' · Prepaid · fixed time' : item['gateAdmissionMinor'] != null ? ' · Pay at the gate' : ''}'
-                  '${item['meetingPoint'] == null ? '' : "\n${item['meetingPoint']}"}'),
-              trailing: !ArrivalMoment.supports(item)
-                  ? null
-                  : _visited(day, item)
-                      ? const Icon(Icons.check_circle_outline,
-                          semanticLabel: 'Visited')
-                      : TextButton(
-                          onPressed: _arrivalsReady && !_arrivalBusy
-                              ? () => _arrive(day, item)
-                              : null,
-                          child: const Text('I’m here'),
-                        ),
-            ),
-          if (trip.days.any((day) =>
-                  day.original.any((item) => item['prepaid'] == true)) ||
-              trip.booking.services
-                  .any((service) => GuidedStop.fromTransfer(service) != null))
-            OutlinedButton.icon(
-                onPressed:
-                    _alertBusy || _refreshingBooking || _bookingNeedsAttention
-                        ? null
-                        : _enableAlerts,
-                icon: const Icon(Icons.notifications_outlined),
-                label: const Text('Enable paid activity reminders')),
-          if (trip.booking.mockPayment == true)
-            TextButton.icon(
-              onPressed: _alertBusy ? null : _testReminder,
-              icon: const Icon(Icons.notification_add_outlined),
-              label: const Text('Send test reminder'),
-            ),
         ]);
   }
 
-  Widget _vouchers() => ListView(padding: const EdgeInsets.all(16), children: [
-        Text('Trip vouchers', style: Theme.of(context).textTheme.headlineSmall),
-        if (!trip.booking.services.any((service) => service.document.available))
-          const ListTile(
-              title: Text('No vouchers have been uploaded for this trip.')),
-        for (final service in trip.booking.services
-            .where((service) => service.document.available))
-          ListTile(
-            leading: const Icon(Icons.confirmation_number_outlined),
-            title: Text(service.document.fileName ?? service.kind),
-            subtitle: Text(_cached.contains(service.id)
-                ? 'Saved on this device'
-                : 'Download while connected'),
-            trailing: IconButton(
-              tooltip: _cached.contains(service.id)
-                  ? 'Open offline voucher'
-                  : 'Save voucher offline',
-              icon: Icon(_cached.contains(service.id)
-                  ? Icons.open_in_new
-                  : Icons.download_outlined),
-              onPressed: _voucherBusy != null
-                  ? null
-                  : () async {
-                      final key = _voucherKey(service.id);
-                      setState(() => _voucherBusy = service.id);
-                      try {
-                        if (_cached.contains(service.id)) {
-                          await widget.services
-                              .openVoucher(key, service.document.contentType);
-                        } else {
-                          await widget.services.saveVoucher(
-                              key, widget.account, trip.booking.id, service);
-                          if (mounted) setState(() => _cached.add(service.id));
-                          _message('Voucher saved for offline access.');
-                        }
-                      } catch (_) {
-                        _message(
-                            'The voucher could not be opened or saved on this device.');
-                      } finally {
-                        if (mounted) setState(() => _voucherBusy = null);
-                      }
-                    },
-            ),
-          ),
-      ]);
+  VoidCallback? _stopVoucherAction(TripStop item) {
+    final service =
+        GuidedStop.fromStop(day, item, trip.booking.services)?.service;
+    if (service == null || !service.document.available) return null;
+    return () => _showStopVoucher(service);
+  }
+
+  VoidCallback? _stopDriverAction(TripStop item) {
+    final service =
+        GuidedStop.fromStop(day, item, trip.booking.services)?.service;
+    final destination =
+        service == null ? null : DriverDestination.fromService(service);
+    if (destination == null) return null;
+    return () => showDriverCard(context, destination);
+  }
+
+  Future<void> _openOrSaveVoucher(DemoBookingService service) async {
+    if (_voucherBusy != null) return;
+    final key = _voucherKey(service.id);
+    setState(() => _voucherBusy = service.id);
+    try {
+      if (_cached.contains(service.id)) {
+        await widget.services.openVoucher(key, service.document.contentType);
+      } else {
+        await widget.services
+            .saveVoucher(key, widget.account, trip.booking.id, service);
+        if (mounted) setState(() => _cached.add(service.id));
+        _message('Voucher saved for offline access.');
+      }
+    } catch (_) {
+      _message('The voucher could not be opened or saved on this device.');
+    } finally {
+      if (mounted) setState(() => _voucherBusy = null);
+    }
+  }
+
+  Widget _vouchers() => TripModeVouchers(
+        services: trip.booking.services,
+        savedIds: _cached,
+        busyId: _voucherBusy,
+        onOpenOrSave: _openOrSaveVoucher,
+      );
 
   Widget _chatView() => ListView(padding: const EdgeInsets.all(16), children: [
         Text('Ask HELM in ${day.cityLabel}',
@@ -1003,49 +1100,198 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
             onPressed: _asking ? null : _ask, child: const Text('Send')),
       ]);
 
+  void _returnToToday() => setState(() {
+        _postcardOpen = false;
+        _pane = _TripPane.today;
+      });
+
+  Widget _paneBody() => switch (_pane) {
+        _TripPane.vouchers => _vouchers(),
+        _TripPane.tripCard => TripModeTripCard(
+            card: OfflineTripCard.fromTrip(trip),
+            account: widget.account,
+          ),
+        _TripPane.chat => _chatView(),
+        _TripPane.recap => _postcardOpen
+            ? TripPostcard(
+                moments: _moments,
+                store: _arrivalStore,
+                onClose: () => setState(() => _postcardOpen = false))
+            : TripModeRecap(
+                moments: _moments,
+                store: _arrivalStore,
+                dateLabel: _readableDate,
+                coverUrl: _cachedCoverUrl,
+                onPostcard: () => setState(() => _postcardOpen = true),
+                onRemovePhoto: _removeArrivalPhoto),
+        _TripPane.today => const SizedBox.shrink(),
+      };
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Breathtaking'), actions: [
-          IconButton(
-              icon: const Icon(Icons.refresh),
-              tooltip: 'Refresh booking details',
-              onPressed: _refreshingBooking || _alertBusy
-                  ? null
-                  : () => _refreshBooking()),
-        ]),
-        body: SafeArea(
-            child: switch (_tab) {
-          1 => _vouchers(),
-          2 => _chatView(),
-          3 => _postcardOpen
-              ? TripPostcard(
-                  moments: _moments,
-                  store: _arrivalStore,
-                  onClose: () => setState(() => _postcardOpen = false))
-              : ArrivalRecap(
-                  moments: _moments,
-                  store: _arrivalStore,
-                  onPostcard: () => setState(() => _postcardOpen = true),
-                  onRemovePhoto: _removeArrivalPhoto),
-          _ => _today()
-        }),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: (tab) => setState(() {
-            if (tab != 3) _postcardOpen = false;
-            _tab = tab;
-          }),
-          destinations: const [
-            NavigationDestination(
-                icon: Icon(Icons.route_outlined), label: 'Today'),
-            NavigationDestination(
-                icon: Icon(Icons.confirmation_number_outlined),
-                label: 'Vouchers'),
-            NavigationDestination(
-                icon: Icon(Icons.chat_bubble_outline), label: 'Ask HELM'),
-            NavigationDestination(
-                icon: Icon(Icons.photo_album_outlined), label: 'Recap'),
-          ],
+  Widget build(BuildContext context) => Theme(
+        data: TripModeTheme.data(),
+        child: Scaffold(
+          appBar: TripModeHeader(
+            onBack: _pane == _TripPane.today ? null : _returnToToday,
+            onAskHelm: _pane == _TripPane.today
+                ? () => setState(() => _pane = _TripPane.chat)
+                : null,
+          ),
+          body: SafeArea(
+            child: IndexedStack(
+              index: _pane == _TripPane.today ? 0 : 1,
+              children: [
+                RefreshIndicator(
+                  color: TripModeTheme.champagne,
+                  backgroundColor: TripModeTheme.deepTeal,
+                  onRefresh: () => _refreshBooking(),
+                  child: _today(),
+                ),
+                _paneBody(),
+              ],
+            ),
+          ),
         ),
       );
+}
+
+enum _TripPane { today, chat, vouchers, tripCard, recap }
+
+class _BookingEssentials extends StatelessWidget {
+  const _BookingEssentials({
+    required this.tripCardEnabled,
+    required this.onOpenTripCard,
+    required this.onOpenVouchers,
+  });
+
+  final bool tripCardEnabled;
+  final VoidCallback onOpenTripCard;
+  final VoidCallback onOpenVouchers;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Booking documents',
+          style: TextStyle(
+            color: TripModeTheme.champagne,
+            fontFamily: HelmFonts.outfit,
+            fontFamilyFallback: HelmFonts.arabicFallback,
+            fontSize: HelmTypeSize.meta,
+            letterSpacing: 1.4,
+            height: 1.3,
+          ),
+        ),
+        const SizedBox(height: HelmSpacing.sm),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.badge_outlined),
+          label: const Text('Open trip card'),
+          onPressed: tripCardEnabled ? onOpenTripCard : null,
+        ),
+        InkWell(
+          onTap: onOpenVouchers,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: HelmSpacing.md),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Trip vouchers',
+                        style: TextStyle(
+                          color: TripModeTheme.ivory,
+                          fontFamily: HelmFonts.fraunces,
+                          fontFamilyFallback: HelmFonts.arabicFallback,
+                          fontSize: HelmTypeSize.body,
+                          height: 1.25,
+                        ),
+                      ),
+                      SizedBox(height: HelmSpacing.xxs),
+                      Text(
+                        'Open every booking document, including copies saved on this device.',
+                        style: TextStyle(
+                          color: TripModeTheme.sage,
+                          fontFamily: HelmFonts.outfit,
+                          fontFamilyFallback: HelmFonts.arabicFallback,
+                          fontSize: HelmTypeSize.bodySmall,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right,
+                  color: TripModeTheme.champagne,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _JourneyEntry extends StatelessWidget {
+  const _JourneyEntry({
+    required this.title,
+    required this.description,
+    required this.onTap,
+  });
+
+  final String title;
+  final String description;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: HelmSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                color: TripModeTheme.ivory,
+                fontFamily: HelmFonts.fraunces,
+                fontFamilyFallback: HelmFonts.arabicFallback,
+                fontSize: HelmTypeSize.section,
+                height: 1.15,
+              ),
+            ),
+            const SizedBox(height: HelmSpacing.xs),
+            Text(
+              description,
+              style: const TextStyle(
+                color: TripModeTheme.sage,
+                fontFamily: HelmFonts.outfit,
+                fontFamilyFallback: HelmFonts.arabicFallback,
+                fontSize: HelmTypeSize.bodySmall,
+                height: 1.35,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DestinationCover {
+  const _DestinationCover(this.url, this.fetchedAt);
+
+  final String? url;
+  final DateTime fetchedAt;
+
+  bool get isFresh =>
+      DateTime.now().difference(fetchedAt) <
+      _BreathtakingScreenState._coverFreshFor;
 }

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'breathtaking_trip.dart';
+import 'trip_mode_recap.dart';
 
 class ArrivalMoment {
   const ArrivalMoment({
@@ -119,62 +120,10 @@ class ArrivalRecap extends StatelessWidget {
   final VoidCallback onPostcard;
 
   @override
-  Widget build(BuildContext context) {
-    final visited = [...moments]..sort((a, b) => a.date.compareTo(b.date));
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      Text('Trip recap', style: Theme.of(context).textTheme.headlineSmall),
-      const Text('Private · saved on this device'),
-      if (visited.any((moment) => moment.photoKey != null))
-        FilledButton.icon(
-            icon: const Icon(Icons.photo_outlined),
-            label: const Text('Create a Trip Postcard'),
-            onPressed: onPostcard),
-      const SizedBox(height: 20),
-      if (visited.isEmpty)
-        const Text(
-            'Tap “I’m here” at an activity or attraction to start your recap.'),
-      for (final city in ArrivalMoments.prompts.keys)
-        if (visited.any((moment) => moment.city == city)) ...[
-          Text(city[0].toUpperCase() + city.substring(1),
-              style: Theme.of(context).textTheme.titleLarge),
-          for (final moment in visited.where((moment) => moment.city == city))
-            Card(
-                child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.check_circle_outline),
-                  title: Text(moment.place),
-                  subtitle: Text(moment.date),
-                  trailing: moment.photoKey == null
-                      ? null
-                      : IconButton(
-                          tooltip: 'Remove photo from recap',
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () => onRemovePhoto(moment),
-                        ),
-                ),
-                if (moment.photoKey case final key?)
-                  FutureBuilder<Uint8List?>(
-                    key: ValueKey(key),
-                    future: store.loadPhoto(key),
-                    builder: (context, snapshot) {
-                      final bytes = snapshot.data;
-                      return bytes == null
-                          ? const SizedBox.shrink()
-                          : Image.memory(bytes,
-                              height: 220,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) =>
-                                  const SizedBox.shrink(),
-                              semanticLabel:
-                                  'Arrival photo at ${moment.place}');
-                    },
-                  ),
-              ],
-            )),
-          const SizedBox(height: 12),
-        ],
-    ]);
-  }
+  Widget build(BuildContext context) => TripModeRecap(
+        moments: moments,
+        store: store,
+        onRemovePhoto: onRemovePhoto,
+        onPostcard: onPostcard,
+      );
 }

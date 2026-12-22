@@ -17,6 +17,17 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+Future<void> _scrollAndTap(WidgetTester tester, Finder target) async {
+  final scrollable = find.descendant(
+    of: find.byType(RefreshIndicator),
+    matching: find.byType(Scrollable),
+  );
+  await tester.dragUntilVisible(target, scrollable, const Offset(0, -280));
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
 const quote = TripDraftQuote(
     id: 'quote',
     draftId: 'draft',
@@ -190,8 +201,8 @@ void main() {
       now: () => DateTime.utc(2027, 3, 17, 2),
     )));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Recap'));
-    await tester.pumpAndSettle();
+    await _scrollAndTap(tester, find.text('Your living journey'));
+    await tester.scrollUntilVisible(find.text('Create a Trip Postcard'), 300);
     await tester.tap(find.text('Create a Trip Postcard'));
     await tester.pumpAndSettle();
     final previewButton = find.widgetWithText(FilledButton, 'Preview postcard');
@@ -246,9 +257,11 @@ void main() {
     expect(shares, isEmpty);
     await tester.tap(find.text('Keep private'));
     await tester.pumpAndSettle();
-    expect(find.text('Trip recap'), findsOneWidget);
+    expect(find.text('Your living journey'), findsWidgets);
+    expect(find.text('Private · saved on this device'), findsOneWidget);
     expect(shares, isEmpty);
 
+    await tester.scrollUntilVisible(find.text('Create a Trip Postcard'), 300);
     await tester.tap(find.text('Create a Trip Postcard'));
     await tester.pumpAndSettle();
     await select('bkk-two');
@@ -407,8 +420,7 @@ void main() {
     await tester.pumpAndSettle();
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Open trip card'));
-    await tester.pumpAndSettle();
+    await _scrollAndTap(tester, find.text('Open trip card'));
     await tester.tap(find.text('Save trip card offline'));
     await tester.pumpAndSettle();
     expect(
@@ -579,8 +591,8 @@ void main() {
     expect(find.text('Riverside walk'), findsNothing);
     expect(find.text('THB 830–1610 for 2'), findsOneWidget);
     expect(find.text('Leave by 09:38'), findsOneWidget);
-    expect(find.textContaining('2027-03-20 10:00 · Prepaid · fixed time'),
-        findsOneWidget);
+    expect(find.text('Prepaid · fixed time'), findsWidgets);
+    expect(find.text('10:00'), findsWidgets);
     expect(
         current.services.single.details['time'], '2027-03-20T10:00:00+07:00');
     await tester.pumpWidget(const SizedBox.shrink());
@@ -689,8 +701,12 @@ void main() {
               return true;
             })));
     await tester.pumpAndSettle();
-    expect(find.text('Up next · 09:00'), findsOneWidget);
-    await tester.tap(find.text('Get me to my next stop'));
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('trip-mode-next-moment')),
+            matching: find.text('09:00')),
+        findsOneWidget);
+    await tester.tap(find.text('Take me there'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('I need help with my next stop'));
     await tester.pumpAndSettle();
@@ -733,8 +749,12 @@ void main() {
     await tester.tap(find.byTooltip('Refresh booking details'));
     await tester.pumpAndSettle();
     expect(find.text('Pickup updated'), findsOneWidget);
-    expect(find.textContaining('Krabi Seabass side entrance'), findsOneWidget);
-    expect(find.text('Up next · 10:15'), findsOneWidget);
+    expect(find.textContaining('Krabi Seabass side entrance'), findsWidgets);
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('trip-mode-next-moment')),
+            matching: find.text('10:15')),
+        findsOneWidget);
     final replacement = calls
         .where((call) => call.method == 'scheduleAlerts')
         .last
@@ -769,7 +789,11 @@ void main() {
     expect(find.text('Driver updated'), findsOneWidget);
     expect(find.textContaining('License plate · TEST-B'), findsWidgets);
     expect(find.textContaining('Mock Driver A'), findsNothing);
-    expect(find.text('Up next · 10:15'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('trip-mode-next-moment')),
+            matching: find.text('10:15')),
+        findsOneWidget);
     expect(calls.where((call) => call.method == 'scheduleAlerts').length, 3);
     final updatedCard = (await OfflineTripCard.load('traveler')).single;
     final cardLines = updatedCard.sections.expand((section) => section.lines);
@@ -885,7 +909,7 @@ void main() {
       },
     )));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Get me to my next stop'));
+    await tester.tap(find.text('Take me there'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Open directions'));
     await tester.pumpAndSettle();
@@ -897,8 +921,12 @@ void main() {
       await tester.tap(find.text('Next day'));
       await tester.pumpAndSettle();
     }
-    expect(find.text('Up next · 09:00'), findsOneWidget);
-    await tester.tap(find.text('Get me to my next stop'));
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('trip-mode-next-moment')),
+            matching: find.text('09:00')),
+        findsOneWidget);
+    await tester.tap(find.text('Take me there'));
     await tester.pumpAndSettle();
     expect(find.text('Meet at Krabi Seabass Hotel lobby'), findsOneWidget);
     expect(find.text('Operator · Mock ferry desk'), findsOneWidget);
@@ -910,14 +938,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Next day'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Get me to my next stop'));
+    await tester.tap(find.text('Take me there'));
     await tester.pumpAndSettle();
     expect(find.text('Meet at Hotel lobby'), findsOneWidget);
     expect(find.text('Open directions'), findsNothing);
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Open trip card'));
-    await tester.pumpAndSettle();
+    await _scrollAndTap(tester, find.text('Open trip card'));
     await tester.tap(find.text('Save trip card offline'));
     await tester.pumpAndSettle();
     expect((await OfflineTripCard.load('traveler')).single.id, trip.booking.id);
@@ -1009,27 +1036,51 @@ void main() {
     await tester.pumpWidget(app('traveler'));
     await tester.pumpAndSettle();
     await arrive('10:00', 'Golden Mount');
-    expect(find.text(ArrivalMoments.prompts['bangkok']!), findsOneWidget);
-    expect(find.text('Skip'), findsOneWidget);
-    await tester.tap(find.text('Open camera'));
+    expect(find.text('You were here.'), findsOneWidget);
+    expect(find.text('هُنا عِشنا الحُلم'), findsOneWidget);
+    expect(find.text('Some moments deserve to stay.'), findsOneWidget);
+    expect(find.text('Golden Mount'), findsWidgets);
+    expect(find.text('Bangkok'), findsWidgets);
+    expect(find.text('Capture a moment'), findsOneWidget);
+    expect(find.text('Maybe later'), findsOneWidget);
+    await tester.tap(find.text('Capture a moment'));
     await tester.pumpAndSettle();
     expect(files.length, 1);
-    expect(find.text('Up next · 13:00'), findsOneWidget);
+    expect(find.text('A little piece of forever.'), findsOneWidget);
+    expect(find.text('Golden Mount'), findsWidgets);
+    expect(find.textContaining('Bangkok'), findsWidgets);
+    expect(find.textContaining('17 March'), findsWidgets);
+    expect(
+        find.bySemanticsLabel('Arrival photo at Golden Mount'), findsOneWidget);
+    await tester.tap(find.text('Continue the dream'));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('trip-mode-next-moment')),
+            matching: find.text('13:00')),
+        findsOneWidget);
     await arrive('18:00', 'Rajadamnern Muay Thai');
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(find.textContaining('18:00–21:30 · Prepaid'), findsOneWidget);
+    expect(find.text('You were here.'), findsOneWidget);
+    expect(find.text('Rajadamnern Muay Thai'), findsWidgets);
+    await tester.tap(find.text('Maybe later'));
+    await tester.pumpAndSettle();
+    expect(cameraOpens, 1);
+    expect(find.text('18:00–21:30'), findsOneWidget);
+    expect(find.text('Prepaid · fixed time'), findsWidgets);
     await tester.tap(find.text('Next day'));
     await tester.pumpAndSettle();
     await arrive('08:00', 'Emerald Pool tour');
-    expect(find.text(ArrivalMoments.prompts['krabi']!), findsOneWidget);
-    await tester.tap(find.text('Skip'));
+    expect(find.text('You were here.'), findsOneWidget);
+    expect(find.text('Krabi'), findsWidgets);
+    await tester.tap(find.text('Maybe later'));
     await tester.pumpAndSettle();
     expect(cameraOpens, 1);
     await tester.tap(find.text('Next day'));
     await tester.pumpAndSettle();
     await arrive('09:00', 'Hong Island tour');
-    expect(find.text(ArrivalMoments.prompts['phuket']!), findsOneWidget);
-    await tester.tap(find.text('Open camera'));
+    expect(find.text('You were here.'), findsOneWidget);
+    expect(find.text('Phuket'), findsWidgets);
+    await tester.tap(find.text('Capture a moment'));
     await tester.pumpAndSettle();
     expect(cameraOpens, 2);
     expect(files.length, 1);
@@ -1040,8 +1091,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(app('traveler'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Recap'));
-    await tester.pumpAndSettle();
+    await _scrollAndTap(tester, find.text('Your living journey'));
     expect(find.text('Private · saved on this device'), findsOneWidget);
     for (final label in [
       'Golden Mount',
@@ -1063,8 +1113,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(app('another-traveler'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Recap'));
-    await tester.pumpAndSettle();
+    await _scrollAndTap(tester, find.text('Your living journey'));
     expect(find.text('Golden Mount'), findsNothing);
   });
 
@@ -1227,7 +1276,8 @@ void main() {
     await tester.tap(find.text('Rainy day'));
     await tester.pumpAndSettle();
     expect(find.text('Golden Mount'), findsNothing);
-    expect(find.textContaining('18:00–21:30 · Prepaid'), findsOneWidget);
+    expect(find.text('18:00–21:30'), findsOneWidget);
+    expect(find.text('Prepaid · fixed time'), findsWidgets);
     expect(
         tester.widget<Text>(find.byKey(const Key('breathtaking-spend'))).data,
         isNot(estimate));
@@ -1241,14 +1291,15 @@ void main() {
     await tester.tap(find.text('Next day'));
     await tester.pumpAndSettle();
     expect(find.text('Phuket'), findsOneWidget);
-    await tester.tap(find.text('Ask HELM'));
+    await tester.tap(find.byTooltip('Ask HELM'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Coffee nearby'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Curated café'), findsOneWidget);
     expect(find.text('Ollama · HELM catalog'), findsOneWidget);
-    await tester.tap(find.text('Vouchers'));
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
+    await _scrollAndTap(tester, find.text('Trip vouchers'));
     await tester.runAsync(() async {
       await tester.tap(find.byTooltip('Save voucher offline'));
       await Future<void>.delayed(const Duration(milliseconds: 30));
