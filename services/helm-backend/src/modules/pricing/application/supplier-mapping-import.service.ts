@@ -44,13 +44,14 @@ export class SupplierMappingImportService {
   constructor(@Inject(DRIZZLE) private readonly db: DrizzleClient) {}
 
   /**
-   * `onApplied` runs inside the import transaction after every row succeeded, so an audit record commits or rolls
-   * back with the mappings it describes.
+   * `beforeApply` runs first inside the import transaction. `onApplied` runs in it after every row succeeded, so an
+   * audit record commits or rolls back with the mappings it describes; throwing from either rolls the batch back.
    */
   async importMappings(
     raw: unknown,
     options: {
       actorId?: string; dryRun?: boolean;
+      beforeApply?: (tx: Tx) => Promise<void>;
       onApplied?: (tx: Tx, rows: SupplierMappingRowResult[]) => Promise<void>;
     } = {},
   ): Promise<SupplierMappingImportResult> {
@@ -64,6 +65,7 @@ export class SupplierMappingImportService {
     const dryRun = options.dryRun === true;
     try {
       const rows = await this.db.transaction(async (tx) => {
+        await options.beforeApply?.(tx);
         const results = await this.apply(tx, input, options.actorId ?? null);
         if (dryRun || results.some(({ outcome }) => outcome === 'conflict' || outcome === 'invalid')) {
           throw new RollbackImport(results);
@@ -79,15 +81,25 @@ export class SupplierMappingImportService {
   }
 
   /**
-   * Rejects one mapping; the database rejects every mapping under it. Returns the rejected chain. `onRejected` runs
-   * in the same transaction.
+   * Rejects one mapping; the database rejects every mapping under it. Returns the rejected chain. `beforeReject` and
+   * `onRejected` run in the same transaction. Takes the supplier's import lock first, as imports do, so a rejection
+   * and an import of the same supplier never interleave.
    */
   async rejectMapping(
     mappingId: string,
     input: { reason: string; actorId: string },
     onRejected?: (tx: Tx, rows: RejectedMapping[]) => Promise<void>,
+    beforeReject?: (tx: Tx) => Promise<void>,
   ): Promise<RejectedMapping[]> {
     return this.db.transaction(async (tx) => {
+      await beforeReject?.(tx);
+      const [mapping] = await tx.execute<{ supplierId: string }>(sql`
+        select supplier_id::text as "supplierId" from pricing.supplier_inventory_mappings where id = ${mappingId}::uuid
+      `);
+      if (!mapping) throw AppException.notFound('Supplier mapping not found');
+      await tx.execute(sql`
+        select pg_advisory_xact_lock(hashtextextended('pricing.supplier_inventory_mappings:' || ${mapping.supplierId}, 0))
+      `);
       const [current] = await tx.execute<{ status: string }>(sql`
         select verification_status as status from pricing.supplier_inventory_mappings
         where id = ${mappingId}::uuid for update

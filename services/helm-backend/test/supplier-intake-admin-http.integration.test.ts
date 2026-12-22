@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 import { listPlainPostgresMigrationFiles } from './support/plain-postgres-migrations.ts';
@@ -47,6 +48,7 @@ test('staff supplier intake previews, applies with an audit record, and enforces
   const admin = postgres(databaseUrl, { max: 1, onnotice() {} });
   const disposableDb = `helm_qa_intake_${Date.now()}_${randomUUID().replace(/-/g, '').slice(0, 8)}`;
   let fixture: postgres.Sql | undefined;
+  let locker: postgres.Sql | undefined;
   let app: { getUrl(): Promise<string>; close(): Promise<void>; get<T>(token: unknown): T } | undefined;
   let nestClient: { end: (opts?: object) => Promise<void> } | undefined;
   let primaryError: unknown;
@@ -147,7 +149,27 @@ test('staff supplier intake previews, applies with an audit record, and enforces
     const customer = await auth.issueAccessToken({ userId: CUSTOMER_ID, email: 'demo.customer@helm.local' });
     const operator = await auth.issueAccessToken({ userId: OPERATOR_ID, email: 'demo.operator@helm.local' });
     const administrator = await auth.issueAccessToken({ userId: ADMIN_ID, email: 'demo.admin@helm.local' });
+    const { SupplierIntakeService } = await import('../src/modules/planner/application/supplier-intake.service.ts');
+    const intake = nestApp.get(SupplierIntakeService);
+    locker = postgres(disposableUrl, { max: 1, onnotice() {} });
     const call = (route: string, token: string | null, body?: unknown) => httpJson(baseUrl, route, token, body);
+    const stillPending = (pending: Promise<unknown>) =>
+      Promise.race([pending.then(() => false, () => false), sleep(500).then(() => true)]);
+    const [{ id: supplierId }] = await db<{ id: string }[]>`select id::text from pricing.suppliers where code = ${SUPPLIER}`;
+    const activeMapping = async (level: string, externalId: string) => (await db<{ id: string }[]>`
+      select id::text from pricing.supplier_inventory_mappings
+      where mapping_level = ${level} and external_id = ${externalId} and verification_status <> 'rejected'
+        and (${level} <> 'rate_plan' or accommodation_unit_id = ${king.id}::uuid)`)[0]!.id;
+    const rejectInSql = (sql: postgres.Sql, id: string) => sql`
+      update pricing.supplier_inventory_mappings
+      set verification_status = 'rejected', rejected_at = now(), rejected_by = ${ADMIN_ID}::uuid,
+          rejection_reason = 'Concurrent staff rejection'
+      where id = ${id}::uuid`;
+    const remap = async () => {
+      const { json: preview } = await call('/mappings/preview', operator, { mappings });
+      const applied = await call('/mappings/apply', administrator, { previewDigest: preview.previewDigest, mappings });
+      assert.equal(applied.status, 200, JSON.stringify(applied.json));
+    };
     const audits = async (action: string) => [...(await db<{ actor: string; entityId: string; after: Json }[]>`
       select actor_user_id::text as actor, entity_id::text as "entityId", after_json as after
       from ops.audit_events where action = ${action} order by created_at, id`)];
@@ -189,8 +211,18 @@ test('staff supplier intake previews, applies with an audit record, and enforces
       const edited = { ...mappings, source: { ...mappings.source, ref: 'edited-after-preview' } };
       const stale = await call('/mappings/apply', administrator, { previewDigest: preview.previewDigest, mappings: edited });
       assert.equal(stale.status, 409);
-      assert.match(stale.json.detail, /differs from the preview/);
+      assert.match(stale.json.detail, /changed since the preview/);
       assert.equal(await mappingCount(), 0);
+
+      // A role claimed by the caller but not granted in the database is refused inside the write transaction.
+      const ungranted = { userId: randomUUID(), email: 'ungranted@helm.local', roles: ['customer', 'administrator'],
+        rolesSource: 'database', tokenUse: 'access' } as never;
+      await assert.rejects(intake.applyMappings(ungranted, { previewDigest: preview.previewDigest, mappings }),
+        (err: Json) => err.status === 403 || err.getStatus?.() === 403);
+      await assert.rejects(intake.applyQuote(ungranted, { previewDigest: 'a'.repeat(64), quote: {} }),
+        (err: Json) => err.status === 403 || err.getStatus?.() === 403);
+      assert.equal(await mappingCount(), 0);
+      assert.deepEqual(await audits('pricing.supplier_mappings.apply'), []);
 
       const applied = await call('/mappings/apply', administrator, { previewDigest: preview.previewDigest, mappings });
       assert.equal(applied.status, 200, JSON.stringify(applied.json));
@@ -200,11 +232,16 @@ test('staff supplier intake previews, applies with an audit record, and enforces
       assert.deepEqual([audit!.actor, audit!.entityId, audit!.after.supplier, audit!.after.previewDigest, audit!.after.outcomes],
         [ADMIN_ID, applied.json.importId, SUPPLIER, preview.previewDigest, { inserted: 5 }]);
 
-      const again = await call('/mappings/apply', administrator, { previewDigest: preview.previewDigest, mappings });
-      assert.equal(again.status, 200);
-      assert.ok(again.json.rows.every((row: Json) => row.outcome === 'unchanged'));
+      const replay = await call('/mappings/apply', administrator, { previewDigest: preview.previewDigest, mappings });
+      assert.equal(replay.status, 409);
+      assert.match(replay.json.detail, /already applied/);
+      const { json: unchangedPreview } = await call('/mappings/preview', operator, { mappings });
+      assert.ok(unchangedPreview.rows.every((row: Json) => row.outcome === 'unchanged'));
+      const noop = await call('/mappings/apply', administrator, { previewDigest: unchangedPreview.previewDigest, mappings });
+      assert.equal(noop.status, 200);
+      assert.equal(noop.json.importId, null);
       assert.equal(await mappingCount(), 5);
-      assert.equal((await audits('pricing.supplier_mappings.apply')).length, 2);
+      assert.equal((await audits('pricing.supplier_mappings.apply')).length, 1);
     });
 
     await t.test('a conflicting import previews as not applicable and applies nothing', async () => {
@@ -266,9 +303,14 @@ test('staff supplier intake previews, applies with an audit record, and enforces
       assert.deepEqual([audit!.actor, audit!.entityId, audit!.after.outcome, audit!.after.supplierQuoteRef, audit!.after.totalMinor],
         [OPERATOR_ID, king.offerId, 'recorded', supplierQuote.supplierQuoteRef, 61_500]);
 
-      const unchanged = await call('/quotes/apply', operator, { previewDigest: preview.json.previewDigest, quote: supplierQuote });
+      const replay = await call('/quotes/apply', operator, { previewDigest: preview.json.previewDigest, quote: supplierQuote });
+      assert.equal(replay.status, 409);
+      const again = await call('/quotes/preview', operator, { quote: supplierQuote });
+      assert.equal(again.json.outcome, 'unchanged');
+      const unchanged = await call('/quotes/apply', operator, { previewDigest: again.json.previewDigest, quote: supplierQuote });
       assert.equal(unchanged.json.outcome, 'unchanged');
-      assert.equal((await audits('planner.exact_unit_quote.record')).length, 2);
+      assert.equal((await db`select count(*)::int as n from planner.provider_quote_evidence where quote_key = ${key}`)[0]!.n, 1);
+      assert.equal((await audits('planner.exact_unit_quote.record')).length, 1);
     });
 
     await t.test('a written supplier reply stays evidence for its own stay and never becomes a rate', async () => {
@@ -307,6 +349,84 @@ test('staff supplier intake previews, applies with an audit record, and enforces
       assert.equal((await db`select count(*)::int as n from planner.provider_quote_evidence`)[0]!.n, cacheBefore);
     });
 
+    await t.test('a mapping rejected between preview and apply blocks the whole batch, even concurrently', async () => {
+      const applyAudits = (await audits('pricing.supplier_mappings.apply')).length;
+      const kingId = await activeMapping('unit', 'KING');
+      const { json: preview } = await call('/mappings/preview', operator, { mappings });
+      const rejected = await call(`/mappings/${kingId}/reject`, administrator, { reason: 'Room code reassigned by supplier' });
+      assert.equal(rejected.status, 200);
+      const blocked = await call('/mappings/apply', administrator, { previewDigest: preview.previewDigest, mappings });
+      assert.equal(blocked.status, 409, 'apply must not silently recreate a mapping rejected after the preview');
+      assert.equal(await mappingCount(), 5);
+      assert.equal((await db`select count(*)::int as n from pricing.supplier_inventory_mappings
+        where verification_status <> 'rejected'`)[0]!.n, 3);
+      assert.equal((await audits('pricing.supplier_mappings.apply')).length, applyAudits);
+      await remap();
+      assert.equal(await mappingCount(), 7);
+
+      // A rejection committed while the apply waits on the supplier's import lock is seen when the apply proceeds.
+      const twinId = await activeMapping('unit', 'TWIN');
+      const { json: concurrentPreview } = await call('/mappings/preview', operator, { mappings });
+      let pending!: Promise<Awaited<ReturnType<typeof call>>>;
+      await locker!.begin(async (sql) => {
+        await sql`select pg_advisory_xact_lock(hashtextextended('pricing.supplier_inventory_mappings:' || ${supplierId}, 0))`;
+        await rejectInSql(sql, twinId);
+        pending = call('/mappings/apply', administrator, { previewDigest: concurrentPreview.previewDigest, mappings });
+        assert.equal(await stillPending(pending), true, 'apply waits for the concurrent rejection');
+      });
+      assert.equal((await pending).status, 409);
+      assert.equal(await mappingCount(), 7);
+      assert.equal((await audits('pricing.supplier_mappings.apply')).length, applyAudits + 1);
+      await remap();
+      assert.equal(await mappingCount(), 9);
+    });
+
+    await t.test('a quote whose mapping is rejected, remapped, or expires after preview is refused at apply', async () => {
+      const cacheRows = async () => [...(await db`select quote_key, payload->>'supplierQuoteRef' as ref
+        from planner.provider_quote_evidence order by quote_key`)];
+      const quoteAudits = async () => (await audits('planner.exact_unit_quote.record')).length;
+      const cacheBefore = await cacheRows();
+      const auditsBefore = await quoteAudits();
+
+      const first = quote();
+      const { json: preview } = await call('/quotes/preview', operator, { quote: first });
+      assert.equal(preview.outcome, 'record');
+      await call(`/mappings/${await activeMapping('rate_plan', 'BAR')}/reject`, administrator, { reason: 'Plan withdrawn' });
+      const unmapped = await call('/quotes/apply', operator, { previewDigest: preview.previewDigest, quote: first });
+      assert.equal(unmapped.status, 400);
+      assert.match(unmapped.json.detail, /unmapped_inventory/);
+      await remap();
+      const remapped = await call('/quotes/apply', operator, { previewDigest: preview.previewDigest, quote: first });
+      assert.equal(remapped.status, 409, 'the preview named the rejected rate-plan mapping');
+      assert.deepEqual(await cacheRows(), cacheBefore);
+
+      const expiring = quote({ expiresAt: new Date(Date.now() + 1_500).toISOString() });
+      const { json: expiringPreview } = await call('/quotes/preview', operator, { quote: expiring });
+      assert.equal(expiringPreview.outcome, 'record');
+      await sleep(2_000);
+      const expired = await call('/quotes/apply', operator, { previewDigest: expiringPreview.previewDigest, quote: expiring });
+      assert.equal(expired.status, 400);
+      assert.match(expired.json.detail, /expired/);
+
+      // A rejection in progress holds the rate-plan row; apply waits on its share lock and then sees the rejection.
+      const concurrent = quote();
+      const { json: concurrentPreview } = await call('/quotes/preview', operator, { quote: concurrent });
+      const planId = await activeMapping('rate_plan', 'BAR');
+      let pending!: Promise<Awaited<ReturnType<typeof call>>>;
+      await locker!.begin(async (sql) => {
+        await sql`select id from pricing.supplier_inventory_mappings where id = ${planId}::uuid for update`;
+        await rejectInSql(sql, planId);
+        pending = call('/quotes/apply', operator, { previewDigest: concurrentPreview.previewDigest, quote: concurrent });
+        assert.equal(await stillPending(pending), true, 'apply waits for the concurrent rejection');
+      });
+      const blocked = await pending;
+      assert.equal(blocked.status, 400);
+      assert.match(blocked.json.detail, /unmapped_inventory/);
+      assert.deepEqual(await cacheRows(), cacheBefore);
+      assert.equal(await quoteAudits(), auditsBefore);
+      await remap();
+    });
+
     await t.test('an administrator rejects a mapping with its children, audited, and quotes stop binding', async () => {
       const [property] = await db<{ id: string }[]>`
         select id::text from pricing.supplier_inventory_mappings
@@ -319,7 +439,7 @@ test('staff supplier intake previews, applies with an audit record, and enforces
       assert.deepEqual(rejected.json.rejected.map((row: Json) => [row.level, row.externalId]), [
         ['property', 'HTL-1'], ['unit', 'KING'], ['unit', 'TWIN'], ['rate_plan', 'BAR'], ['rate_plan', 'BAR'],
       ]);
-      const [audit] = await audits('pricing.supplier_mapping.reject');
+      const audit = (await audits('pricing.supplier_mapping.reject')).find(({ entityId }) => entityId === property!.id);
       assert.deepEqual([audit!.actor, audit!.entityId, audit!.after.reason, audit!.after.rejected.length],
         [ADMIN_ID, property!.id, body.reason, 5]);
       assert.equal((await call(`/mappings/${property!.id}/reject`, administrator, body)).status, 409);
@@ -341,6 +461,7 @@ test('staff supplier intake previews, applies with an audit record, and enforces
     try {
       await app?.close();
       await nestClient?.end({ timeout: 1 }).catch(() => undefined);
+      await locker?.end({ timeout: 1 });
       await fixture?.end({ timeout: 1 });
       await admin.unsafe(`drop database if exists "${disposableDb}" with (force)`);
     } catch (cleanupError) {

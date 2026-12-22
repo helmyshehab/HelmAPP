@@ -1,7 +1,6 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
-import { DRIZZLE, type DrizzleClient } from '../../../infrastructure/adapters/drizzle/drizzle.client';
+import { Inject, Injectable } from '@nestjs/common';
+import type { DrizzleClient } from '../../../infrastructure/adapters/drizzle/drizzle.client';
 import { APP_ENV, type AppEnv } from '../../../infrastructure/config/env';
-import { AuditService } from '../../audit/audit.service';
 import {
   EXACT_UNIT_QUOTE_PROVIDER, exactUnitQuoteDigest, exactUnitQuoteKey, exactUnitQuotePayload, MOCK_UNIT_SUPPLIER,
   type ExactUnitBinding, type ExactUnitQuotePayload,
@@ -21,15 +20,19 @@ export type ExactUnitQuoteRecordResult =
   | { outcome: 'recorded' | 'unchanged'; evidenceKey: string; unitId: string; offerId: string }
   | { outcome: 'rejected'; reason: ExactUnitQuoteRejection; detail?: string };
 
+export type ExactUnitQuoteAccepted = {
+  outcome: 'record' | 'unchanged';
+  quote: ExactUnitQuotePayload;
+  binding: ExactUnitBinding;
+  evidenceKey: string;
+  quoteSha256: string;
+};
+
 export type ExactUnitQuoteEvaluation =
-  | {
-    outcome: 'record' | 'unchanged';
-    quote: ExactUnitQuotePayload;
-    binding: ExactUnitBinding;
-    evidenceKey: string;
-    quoteSha256: string;
-  }
+  | ExactUnitQuoteAccepted
   | { outcome: 'rejected'; reason: ExactUnitQuoteRejection; detail?: string };
+
+type Executor = Pick<DrizzleClient, 'execute'>;
 
 /**
  * Stores one supplier quote for one exact room or villa and stay in the shared quote cache, under the key of the
@@ -42,12 +45,14 @@ export class ExactUnitQuoteRecorderService {
     @Inject(PlannerRepository) private readonly planner: PlannerRepository,
     @Inject(PlannerLiveQuoteEvidenceRepository) private readonly evidence: PlannerLiveQuoteEvidenceRepository,
     @Inject(APP_ENV) private readonly env: AppEnv,
-    @Optional() @Inject(DRIZZLE) private readonly db?: DrizzleClient,
-    @Optional() @Inject(AuditService) private readonly audit?: AuditService,
   ) {}
 
-  /** What recording this quote would do, without writing anything. */
-  async evaluate(raw: unknown, now = Date.now()): Promise<ExactUnitQuoteEvaluation> {
+  /**
+   * What recording this quote would do, without writing anything. Given a transaction, the binding rows stay
+   * share-locked until it ends and expiry is checked again after the locks are held.
+   */
+  async evaluate(raw: unknown, now?: number, tx?: Executor): Promise<ExactUnitQuoteEvaluation> {
+    const clock = () => now ?? Date.now();
     const parsed = exactUnitQuotePayload.safeParse(raw);
     if (!parsed.success) {
       return { outcome: 'rejected', reason: 'invalid_quote',
@@ -60,55 +65,33 @@ export class ExactUnitQuoteRecorderService {
     if (quote.supplier === MOCK_UNIT_SUPPLIER && this.env.PAYMENT_PROVIDER !== 'mock') {
       return { outcome: 'rejected', reason: 'mock_supplier_outside_mock_payments' };
     }
-    if (Date.parse(quote.observedAt) > now) return { outcome: 'rejected', reason: 'observed_in_future' };
-    if (Date.parse(quote.expiresAt) <= now) return { outcome: 'rejected', reason: 'expired' };
-    const binding = await this.planner.findExactUnitBinding(quote);
+    if (Date.parse(quote.observedAt) > clock()) return { outcome: 'rejected', reason: 'observed_in_future' };
+    if (Date.parse(quote.expiresAt) <= clock()) return { outcome: 'rejected', reason: 'expired' };
+    const binding = await this.planner.findExactUnitBinding(quote, { executor: tx, lock: tx !== undefined });
     if (!binding) return { outcome: 'rejected', reason: 'unmapped_inventory' };
+    if (Date.parse(quote.expiresAt) <= clock()) return { outcome: 'rejected', reason: 'expired' };
 
     const evidenceKey = exactUnitQuoteKey(quote);
     const quoteSha256 = exactUnitQuoteDigest(quote);
-    const current = exactUnitQuotePayload.safeParse(await this.evidence.getFreshEvidence(evidenceKey));
+    const current = exactUnitQuotePayload.safeParse(await this.evidence.getFreshEvidence(evidenceKey, tx));
     const unchanged = current.success && exactUnitQuoteDigest(current.data) === quoteSha256;
     return { outcome: unchanged ? 'unchanged' : 'record', quote, binding, evidenceKey, quoteSha256 };
   }
 
-  /**
-   * Records the quote. With `audit`, the cache write and an `ops.audit_events` row for the staff member commit
-   * together, and an unchanged quote is still audited.
-   */
-  async record(
-    raw: unknown, now = Date.now(), audit?: { actorUserId: string },
-  ): Promise<ExactUnitQuoteRecordResult> {
+  /** Writes an accepted evaluation to the quote cache until the quote's expiry. An unchanged quote writes nothing. */
+  async store(evaluation: ExactUnitQuoteAccepted, tx?: Executor): Promise<'recorded' | 'unchanged'> {
+    if (evaluation.outcome === 'unchanged') return 'unchanged';
+    await this.evidence.putEvidenceUntil({
+      quoteKey: evaluation.evidenceKey, provider: EXACT_UNIT_QUOTE_PROVIDER as typeof EXACT_UNIT_QUOTE_PROVIDER,
+      payload: evaluation.quote, expiresAt: evaluation.quote.expiresAt,
+    }, tx);
+    return 'recorded';
+  }
+
+  async record(raw: unknown, now = Date.now()): Promise<ExactUnitQuoteRecordResult> {
     const evaluation = await this.evaluate(raw, now);
     if (evaluation.outcome === 'rejected') return evaluation;
-    const { quote, binding, evidenceKey, quoteSha256 } = evaluation;
-    const outcome = evaluation.outcome === 'record' ? 'recorded' as const : 'unchanged' as const;
-    const put = {
-      quoteKey: evidenceKey, provider: EXACT_UNIT_QUOTE_PROVIDER as typeof EXACT_UNIT_QUOTE_PROVIDER, payload: quote,
-      expiresAt: quote.expiresAt,
-    };
-    if (!audit) {
-      if (outcome === 'recorded') await this.evidence.putEvidenceUntil(put);
-    } else {
-      if (!this.db || !this.audit) throw new Error('Audited quote recording needs the database and audit service');
-      const auditService = this.audit;
-      await this.db.transaction(async (tx) => {
-        if (outcome === 'recorded') await this.evidence.putEvidenceUntil(put, tx);
-        await auditService.record({
-          actorUserId: audit.actorUserId,
-          action: 'planner.exact_unit_quote.record',
-          entityType: 'pricing_offer',
-          entityId: binding.offerId,
-          after: {
-            outcome, evidenceKey, quoteSha256, quoteSource: quote.quoteSource, supplier: quote.supplier,
-            supplierQuoteRef: quote.supplierQuoteRef, placeId: binding.placeId, unitId: binding.unitId,
-            mappingIds: binding.mappingIds, checkIn: quote.checkIn, checkOut: quote.checkOut, adults: quote.adults,
-            childAges: quote.childAges, currency: quote.currency, totalMinor: quote.totalMinor,
-            observedAt: quote.observedAt, expiresAt: quote.expiresAt,
-          },
-        }, tx);
-      });
-    }
-    return { outcome, evidenceKey, unitId: binding.unitId, offerId: binding.offerId };
+    const outcome = await this.store(evaluation);
+    return { outcome, evidenceKey: evaluation.evidenceKey, unitId: evaluation.binding.unitId, offerId: evaluation.binding.offerId };
   }
 }

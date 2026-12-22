@@ -204,8 +204,10 @@ export class PlannerLiveQuoteEvidenceRepository {
     return new Set(rows.map((row) => String(row.quote_key)));
   }
 
-  async getFreshEvidence(quoteKey: string): Promise<Record<string, unknown> | null> {
-    const rows = await this.db.execute<{ payload: Record<string, unknown> }>(sql`
+  async getFreshEvidence(
+    quoteKey: string, executor: Pick<DrizzleClient, 'execute'> = this.db,
+  ): Promise<Record<string, unknown> | null> {
+    const rows = await executor.execute<{ payload: Record<string, unknown> }>(sql`
       select payload
       from planner.provider_quote_evidence
       where quote_key = ${quoteKey}
