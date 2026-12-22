@@ -703,3 +703,92 @@ Remaining:
 - No Canggu or Uluwatu ledger entry records a booking-window timezone, so any real date-only booking window stays excluded until its source timezone is verified.
 - No writer or admin route records these fields yet; fixtures are inserted by SQL in tests.
 - Re-running `20261218140000` on its own after this migration would narrow the scope and fee checks again. Applying the full migration sequence, as CI does, restores them.
+
+## Foundation batch: verified supplier mappings and exact-unit quotes (2026-12-22)
+
+Built on `main` at `ae2c9ec` (PR #139). Disposable databases and mock payments only. `PLANNER_THAILAND_EXACT_UNIT_STAYS_ENABLED` stays off by default and Bali stays unpublished. No supplier, SerpApi, or payment provider was called.
+
+Existing contracts kept as they are:
+
+- `catalog.places` and `catalog.accommodation_units` stay the property and unit records.
+- Append-only `catalog.accommodation_unit_evidence` still proves exact identity.
+- Unit-scoped `pricing.offers` stay the rate plans, and `pricing.offer_rate_versions` keeps manual-override protection.
+- `pricing.rate_observations` stays public and staff-preview only.
+- `catalog.intake_identity_mappings` keeps the property-level SerpApi tokens used by intake matching. It is not reused for units or plans, so intake matching is unaffected.
+- `planner.provider_quote_evidence` stays the short-lived quote cache.
+- Immutable `pricing.estimate_snapshots` stays the checkout audit record that bookings reference.
+
+What changed:
+
+- **`pricing.supplier_inventory_mappings`** (migration `20261222120000`, additive). It maps a supplier's property, room or villa, and rate plan IDs to existing places, units, and offers.
+  - IDs are namespaced: property IDs per supplier, unit IDs per supplier property, plan IDs per supplier unit. Each HELM record has one external ID per supplier.
+  - Each row records its source type, URL or reference, retrieval date, and verification status.
+  - A trigger enforces the parent chain, unit ownership, and offer ownership. A verified child needs a verified parent, and a verified unit needs verified `exact_unit_identity` evidence.
+  - Identity and provenance cannot be edited, and rows cannot be deleted. Status only moves from claimed to verified, or to rejected.
+  - Rejecting a property or unit mapping also rejects the mappings under it, so they stop binding and their rooms and plans can be mapped again under a corrected parent.
+  - `pricing.record_supplier_mapping` is idempotent. It returns `inserted`, `unchanged`, or `verified`, and raises `unique_violation` on a conflict.
+  - `SupplierMappingImportService` rolls back the whole batch on any conflicting or invalid row, and supports dry runs.
+- **Exact-unit binding.** This now goes only through verified property, unit, and plan mappings, an active supplier, an active unit with verified identity evidence, and an active, available offer. A supplier unit ID that appears only inside quote evidence binds nothing.
+- **Quote contract `helm.exact-unit-quote.v2`.** Each quote names:
+  - the supplier, the quote reference, and the property, unit, and plan IDs;
+  - the stay dates, adults, children, and child ages;
+  - the original currency and the final payable total;
+  - mandatory-fee completeness;
+  - board, cancellation, and payment terms;
+  - `observedAt` and `expiresAt`.
+
+  The cache key covers the inventory, stay, and party, but not the currency. The source is either `supplier_rates`, valid to the earlier of its expiry and the 10-minute live window, or `written_quote`, valid to its own expiry for that stay only. A quote is used only if its fees are complete and its currency is convertible; otherwise the stay falls back to property level. A not-valid check constraint on the cache rejects new or refreshed room quotes that are not v2, not fee-complete, or missing refs. Old rows are left as they are.
+- **`ExactUnitQuoteRecorderService`.** It stores a quote under its stay key until the quote's expiry. It rejects:
+  - invalid quotes;
+  - incomplete or unknown fees;
+  - quotes observed in the future;
+  - expired quotes;
+  - unmapped inventory;
+  - mock supplier quotes when payments are not mocked.
+
+  It writes no offers, rate versions, or observations.
+- **Checkout audit.** The snapshot's exact-unit entry keeps the full quote, its SHA-256 digest, the three mapping IDs, and the expiry. A paid quote stays on record after the cache row is refreshed or deleted. The validator returns:
+  - `UNIT_CHANGED` for a rejected or replaced mapping or changed terms;
+  - `SUPERSEDED` for a different price;
+  - `EXPIRED` for a missing cache row or a quote past its expiry;
+  - `MISSING` for a digest or key mismatch.
+
+Tests:
+
+- `test/supplier-inventory-mappings.integration.test.ts` (new) runs on a disposable database. It covers:
+  - the upgrade over existing places, units, evidence, a manual override, a public observation, and a v1 cache row, with IDs and rows unchanged;
+  - dry runs and the claimed-then-verified import, where a repeat is unchanged;
+  - namespacing across properties and suppliers;
+  - conflicts in both directions at each level, wrong-unit and wrong-plan records, unverified evidence, and a verified child under a claimed parent, each rolling back its whole batch;
+  - immutability and no-delete;
+  - every recorder rejection;
+  - a written quote writing no rates and not covering other dates, parties, or plans;
+  - the cache constraint;
+  - a rejected mapping followed by its correction, and a rejected property whose rooms and plans are rejected with it and then remapped;
+  - a full reapply of all migrations and the seed, with the manual rate preserved.
+- `test/thailand-exact-unit-stay.integration.test.ts` now imports mappings and records quotes through the services. It adds:
+  - snapshot quote, digest, and mapping assertions;
+  - an audit subtest where the paid quote survives a cache refresh and deletion and the snapshot stays immutable;
+  - a rejected rate-plan mapping, which needs a refresh even after re-import;
+  - rejected property and room mappings and a deactivated supplier, each blocking unpaid checkout;
+  - a supplier expiry that passes while the cache row is still fresh;
+  - public exact-stay observations and a written quote for an unmapped room, which leave the stay property-level;
+  - a paid-offer retry that returns the original booking after the price moves and the property mapping is revoked.
+
+  Property-level Phuket checkout and the traveler-response leak checks still pass. The leak check now covers the save, draft, checkout booking, and trip booking responses, and also matches supplier refs, quote refs, quote sources, cache keys, mapping IDs, and digests.
+- `test/thailand-live-combo.test.ts` adds unit cases for written-quote expiry, unknown and incomplete fees, expiry before checkout, an expired written quote, an unconvertible currency, another party, and the old v1 contract.
+- CI has a new must-not-skip step for the mapping test, and the walkthrough gate is now 11 subtests and 12 tests.
+
+| Area | Status |
+| --- | --- |
+| Property, unit, and rate plan mappings with provenance, idempotent import, and conflict rejection | Implemented |
+| Exact-unit binding from verified mappings only | Implemented |
+| Quote contract v2, recorder, snapshot audit trail, and checkout validation | Implemented, tested with the mock supplier |
+| Real supplier mapping files (property, room, and plan IDs per supplier) | Needs a supplier feed or extranet export |
+| Real supplier quotes for `supplier_rates`, and written pilot quotes for `written_quote` | Needs a supplier feed or written replies |
+| FX beyond USD and THB for supplier currencies such as IDR | Pending. Quotes in those currencies fall back to property level |
+| Admin route or scheduled job for mapping import and quote recording | Pending. Services exist; there are no callers |
+| Supplier record management (contracts, credentials, active state) beyond `pricing.suppliers` | Pending |
+| Availability, allotment, and booking confirmation with the supplier after payment | Pending |
+| Cancellation and refund execution against the quoted terms | Pending. Terms are recorded, not enforced |
+| Exact-unit flag on, and Bali or other new destinations published | Not started. Needs separate approval |

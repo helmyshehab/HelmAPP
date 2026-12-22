@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PlannerThailandLiveComboService } from '../src/modules/planner/application/planner-thailand-live-combo.service.ts';
 import {
-  SerpApiThailandFlightsService, type ThailandFlightQuote,
+  SerpApiThailandFlightsService, THAILAND_LIVE_QUOTE_TTL_MINUTES, type ThailandFlightQuote,
 } from '../src/modules/planner/application/serpapi-thailand-flights.service.ts';
 import type { PlannerGenerateRequest, StayCandidate } from '../src/modules/planner/domain/types.ts';
-import type { ThailandComboQuoteEvidence } from '../src/modules/planner/domain/thailand-combo-quote-evidence.ts';
-import { exactUnitQuoteKey } from '../src/modules/planner/domain/quotes/exact-unit-quote.ts';
+import type {
+  ExactUnitStayEvidence, ThailandComboQuoteEvidence,
+} from '../src/modules/planner/domain/thailand-combo-quote-evidence.ts';
+import { exactUnitQuoteDigest, exactUnitQuoteKey } from '../src/modules/planner/domain/quotes/exact-unit-quote.ts';
 import { loadEnv } from '../src/infrastructure/config/env.ts';
 
 const raw: PlannerGenerateRequest = {
@@ -36,14 +38,20 @@ function staying(id: string, city: string): StayCandidate {
 }
 
 const EXACT_KEY = exactUnitQuoteKey({
-  placeId: 'bkk-base', supplierUnitRef: 'DLX-KING', supplierRatePlanRef: 'flex-breakfast',
-  checkIn: '2027-03-16', checkOut: '2027-03-18', adults: 2, children: 0,
+  supplier: 'mock', supplierPropertyRef: 'HTL-BKK', supplierUnitRef: 'DLX-KING', supplierRatePlanRef: 'flex-breakfast',
+  checkIn: '2027-03-16', checkOut: '2027-03-18', adults: 2, childAges: [],
 });
+const MAPPING_IDS = {
+  property: '00000000-0000-4000-8000-000000000001', unit: '00000000-0000-4000-8000-000000000002',
+  ratePlan: '00000000-0000-4000-8000-000000000003',
+};
+const TERMS = { board: 'breakfast', cancellation: 'free until 2027-03-13', payment: 'pay at booking' };
 const exactQuote = (overrides: Record<string, unknown> = {}) => ({
-  status: 'priced', supplier: 'mock', placeId: 'bkk-base', supplierUnitRef: 'DLX-KING',
+  contract: 'helm.exact-unit-quote.v2', status: 'priced', quoteSource: 'supplier_rates', supplier: 'mock',
+  supplierQuoteRef: 'Q-1', supplierPropertyRef: 'HTL-BKK', supplierUnitRef: 'DLX-KING',
   supplierRatePlanRef: 'flex-breakfast', checkIn: '2027-03-16', checkOut: '2027-03-18', adults: 2, children: 0,
-  currency: 'USD', totalMinor: 21_000, observedAt: new Date().toISOString(),
-  terms: { board: 'breakfast', cancellation: 'free until 2027-03-13' }, ...overrides,
+  childAges: [], units: 1, currency: 'USD', totalMinor: 21_000, mandatoryFeeCompleteness: 'complete', terms: TERMS,
+  observedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 60 * 60_000).toISOString(), ...overrides,
 });
 
 function fixture({
@@ -99,8 +107,9 @@ function fixture({
         direction, totalMinor: 3000, currency: 'USD', driveMinutes: 35, areaRateId: TRANSFER_IDS[direction],
       })),
       listExactUnitBindings: async (ids: string[]) => ids.includes('bkk-base') ? [{
-        placeId: 'bkk-base', unitId: 'bkk-base', offerId: 'offer-bkk-base', ratePlanCode: 'flex-breakfast',
-        supplierUnitRef: 'DLX-KING', unitName: 'Deluxe King Room',
+        placeId: 'bkk-base', unitId: 'bkk-base', offerId: 'offer-bkk-base', unitName: 'Deluxe King Room',
+        supplier: 'mock', supplierPropertyRef: 'HTL-BKK', supplierUnitRef: 'DLX-KING',
+        supplierRatePlanRef: 'flex-breakfast', mappingIds: MAPPING_IDS,
       }] : [],
     },
     { getFxReference: async () => localAi ? { rate: '0.03' } : null },
@@ -402,17 +411,34 @@ test('a stored exact room quote prices the stay, names the unit, and binds it to
     [['bkk-base', 'Deluxe King Room'], ['hkt-base', 'Room for 2 adults']]);
   const evidence = evidenceOf(plan);
   assert.deepEqual(evidence.payable, { currency: 'USD', totalMinor: 91_000 });
-  assert.deepEqual(evidence.hotels[0], {
-    basis: 'exact_unit', evidenceKey: EXACT_KEY, unitId: 'bkk-base', offerId: 'offer-bkk-base', supplier: 'mock',
-    supplierUnitRef: 'DLX-KING', supplierRatePlanRef: 'flex-breakfast',
-    terms: { board: 'breakfast', cancellation: 'free until 2027-03-13' },
-    placeId: 'bkk-base', checkIn: '2027-03-16', checkOut: '2027-03-18', adults: 2, children: 0, currency: 'USD',
-    totalMinor: 21_000, observedAt: evidence.hotels[0]!.observedAt, expiresAt: evidence.hotels[0]!.expiresAt,
+  const stored = evidence.hotels[0] as ExactUnitStayEvidence;
+  assert.deepEqual(stored, {
+    basis: 'exact_unit', evidenceKey: EXACT_KEY, placeId: 'bkk-base', unitId: 'bkk-base', offerId: 'offer-bkk-base',
+    mappingIds: MAPPING_IDS, quote: { ...exactQuote(), observedAt: stored.quote.observedAt, expiresAt: stored.quote.expiresAt },
+    quoteSha256: exactUnitQuoteDigest(stored.quote), expiresAt: stored.expiresAt,
   });
+  // A live supplier rate is payable for the live quote window, even when the supplier allows longer.
+  assert.equal(Date.parse(stored.expiresAt), Date.parse(stored.quote.observedAt) + THAILAND_LIVE_QUOTE_TTL_MINUTES * 60_000);
   assert.equal((evidence.hotels[1] as { propertyToken: string }).propertyToken, 'token-hkt-base');
   const hotelLine = (plan.estimate?.lineItems as Array<{ key: string; label: string }>)
     .find(({ key }) => key === 'live-hotel-bangkok');
   assert.equal(hotelLine?.label, 'bkk-base · Deluxe King Room');
+});
+
+test('a written supplier quote for this stay is payable until its own expiry, not a live observation window', async () => {
+  const expiresAt = new Date(Date.now() + 2 * 86_400_000).toISOString();
+  const { service, requests } = fixture({ exactUnits: true, unitQuote: exactQuote({
+    quoteSource: 'written_quote', supplierQuoteRef: 'email-2027-03-01',
+    observedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(), expiresAt,
+  }) });
+  const plan = await service.assemble(raw);
+  assert.equal(plan.outcome, 'validated_complete');
+  assert.ok(!requests.some((request) => request.startsWith('hotel:bkk-base')));
+  const stored = evidenceOf(plan).hotels[0] as ExactUnitStayEvidence;
+  assert.equal(stored.quote.quoteSource, 'written_quote');
+  assert.equal(stored.expiresAt, expiresAt);
+  // The trip itself still expires with its live flight fares.
+  assert.ok(Date.parse(evidenceOf(plan).expiresAt) < Date.parse(expiresAt));
 });
 
 test('without a matching exact quote the stay stays property-level and never names a catalog room', async () => {
@@ -424,6 +450,18 @@ test('without a matching exact quote the stay stays property-level and never nam
     ['other dates', { exactUnits: true, unitQuote: exactQuote({ checkOut: '2027-03-19' }) }],
     ['stale quote', { exactUnits: true, unitQuote: exactQuote({ observedAt: new Date(Date.now() - 20 * 60_000).toISOString() }) }],
     ['mock supplier without mock payments', { exactUnits: true, unitQuote: exactQuote(), paymentProvider: 'live' }],
+    ['unknown mandatory fees', { exactUnits: true, unitQuote: exactQuote({ mandatoryFeeCompleteness: 'unknown' }) }],
+    ['incomplete mandatory fees', { exactUnits: true, unitQuote: exactQuote({ mandatoryFeeCompleteness: 'incomplete' }) }],
+    ['supplier quote expiring before checkout', { exactUnits: true,
+      unitQuote: exactQuote({ expiresAt: new Date(Date.now() + 60_000).toISOString() }) }],
+    ['written quote past its own expiry', { exactUnits: true, unitQuote: exactQuote({ quoteSource: 'written_quote',
+      observedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(), expiresAt: new Date(Date.now() - 60_000).toISOString() }) }],
+    ['a currency the trip cannot convert', { exactUnits: true, unitQuote: exactQuote({ currency: 'IDR', totalMinor: 3_000_000 }) }],
+    ['a quote for another party', { exactUnits: true, unitQuote: exactQuote({ children: 1, childAges: [8] }) }],
+    ['the earlier contract without fees or expiry', { exactUnits: true, unitQuote: {
+      status: 'priced', supplier: 'mock', placeId: 'bkk-base', supplierUnitRef: 'DLX-KING',
+      supplierRatePlanRef: 'flex-breakfast', checkIn: '2027-03-16', checkOut: '2027-03-18', adults: 2, children: 0,
+      currency: 'USD', totalMinor: 21_000, observedAt: new Date().toISOString(), terms: TERMS } }],
   ];
   for (const [name, options] of variants) {
     const { service, requests } = fixture(options);

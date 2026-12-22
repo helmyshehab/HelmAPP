@@ -238,6 +238,25 @@ export class PlannerLiveQuoteEvidenceRepository {
     `);
   }
 
+  async putEvidenceUntil(args: {
+    quoteKey: string;
+    provider: ProviderKind;
+    payload: Record<string, unknown>;
+    expiresAt: string;
+  }): Promise<void> {
+    await this.db.execute(sql`
+      insert into planner.provider_quote_evidence
+        (quote_key, provider, payload, fetched_at, expires_at)
+      values (${args.quoteKey}, ${args.provider}, ${JSON.stringify(args.payload)}::jsonb, now(),
+        ${args.expiresAt}::timestamptz)
+      on conflict (quote_key) do update set
+        provider = excluded.provider,
+        payload = excluded.payload,
+        fetched_at = excluded.fetched_at,
+        expires_at = excluded.expires_at
+    `);
+  }
+
   /**
    * Deduplicate identical evidence fetches across concurrent requests.
    * L1: process map; L2: fresh Postgres row.
