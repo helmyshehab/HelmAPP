@@ -537,6 +537,7 @@ class DemoBookingService {
     required this.attentionNote,
     required this.document,
     required this.confirmedAt,
+    this.cancelled = false,
   });
 
   final String id;
@@ -548,6 +549,9 @@ class DemoBookingService {
   final String? attentionNote;
   final DemoBookingServiceDocument document;
   final String? confirmedAt;
+
+  /// The supplier cancelled this stay and it has not been confirmed again.
+  final bool cancelled;
 
   factory DemoBookingService.fromJson(Map<String, dynamic> json) =>
       DemoBookingService(
@@ -562,6 +566,7 @@ class DemoBookingService {
           json['document'] as Map<String, dynamic>,
         ),
         confirmedAt: json['confirmedAt'] as String?,
+        cancelled: json['cancelled'] == true,
       );
 }
 
@@ -638,6 +643,9 @@ class DemoTripBooking {
     this.balanceMinor,
     this.amountPaidMinor,
     this.balanceDueDate,
+    this.amountRefundedMinor,
+    this.refundPendingMinor,
+    this.canPayBalance,
     this.syntheticPricing,
     this.mockPayment,
   });
@@ -659,6 +667,11 @@ class DemoTripBooking {
   final int? balanceMinor;
   final int? amountPaidMinor;
   final String? balanceDueDate;
+  final int? amountRefundedMinor;
+  final int? refundPendingMinor;
+
+  /// Server decision on balance collection; false once any refund exists.
+  final bool? canPayBalance;
   final bool? syntheticPricing;
   final bool? mockPayment;
 
@@ -682,6 +695,9 @@ class DemoTripBooking {
         balanceMinor: (json['balanceMinor'] as num?)?.toInt(),
         amountPaidMinor: (json['amountPaidMinor'] as num?)?.toInt(),
         balanceDueDate: json['balanceDueDate'] as String?,
+        amountRefundedMinor: (json['amountRefundedMinor'] as num?)?.toInt(),
+        refundPendingMinor: (json['refundPendingMinor'] as num?)?.toInt(),
+        canPayBalance: json['canPayBalance'] as bool?,
         syntheticPricing: json['syntheticPricing'] as bool?,
         mockPayment: json['mockPayment'] as bool?,
       );

@@ -143,6 +143,34 @@ class BreathtakingServices {
   Future<void> openVoucher(String key, String? type) => platform
       .invokeMethod<void>('openVoucher', {'key': key, 'contentType': type});
 
+  /// Saved vouchers whose booking service no longer offers its document.
+  ///
+  /// Keys are `account.bookingId.serviceId`. Vouchers for bookings missing from
+  /// [bookings] stay listed, since their current state is unknown.
+  static Iterable<String> withdrawnVoucherKeys(
+      List<Map<String, dynamic>> saved, List<DemoTripBooking> bookings) sync* {
+    final byId = {for (final booking in bookings) booking.id: booking};
+    for (final voucher in saved) {
+      final parts = (voucher['key'] as String).split('.');
+      if (parts.length != 3) continue;
+      final booking = byId[parts[1]];
+      if (booking == null) continue;
+      final offered = booking.services.any((service) =>
+          service.id == parts[2] &&
+          service.status == 'confirmed' &&
+          service.document.available);
+      if (!offered) yield voucher['key'] as String;
+    }
+  }
+
+  static Future<void> forgetVouchers(
+      String account, Iterable<String> keys) async {
+    final preferences = await SharedPreferences.getInstance();
+    for (final key in keys) {
+      await preferences.remove('trip-voucher.$account.$key');
+    }
+  }
+
   static Future<List<Map<String, dynamic>>> savedVouchers(
       String account) async {
     final preferences = await SharedPreferences.getInstance();

@@ -71,6 +71,9 @@ DemoTripBooking _booking({
   int? amountPaidMinor,
   int? balanceMinor,
   String? balanceDueDate,
+  int? amountRefundedMinor,
+  int? refundPendingMinor,
+  bool? canPayBalance,
 }) {
   return DemoTripBooking(
     id: _bookingId,
@@ -115,10 +118,226 @@ DemoTripBooking _booking({
     amountPaidMinor: amountPaidMinor,
     balanceMinor: balanceMinor,
     balanceDueDate: balanceDueDate,
+    amountRefundedMinor: amountRefundedMinor,
+    refundPendingMinor: refundPendingMinor,
+    canPayBalance: canPayBalance,
   );
 }
 
+const _activityId = '77777777-7777-4777-8777-777777777777';
+
+const _phuketItinerary = <String, dynamic>{
+  'kind': 'phuket_planner_request_v1',
+  'itinerary': {
+    'schedule': [
+      {'dayNumber': 1, 'label': 'Check-in · Kata Hotel'},
+    ],
+  },
+};
+
+DemoBookingService _stay({
+  String status = 'confirmed',
+  bool cancelled = false,
+  String? note,
+}) =>
+    DemoBookingService(
+      id: _stayId,
+      kind: 'stay',
+      activitySlug: null,
+      status: status,
+      details: const {},
+      attentionNote: note,
+      document: _noDoc,
+      confirmedAt: status == 'confirmed' ? '2027-01-01T00:00:00.000Z' : null,
+      cancelled: cancelled,
+    );
+
+DemoBookingService _activity({String status = 'confirmed'}) =>
+    DemoBookingService(
+      id: _activityId,
+      kind: 'activity',
+      activitySlug: 'kata-snorkel',
+      status: status,
+      details: const {'activityName': 'Kata snorkel'},
+      attentionNote: null,
+      document: _noDoc,
+      confirmedAt: status == 'confirmed' ? '2027-01-01T00:00:00.000Z' : null,
+    );
+
+DemoTripBooking _phuketDeposit({
+  String status = 'confirmed',
+  List<DemoBookingService>? services,
+  int? amountRefundedMinor,
+  int? refundPendingMinor,
+  bool? canPayBalance,
+}) =>
+    _booking(
+      status: status,
+      bookingKind: 'phuket_planner',
+      paymentStatus: 'deposit_paid',
+      currency: 'EGP',
+      totalMinor: 2000000,
+      amountPaidMinor: 600000,
+      balanceMinor: 1400000,
+      balanceDueDate: '2027-02-08',
+      constraints: _phuketItinerary,
+      services: services ?? [_stay()],
+      amountRefundedMinor: amountRefundedMinor,
+      refundPendingMinor: refundPendingMinor,
+      canPayBalance: canPayBalance,
+    );
+
 void main() {
+  group('refund and balance display', () {
+    test('eligible unrefunded booking keeps balance and Pay balance', () {
+      final booking = _phuketDeposit(
+          amountRefundedMinor: 0, refundPendingMinor: 0, canPayBalance: true);
+      final brief = buildTripBrief(booking);
+      expect(brief.primaryAction, TripBriefPrimaryAction.payBalance);
+      expect(tripBookingPaymentLines(booking),
+          contains(contains('Remaining balance · EGP 14000.00 · due by 2027-02-08')));
+      expect(brief.statusLabel, 'Confirmed · Balance due');
+    });
+
+    test('pending refund shows its amount and removes balance due', () {
+      final booking = _phuketDeposit(
+          refundPendingMinor: 300000,
+          amountRefundedMinor: 0,
+          canPayBalance: false);
+      final lines = tripBookingPaymentLines(booking);
+      expect(lines, contains(contains('Pending refund · EGP 3000.00')));
+      expect(lines.where((line) => line.contains('Remaining balance')), isEmpty);
+      final brief = buildTripBrief(booking);
+      expect(brief.primaryAction, isNot(TripBriefPrimaryAction.payBalance));
+      expect(brief.pendingExplanation, contains('refunding EGP 3000.00'));
+      expect(brief.pendingExplanation, isNot(contains('Pay the remaining')));
+      expect(brief.statusLabel, 'Refund pending');
+    });
+
+    test('succeeded refund shows Refunded and no balance due', () {
+      final booking = _phuketDeposit(
+          refundPendingMinor: 0,
+          amountRefundedMinor: 300000,
+          canPayBalance: false);
+      final lines = tripBookingPaymentLines(booking);
+      expect(lines, contains(contains('Refunded · EGP 3000.00')));
+      expect(lines.where((line) => line.contains('Remaining balance')), isEmpty);
+      final brief = buildTripBrief(booking);
+      expect(brief.primaryAction, isNot(TripBriefPrimaryAction.payBalance));
+      expect(brief.pendingExplanation, contains('refunded EGP 3000.00'));
+      expect(brief.statusLabel, 'Refunded');
+    });
+
+    test('refund fields alone block Pay balance even if canPayBalance is stale',
+        () {
+      final brief = buildTripBrief(_phuketDeposit(
+          amountRefundedMinor: 300000, canPayBalance: true));
+      expect(brief.primaryAction, isNot(TripBriefPrimaryAction.payBalance));
+    });
+
+    test('server canPayBalance false hides Pay balance without a refund', () {
+      final booking = _phuketDeposit(
+          amountRefundedMinor: 0, refundPendingMinor: 0, canPayBalance: false);
+      expect(buildTripBrief(booking).primaryAction,
+          isNot(TripBriefPrimaryAction.payBalance));
+      expect(tripBookingPaymentLines(booking),
+          contains(contains('Remaining balance')));
+    });
+  });
+
+  group('Trip Mode access with a cancelled stay', () {
+    test('cancelled stay plus confirmed activity keeps Trip Mode open', () {
+      final booking = _phuketDeposit(
+        status: 'pending_confirmation',
+        services: [
+          _stay(
+              status: 'needs_attention',
+              cancelled: true,
+              note: 'This stay was cancelled with the hotel.'),
+          _activity(),
+        ],
+      );
+      final brief = buildTripBrief(booking);
+      expect(brief.tripModeState, TripBriefTripModeState.open);
+      final stay = brief.services.firstWhere((s) => s.service.kind == 'stay');
+      expect(stay.statusLabel, 'Needs attention');
+      expect(stay.attentionAction, 'This stay was cancelled with the hotel.');
+      expect(stay.service.document.available, isFalse);
+      final activity =
+          brief.services.firstWhere((s) => s.service.kind == 'activity');
+      expect(activity.statusLabel, 'Confirmed');
+      expect(brief.primaryAction, isNot(TripBriefPrimaryAction.payBalance));
+      expect(brief.pendingExplanation, contains('balance is on hold'));
+      expect(brief.statusLabel, 'Booking in progress · Needs attention');
+      expect(
+          tripBookingPaymentLines(booking)
+              .where((line) => line.contains('Remaining balance')),
+          isEmpty);
+    });
+
+    test('no confirmed services keeps the existing lock', () {
+      final booking = _phuketDeposit(
+        status: 'pending_confirmation',
+        services: [_stay(status: 'needs_attention', cancelled: true)],
+      );
+      expect(buildTripBrief(booking).tripModeState,
+          TripBriefTripModeState.preparing);
+    });
+
+    test('attention that is not a cancellation keeps the existing lock', () {
+      final booking = _phuketDeposit(
+        status: 'pending_confirmation',
+        services: [_stay(status: 'needs_attention'), _activity()],
+      );
+      expect(buildTripBrief(booking).tripModeState,
+          TripBriefTripModeState.preparing);
+    });
+
+    test('a pending service alongside the cancellation keeps the lock', () {
+      final booking = _phuketDeposit(
+        status: 'pending_confirmation',
+        services: [
+          _stay(status: 'needs_attention', cancelled: true),
+          _activity(status: 'pending'),
+        ],
+      );
+      expect(buildTripBrief(booking).tripModeState,
+          TripBriefTripModeState.preparing);
+    });
+
+    test('a pending service does not lock out a confirmed activity', () {
+      final booking = _phuketDeposit(
+        status: 'pending_confirmation',
+        services: [
+          _stay(status: 'needs_attention', cancelled: true),
+          _activity(),
+          DemoBookingService(
+            id: _transferId,
+            kind: 'transfers',
+            activitySlug: null,
+            status: 'pending',
+            details: const {},
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: null,
+          ),
+        ],
+      );
+      final brief = buildTripBrief(booking);
+      expect(brief.tripModeState, TripBriefTripModeState.open);
+      expect(brief.primaryAction, TripBriefPrimaryAction.openTripMode);
+      final transfer =
+          brief.services.firstWhere((s) => s.service.kind == 'transfers');
+      expect(transfer.statusLabel, 'Pending');
+      expect(transfer.service.document.available, isFalse);
+      expect(
+          brief.services
+              .firstWhere((s) => s.service.kind == 'activity')
+              .statusLabel,
+          'Confirmed');
+    });
+  });
+
   test('sample Thailand Trip Mode stays locked until confirmation', () {
     final constraints = <String, dynamic>{
       'kind': 'phuket_planner_request_v1',
@@ -556,6 +775,90 @@ void main() {
       find.byKey(Key('trips-service-get-help-$_transferId')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('closing a booking reloads Trips so a stale status disappears',
+      (tester) async {
+    final stay = <String, dynamic>{
+      'id': _stayId,
+      'kind': 'stay',
+      'status': 'pending',
+      'details': <String, dynamic>{},
+      'attentionNote': null,
+      'document': {'available': false, 'fileName': null, 'contentType': null},
+      'confirmedAt': null,
+    };
+    final bookingJson = {
+      'id': _bookingId,
+      'draftId': _draftId,
+      'title': 'Ubud trip · 6 nights',
+      'status': 'pending_confirmation',
+      'services': [stay],
+      'quote': {
+        'id': _quoteId,
+        'draftId': _draftId,
+        'currency': 'EGP',
+        'source': 'demo',
+        'rateVersion': 'ubud-demo-v2',
+        'travelerCount': 2,
+        'nights': 6,
+        'flightTotalEgp': 0,
+        'lodgingTotalEgp': 2000,
+        'activitiesTotalEgp': 0,
+        'transferTotalEgp': 0,
+        'totalEgp': 2000,
+        'createdAt': '2026-11-28T00:00:00.000Z',
+        'expiresAt': '2026-11-28T01:00:00.000Z',
+      },
+      'constraints': _ubudConstraints(
+        exactStart: '2026-12-10T00:00:00.000Z',
+        exactEnd: '2026-12-16T00:00:00.000Z',
+      ),
+      'createdAt': '2026-11-28T00:00:00.000Z',
+    };
+    var listCalls = 0;
+    final auth = FakeTravelerAuth(
+      initial: const TravelerSession(
+        userId: 'user-1',
+        accessToken: 'token',
+        email: 'traveler@example.com',
+      ),
+    );
+    addTearDown(auth.dispose);
+    final api = HelmApiClient(
+      baseUrl: 'https://api.test',
+      httpClient: MockClient((request) async {
+        final path = request.url.path;
+        if (path == '/v1/trips/demo-bookings') listCalls++;
+        final body = path == '/v1/trips/demo-bookings'
+            ? {'items': [bookingJson]}
+            : path == '/v1/trips/requests'
+                ? {'items': <Object>[]}
+                : path.endsWith('/demo-bookings/$_bookingId')
+                    ? bookingJson
+                    : null;
+        if (body == null) return http.Response('unhandled', 404);
+        return http.Response(jsonEncode(body), 200,
+            headers: {'content-type': 'application/json; charset=utf-8'});
+      }),
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: TripsTab(auth: auth, apiClient: api)),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('0 of 1 services confirmed'), findsOneWidget);
+    await tester.tap(find.byKey(Key('trips-demo-booking-$_bookingId')));
+    await tester.pumpAndSettle();
+
+    stay['status'] = 'confirmed';
+    bookingJson['status'] = 'confirmed';
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+
+    expect(listCalls, 2);
+    expect(find.textContaining('1 of 1 services confirmed'), findsOneWidget);
+    expect(find.textContaining('0 of 1 services confirmed'), findsNothing);
   });
 
   test('does not fabricate times for incomplete or past itinerary data', () {

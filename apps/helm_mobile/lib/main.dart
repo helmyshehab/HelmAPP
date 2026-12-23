@@ -10,6 +10,7 @@ import 'build/trip_gen/breathtaking_services.dart';
 import 'build/trip_gen/breathtaking_trip.dart';
 import 'build/trip_gen/trip_answers.dart';
 import 'build/trip_gen/trip_demo_mode_screen.dart';
+import 'build/trip_gen/trip_mode_access.dart';
 import 'build/trip_gen/trip_preview_draft.dart';
 import 'config/api_config.dart';
 import 'config/build_info.dart';
@@ -309,7 +310,7 @@ class _HelmShellState extends State<HelmShell> {
   ) async {
     final session = widget.auth.session;
     if (session == null || _tripModeRoute != null) return;
-    if (booking.status != 'confirmed') return;
+    if (!tripModeAccessible(booking)) return;
     final breathtaking = BreathtakingTrip.fromBooking(booking);
     final isPhuket = booking.bookingKind == 'phuket_planner' || booking.bookingKind == 'thailand_combo';
     final itinerary =

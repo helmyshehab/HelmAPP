@@ -3,27 +3,49 @@ import 'package:helm_api_client/helm_api_client.dart';
 import '../build/trip_gen/planner_strings.dart';
 import '../build/trip_gen/trip_answers.dart';
 import '../build/trip_gen/trip_demo_mode_screen.dart';
+import '../build/trip_gen/trip_mode_access.dart';
 import '../build/trip_gen/trip_preview_draft.dart';
 import '../build/trip_gen/trip_planner.dart';
 import 'booking_timeline.dart';
 
+/// A pending or succeeded refund closes balance collection on the server.
+bool tripBookingHasRefund(DemoTripBooking booking) =>
+    (booking.amountRefundedMinor ?? 0) > 0 ||
+    (booking.refundPendingMinor ?? 0) > 0;
+
+/// A refund or a supplier-cancelled service puts the earlier balance on hold.
+bool tripBookingBalancePaused(DemoTripBooking booking) =>
+    tripBookingHasRefund(booking) ||
+    booking.services.any((service) => service.cancelled);
+
+String _money(DemoTripBooking booking, int minor) =>
+    '${booking.currency ?? 'EGP'} ${(minor / 100).toStringAsFixed(2)}';
+
 List<String> tripBookingPaymentLines(DemoTripBooking booking) {
   final total = booking.totalMinor;
   if (!_isPlannerBooking(booking) || total == null) return const [];
-  final currency = booking.currency ?? 'EGP';
-  String money(int minor) => '$currency ${(minor / 100).toStringAsFixed(2)}';
+  String money(int minor) => _money(booking, minor);
   final paid = booking.amountPaidMinor;
   final remaining = paid == null ? null : total - paid;
   final due = booking.balanceDueDate;
+  final pendingRefund = booking.refundPendingMinor ?? 0;
+  final refunded = booking.amountRefundedMinor ?? 0;
   return [
     PlannerStrings.bilingual(
         'Trip total · ${money(total)}', 'إجمالي الرحلة · ${money(total)}'),
     if (booking.paymentStatus == 'deposit_paid' && paid != null)
       PlannerStrings.bilingual(
           'Deposit paid · ${money(paid)}', 'العربون المدفوع · ${money(paid)}'),
+    if (pendingRefund > 0)
+      PlannerStrings.bilingual('Pending refund · ${money(pendingRefund)}',
+          'استرداد قيد التنفيذ · ${money(pendingRefund)}'),
+    if (refunded > 0)
+      PlannerStrings.bilingual(
+          'Refunded · ${money(refunded)}', 'المبلغ المسترد · ${money(refunded)}'),
     if (remaining != null &&
         remaining > 0 &&
-        booking.paymentStatus == 'deposit_paid')
+        booking.paymentStatus == 'deposit_paid' &&
+        !tripBookingBalancePaused(booking))
       PlannerStrings.bilingual(
         'Remaining balance · ${money(remaining)}${due == null ? '' : ' · due by $due'}',
         'المبلغ المتبقي · ${money(remaining)}${due == null ? '' : ' · يُستحق في $due'}',
@@ -140,23 +162,40 @@ TripBrief buildTripBrief(
   final needsAttention =
       booking.services.any((service) => service.status == 'needs_attention');
   final tripReady = booking.status == 'confirmed';
-  final canViewItinerary = tripReady &&
+  final canViewItinerary = tripModeAccessible(booking) &&
       (_isPlannerBooking(booking)
           ? phuketBookingTripModeDays(booking.constraints).isNotEmpty
           : resolved != null);
 
+  final hasRefund = tripBookingHasRefund(booking);
   final canPayBalance = _isPlannerBooking(booking) &&
-      booking.paymentStatus == 'deposit_paid' &&
-      tripReady &&
-      (booking.balanceMinor ?? 0) > 0 &&
-      ((booking.totalMinor ?? 0) - (booking.amountPaidMinor ?? 0)) > 0;
+      !tripBookingBalancePaused(booking) &&
+      (booking.canPayBalance ??
+          (booking.paymentStatus == 'deposit_paid' &&
+              tripReady &&
+              (booking.balanceMinor ?? 0) > 0 &&
+              ((booking.totalMinor ?? 0) - (booking.amountPaidMinor ?? 0)) >
+                  0));
 
   final confirmedCount =
       booking.services.where((service) => service.status == 'confirmed').length;
   final serviceCount = booking.services.length;
 
   String? pendingExplanation;
-  if (canPayBalance) {
+  if (hasRefund && _isPlannerBooking(booking)) {
+    final pending = booking.refundPendingMinor ?? 0;
+    pendingExplanation = pending > 0
+        ? 'HELM is refunding ${_money(booking, pending)} to your payment '
+            'method. The earlier balance is no longer due. HELM will contact '
+            'you about next steps.'
+        : 'HELM refunded ${_money(booking, booking.amountRefundedMinor ?? 0)} '
+            'to your payment method. The earlier balance is no longer due. '
+            'HELM will contact you about next steps.';
+  } else if (tripBookingBalancePaused(booking) &&
+      booking.paymentStatus == 'deposit_paid') {
+    pendingExplanation = 'A booked service was cancelled, so the earlier '
+        'balance is on hold. HELM will contact you about next steps.';
+  } else if (canPayBalance) {
     final currency = booking.currency ?? 'EGP';
     final remaining =
         (booking.totalMinor ?? 0) - (booking.amountPaidMinor ?? 0);

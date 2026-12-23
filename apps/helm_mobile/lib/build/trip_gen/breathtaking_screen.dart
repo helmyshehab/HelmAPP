@@ -21,6 +21,7 @@ import 'trip_mode_arrival.dart';
 import 'trip_mode_ask_helm.dart';
 import 'trip_mode_assistance.dart';
 import 'trip_mode_header.dart';
+import 'trip_mode_access.dart';
 import 'trip_mode_hero.dart';
 import 'trip_mode_next_moment.dart';
 import 'trip_mode_recap.dart';
@@ -971,6 +972,7 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
                 ),
                 const SizedBox(height: HelmSpacing.lg),
                 _BookingEssentials(
+                  cancellationNotes: tripModeCancellationNotes(trip.booking),
                   tripCardEnabled: !_bookingNeedsAttention,
                   onOpenTripCard: () =>
                       setState(() => _pane = _TripPane.tripCard),
@@ -1145,11 +1147,13 @@ enum _TripPane { today, chat, vouchers, tripCard, recap }
 
 class _BookingEssentials extends StatelessWidget {
   const _BookingEssentials({
+    this.cancellationNotes = const [],
     required this.tripCardEnabled,
     required this.onOpenTripCard,
     required this.onOpenVouchers,
   });
 
+  final List<String> cancellationNotes;
   final bool tripCardEnabled;
   final VoidCallback onOpenTripCard;
   final VoidCallback onOpenVouchers;
@@ -1171,6 +1175,21 @@ class _BookingEssentials extends StatelessWidget {
           ),
         ),
         const SizedBox(height: HelmSpacing.sm),
+        for (final (index, note) in cancellationNotes.indexed)
+          Padding(
+            key: Key('trip-mode-cancellation-note-$index'),
+            padding: const EdgeInsets.only(bottom: HelmSpacing.sm),
+            child: Text(
+              note,
+              style: const TextStyle(
+                color: TripModeTheme.sage,
+                fontFamily: HelmFonts.outfit,
+                fontFamilyFallback: HelmFonts.arabicFallback,
+                fontSize: HelmTypeSize.bodySmall,
+                height: 1.35,
+              ),
+            ),
+          ),
         OutlinedButton.icon(
           icon: const Icon(Icons.badge_outlined),
           label: const Text('Open trip card'),

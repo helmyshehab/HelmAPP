@@ -26,6 +26,7 @@ import {
   type DemoBookingServiceKind,
   type DemoBookingServiceStatus,
 } from './demo-booking-service-details';
+import { canCollectPlannerBalance } from './domain/phuket-deposit';
 
 export type DemoBookingServiceItem = {
   id: string;
@@ -41,6 +42,8 @@ export type DemoBookingServiceItem = {
     contentType: string | null;
   };
   confirmedAt: string | null;
+  /** The stay's latest supplier booking was cancelled and the service is not confirmed again. */
+  cancelled: boolean;
 };
 
 type DemoTripBooking = {
@@ -61,6 +64,9 @@ type DemoTripBooking = {
   balanceMinor?: number;
   amountPaidMinor?: number;
   balanceDueDate?: string | null;
+  amountRefundedMinor?: number;
+  refundPendingMinor?: number;
+  canPayBalance?: boolean;
   syntheticPricing?: boolean;
   mockPayment?: boolean;
 };
@@ -98,6 +104,7 @@ type ServiceRow = {
   document_bucket: string | null;
   document_path: string | null;
   confirmed_at: string | null;
+  supplier_cancelled?: boolean;
 };
 
 const bookingHeaderProjection = sql`
@@ -117,6 +124,9 @@ const bookingHeaderProjection = sql`
   balance_minor::int as "balanceMinor",
   amount_paid_minor::int as "amountPaidMinor",
   balance_due_date::text as "balanceDueDate",
+  amount_refunded_minor::int as "amountRefundedMinor",
+  (select coalesce(sum(r.amount_minor), 0) from bookings.payment_refunds r
+    where r.booking_id = demo_trip_bookings.id and r.status = 'requested')::int as "refundPendingMinor",
   synthetic_pricing as "syntheticPricing",
   mock_payment as "mockPayment"
 `;
@@ -136,6 +146,7 @@ function mapService(row: ServiceRow): DemoBookingServiceItem {
       contentType: row.document_content_type,
     },
     confirmedAt: row.confirmed_at,
+    cancelled: row.supplier_cancelled === true && row.status !== 'confirmed',
   };
 }
 
@@ -261,7 +272,12 @@ export class DemoTripBookingsService {
         document_path,
         case when confirmed_at is null then null
           else to_char(confirmed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
-        end as confirmed_at
+        end as confirmed_at,
+        coalesce((
+          select sb.status = 'cancelled' from bookings.supplier_bookings sb
+          where sb.service_id = demo_booking_services.id
+          order by sb.attempt_no desc limit 1
+        ), false) as supplier_cancelled
       from bookings.demo_booking_services
       where booking_id = ${bookingId}::uuid
       order by
@@ -323,6 +339,15 @@ export class DemoTripBookingsService {
       ),
       status,
       fulfillmentStatus: status === 'confirmed' ? 'confirmed' : 'awaiting_operations',
+      canPayBalance: canCollectPlannerBalance({
+        bookingKind: header.bookingKind,
+        paymentStatus: header.paymentStatus,
+        totalMinor: header.totalMinor ?? 0,
+        amountPaidMinor: header.amountPaidMinor ?? 0,
+        amountRefundedMinor: header.amountRefundedMinor ?? 0,
+        refundPendingMinor: header.refundPendingMinor ?? 0,
+        allServicesConfirmed: status === 'confirmed',
+      }),
     };
   }
 

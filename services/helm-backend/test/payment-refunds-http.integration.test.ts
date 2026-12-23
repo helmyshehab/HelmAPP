@@ -469,7 +469,13 @@ test('payment refunds: migrations, roles, partial and full refunds, duplicates, 
 
     await t.test('after a deposit refund the traveler cannot pay the earlier balance', async () => {
       const checkout = (await nestApp.getUrl()) + '/v1/planner/checkout';
+      const trips = (await nestApp.getUrl()) + '/v1/trips/demo-bookings';
       const view = async (bookingId: string) => (await httpJson(checkout, 'GET', `/bookings/${bookingId}`, customer)).json;
+      const tripView = async (bookingId: string) => {
+        const res = await httpJson(trips, 'GET', `/${bookingId}`, customer);
+        assert.equal(res.status, 200, JSON.stringify(res.json));
+        return [res.json.canPayBalance, res.json.amountRefundedMinor, res.json.refundPendingMinor, res.json.paymentStatus];
+      };
       const payBalance = (bookingId: string, key = `qa-bal-${randomUUID()}`) =>
         httpJson(checkout, 'POST', `/bookings/${bookingId}/pay-balance`, customer, { clientRequestKey: key });
       const balanceCharges = async (bookingId: string) => (await client`select count(*)::int as n from bookings.payment_intents
@@ -480,6 +486,7 @@ test('payment refunds: migrations, roles, partial and full refunds, duplicates, 
       const before = await view(control);
       assert.deepEqual([before.canPayBalance, before.remainingMinor, before.amountRefundedMinor, before.refundPendingMinor],
         [true, 1_400_000, 0, 0], JSON.stringify(before));
+      assert.deepEqual(await tripView(control), [true, 0, 0, 'deposit_paid']);
       const paidOff = await payBalance(control);
       assert.deepEqual([paidOff.status, paidOff.json.paymentStatus], [200, 'paid_in_full'], JSON.stringify(paidOff.json));
 
@@ -488,6 +495,7 @@ test('payment refunds: migrations, roles, partial and full refunds, duplicates, 
         assert.equal((await refund(bookingId, amount)).json.refund.status, 'succeeded');
         const after = await view(bookingId);
         assert.deepEqual([after.canPayBalance, after.amountRefundedMinor, after.paymentStatus], [false, amount, 'deposit_paid']);
+        assert.deepEqual(await tripView(bookingId), [false, amount, 0, 'deposit_paid']);
         const refused = await payBalance(bookingId);
         assert.equal(refused.status, 409);
         assert.match(refused.json.detail, /has a refund, so its earlier balance is no longer due/);
@@ -501,6 +509,7 @@ test('payment refunds: migrations, roles, partial and full refunds, duplicates, 
       assert.equal((await refund(open, 50_000)).status, 503);
       const pendingView = await view(open);
       assert.deepEqual([pendingView.canPayBalance, pendingView.refundPendingMinor], [false, 50_000]);
+      assert.deepEqual(await tripView(open), [false, 0, 50_000, 'deposit_paid']);
       assert.equal((await payBalance(open)).status, 409);
       assert.equal(await balanceCharges(open), 0);
 
