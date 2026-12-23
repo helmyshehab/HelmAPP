@@ -5,6 +5,7 @@ import 'package:helm_api_client/helm_api_client.dart';
 
 import '../../auth/traveler_session.dart';
 import '../../theme/helm_tokens.dart';
+import 'checkout_prepare_failure.dart';
 import 'phuket_checkout_screen.dart';
 import 'phuket_planner_draft_answers.dart';
 import 'planner_rollout.dart';
@@ -761,18 +762,74 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
           ),
         ),
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      _showSnack(
-        PlannerStrings.bilingual(
-          'Could not open checkout. Accept any price refresh and try again.',
-          'تعذّر فتح الدفع. اقبل أي تحديث للسعر وحاول مرة أخرى.',
-        ),
-        error: true,
-      );
+      _showCheckoutPrepareFailure(checkoutPrepareFailureFor(e));
     } finally {
       if (mounted) setState(() => _openingCheckout = false);
     }
+  }
+
+  void _showCheckoutPrepareFailure(CheckoutPrepareFailure failure) {
+    SnackBarAction? action;
+    switch (failure.kind) {
+      case CheckoutPrepareFailureKind.priceChanged:
+        setState(() => _versionSubmitConflict = true);
+      case CheckoutPrepareFailureKind.pricesExpired:
+        action = _snackAction(
+          key: const Key('trip-preview-checkout-refresh-prices'),
+          label: 'Refresh prices',
+          onPressed: _refreshExpiredPrices,
+        );
+      case CheckoutPrepareFailureKind.planChanged:
+        final draftId = _draftId;
+        if (draftId != null) {
+          action = _snackAction(
+            key: const Key('trip-preview-checkout-reload-plan'),
+            label: 'Refresh',
+            onPressed: () => _loadDraft(draftId),
+          );
+        }
+      case CheckoutPrepareFailureKind.startDatePassed:
+        action = _snackAction(
+          key: const Key('trip-preview-checkout-change-dates'),
+          label: 'Change dates',
+          onPressed: _editAnswers,
+        );
+      case CheckoutPrepareFailureKind.incompleteQuote:
+      case CheckoutPrepareFailureKind.overBudget:
+      case CheckoutPrepareFailureKind.unavailable:
+        break;
+    }
+    _showSnack(
+      PlannerStrings.bilingual(failure.messageEn, failure.messageAr),
+      key: Key('trip-preview-checkout-error-${failure.kind.name}'),
+      error: true,
+      action: action,
+    );
+  }
+
+  SnackBarAction _snackAction({
+    required Key key,
+    required String label,
+    required VoidCallback onPressed,
+  }) {
+    return SnackBarAction(
+      key: key,
+      label: label,
+      textColor: Theme.of(context).colorScheme.onErrorContainer,
+      onPressed: onPressed,
+    );
+  }
+
+  Future<void> _refreshExpiredPrices() async {
+    if (_saving || _mutating || _openingCheckout) return;
+    if (_hasUnsavedPreview || _draftId == null) {
+      await _generatePlan();
+      return;
+    }
+    setState(() => _refreshNeeded = true);
+    await _refreshAndAccept();
   }
 
   Future<void> _save() async {
@@ -1187,7 +1244,12 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
     }
   }
 
-  void _showSnack(String message, {Key? key, bool error = false}) {
+  void _showSnack(
+    String message, {
+    Key? key,
+    bool error = false,
+    SnackBarAction? action,
+  }) {
     if (!mounted) return;
     final scheme = Theme.of(context).colorScheme;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -1195,6 +1257,7 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
         key: key,
         behavior: SnackBarBehavior.floating,
         backgroundColor: error ? scheme.errorContainer : null,
+        action: action,
         content: Text(
           message,
           style: error ? TextStyle(color: scheme.onErrorContainer) : null,

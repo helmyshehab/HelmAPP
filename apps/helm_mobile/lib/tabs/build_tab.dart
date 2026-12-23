@@ -112,7 +112,6 @@ class _BuildTabState extends State<BuildTab> {
 
   _BuildLoadState _state = _BuildLoadState.signedOut;
   List<TripDraft> _drafts = const [];
-  Object? _error;
   bool _creating = false;
   String? _boundUserId;
   TripAnswers _tripAnswers = const TripAnswers();
@@ -366,7 +365,6 @@ class _BuildTabState extends State<BuildTab> {
 
   void _clearPrivateDraftState() {
     _drafts = const [];
-    _error = null;
     _creating = false;
     _tripAnswers = const TripAnswers();
   }
@@ -488,10 +486,7 @@ class _BuildTabState extends State<BuildTab> {
     }
     final generation = widget.auth.authGeneration;
 
-    setState(() {
-      _state = _BuildLoadState.loading;
-      _error = null;
-    });
+    setState(() => _state = _BuildLoadState.loading);
 
     try {
       await _client.bootstrapCustomerProfile(accessToken: session.accessToken);
@@ -510,12 +505,9 @@ class _BuildTabState extends State<BuildTab> {
         _state =
             visible.isEmpty ? _BuildLoadState.empty : _BuildLoadState.success;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted || !_isAuthCurrent(generation)) return;
-      setState(() {
-        _error = e;
-        _state = _BuildLoadState.failure;
-      });
+      setState(() => _state = _BuildLoadState.failure);
     }
   }
 
@@ -537,11 +529,10 @@ class _BuildTabState extends State<BuildTab> {
       if (mounted && _isAuthCurrent(generation)) {
         await _loadDrafts();
       }
-    } catch (e) {
+    } catch (_) {
       if (!mounted || !_isAuthCurrent(generation)) return;
       setState(() {
         _creating = false;
-        _error = e;
         _state = _BuildLoadState.failure;
       });
     }
@@ -614,14 +605,15 @@ class _BuildTabState extends State<BuildTab> {
             _journeysSection(context),
             const SizedBox(height: HelmSpacing.md),
             Text(
-              'Could not load drafts',
+              'We could not load your journeys',
               key: const Key('build-failure'),
               style: Theme.of(context).textTheme.titleMedium,
               textAlign: TextAlign.start,
             ),
             const SizedBox(height: HelmSpacing.sm),
             Text(
-              _error?.toString() ?? 'Unknown error',
+              'Your saved journeys are safe. Try again in a moment.',
+              key: const Key('build-failure-detail'),
               textAlign: TextAlign.start,
               style: Theme.of(context).textTheme.bodyMedium,
             ),
@@ -707,7 +699,6 @@ class _BuildTabState extends State<BuildTab> {
       _drafts = _drafts.where((d) => d.id != draft.id).toList(growable: false);
       _state =
           _drafts.isEmpty ? _BuildLoadState.empty : _BuildLoadState.success;
-      _error = null;
     });
     try {
       await _client.deleteTripDraft(

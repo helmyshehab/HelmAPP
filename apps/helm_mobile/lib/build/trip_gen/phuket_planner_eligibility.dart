@@ -42,6 +42,28 @@ bool isSurprisePhuketPlannerHandoff(TripAnswers answers) {
   return answers.destination == TripDestinationChoice.surprise;
 }
 
+/// All-in Thailand planner pricing starts from the departure city, so the
+/// request always includes flights (see [buildPhuketPlannerRequestBody]).
+bool plannerRequiresFlights(TripAnswers answers) {
+  if (!PlannerRollout.isPhuketLiveItineraryEnabled &&
+      !PlannerRollout.isPhuketAllInBudgetEnabled) {
+    return false;
+  }
+  return isPhuketPlannerBuild(answers) ||
+      isSurprisePhuketPlannerHandoff(answers);
+}
+
+/// Answers with Flights kept in budget coverage when the planner requires it.
+TripAnswers withPlannerRequiredCoverage(TripAnswers answers) {
+  if (!plannerRequiresFlights(answers) ||
+      answers.budgetCategories.contains(TripBudgetCategory.flights)) {
+    return answers;
+  }
+  return answers.copyWith(
+    budgetCategories: {...answers.budgetCategories, TripBudgetCategory.flights},
+  );
+}
+
 bool _isThailandPlannerSlug(String? slug) {
   final normalized = slug?.trim().toLowerCase() ?? '';
   return thailandPlannerDestinationSlugs.contains(normalized);

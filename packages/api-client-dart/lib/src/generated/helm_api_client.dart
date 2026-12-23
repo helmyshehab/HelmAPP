@@ -1008,7 +1008,9 @@ class HelmApiClient {
       }),
     );
     if (response.statusCode != 200) {
-      throw Exception('preparePhuketCheckoutOffer failed: ${response.statusCode}');
+      throw Exception(
+        'preparePhuketCheckoutOffer failed: ${response.statusCode} ${response.body}',
+      );
     }
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
