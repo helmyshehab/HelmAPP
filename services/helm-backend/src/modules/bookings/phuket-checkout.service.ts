@@ -108,6 +108,10 @@ export type PhuketBookingPaymentView = {
   depositMinor: number;
   balanceMinor: number;
   amountPaidMinor: number;
+  /** Succeeded refunds; amountPaidMinor still counts what was charged. */
+  amountRefundedMinor: number;
+  /** Refunds sent to the provider whose answer is not yet known. */
+  refundPendingMinor: number;
   remainingMinor: number;
   balanceDueDate: string | null;
   canPayBalance: boolean;
@@ -823,6 +827,9 @@ export class PhuketCheckoutService {
         bookingId, paymentAttempt: { status: 'succeeded' as const, reused: true, amountMinor: paid.amount },
       };
       const view = await this.loadPaymentLedger(principal.userId, bookingId, tx);
+      if (view.amountRefundedMinor > 0 || view.refundPendingMinor > 0) {
+        throw AppException.conflict('This booking has a refund, so its earlier balance is no longer due. HELM will contact you.');
+      }
       if (!view.canPayBalance) {
         throw AppException.conflict(
           'Balance payment is available only after Operations confirms the booking and a deposit remains due',
@@ -862,6 +869,8 @@ export class PhuketCheckoutService {
       depositMinor: number;
       balanceMinor: number;
       amountPaidMinor: number;
+      amountRefundedMinor: number;
+      refundPendingMinor: number;
       balanceDueDate: string | null;
       syntheticPricing: boolean;
       bookingKind: string;
@@ -874,6 +883,9 @@ export class PhuketCheckoutService {
         deposit_minor::int as "depositMinor",
         balance_minor::int as "balanceMinor",
         amount_paid_minor::int as "amountPaidMinor",
+        amount_refunded_minor::int as "amountRefundedMinor",
+        (select coalesce(sum(r.amount_minor), 0) from bookings.payment_refunds r
+          where r.booking_id = demo_trip_bookings.id and r.status = 'requested')::int as "refundPendingMinor",
         balance_due_date::text as "balanceDueDate",
         synthetic_pricing as "syntheticPricing",
         booking_kind as "bookingKind",
@@ -897,6 +909,8 @@ export class PhuketCheckoutService {
       (row.bookingKind === 'phuket_planner' || row.bookingKind === 'thailand_combo') &&
       row.paymentStatus === 'deposit_paid' &&
       remainingMinor > 0 &&
+      row.amountRefundedMinor === 0 &&
+      row.refundPendingMinor === 0 &&
       fulfillmentStatus === 'confirmed';
     return {
       bookingId,
@@ -907,6 +921,8 @@ export class PhuketCheckoutService {
       depositMinor: row.depositMinor,
       balanceMinor: row.balanceMinor,
       amountPaidMinor: row.amountPaidMinor,
+      amountRefundedMinor: row.amountRefundedMinor,
+      refundPendingMinor: row.refundPendingMinor,
       remainingMinor,
       balanceDueDate: row.balanceDueDate,
       canPayBalance,

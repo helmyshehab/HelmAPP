@@ -22,6 +22,8 @@ export type RefundRequest = {
   /** The same key always reaches the same provider refund. */
   idempotencyKey: string;
   bookingId: string;
+  /** The provider session of the charge being refunded. */
+  providerSessionId: string | null;
   amountMinor: number;
   currency: string;
 };

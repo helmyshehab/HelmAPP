@@ -9,6 +9,7 @@ import { PaymentRefundsService } from './payment-refunds.service';
 const uuidParam = new ZodValidationPipe(z.string().uuid());
 const requestBody = z.object({
   bookingId: z.string().uuid(),
+  paymentIntentId: z.string().uuid(),
   amountMinor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   reason: z.string().trim().min(1).max(500),
   clientRequestKey: z.string().regex(/^\S{8,200}$/),

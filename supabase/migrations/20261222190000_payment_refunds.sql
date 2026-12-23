@@ -1,9 +1,10 @@
 -- Traveler refund ledger for paid bookings. One row per refund an administrator asks the payment provider for, keyed
--- by the client's request key so a repeated request returns the same refund. Status moves requested -> succeeded |
--- failed; a refund whose provider answer is unknown stays requested and is retried with the same provider key.
--- Requested and succeeded refunds together can never exceed the booking's amount paid: the insert locks the booking
--- and counts them, and bookings.demo_trip_bookings.amount_refunded_minor (succeeded refunds only) stays within
--- amount_paid_minor. Supplier cancellation penalties stay on bookings.supplier_bookings and are not traveler refunds;
+-- by the client's request key so a repeated request returns the same refund. Each refund returns part of one
+-- succeeded charge (bookings.payment_intents) of the same booking, in that charge's currency. Status moves
+-- requested -> succeeded | failed; a refund whose provider answer is unknown stays requested and is retried with the
+-- same provider key. Requested and succeeded refunds together can never exceed their charge or the booking's amount
+-- paid: the insert locks the booking and counts them, and bookings.demo_trip_bookings.amount_refunded_minor (succeeded
+-- refunds only) stays within amount_paid_minor. A refunded charge stays succeeded. Supplier cancellation penalties stay on bookings.supplier_bookings and are not traveler refunds;
 -- nothing here is written when a supplier booking is cancelled. Additive only; payment status is unchanged.
 
 alter table bookings.demo_trip_bookings
@@ -16,6 +17,7 @@ alter table bookings.demo_trip_bookings add constraint demo_trip_bookings_amount
 create table if not exists bookings.payment_refunds (
   id uuid primary key default gen_random_uuid(),
   booking_id uuid not null references bookings.demo_trip_bookings(id) on delete restrict,
+  payment_intent_id uuid not null references bookings.payment_intents(id) on delete restrict,
   amount_minor bigint not null,
   currency char(3) not null,
   client_request_key text not null,
@@ -49,6 +51,7 @@ create table if not exists bookings.payment_refunds (
 );
 
 create index if not exists idx_payment_refunds_booking on bookings.payment_refunds (booking_id, requested_at);
+create index if not exists idx_payment_refunds_intent on bookings.payment_refunds (payment_intent_id);
 
 create or replace function bookings.enforce_payment_refund()
 returns trigger
@@ -59,6 +62,7 @@ declare
   v_paid bigint;
   v_currency text;
   v_reserved bigint;
+  v_charge record;
 begin
   if tg_op = 'INSERT' then
     if new.status <> 'requested' or new.provider_refund_ref is not null or new.succeeded_at is not null
@@ -80,13 +84,27 @@ begin
       raise exception 'refunds would exceed the amount paid (% paid, % already refunded or pending)', v_paid, v_reserved
         using errcode = 'check_violation';
     end if;
+    select pi.booking_id, pi.status, pi.amount_minor, pi.currency into v_charge
+    from bookings.payment_intents pi where pi.id = new.payment_intent_id;
+    if not found or v_charge.booking_id <> new.booking_id or v_charge.status <> 'succeeded' then
+      raise exception 'a refund must return a succeeded charge of the same booking' using errcode = 'check_violation';
+    end if;
+    if new.currency is distinct from v_charge.currency then
+      raise exception 'a refund must be in its charge currency %', v_charge.currency using errcode = 'check_violation';
+    end if;
+    select coalesce(sum(amount_minor), 0) into v_reserved
+    from bookings.payment_refunds where payment_intent_id = new.payment_intent_id and status <> 'failed';
+    if v_reserved + new.amount_minor > v_charge.amount_minor then
+      raise exception 'refunds would exceed the charge (% charged, % already refunded or pending)',
+        v_charge.amount_minor, v_reserved using errcode = 'check_violation';
+    end if;
     return new;
   end if;
 
-  if (new.id, new.booking_id, new.amount_minor, new.currency, new.client_request_key, new.provider, new.mock,
+  if (new.id, new.booking_id, new.payment_intent_id, new.amount_minor, new.currency, new.client_request_key, new.provider, new.mock,
       new.reason, new.requested_at, new.requested_by)
      is distinct from
-     (old.id, old.booking_id, old.amount_minor, old.currency, old.client_request_key, old.provider, old.mock,
+     (old.id, old.booking_id, old.payment_intent_id, old.amount_minor, old.currency, old.client_request_key, old.provider, old.mock,
       old.reason, old.requested_at, old.requested_by) then
     raise exception 'refund requests are immutable' using errcode = 'read_only_sql_transaction';
   end if;
@@ -122,6 +140,27 @@ drop trigger if exists payment_refunds_no_delete on bookings.payment_refunds;
 create trigger payment_refunds_no_delete
   before delete on bookings.payment_refunds
   for each row execute function bookings.forbid_payment_refund_delete();
+
+create or replace function bookings.keep_refunded_charge()
+returns trigger
+language plpgsql
+set search_path = bookings, pg_temp
+as $$
+begin
+  if (new.booking_id, new.status, new.amount_minor, new.currency)
+       is distinct from (old.booking_id, old.status, old.amount_minor, old.currency)
+     and exists (select 1 from bookings.payment_refunds r where r.payment_intent_id = old.id) then
+    raise exception 'a charge with refunds keeps its booking, status, amount, and currency'
+      using errcode = 'read_only_sql_transaction';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists payment_intents_keep_refunded on bookings.payment_intents;
+create trigger payment_intents_keep_refunded
+  before update on bookings.payment_intents
+  for each row execute function bookings.keep_refunded_charge();
 
 -- The refunded total moves only with a succeeded refund, which updates it from the refund trigger above.
 create or replace function bookings.guard_amount_refunded()

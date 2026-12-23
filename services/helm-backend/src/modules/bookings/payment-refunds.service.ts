@@ -16,6 +16,7 @@ type Tx = Pick<DrizzleClient, 'execute'>;
 export type PaymentRefund = {
   id: string;
   bookingId: string;
+  paymentIntentId: string;
   amountMinor: number;
   currency: string;
   clientRequestKey: string;
@@ -32,7 +33,7 @@ export type PaymentRefund = {
 };
 
 const columns = sql`
-  id::text, booking_id::text as "bookingId", amount_minor::float8 as "amountMinor", currency::text,
+  id::text, booking_id::text as "bookingId", payment_intent_id::text as "paymentIntentId", amount_minor::float8 as "amountMinor", currency::text,
   client_request_key as "clientRequestKey", provider, mock, reason, status, provider_refund_ref as "providerRefundRef",
   succeeded_at::text as "succeededAt", failed_at::text as "failedAt", failure_reason as "failureReason",
   requested_at::text as "requestedAt", requested_by::text as "requestedBy"
@@ -42,7 +43,8 @@ const columns = sql`
  * Refunds travelers through the payment port. Only administrators request refunds, and only on mock-payment bookings
  * while the mock provider is configured. Each refund is keyed by the client's request key and sent to the provider
  * with a stored key derived from the refund, outside database transactions, so a retry after an unknown answer
- * reaches the same provider refund. Requested and succeeded refunds together never exceed the amount paid. Supplier
+ * reaches the same provider refund. Each refund returns part of one succeeded charge of the booking; requested and
+ * succeeded refunds together never exceed that charge or the booking's amount paid. Supplier
  * cancellation penalties are not traveler refunds, and no refund is started when a supplier booking is cancelled.
  */
 @Injectable()
@@ -57,7 +59,7 @@ export class PaymentRefundsService {
   /** Records (or returns) the refund for this request key, then asks the provider while it is still open. */
   async request(
     actor: AuthPrincipal,
-    input: { bookingId: string; amountMinor: number; reason: string; clientRequestKey: string },
+    input: { bookingId: string; paymentIntentId: string; amountMinor: number; reason: string; clientRequestKey: string },
   ) {
     assertRole(actor, ADMINS);
     const { row, created } = await this.db.transaction(async (tx) => {
@@ -67,7 +69,8 @@ export class PaymentRefundsService {
         select ${columns} from bookings.payment_refunds
         where booking_id = ${input.bookingId}::uuid and client_request_key = ${input.clientRequestKey}`);
       if (existing) {
-        if (existing.amountMinor !== input.amountMinor || existing.reason !== input.reason) {
+        if (existing.amountMinor !== input.amountMinor || existing.reason !== input.reason
+            || existing.paymentIntentId !== input.paymentIntentId) {
           throw AppException.conflict('This refund key was already used for a different refund');
         }
         return { row: existing, created: false };
@@ -75,18 +78,26 @@ export class PaymentRefundsService {
       if (!booking.mockPayment || this.env.PAYMENT_PROVIDER !== 'mock' || !this.payments.refund) {
         throw AppException.conflict('Refunds run only on mock-payment bookings with the mock payment provider');
       }
-      const available = booking.amountPaidMinor - booking.reservedMinor;
+      const [charge] = await tx.execute<{ amountMinor: number; currency: string; reservedMinor: number; mock: boolean }>(sql`
+        select pi.amount_minor::float8 as "amountMinor", pi.currency, pi.mock,
+          (select coalesce(sum(r.amount_minor), 0) from bookings.payment_refunds r
+            where r.payment_intent_id = pi.id and r.status <> 'failed')::float8 as "reservedMinor"
+        from bookings.payment_intents pi
+        where pi.id = ${input.paymentIntentId}::uuid and pi.booking_id = ${input.bookingId}::uuid
+          and pi.status = 'succeeded'`);
+      if (!charge || !charge.mock) throw AppException.conflict('A refund must return a succeeded mock charge of this booking');
+      const available = Math.min(booking.amountPaidMinor - booking.reservedMinor, charge.amountMinor - charge.reservedMinor);
       if (input.amountMinor > available) {
         throw AppException.conflict(available > 0
-          ? `This refund is more than the ${available} ${booking.currency} minor units still refundable`
-          : 'Nothing paid on this booking is left to refund');
+          ? `This refund is more than the ${available} ${charge.currency} minor units still refundable from this charge`
+          : 'Nothing paid by this charge is left to refund');
       }
       const [inserted] = await mapWriteErrors(() => tx.execute<{ id: string }>(sql`
         insert into bookings.payment_refunds (
-          booking_id, amount_minor, currency, client_request_key, provider, mock, reason, requested_by
+          booking_id, payment_intent_id, amount_minor, currency, client_request_key, provider, mock, reason, requested_by
         ) values (
-          ${input.bookingId}::uuid, ${input.amountMinor}, ${booking.currency}, ${input.clientRequestKey},
-          ${this.payments.provider ?? 'mock'}, true, ${input.reason}, ${actor.userId}::uuid
+          ${input.bookingId}::uuid, ${input.paymentIntentId}::uuid, ${input.amountMinor}, ${charge.currency},
+          ${input.clientRequestKey}, ${this.payments.provider ?? 'mock'}, true, ${input.reason}, ${actor.userId}::uuid
         )
         returning id::text`));
       const row = (await this.load(tx, inserted!.id))!;
@@ -116,17 +127,29 @@ export class PaymentRefundsService {
           where r.booking_id = b.id and r.status = 'requested')::float8 as "pendingRefundMinor"
       from bookings.demo_trip_bookings b where b.id = ${bookingId}::uuid`);
     if (!booking) throw AppException.notFound('Booking not found');
+    const charges = await this.db.execute<{
+      id: string; purpose: string; amountMinor: number; currency: string; refundedMinor: number; pendingRefundMinor: number;
+    }>(sql`
+      select pi.id::text, pi.purpose, pi.amount_minor::float8 as "amountMinor", pi.currency,
+        (select coalesce(sum(r.amount_minor), 0) from bookings.payment_refunds r
+          where r.payment_intent_id = pi.id and r.status = 'succeeded')::float8 as "refundedMinor",
+        (select coalesce(sum(r.amount_minor), 0) from bookings.payment_refunds r
+          where r.payment_intent_id = pi.id and r.status = 'requested')::float8 as "pendingRefundMinor"
+      from bookings.payment_intents pi
+      where pi.booking_id = ${bookingId}::uuid and pi.status = 'succeeded' order by pi.created_at, pi.id`);
     const refunds = await this.db.execute<PaymentRefund>(sql`
       select ${columns} from bookings.payment_refunds where booking_id = ${bookingId}::uuid order by requested_at, id`);
-    return { ...booking, refunds: [...refunds] };
+    return { ...booking, charges: [...charges], refunds: [...refunds] };
   }
 
   private async send(actor: AuthPrincipal, open: PaymentRefund): Promise<PaymentRefund> {
+    const [charge] = await this.db.execute<{ sessionId: string | null }>(sql`
+      select provider_session_id as "sessionId" from bookings.payment_intents where id = ${open.paymentIntentId}::uuid`);
     let outcome: RefundResult;
     try {
       outcome = await this.payments.refund!({
-        idempotencyKey: providerKey(open.id), bookingId: open.bookingId, amountMinor: open.amountMinor,
-        currency: open.currency,
+        idempotencyKey: providerKey(open.id), bookingId: open.bookingId, providerSessionId: charge?.sessionId ?? null,
+        amountMinor: open.amountMinor, currency: open.currency,
       });
     } catch {
       throw new AppException({

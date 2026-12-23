@@ -104,7 +104,16 @@ test('payment refunds: migrations, roles, partial and full refunds, duplicates, 
     await apply(files.filter((f) => f < REFUND_MIGRATION));
     await client.unsafe(seed);
 
-    const makeBooking = async (opts: { paid?: number; mock?: boolean } = {}) => {
+    // Each paid booking has its succeeded mock charges: a 600,000 deposit, plus a 1,400,000 balance when paid in full.
+    const charges = new Map<string, { deposit: string; balance: string | null }>();
+    const charge = async (bookingId: string, purpose: string, amount: number, status = 'succeeded', currency = 'EGP',
+      mock = true) => (await client<{ id: string }[]>`
+        insert into bookings.payment_intents (booking_id, user_id, purpose, amount_minor, currency, client_request_key,
+          provider, provider_session_id, status, mock)
+        values (${bookingId}::uuid, ${CUSTOMER_ID}::uuid, ${purpose}, ${amount}, ${currency}, ${`qa-pay-${randomUUID()}`},
+          'mock', ${`mock_${randomUUID().replace(/-/g, '')}`}, ${status}, ${mock})
+        returning id::text`)[0]!.id;
+    const makeBooking = async (opts: { paid?: number; mock?: boolean; servicesConfirmed?: boolean } = {}) => {
       const paid = opts.paid ?? PAID;
       const [booking] = await client<{ id: string }[]>`
         insert into bookings.demo_trip_bookings (user_id, draft_id, quote_id, title, quote_json, constraints_json,
@@ -115,7 +124,11 @@ test('payment refunds: migrations, roles, partial and full refunds, duplicates, 
           ${opts.mock ?? true})
         returning id::text`;
       await client`insert into bookings.demo_booking_services (booking_id, kind, activity_slug, status, details)
-        values (${booking!.id}::uuid, 'activity', 'qa-activity', 'pending', '{"label":"QA activity"}')`;
+        values (${booking!.id}::uuid, 'activity', 'qa-activity', ${opts.servicesConfirmed ? 'confirmed' : 'pending'},
+          '{"label":"QA activity"}')`;
+      const deposit = await charge(booking!.id, 'deposit', 600_000, 'succeeded', 'EGP', opts.mock ?? true);
+      const balance = paid >= 2_000_000 ? await charge(booking!.id, 'balance', 1_400_000) : null;
+      charges.set(booking!.id, { deposit, balance });
       return booking!.id;
     };
     await makeBooking();
@@ -145,7 +158,8 @@ test('payment refunds: migrations, roles, partial and full refunds, duplicates, 
       NODE_ENV: 'test', AUTH_PROVIDER: 'mock', SUPABASE_JWT_SECRET: jwtSecret,
       SUPABASE_JWT_AUDIENCE: process.env.SUPABASE_JWT_AUDIENCE ?? 'authenticated', DATABASE_URL: disposableUrl,
       LOG_LEVEL: 'error', API_VERSION: 'v1', AI_PROVIDER: 'mock', PAYMENT_PROVIDER: 'mock', FLIGHT_PROVIDER: 'mock',
-      NOTIFY_PROVIDER: 'console',
+      NOTIFY_PROVIDER: 'console', PHUKET_BOOKING_CHECKOUT_ENABLED: 'true', PLANNER_DETERMINISTIC_ENABLED: 'true',
+      PLANNER_THAILAND_EXACT_UNIT_STAYS_ENABLED: 'false',
     });
     const { NestFactory } = await import('@nestjs/core');
     const { AppModule } = await import('../src/app.module.ts');
@@ -168,8 +182,8 @@ test('payment refunds: migrations, roles, partial and full refunds, duplicates, 
     const operator = await auth.issueAccessToken({ userId: OPERATOR_ID, email: 'demo.operator@helm.local' });
     const administrator = await auth.issueAccessToken({ userId: ADMIN_ID, email: 'demo.admin@helm.local' });
     const refund = (bookingId: string, amountMinor: number, key = `qa-${randomUUID()}`, token: string | null = administrator,
-      reason = 'Traveler cancelled; goodwill refund') =>
-      httpJson(root, 'POST', '/refunds', token, { bookingId, amountMinor, reason, clientRequestKey: key });
+      reason = 'Traveler cancelled; goodwill refund', paymentIntentId = charges.get(bookingId)?.deposit ?? randomUUID()) =>
+      httpJson(root, 'POST', '/refunds', token, { bookingId, paymentIntentId, amountMinor, reason, clientRequestKey: key });
     const retry = (id: string, token: string | null = administrator) => httpJson(root, 'POST', `/refunds/${id}/retry`, token, {});
     const ledger = (bookingId: string, token: string | null = operator) =>
       httpJson(root, 'GET', `/refunds?bookingId=${bookingId}`, token);
@@ -194,11 +208,16 @@ test('payment refunds: migrations, roles, partial and full refunds, duplicates, 
       assert.equal((await ledger(bookingId, operator)).status, 200);
       const ungranted = { userId: randomUUID(), email: 'ungranted@helm.local', roles: ['administrator'],
         rolesSource: 'database', tokenUse: 'access' } as never;
-      await assert.rejects(service.request(ungranted, { bookingId, amountMinor: 1000, reason: 'x', clientRequestKey: 'qa-ungranted' }),
-        (err: any) => err.getStatus?.() === 403);
+      await assert.rejects(service.request(ungranted, {
+        bookingId, paymentIntentId: charges.get(bookingId)!.deposit, amountMinor: 1000, reason: 'x',
+        clientRequestKey: 'qa-ungranted',
+      }), (err: any) => err.getStatus?.() === 403);
       for (const bad of [0, -5, 10.5]) assert.equal((await refund(bookingId, bad)).status, 400);
+      assert.equal((await httpJson(root, 'POST', '/refunds', administrator, {
+        bookingId, paymentIntentId: charges.get(bookingId)!.deposit, amountMinor: 1000, reason: 'x', clientRequestKey: 'short',
+      })).status, 400);
       assert.equal((await httpJson(root, 'POST', '/refunds', administrator,
-        { bookingId, amountMinor: 1000, reason: 'x', clientRequestKey: 'short' })).status, 400);
+        { bookingId, amountMinor: 1000, reason: 'x', clientRequestKey: 'qa-no-charge' })).status, 400, 'a charge is required');
       assert.equal(await rowCount(bookingId), 0);
       assert.equal(payments.refundCalls.length, 0);
     });
@@ -217,7 +236,7 @@ test('payment refunds: migrations, roles, partial and full refunds, duplicates, 
         'payment status is unchanged; the refunded total is recorded separately');
       const extra = await refund(bookingId, 1);
       assert.equal(extra.status, 409);
-      assert.match(extra.json.detail, /Nothing paid on this booking is left to refund/);
+      assert.match(extra.json.detail, /Nothing paid by this charge is left to refund/);
       const listed = await ledger(bookingId);
       assert.deepEqual([listed.json.amountPaidMinor, listed.json.amountRefundedMinor, listed.json.pendingRefundMinor],
         [PAID, PAID, 0]);
@@ -227,13 +246,55 @@ test('payment refunds: migrations, roles, partial and full refunds, duplicates, 
         where entity_id = ${partial.json.refund.id}::uuid and action = 'bookings.refund.request'`;
       assert.deepEqual({ ...event }, { actor: ADMIN_ID, reason: 'Traveler cancelled; goodwill refund' });
 
+      // A booking paid in full refunds each charge up to that charge, never one charge for another's amount.
       const whole = await makeBooking({ paid: 2_000_000 });
-      const full = await refund(whole, 2_000_000);
-      assert.equal(full.json.refund.status, 'succeeded');
+      const { deposit, balance } = charges.get(whole)!;
+      const tooMuch = await refund(whole, 600_001, undefined, administrator, undefined, deposit);
+      assert.equal(tooMuch.status, 409);
+      assert.match(tooMuch.json.detail, /more than the 600000 EGP minor units still refundable from this charge/);
+      for (const [amount, intent] of [[600_000, deposit], [1_400_000, balance!]] as const) {
+        assert.equal((await refund(whole, amount, undefined, administrator, undefined, intent)).json.refund.status, 'succeeded');
+      }
       assert.deepEqual(await money(whole), { paid: 2_000_000, refunded: 2_000_000, status: 'paid_in_full' });
-      const over = await refund(await makeBooking(), PAID + 1);
-      assert.equal(over.status, 409);
-      assert.match(over.json.detail, /more than the 600000 EGP minor units still refundable/);
+      const wholeLedger = (await ledger(whole)).json;
+      assert.deepEqual(wholeLedger.charges.map((c: Json) => [c.purpose, c.amountMinor, c.refundedMinor, c.pendingRefundMinor]),
+        [['deposit', 600_000, 600_000, 0], ['balance', 1_400_000, 1_400_000, 0]]);
+      assert.deepEqual(wholeLedger.refunds.map((r: Json) => r.paymentIntentId), [deposit, balance]);
+    });
+
+    await t.test('a refund must return a succeeded mock charge of the same booking in its currency', async () => {
+      const bookingId = await makeBooking();
+      const other = await makeBooking();
+      const failedCharge = await charge(bookingId, 'balance', 100_000, 'failed');
+      const createdCharge = await charge(bookingId, 'balance', 100_000, 'created');
+      for (const intent of [failedCharge, createdCharge, charges.get(other)!.deposit, randomUUID()]) {
+        const refused = await refund(bookingId, 1000, undefined, administrator, undefined, intent);
+        assert.equal(refused.status, 409);
+        assert.match(refused.json.detail, /succeeded mock charge of this booking/);
+      }
+      assert.equal(await rowCount(bookingId), 0);
+      const sqlInsert = (intent: string, currency = 'EGP') => client`
+        insert into bookings.payment_refunds (booking_id, payment_intent_id, amount_minor, currency, client_request_key,
+          provider, mock, reason, requested_by)
+        values (${bookingId}::uuid, ${intent}::uuid, 10, ${currency}, ${`qa-direct-${randomUUID()}`}, 'mock', true, 'x',
+          ${ADMIN_ID}::uuid)`;
+      await assert.rejects(sqlInsert(failedCharge), rejectsWith(/succeeded charge of the same booking/));
+      await assert.rejects(sqlInsert(charges.get(other)!.deposit), rejectsWith(/succeeded charge of the same booking/));
+      const usdCharge = await charge(bookingId, 'balance', 100_000, 'succeeded', 'USD');
+      await assert.rejects(sqlInsert(usdCharge), rejectsWith(/charge currency USD/));
+      await assert.rejects(sqlInsert(usdCharge, 'USD'), rejectsWith(/booking currency EGP/));
+      const paidInFull = await makeBooking({ paid: 2_000_000 });
+      await assert.rejects(client`
+        insert into bookings.payment_refunds (booking_id, payment_intent_id, amount_minor, currency, client_request_key,
+          provider, mock, reason, requested_by)
+        values (${paidInFull}::uuid, ${charges.get(paidInFull)!.deposit}::uuid, 600001, 'EGP', 'qa-direct-over-charge',
+          'mock', true, 'x', ${ADMIN_ID}::uuid)`, rejectsWith(/refunds would exceed the charge \(600000 charged/));
+      assert.equal(await rowCount(bookingId), 0);
+      const done = (await refund(bookingId, 1000)).json.refund;
+      await assert.rejects(client`update bookings.payment_intents set status = 'failed'
+        where id = ${done.paymentIntentId}::uuid`, rejectsWith(/charge with refunds keeps its booking, status, amount/));
+      await assert.rejects(client`update bookings.payment_intents set amount_minor = 1
+        where id = ${done.paymentIntentId}::uuid`, rejectsWith(/charge with refunds keeps/));
     });
 
     await t.test('a repeated request key returns the same refund and never refunds twice', async () => {
@@ -266,13 +327,20 @@ test('payment refunds: migrations, roles, partial and full refunds, duplicates, 
       assert.deepEqual(await money(bookingId), { paid: PAID, refunded: 500_000, status: 'deposit_paid' });
       assert.equal(await rowCount(bookingId), 2);
 
+      // The same race on one charge of a booking paid in full stops at the charge, not the booking's paid total.
+      const whole = await makeBooking({ paid: 2_000_000 });
+      const onDeposit = await Promise.all([0, 1, 2].map(() => refund(whole, 250_000)));
+      assert.deepEqual(onDeposit.map(({ status }) => status).sort(), [200, 200, 409]);
+      assert.deepEqual(await money(whole), { paid: 2_000_000, refunded: 500_000, status: 'paid_in_full' });
+
       // The database refuses the same race without the service's lock.
       const raw = await makeBooking();
       second = postgres(disposableUrl, { max: 1, onnotice() {} });
       const insert = (sqlc: postgres.TransactionSql, key: string) => sqlc`
-        insert into bookings.payment_refunds (booking_id, amount_minor, currency, client_request_key, provider, mock,
-          reason, requested_by)
-        values (${raw}::uuid, 400000, 'EGP', ${key}, 'mock', true, 'qa race', ${ADMIN_ID}::uuid)`;
+        insert into bookings.payment_refunds (booking_id, payment_intent_id, amount_minor, currency, client_request_key,
+          provider, mock, reason, requested_by)
+        values (${raw}::uuid, ${charges.get(raw)!.deposit}::uuid, 400000, 'EGP', ${key}, 'mock', true, 'qa race',
+          ${ADMIN_ID}::uuid)`;
       const settled = await Promise.allSettled([
         client.begin(async (tx) => { await insert(tx, 'qa-raw-race-1'); await tx`select pg_sleep(0.3)`; }),
         second.begin(async (tx) => { await tx`select pg_sleep(0.05)`; await insert(tx, 'qa-raw-race-2'); }),
@@ -323,6 +391,129 @@ test('payment refunds: migrations, roles, partial and full refunds, duplicates, 
       assert.deepEqual(await money(bookingId), { paid: PAID, refunded: PAID, status: 'deposit_paid' });
     });
 
+    await t.test('duplicate provider answers settle a refund once', async () => {
+      const bookingId = await makeBooking();
+      payments.refundScript.push('lost_response');
+      assert.equal((await refund(bookingId, 250_000, 'qa-dup-answer')).status, 503);
+      const [open] = (await ledger(bookingId)).json.refunds as Json[];
+      const retries = await Promise.all([0, 1, 2, 3].map(() => retry(open!.id)));
+      assert.deepEqual(retries.map(({ status, json }) => [status, json.status]),
+        [[200, 'succeeded'], [200, 'succeeded'], [200, 'succeeded'], [200, 'succeeded']]);
+      assert.equal(new Set(retries.map(({ json }) => json.providerRefundRef)).size, 1);
+      assert.equal(callsFor(open!.id), 5, 'every retry used the same provider key');
+      assert.deepEqual(await money(bookingId), { paid: PAID, refunded: 250_000, status: 'deposit_paid' });
+      assert.deepEqual(await history(open!.id), ['request', 'succeed']);
+      await assert.rejects(client`update bookings.payment_refunds set provider_refund_ref = 'MOCK-RF-again'
+        where id = ${open!.id}::uuid`, rejectsWith(/cannot move from succeeded to succeeded/));
+      assert.deepEqual(await money(bookingId), { paid: PAID, refunded: 250_000, status: 'deposit_paid' });
+    });
+
+    await t.test('a failed write leaves the ledger, refunded total, audit history, and roles consistent', async () => {
+      const bookingId = await makeBooking();
+      const totals = async () => ({
+        ...(await money(bookingId)),
+        rows: (await client`select status, count(*)::int as n from bookings.payment_refunds where booking_id = ${bookingId}::uuid
+          group by status order by status`).map((r) => `${r.status}:${r.n}`).join(','),
+        audits: (await client`select count(*)::int as n from ops.audit_events e join bookings.payment_refunds r on r.id = e.entity_id
+          where r.booking_id = ${bookingId}::uuid`)[0]!.n,
+      });
+      // The audit write for a succeeded refund fails: the outcome rolls back and the refund stays open and reserved.
+      await client.unsafe(`
+        create or replace function public.qa_fail_refund_audit() returns trigger language plpgsql as $$
+        begin
+          if new.action = 'bookings.refund.succeed' then raise exception 'QA: audit store unavailable'; end if;
+          return new;
+        end $$;
+        create trigger qa_fail_refund_audit before insert on ops.audit_events
+          for each row execute function public.qa_fail_refund_audit();`);
+      try {
+        const broken = await refund(bookingId, 200_000, 'qa-audit-fail');
+        assert.equal(broken.status, 500);
+        assert.deepEqual(await totals(), { paid: PAID, refunded: 0, status: 'deposit_paid', rows: 'requested:1', audits: 1 });
+        assert.equal((await refund(bookingId, 400_001)).status, 409, 'the open refund still reserves its amount');
+      } finally {
+        await client.unsafe(`drop trigger qa_fail_refund_audit on ops.audit_events;
+          drop function public.qa_fail_refund_audit();`);
+      }
+      const [open] = (await ledger(bookingId)).json.refunds as Json[];
+      const healed = await retry(open!.id);
+      assert.deepEqual([healed.status, healed.json.status], [200, 'succeeded']);
+      assert.equal(callsFor(open!.id), 2);
+      assert.deepEqual(await totals(), { paid: PAID, refunded: 200_000, status: 'deposit_paid', rows: 'succeeded:1', audits: 2 });
+
+      // The administrator loses the role after the provider call: nothing is recorded until a current administrator retries.
+      const [grant] = await client`select id::text from identity.user_roles where user_id = ${ADMIN_ID}::uuid
+        and role::text = 'administrator' and revoked_at is null`;
+      payments.refundScript.push('lost_response');
+      assert.equal((await refund(bookingId, 100_000, 'qa-role-lost')).status, 503);
+      await client`update identity.user_roles set revoked_at = now() where id = ${grant!.id}::uuid`;
+      try {
+        const [pending] = ((await ledger(bookingId)).json.refunds as Json[]).filter((r) => r.status === 'requested');
+        const refused = await retry(pending!.id);
+        assert.equal(refused.status, 403);
+        assert.deepEqual(await totals(), { paid: PAID, refunded: 200_000, status: 'deposit_paid', rows: 'requested:1,succeeded:1', audits: 3 });
+        assert.equal((await refund(bookingId, 1000)).status, 403);
+      } finally {
+        await client`update identity.user_roles set revoked_at = null where id = ${grant!.id}::uuid`;
+      }
+      const [pending] = ((await ledger(bookingId)).json.refunds as Json[]).filter((r) => r.status === 'requested');
+      assert.equal((await retry(pending!.id)).json.status, 'succeeded');
+      assert.deepEqual(await totals(), { paid: PAID, refunded: 300_000, status: 'deposit_paid', rows: 'succeeded:2', audits: 4 });
+
+      // A refused insert writes no refund and no audit row, and calls no provider.
+      const callsBefore = payments.refundCalls.length;
+      assert.equal((await refund(bookingId, 300_001)).status, 409);
+      assert.equal(payments.refundCalls.length, callsBefore);
+      assert.deepEqual(await totals(), { paid: PAID, refunded: 300_000, status: 'deposit_paid', rows: 'succeeded:2', audits: 4 });
+    });
+
+    await t.test('after a deposit refund the traveler cannot pay the earlier balance', async () => {
+      const checkout = (await nestApp.getUrl()) + '/v1/planner/checkout';
+      const view = async (bookingId: string) => (await httpJson(checkout, 'GET', `/bookings/${bookingId}`, customer)).json;
+      const payBalance = (bookingId: string, key = `qa-bal-${randomUUID()}`) =>
+        httpJson(checkout, 'POST', `/bookings/${bookingId}/pay-balance`, customer, { clientRequestKey: key });
+      const balanceCharges = async (bookingId: string) => (await client`select count(*)::int as n from bookings.payment_intents
+        where booking_id = ${bookingId}::uuid and purpose = 'balance'`)[0]!.n;
+
+      // Control: a confirmed booking with no refund can pay its balance.
+      const control = await makeBooking({ servicesConfirmed: true });
+      const before = await view(control);
+      assert.deepEqual([before.canPayBalance, before.remainingMinor, before.amountRefundedMinor, before.refundPendingMinor],
+        [true, 1_400_000, 0, 0], JSON.stringify(before));
+      const paidOff = await payBalance(control);
+      assert.deepEqual([paidOff.status, paidOff.json.paymentStatus], [200, 'paid_in_full'], JSON.stringify(paidOff.json));
+
+      for (const amount of [100_000, PAID]) {
+        const bookingId = await makeBooking({ servicesConfirmed: true });
+        assert.equal((await refund(bookingId, amount)).json.refund.status, 'succeeded');
+        const after = await view(bookingId);
+        assert.deepEqual([after.canPayBalance, after.amountRefundedMinor, after.paymentStatus], [false, amount, 'deposit_paid']);
+        const refused = await payBalance(bookingId);
+        assert.equal(refused.status, 409);
+        assert.match(refused.json.detail, /has a refund, so its earlier balance is no longer due/);
+        assert.equal(await balanceCharges(bookingId), 0);
+        assert.deepEqual(await money(bookingId), { paid: PAID, refunded: amount, status: 'deposit_paid' });
+      }
+
+      // An open refund with an unknown answer also closes the balance.
+      const open = await makeBooking({ servicesConfirmed: true });
+      payments.refundScript.push('lost_response');
+      assert.equal((await refund(open, 50_000)).status, 503);
+      const pendingView = await view(open);
+      assert.deepEqual([pendingView.canPayBalance, pendingView.refundPendingMinor], [false, 50_000]);
+      assert.equal((await payBalance(open)).status, 409);
+      assert.equal(await balanceCharges(open), 0);
+
+      // A balance paid before the refund is still returned by its original key.
+      const settled = await makeBooking({ servicesConfirmed: true });
+      const key = `qa-bal-${randomUUID()}`;
+      assert.equal((await payBalance(settled, key)).json.paymentStatus, 'paid_in_full');
+      assert.equal((await refund(settled, 100_000)).json.refund.status, 'succeeded');
+      const replay = await payBalance(settled, key);
+      assert.deepEqual([replay.status, replay.json.paymentAttempt.reused, replay.json.amountPaidMinor], [200, true, 2_000_000]);
+      assert.equal(await balanceCharges(settled), 1);
+    });
+
     await t.test('refunds run only on mock-payment bookings', async () => {
       const bookingId = await makeBooking({ mock: false });
       const callsBefore = payments.refundCalls.length;
@@ -346,14 +537,12 @@ test('payment refunds: migrations, roles, partial and full refunds, duplicates, 
         rejectsWith(/changes only when a refund succeeds/));
       await assert.rejects(client`update bookings.demo_trip_bookings set amount_paid_minor = 500 where id = ${bookingId}::uuid`,
         rejectsWith(/demo_trip_bookings_amount_refunded_within_paid/));
-      await assert.rejects(client`insert into bookings.payment_refunds (booking_id, amount_minor, currency, client_request_key,
-          provider, mock, reason, requested_by, status, provider_refund_ref, succeeded_at)
-        values (${bookingId}::uuid, 10, 'EGP', 'qa-direct-succeeded', 'mock', true, 'x', ${ADMIN_ID}::uuid, 'succeeded',
-          'X', now())`, rejectsWith(/start as requested/));
-      await assert.rejects(client`insert into bookings.payment_refunds (booking_id, amount_minor, currency, client_request_key,
-          provider, mock, reason, requested_by)
-        values (${bookingId}::uuid, 10, 'USD', 'qa-direct-usd', 'mock', true, 'x', ${ADMIN_ID}::uuid)`,
-        rejectsWith(/booking currency EGP/));
+      await assert.rejects(client`insert into bookings.payment_refunds (booking_id, payment_intent_id, amount_minor,
+          currency, client_request_key, provider, mock, reason, requested_by, status, provider_refund_ref, succeeded_at)
+        values (${bookingId}::uuid, ${done.paymentIntentId}::uuid, 10, 'EGP', 'qa-direct-succeeded', 'mock', true, 'x',
+          ${ADMIN_ID}::uuid, 'succeeded', 'X', now())`, rejectsWith(/start as requested/));
+      await assert.rejects(client`update bookings.payment_refunds set payment_intent_id = ${randomUUID()}::uuid
+        where id = ${done.id}::uuid`, rejectsWith(/refund requests are immutable/));
     });
 
     await t.test('delete restrictions keep refund history and leave bookings without refunds deletable', async () => {
