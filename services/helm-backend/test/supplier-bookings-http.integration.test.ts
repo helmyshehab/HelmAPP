@@ -213,7 +213,8 @@ test('supplier bookings: migrations, agreement and quote binding, idempotent boo
       const drop = strict ? '' : 'updated_at';
       return [...(await client`
       select
-        (select md5(string_agg((to_jsonb(b) - ${drop}::text)::text, ',' order by id)) from bookings.demo_trip_bookings b) as bookings,
+        (select md5(string_agg((to_jsonb(b) - ${drop}::text - 'amount_refunded_minor')::text, ',' order by id))
+          from bookings.demo_trip_bookings b) as bookings,
         (select md5(string_agg((to_jsonb(s) - ${drop}::text)::text, ',' order by id)) from bookings.demo_booking_services s
           where ${serviceIds ?? null}::text[] is null or s.id::text = any(${serviceIds ?? null}::text[])) as services,
         (select md5(string_agg((to_jsonb(e) - ${drop}::text)::text, ',' order by id)) from pricing.estimate_snapshots e) as snapshots,
@@ -264,6 +265,8 @@ test('supplier bookings: migrations, agreement and quote binding, idempotent boo
     assert.notEqual(process.env.PLANNER_THAILAND_EXACT_UNIT_STAYS_ENABLED, 'true');
     const service = nestApp.get(SupplierBookingsService);
     const supplier = nestApp.get(MockSupplierBookingAdapter);
+    const { MockPaymentAdapter } = await import('../src/infrastructure/adapters/mock/mock-payment.adapter.ts');
+    const payments = nestApp.get(MockPaymentAdapter);
 
     const root = (await nestApp.getUrl()) + '/v1/admin';
     const auth = nestApp.get(MockAuthAdapter);
@@ -455,6 +458,15 @@ test('supplier bookings: migrations, agreement and quote binding, idempotent boo
       const listed = await httpJson(root, 'GET', `/supplier-bookings?bookingId=${declined.bookingId}`, operator);
       assert.deepEqual(listed.json.map((row: Json) => [row.attemptNo, row.status]), [[1, 'failed'], [2, 'cancelled']]);
       assert.equal(listed.json.some((row: Json) => 'requestKey' in row || 'quote' in row), false);
+
+      // A supplier cancellation and its penalty never start a traveler refund.
+      const cancelledBookings = [first.bookingId, replayed.bookingId, declined.bookingId];
+      const [money] = await client`
+        select (select count(*)::int from bookings.payment_refunds where booking_id::text = any(${cancelledBookings})) as refunds,
+          sum(amount_refunded_minor)::int as refunded, sum(amount_paid_minor)::int as paid
+        from bookings.demo_trip_bookings where id::text = any(${cancelledBookings})`;
+      assert.deepEqual({ ...money }, { refunds: 0, refunded: 0, paid: 3 * 600000 });
+      assert.equal(payments.refundCalls.length, 0);
     });
 
     await t.test('after revocation, lost answers are reconciled by key, unknown ones stay open, and nothing new is booked', async () => {

@@ -18,11 +18,28 @@ export type PaymentSession = {
   clientPayload: Record<string, unknown>;
 };
 
+export type RefundRequest = {
+  /** The same key always reaches the same provider refund. */
+  idempotencyKey: string;
+  bookingId: string;
+  /** The provider session of the charge being refunded. */
+  providerSessionId: string | null;
+  amountMinor: number;
+  currency: string;
+};
+
+export type RefundResult =
+  | { status: 'succeeded'; providerRefundRef: string }
+  | { status: 'failed'; reason: string };
+
 /** Port for payment providers. Real vendors require Helmy approval. */
 export interface PaymentPort {
+  readonly provider?: string;
   createSession(intent: PaymentIntent): Promise<PaymentSession>;
   /** Confirm a mock/ready session. Real providers use webhooks. */
   confirmSession?(sessionId: string): Promise<PaymentSession>;
+  /** Refunds a traveler. A thrown error means the outcome is unknown; retry with the same key. */
+  refund?(request: RefundRequest): Promise<RefundResult>;
 }
 
 export const PAYMENT_PORT = Symbol('PAYMENT_PORT');

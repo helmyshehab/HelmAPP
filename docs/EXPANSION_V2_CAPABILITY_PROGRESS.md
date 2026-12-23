@@ -790,7 +790,7 @@ Tests:
 | Admin route or scheduled job for mapping import and quote recording | Staff routes added in the staff intake batch below. No scheduled job |
 | Supplier record management (contracts, credentials, active state) beyond `pricing.suppliers` | Verified accommodation agreements and an authority lookup added in the agreements batch below. Credentials and contract documents stay outside the database. Not yet consulted by binding or checkout |
 | Availability, allotment, and booking confirmation with the supplier after payment | Supplier booking records with the mock supplier added in the supplier booking batch below. No live supplier adapter, allotments, or holds |
-| Cancellation and refund execution against the quoted terms | Supplier cancellation records with the mock supplier added in the supplier booking batch below. Refunds pending. Penalties are recorded as the supplier reports them, not computed from the terms |
+| Cancellation and refund execution against the quoted terms | Supplier cancellation records with the mock supplier added in the supplier booking batch below. A traveler refund ledger with mock payments was added in the refund batch; refunds are requested by an administrator, never automatically. Penalties are recorded as the supplier reports them, not computed from the terms |
 | Exact-unit flag on, and Bali or other new destinations published | Not started. Needs separate approval |
 
 ## Staff intake batch: mapping import and quote recording (2026-12-22)
@@ -1025,7 +1025,7 @@ Exact-unit checkout itself is unchanged. It still runs only behind `PLANNER_THAI
 - a supplier outage that leaves the request open and the stay unconfirmable, then a retry that confirms it. Confirming the stay with another reference is refused, and confirming it with the supplier reference is accepted;
 - three concurrent requests for one stay, which create one supplier booking. A lost supplier response followed by a retry reaches the same supplier booking with the same key. A settled booking is not sent again;
 - a declined request recorded as failed, followed by a second attempt;
-- cancellations: a repeated cancel that does not call the supplier again, an outage retried with the same key, a refused cancellation retried, and three concurrent cancels that give one cancellation. The stay reopens and cannot be reconfirmed;
+- cancellations: a repeated cancel that does not call the supplier again, an outage retried with the same key, a refused cancellation retried, and three concurrent cancels that give one cancellation. The stay reopens and cannot be reconfirmed. No refund row is written, the refunded total stays 0, and the payment provider gets no refund call;
 - an agreement revoked while requests are open:
   - a booking the supplier accepted before its answer was lost is reconciled as confirmed by its key;
   - a request the supplier never received is recorded as failed;
@@ -1038,3 +1038,77 @@ Exact-unit checkout itself is unchanged. It still runs only behind `PLANNER_THAI
 - catalog, mapping, and rate snapshots, and the approved manual rate, which match before and after.
 
 CI runs it as a must-not-skip step with 14 tests.
+
+## Refund batch: traveler refund ledger with mock payments (2026-12-22)
+
+Built on `main` at `4038239` (PR #145). This is a backend API only, with no UI. Disposable databases and the in-memory mock payment provider only. The exact-unit flag stays off and Bali stays unpublished. No payment provider, supplier, or SerpApi was called.
+
+### Schema change
+
+Migration `20261222190000_payment_refunds.sql`:
+
+- `bookings.demo_trip_bookings.amount_refunded_minor`, default 0. A check keeps it between 0 and `amount_paid_minor`. A trigger lets it change only from a succeeded refund.
+- `bookings.payment_refunds`, one row per refund. Columns:
+  - booking and the charge it returns (`bookings.payment_intents`), both `on delete restrict`;
+  - `amount_minor > 0`, currency, `client_request_key` unique per booking, provider, `mock`, reason, `requested_by` (`on delete restrict`), `requested_at`;
+  - status `requested`, `succeeded`, or `failed`;
+  - outcome fields `provider_refund_ref` and `succeeded_at`, or `failed_at` and `failure_reason`, each required by its status.
+
+  The insert trigger locks the booking. It refuses a refund that would take requested and succeeded refunds past either the booking's amount paid or the refund's charge. It also refuses a refund that:
+  - names a charge that hasn't succeeded or belongs to another booking;
+  - uses a currency other than both the booking's and the charge's;
+  - starts with an outcome.
+
+  Status moves only from `requested` to `succeeded` or `failed`, request fields never change, and refunds cannot be deleted. A charge with refunds keeps its booking, status, amount, and currency. RLS is forced with a staff read policy, and every grant is revoked from `public`, `helm_anon`, and `helm_authenticated`.
+
+The proposal above suggested two more things, which this batch leaves out:
+- widening `payment_status` with refund states. Checkout and balance payments read that column, so it stays unchanged and the refunded total is its own column;
+- linking refunds to a supplier booking.
+
+Balance payment closes once a booking has a pending or succeeded refund. The traveler payment view (`GET /v1/planner/checkout/bookings/:id`) adds `amountRefundedMinor` and `refundPendingMinor` and reports `canPayBalance: false`. `pay-balance` returns 409, unless it replays a balance paid earlier under the same key. Before this change, once every service was confirmed, a traveler whose deposit was refunded could pay the full old balance and be marked `paid_in_full`. The traveler UI does not show refunds yet; that needs a design review.
+
+Supplier penalties stay on `bookings.supplier_bookings`. They are what HELM owes the supplier, not what the traveler gets back.
+
+### Payment port
+
+`PaymentPort` gains an optional `refund({idempotencyKey, bookingId, providerSessionId, amountMinor, currency})`, where `providerSessionId` is the refunded charge's session. It returns `succeeded` with a provider reference or `failed` with a reason. A thrown error means the outcome is unknown. `MockPaymentAdapter` keeps refunds in memory by key, and a repeated key returns the first answer. Test seams script `accept`, `decline`, `unreachable`, and `lost_response`, where the mock refunds but the answer is lost.
+
+### API
+
+`admin/refunds`. Each change rechecks the actor's role inside the transaction and commits with one `ops.audit_events` row: `bookings.refund.request` with the reason, `bookings.refund.succeed`, or `bookings.refund.fail`.
+
+| Route | Who | Behavior |
+| --- | --- | --- |
+| `GET ?bookingId=` | Operator or above | Amount paid, refunded, and pending; each succeeded charge with its refunded and pending amounts; and each refund. |
+| `POST /` with `bookingId`, `paymentIntentId`, `amountMinor`, `reason`, `clientRequestKey` | Administrator or above | Records the refund against a succeeded mock charge of the booking under the client's key, then asks the provider with a stored key derived from the refund. The same key with the same charge, amount, and reason returns the same refund without sending a settled one again. The same key with anything different gets a 409, and so does an amount beyond what is still refundable from the charge or the booking. Allowed only on mock-payment bookings with the mock provider. |
+| `POST /:id/retry` | Administrator or above | Retries an open refund with the same provider key. A settled refund is returned unchanged. |
+
+If the provider does not answer, the API returns 503. The refund stays `requested`, still counts against the amount paid, and is retried with the same key. Nothing starts a refund automatically. Cancelling a supplier booking writes no refund; an administrator decides the amount.
+
+### Tests
+
+`test/payment-refunds-http.integration.test.ts` uses its own disposable databases and boots the API with mock auth and mock payments. It covers:
+
+- a fresh install, applied twice with the seed;
+- an upgrade over existing paid bookings, which changes no booking or service, and a reapply;
+- roles: 401 without a token, 403 for a traveler or an operator requesting or retrying, 200 for an operator reading, and 403 inside the transaction for an ungranted role. Invalid amounts and keys get 400;
+- partial refunds of the deposit adding up to it, then a refusal for 1 more. A booking paid in full is refunded charge by charge; 1 more than the deposit from the deposit is refused. Payment status is unchanged;
+- charge binding: failed, created, other-booking, and unknown charges are refused through the API and in the database. So are a charge in another currency, refunds past the charge, and changing a refunded charge's status or amount;
+- duplicates: a repeated key returns the same refund with one provider call; a changed amount under the same key is refused; four concurrent requests with one key give one refund;
+- concurrency:
+  - three concurrent 250,000 refunds against 600,000 paid: two succeed and one is refused;
+  - the same race on the deposit of a booking paid 2,000,000 also stops at the charge;
+  - two raw concurrent database inserts are refused past the amount paid without the service's lock;
+- unknown answers: a lost answer leaves the refund open and reserved, and a retry with the same key settles it with the provider's original refund. An unreachable provider is retried and succeeds. A declined refund releases its amount;
+- duplicate answers: four concurrent retries of a lost refund settle it once. The refunded total and the audit history count it once;
+- failed writes:
+  - an injected audit failure on the success record rolls the outcome back, leaving the refund open, reserved, and unaudited until a retry settles it;
+  - an administrator whose role is revoked after the provider call gets 403, and nothing is recorded until a current administrator retries;
+  - a refused insert writes nothing and makes no provider call;
+- the outdated balance: after a partial or full deposit refund, or while a refund is pending, the traveler payment view shows `canPayBalance: false` and `pay-balance` returns 409 with no new charge. A booking without refunds still pays its balance, and a balance paid before a refund replays under its original key;
+- refusal on a real-payment booking, with no row and no provider call;
+- database refusal of request edits (including the charge), outcome rewrites, deletes, direct changes to the refunded total, lowering the amount paid below it, and inserts that start with an outcome;
+- delete restrictions: a booking or user with refunds cannot be deleted, while a booking without refunds still deletes with its services;
+- a reapply after refunds exist, which keeps refunds and totals unchanged.
+
+The supplier booking test also checks that cancellations write no refund and make no refund call. CI runs the refund test as a must-not-skip step with 16 tests.

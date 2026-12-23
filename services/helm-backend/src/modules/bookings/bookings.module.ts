@@ -9,6 +9,8 @@ import { BreathtakingController } from './breathtaking.controller';
 import { DemoTripBookingsController, DemoTripBookingStaffController } from './demo-trip-bookings.controller';
 import { DemoTripBookingsService } from './demo-trip-bookings.service';
 import { PhuketCheckoutController } from './phuket-checkout.controller';
+import { PaymentRefundsAdminController } from './payment-refunds-admin.controller';
+import { PaymentRefundsService } from './payment-refunds.service';
 import { PhuketCheckoutService } from './phuket-checkout.service';
 import { SupplierBookingsAdminController } from './supplier-bookings-admin.controller';
 import { SupplierBookingsService } from './supplier-bookings.service';
@@ -23,8 +25,11 @@ import { SupplierBookingsService } from './supplier-bookings.service';
     PhuketCheckoutController,
     BreathtakingController,
     SupplierBookingsAdminController,
+    PaymentRefundsAdminController,
   ],
-  providers: [DemoTripBookingsService, BookingSupportService, PhuketCheckoutService, SupplierBookingsService],
+  providers: [
+    DemoTripBookingsService, BookingSupportService, PhuketCheckoutService, SupplierBookingsService, PaymentRefundsService,
+  ],
   exports: [DemoTripBookingsService, PhuketCheckoutService],
 })
 export class BookingsModule {}

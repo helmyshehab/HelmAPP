@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
-import type { PaymentIntent, PaymentPort, PaymentSession } from '../../ports/payment.port';
+import { randomBytes, randomUUID } from 'node:crypto';
+import type {
+  PaymentIntent, PaymentPort, PaymentSession, RefundRequest, RefundResult,
+} from '../../ports/payment.port';
+
+/** `lost_response` refunds, then throws as if the answer never arrived; `unreachable` throws without refunding. */
+export type MockRefundOutcome = 'accept' | 'decline' | 'unreachable' | 'lost_response';
 
 /**
  * MOCK payment adapter — local MVP without paid payment APIs.
@@ -8,7 +13,30 @@ import type { PaymentIntent, PaymentPort, PaymentSession } from '../../ports/pay
  */
 @Injectable()
 export class MockPaymentAdapter implements PaymentPort {
+  readonly provider = 'mock';
   private readonly sessions = new Map<string, PaymentSession>();
+  /** Refunds by idempotency key; a repeated key returns the first answer. Test seams below. */
+  readonly refunds = new Map<string, RefundResult & { amountMinor: number }>();
+  readonly refundScript: MockRefundOutcome[] = [];
+  readonly refundCalls: RefundRequest[] = [];
+
+  async refund(request: RefundRequest): Promise<RefundResult> {
+    this.refundCalls.push({ ...request });
+    const earlier = this.refunds.get(request.idempotencyKey);
+    if (earlier) {
+      if (earlier.amountMinor !== request.amountMinor) throw new Error('MOCK: refund key reused for a different amount');
+      const { amountMinor: _amountMinor, ...answer } = earlier;
+      return answer;
+    }
+    const outcome = this.refundScript.shift() ?? 'accept';
+    if (outcome === 'unreachable') throw new Error('MOCK: payment provider unreachable');
+    const answer: RefundResult = outcome === 'decline'
+      ? { status: 'failed', reason: 'MOCK: provider declined the refund' }
+      : { status: 'succeeded', providerRefundRef: `MOCK-RF-${randomBytes(6).toString('hex')}` };
+    this.refunds.set(request.idempotencyKey, { ...answer, amountMinor: request.amountMinor });
+    if (outcome === 'lost_response') throw new Error('MOCK: refund answer lost');
+    return answer;
+  }
 
   async createSession(intent: PaymentIntent): Promise<PaymentSession> {
     const sessionId = `mock_${randomUUID().replace(/-/g, '')}`;
