@@ -843,6 +843,99 @@ test('enrichment: parallel starts reuse job; expired takeover; finalize rollback
   });
 });
 
+test('enrichment: two starts that both miss the fingerprint lookup return the same job', async (t) => {
+  if (!databaseUrl) {
+    t.skip('DATABASE_URL not set');
+    return;
+  }
+  await withServices(async ({ intake, enrichment, enrichmentRepo, db }) => {
+    const suffix = createHash('sha1').update(randomUUID()).digest('hex').slice(0, 10);
+    const { destSlug } = await seedPhuketDestination(db, suffix);
+    const csv = inventoryCsv([
+      inventoryRow({
+        name: `Forced Race Hotel ${suffix}`,
+        destination: destSlug,
+        inventoryType: 'accommodation',
+        category: 'accommodation',
+        externalKey: `enrich-test:forced-race:${suffix}`,
+      }),
+    ]);
+    const dry = await intake.dryRun(adminActor, {
+      file: { buffer: Buffer.from(csv, 'utf8'), mimetype: 'text/csv', originalname: 'forced-race.csv' },
+    });
+    const dryRow = (dry.rows as Array<{ rowNumber: number }>)[0]!;
+    const apply = await intake.apply(adminActor, String(dry.batchId), {
+      rowResolutions: [
+        {
+          rowNumber: dryRow.rowNumber,
+          action: 'create',
+          nameAr: `سباق إجباري ${suffix}`,
+          category: 'accommodation',
+          destinationSlug: destSlug,
+        },
+      ],
+    });
+    const row = (apply.rows as Array<Record<string, unknown>>)[0]!;
+    assert.equal(row.outcome, 'created', JSON.stringify(row));
+    const placeId = String(row.outcomeEntityId);
+    const intakeRowId = String(row.id);
+
+    const permission = await enrichment.createPermission(adminActor, {
+      approvalReference: `forced-race-${suffix}`,
+      retentionUntil: new Date(Date.now() + 7 * 86400000).toISOString(),
+      allowRetain: true,
+      allowModelProcessing: true,
+      allowTravelerDisplay: true,
+    });
+    const excerpt = await enrichment.createExcerpt(adminActor, {
+      sourceId: String(permission.sourceId),
+      permissionId: String(permission.id),
+      localEvidenceId: 'ev1',
+      excerptText: 'Address: 9 Barrier Lane, Phuket. Opening hours 08:00-18:00.',
+      fieldHints: ['place.address_text', 'observation.hours'],
+      entityId: placeId,
+    });
+
+    // Hold both starts at the lookup until each has missed, so both insert.
+    const realFind = enrichmentRepo.findJobByFingerprint.bind(enrichmentRepo);
+    let lookups = 0;
+    let releaseLookups!: () => void;
+    const bothMissed = new Promise<void>((resolve) => {
+      releaseLookups = resolve;
+    });
+    enrichmentRepo.findJobByFingerprint = async (fingerprint: string) => {
+      if (lookups < 2) {
+        lookups += 1;
+        if (lookups === 2) releaseLookups();
+        await bothMissed;
+        return null;
+      }
+      return realFind(fingerprint);
+    };
+    const realInsert = enrichmentRepo.insertJob.bind(enrichmentRepo);
+    let inserts = 0;
+    enrichmentRepo.insertJob = async (input) => {
+      inserts += 1;
+      return realInsert(input);
+    };
+
+    const start = () =>
+      enrichment.startFromIntakeRow(adminActor, {
+        intakeRowId,
+        excerptIds: [String(excerpt.id)],
+      });
+    const [first, second] = await Promise.all([start(), start()]);
+
+    assert.equal(inserts, 2);
+    assert.equal(first.id, second.id);
+    const jobs = await db.execute(sql`
+      select count(*)::int as n from catalog.enrichment_jobs
+      where intake_row_id = ${intakeRowId}::uuid
+    `);
+    assert.equal(Number((jobs as unknown as Array<{ n: number }>)[0]?.n), 1);
+  });
+});
+
 test('enrichment: concurrent revoke versus finalize never accepts revoked rights', async (t) => {
   if (!databaseUrl) {
     t.skip('DATABASE_URL not set');
