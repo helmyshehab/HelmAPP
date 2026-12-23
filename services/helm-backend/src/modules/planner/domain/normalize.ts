@@ -51,6 +51,18 @@ function addDays(isoDate: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Thailand planner scopes share one local calendar, matching checkout's start-date gate. */
+export const PLANNER_LOCAL_TIME_ZONE = 'Asia/Bangkok';
+
+export function plannerLocalToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: PLANNER_LOCAL_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
+
 function daysInMonth(year: number, month1to12: number): number {
   return new Date(Date.UTC(year, month1to12, 0)).getUTCDate();
 }
@@ -204,7 +216,7 @@ export function normalizePlannerRequest(
     });
   }
 
-  const asOfDate = raw.asOfDate ?? new Date().toISOString().slice(0, 10);
+  const asOfDate = raw.asOfDate ?? plannerLocalToday();
   assertDate(asOfDate, 'asOfDate');
 
   let nights = raw.nights;
@@ -236,18 +248,28 @@ export function normalizePlannerRequest(
     if (month == null || year == null || month < 1 || month > 12) {
       throw AppException.validation('flexible_month requires preferredMonth (1-12) and preferredYear');
     }
+    const monthKey = `${year}-${String(month).padStart(2, '0')}`;
+    const asOfMonthKey = asOfDate.slice(0, 7);
+    if (monthKey < asOfMonthKey) {
+      throw AppException.validation('flexible_month preferredMonth has already passed; choose a current or future month');
+    }
     const dim = daysInMonth(year, month);
     const maxStartDay = Math.max(1, dim - nights);
-    // Deterministic order: 1st of month, then mid, then remaining ascending days.
-    const preferred = [`${year}-${String(month).padStart(2, '0')}-01`];
+    const firstStartDay = monthKey === asOfMonthKey ? Number(asOfDate.slice(8, 10)) : 1;
+    if (firstStartDay > maxStartDay) {
+      throw AppException.validation('flexible_month has no remaining start dates for these nights; choose a later month');
+    }
+    const dayIso = (day: number) => `${monthKey}-${String(day).padStart(2, '0')}`;
+    // Deterministic order: first open day, then mid-month, then remaining ascending days.
+    const preferred = [dayIso(firstStartDay)];
     const midDay = Math.min(15, maxStartDay);
-    if (midDay > 1) preferred.push(`${year}-${String(month).padStart(2, '0')}-${String(midDay).padStart(2, '0')}`);
-    for (let day = 2; day <= maxStartDay; day++) {
+    if (midDay > firstStartDay) preferred.push(dayIso(midDay));
+    for (let day = firstStartDay + 1; day <= maxStartDay; day++) {
       if (day === midDay) continue;
-      preferred.push(`${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`);
+      preferred.push(dayIso(day));
     }
     candidateCheckIns = liveItineraryPilot
-      ? sampleLiveCheckIns(preferred[0]!, addDays(preferred[0]!, maxStartDay - 1))
+      ? sampleLiveCheckIns(preferred[0]!, dayIso(maxStartDay))
       : preferred.slice(0, 14);
   } else if (raw.dateMode === 'flexible_range') {
     if (nights == null || !Number.isInteger(nights) || nights < 1 || nights > 14) {
