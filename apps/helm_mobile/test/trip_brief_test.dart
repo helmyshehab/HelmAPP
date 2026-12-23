@@ -304,6 +304,38 @@ void main() {
       expect(buildTripBrief(booking).tripModeState,
           TripBriefTripModeState.preparing);
     });
+
+    test('a pending service does not lock out a confirmed activity', () {
+      final booking = _phuketDeposit(
+        status: 'pending_confirmation',
+        services: [
+          _stay(status: 'needs_attention', cancelled: true),
+          _activity(),
+          DemoBookingService(
+            id: _transferId,
+            kind: 'transfers',
+            activitySlug: null,
+            status: 'pending',
+            details: const {},
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: null,
+          ),
+        ],
+      );
+      final brief = buildTripBrief(booking);
+      expect(brief.tripModeState, TripBriefTripModeState.open);
+      expect(brief.primaryAction, TripBriefPrimaryAction.openTripMode);
+      final transfer =
+          brief.services.firstWhere((s) => s.service.kind == 'transfers');
+      expect(transfer.statusLabel, 'Pending');
+      expect(transfer.service.document.available, isFalse);
+      expect(
+          brief.services
+              .firstWhere((s) => s.service.kind == 'activity')
+              .statusLabel,
+          'Confirmed');
+    });
   });
 
   test('sample Thailand Trip Mode stays locked until confirmation', () {

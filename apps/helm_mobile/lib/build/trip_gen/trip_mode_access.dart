@@ -2,16 +2,18 @@ import 'package:helm_api_client/helm_api_client.dart';
 
 /// Whether the traveler can enter Trip Mode for [booking].
 ///
-/// Open when every service is confirmed, or when each unconfirmed service was
-/// cancelled with its supplier and at least one confirmed service remains.
-/// Any other pending or attention service keeps Trip Mode locked.
+/// Open when every service is confirmed, or when a service was cancelled with
+/// its supplier and at least one confirmed service remains; other services
+/// may still be pending. Any other attention service keeps Trip Mode locked.
 bool tripModeAccessible(DemoTripBooking booking) {
   if (booking.status == 'confirmed') return true;
   final services = booking.services;
   return services.any((service) => service.status == 'confirmed') &&
       services.any((service) => service.cancelled) &&
-      services.every(
-          (service) => service.status == 'confirmed' || service.cancelled);
+      services.every((service) =>
+          service.status == 'confirmed' ||
+          service.status == 'pending' ||
+          service.cancelled);
 }
 
 /// Traveler-facing notes for services the supplier cancelled.

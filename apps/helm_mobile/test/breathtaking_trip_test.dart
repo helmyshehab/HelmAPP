@@ -1196,6 +1196,30 @@ void main() {
     expect(open, isNotNull);
     expect(tripModeCancellationNotes(open!.booking),
         ['This stay was cancelled with the hotel.']);
+    const pendingTransfer = DemoBookingService(
+        id: 'transfer',
+        kind: 'transfers',
+        activitySlug: null,
+        status: 'pending',
+        details: {},
+        attentionNote: null,
+        confirmedAt: null,
+        document: DemoBookingServiceDocument(
+            available: false, fileName: null, contentType: null));
+    final mixed = BreathtakingTrip.fromBooking(booking(
+        status: 'pending_confirmation',
+        services: const [cancelledStay, activity, pendingTransfer]));
+    expect(mixed, isNotNull);
+    expect(
+        mixed!.booking.services
+            .where((s) => s.status == 'confirmed' && s.document.available)
+            .map((s) => s.id),
+        ['activity']);
+    expect(
+        BreathtakingTrip.fromBooking(booking(
+            status: 'pending_confirmation',
+            services: const [cancelledStay, pendingTransfer])),
+        isNull);
     expect(
         BreathtakingTrip.fromBooking(booking(
             status: 'pending_confirmation', services: const [cancelledStay])),
