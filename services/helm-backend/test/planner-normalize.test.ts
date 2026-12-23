@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizePlannerRequest, checkOutFrom } from '../src/modules/planner/domain/normalize.ts';
+import {
+  normalizePlannerRequest,
+  checkOutFrom,
+  plannerLocalToday,
+} from '../src/modules/planner/domain/normalize.ts';
 import { tagsForInterests } from '../src/modules/planner/domain/interest-tags.ts';
 
 test('normalize exact dates derives nights and rejects conflicts', () => {
@@ -44,11 +48,61 @@ test('normalize help_me_choose stays in Phuket pilot scope', () => {
     preferredYear: 2026,
     nights: 3,
     adults: 1,
+    asOfDate: '2026-07-01',
   });
   assert.equal(n.destinationScope, 'phuket');
   assert.equal(n.candidateCheckIns[0], '2026-08-01');
   assert.ok(n.candidateCheckIns.includes('2026-08-15'));
   assert.ok(n.candidateCheckIns.length <= 14);
+});
+
+const flexibleMonth = (preferredYear: number, preferredMonth: number, asOfDate?: string) =>
+  normalizePlannerRequest({
+    destination: 'phuket',
+    dateMode: 'flexible_month',
+    preferredMonth,
+    preferredYear,
+    nights: 3,
+    adults: 2,
+    ...(asOfDate ? { asOfDate } : {}),
+  });
+
+test('flexible_month in the current month starts on the planner local date', () => {
+  const n = flexibleMonth(2026, 12, '2026-12-23');
+  assert.equal(n.candidateCheckIns[0], '2026-12-23');
+  assert.ok(n.candidateCheckIns.every((d) => d >= '2026-12-23'), n.candidateCheckIns.join(','));
+  assert.equal(n.candidateCheckIns.at(-1), '2026-12-28');
+
+  const live = normalizePlannerRequest({
+    destination: 'phuket',
+    dateMode: 'flexible_month',
+    preferredMonth: 12,
+    preferredYear: 2026,
+    nights: 3,
+    adults: 2,
+    asOfDate: '2026-12-23',
+  }, { liveItineraryPilot: true });
+  assert.ok(live.candidateCheckIns.every((d) => d >= '2026-12-23'), live.candidateCheckIns.join(','));
+});
+
+test('flexible_month in a future month keeps the full deterministic order', () => {
+  const n = flexibleMonth(2027, 1, '2026-12-23');
+  assert.deepEqual(n.candidateCheckIns.slice(0, 3), ['2027-01-01', '2027-01-15', '2027-01-02']);
+  assert.equal(n.candidateCheckIns.length, 14);
+});
+
+test('flexible_month rejects a past month and a month with no start left', () => {
+  const detailMatches = (pattern: RegExp) => (err: unknown) =>
+    pattern.test((err as { detail?: string }).detail ?? '');
+  assert.throws(() => flexibleMonth(2026, 11, '2026-12-23'), detailMatches(/already passed/));
+  assert.throws(() => flexibleMonth(2025, 12, '2026-12-23'), detailMatches(/already passed/));
+  assert.throws(() => flexibleMonth(2026, 12, '2026-12-30'), detailMatches(/no remaining start dates/));
+});
+
+test('planner local date follows Asia/Bangkok, not UTC', () => {
+  // 2026-12-23T18:30Z is already 2026-12-24 01:30 in Bangkok.
+  assert.equal(plannerLocalToday(new Date('2026-12-23T18:30:00Z')), '2026-12-24');
+  assert.equal(plannerLocalToday(new Date('2026-12-23T16:59:00Z')), '2026-12-23');
 });
 
 test('normalize flexible_range is bounded and deterministic', () => {
