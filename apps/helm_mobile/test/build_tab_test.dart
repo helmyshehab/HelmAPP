@@ -591,4 +591,68 @@ void main() {
 
     auth.dispose();
   });
+
+  testWidgets('malformed booking response shows a traveler-safe failure',
+      (tester) async {
+    final mock = MockClient((request) async {
+      if (request.url.path.endsWith('/bootstrap')) {
+        return _json({
+          'userId': 'user-a',
+          'accountStatus': 'active',
+          'preferredLocale': 'en',
+          'preferredCurrency': 'USD',
+          'accountCreated': false,
+          'profileCreated': false,
+        });
+      }
+      if (request.url.path.endsWith('/demo-bookings') &&
+          request.method == 'GET') {
+        return _json({
+          'items': [
+            {
+              'id': 'booking-1',
+              'draftId': 'draft-1',
+              'title': 'Quote missing currency',
+              'status': 'pending_confirmation',
+              'services': <Map<String, dynamic>>[],
+              'quote': {
+                'id': 'quote-1',
+                'draftId': 'draft-1',
+                'source': 'demo',
+                'travelerCount': 2,
+                'nights': 3,
+                'flightTotalEgp': 0,
+                'lodgingTotalEgp': 0,
+                'activitiesTotalEgp': 0,
+                'totalEgp': 20000,
+                'createdAt': '2026-12-23T05:58:47Z',
+                'expiresAt': '2026-12-23T05:58:47Z',
+              },
+              'constraints': <String, dynamic>{},
+              'createdAt': '2026-12-23T05:58:47Z',
+            },
+          ],
+        });
+      }
+      if (request.url.path.endsWith('/drafts') && request.method == 'GET') {
+        return _json({'items': <Map<String, dynamic>>[]});
+      }
+      return http.Response('unexpected', 500);
+    });
+    final auth = FakeTravelerAuth(
+      initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+    );
+    final client = HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
+
+    await _pumpBuild(tester, auth: auth, client: client);
+
+    expect(find.byKey(const Key('build-failure')), findsOneWidget);
+    expect(find.text('We could not load your journeys'), findsOneWidget);
+    expect(find.byKey(const Key('build-failure-detail')), findsOneWidget);
+    expect(find.textContaining('subtype'), findsNothing);
+    expect(find.textContaining('TypeError'), findsNothing);
+    expect(find.byKey(const Key('build-retry')), findsOneWidget);
+
+    auth.dispose();
+  });
 }

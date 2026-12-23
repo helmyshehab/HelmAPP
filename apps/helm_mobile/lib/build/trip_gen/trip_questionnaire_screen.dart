@@ -261,7 +261,9 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         childCount: children,
         childAges: ages,
         budgetKind: _answers.budgetKind,
-        budgetCategories: {..._answers.budgetCategories},
+        budgetCategories: {
+          ...withPlannerRequiredCoverage(_answers).budgetCategories,
+        },
         interests: interests,
         pace: _answers.pace,
         nothingSpecific: nothingSpecific,
@@ -1110,15 +1112,17 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
                 'group total updates with party size.'
             : 'You entered ${TripEgpInput.format(entered)} EGP for the whole group.')
         : null;
+    final answers = withPlannerRequiredCoverage(_answers);
     return TripQuestionnaireBudgetStep(
-      answers: _answers,
+      answers: answers,
       budgetController: _budgetController,
       apiClient: widget.apiClient,
       budgetError: _validation?.budgetError,
-      departureError: departureCityError(_answers),
+      departureError: departureCityError(answers),
       stepError: _stepError,
       amountLocked: locked,
       amountLockedNote: modeNote,
+      flightsRequired: plannerRequiresFlights(_answers),
       onBudgetTextChanged: () {
         setState(() {});
         _persistAnswers();

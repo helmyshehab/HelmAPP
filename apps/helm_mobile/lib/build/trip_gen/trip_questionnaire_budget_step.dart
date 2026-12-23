@@ -23,6 +23,7 @@ class TripQuestionnaireBudgetStep extends StatelessWidget {
     this.stepError,
     this.amountLocked = false,
     this.amountLockedNote,
+    this.flightsRequired = false,
   });
 
   static const Key budgetFieldKey = Key('trip-budget');
@@ -30,6 +31,7 @@ class TripQuestionnaireBudgetStep extends StatelessWidget {
   static const Key estimateLimitsKey = Key('trip-budget-estimate-limits');
   static const Key kindTargetKey = Key('trip-budget-kind-target');
   static const Key kindFirmKey = Key('trip-budget-kind-firm');
+  static const Key flightsRequiredKey = Key('trip-budget-flights-required');
   static const Key departureCityKey = DepartureCityPicker.fieldKey;
 
   /// UI flexibility labels (planner keeps [budgetKindLabel] wording).
@@ -71,7 +73,11 @@ class TripQuestionnaireBudgetStep extends StatelessWidget {
   final bool amountLocked;
   final String? amountLockedNote;
 
+  /// All-in planner pricing needs flights, so Flights cannot be deselected.
+  final bool flightsRequired;
+
   void _toggleCategory(TripBudgetCategory category, bool selected) {
+    if (flightsRequired && category == TripBudgetCategory.flights) return;
     final next = {...answers.budgetCategories};
     if (selected) {
       next.add(category);
@@ -213,11 +219,28 @@ class TripQuestionnaireBudgetStep extends StatelessWidget {
           selected: answers.budgetCategories,
           hidden: helmQuote ? const {TripBudgetCategory.meals} : const {},
           onToggle: _toggleCategory,
+          required: flightsRequired
+              ? const {TripBudgetCategory.flights}
+              : const {},
           labelFor: (category) => helmQuote &&
                   category == TripBudgetCategory.localTransport
               ? 'Airport transfer'
               : budgetCategoryLabel(category),
         ),
+        if (flightsRequired) ...[
+          const SizedBox(height: HelmSpacing.sm),
+          Text(
+            'Flights stay included: HELM’s all-in price starts from your '
+            'departure city.',
+            key: flightsRequiredKey,
+            style: TextStyle(
+              color: scheme.onSurfaceVariant,
+              fontFamily: HelmFonts.outfit,
+              fontSize: HelmTypeSize.meta,
+              height: 1.35,
+            ),
+          ),
+        ],
         if (showDeparture) ...[
           const SizedBox(height: HelmSpacing.md),
           DepartureCityPicker(
@@ -282,10 +305,12 @@ class _CoverageGrid extends StatelessWidget {
     required this.onToggle,
     required this.labelFor,
     this.hidden = const {},
+    this.required = const {},
   });
 
   final Set<TripBudgetCategory> selected;
   final Set<TripBudgetCategory> hidden;
+  final Set<TripBudgetCategory> required;
   final void Function(TripBudgetCategory category, bool selected) onToggle;
   final String Function(TripBudgetCategory category) labelFor;
 
@@ -310,6 +335,7 @@ class _CoverageGrid extends StatelessWidget {
                     category: category,
                     label: labelFor(category),
                     selected: selected.contains(category),
+                    required: required.contains(category),
                     onTap: () => onToggle(category, !selected.contains(category)),
                   ),
                 ),
@@ -326,11 +352,13 @@ class _CoverageCard extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.required = false,
   });
 
   final TripBudgetCategory category;
   final String label;
   final bool selected;
+  final bool required;
   final VoidCallback onTap;
 
   @override
@@ -353,6 +381,7 @@ class _CoverageCard extends StatelessWidget {
           button: true,
           selected: selected,
           label: label,
+          hint: required ? 'Required for the all-in price' : null,
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: HelmSpacing.sm,
