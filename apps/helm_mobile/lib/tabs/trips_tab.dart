@@ -86,6 +86,7 @@ class _TripsTabState extends State<TripsTab> {
         _bookings = bookings;
         _loading = false;
       });
+      await _forgetWithdrawnVouchers(session.userId, bookings, generation);
     } catch (_) {
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -93,6 +94,26 @@ class _TripsTabState extends State<TripsTab> {
         _loading = false;
       });
     }
+  }
+
+  Future<void> _forgetWithdrawnVouchers(
+    String account,
+    List<DemoTripBooking> bookings,
+    int generation,
+  ) async {
+    try {
+      final saved = await BreathtakingServices.savedVouchers(account);
+      final withdrawn =
+          BreathtakingServices.withdrawnVoucherKeys(saved, bookings).toList();
+      if (withdrawn.isEmpty) return;
+      await BreathtakingServices.forgetVouchers(account, withdrawn);
+    } catch (_) {
+      return;
+    }
+    if (!mounted || generation != _generation) return;
+    setState(() {
+      _offlineVouchers = BreathtakingServices.savedVouchers(account);
+    });
   }
 
   @override
@@ -229,8 +250,26 @@ class _TripsTabState extends State<TripsTab> {
         ),
       ),
     );
-    if (mounted && widget.auth.session?.userId == session.userId) {
-      setState(() => _offlineCards = OfflineTripCard.load(session.userId));
+    final current = widget.auth.session;
+    if (mounted && current?.userId == session.userId) {
+      setState(() {
+        _offlineCards = OfflineTripCard.load(session.userId);
+      });
+      await _reloadBookings(current!.userId, current.accessToken);
+    }
+  }
+
+  Future<void> _reloadBookings(String account, String accessToken) async {
+    final generation = _generation;
+    try {
+      final bookings = await _api
+          .listDemoTripBookings(accessToken: accessToken)
+          .timeout(const Duration(seconds: 10));
+      if (!mounted || generation != _generation) return;
+      setState(() => _bookings = bookings);
+      await _forgetWithdrawnVouchers(account, bookings, generation);
+    } catch (_) {
+      // Keep the current list; Refresh trips reloads it.
     }
   }
 }
@@ -346,6 +385,11 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           'تعذّر دفع الباقي. حدّث الصفحة وحاول مرة أخرى.',
         );
       });
+      try {
+        await _refresh();
+      } catch (_) {
+        // Keep the message; the traveler can refresh manually.
+      }
     }
   }
 

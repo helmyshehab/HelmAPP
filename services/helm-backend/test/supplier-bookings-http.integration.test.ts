@@ -507,13 +507,20 @@ test('supplier bookings: migrations, agreement and quote binding, idempotent boo
       assert.equal(bookCalls(), booksBefore);
 
       // The reconciled booking can still be cancelled; a lost cancellation answer is reconciled by the same key.
-      const traveler = async () => ((await httpJson(root.replace('/admin', ''), 'GET', `/trips/demo-bookings/${booked.bookingId}`,
-        customer)).json.services as Json[]).find((s) => s.id === booked.stayId)!;
+      await client`update bookings.demo_booking_services set status = 'confirmed', confirmed_at = now(),
+          details = '{"label":"QA activity","meetingPoint":"Pier 3"}', document_bucket = 'booking-documents',
+          document_path = ${`qa/${booked.activityId}.pdf`}, document_file_name = 'ticket.pdf', document_content_type = 'application/pdf',
+          document_byte_size = 1024
+        where id = ${booked.activityId}::uuid`;
+      const tripView = async () => (await httpJson(root.replace('/admin', ''), 'GET', `/trips/demo-bookings/${booked.bookingId}`,
+        customer)).json;
+      const traveler = async () => ((await tripView()).services as Json[]).find((s) => s.id === booked.stayId)!;
       supplier.cancelScript.push('lost_response');
       assert.equal((await cancel(bookedId)).status, 503);
       assert.deepEqual((await rowsFor(booked.stayId)).map(({ status }) => status), ['cancel_requested']);
       const pendingView = await traveler();
-      assert.deepEqual([pendingView.status, pendingView.attentionNote], ['pending', null], 'no cancellation notice yet');
+      assert.deepEqual([pendingView.status, pendingView.attentionNote, pendingView.cancelled], ['pending', null, false],
+        'no cancellation notice yet');
       const cancelled = await cancel(bookedId);
       assert.deepEqual([cancelled.status, cancelled.json.status], [200, 'cancelled']);
       assert.equal(callsFor(`helm-sbc-${bookedId}`), 2);
@@ -521,6 +528,15 @@ test('supplier bookings: migrations, agreement and quote binding, idempotent boo
       assert.equal(cancelledView.status, 'needs_attention');
       assert.match(cancelledView.attentionNote, /cancelled with the hotel/);
       assert.doesNotMatch(cancelledView.attentionNote, /refund|amount|\d|EGP|USD|THB/i);
+      assert.deepEqual([cancelledView.cancelled, cancelledView.document.available, cancelledView.details], [true, false, {}]);
+
+      // The cancelled stay leaves the confirmed activity, its details, and its ticket in place, and reveals no supplier data.
+      const trip = await tripView();
+      const activity = (trip.services as Json[]).find((s) => s.id === booked.activityId)!;
+      assert.deepEqual([activity.status, activity.cancelled, activity.document.available, activity.details.meetingPoint],
+        ['confirmed', false, true, 'Pier 3']);
+      assert.deepEqual([trip.status, trip.canPayBalance], ['pending_confirmation', false]);
+      assert.doesNotMatch(JSON.stringify(trip), /MOCK-|penalty|supplierBookingRef|supplierCancellationRef|requestKey/i);
     });
 
     await t.test('delete restrictions keep supplier booking history and leave unrelated bookings deletable', async () => {

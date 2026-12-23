@@ -30,7 +30,7 @@ import {
   PlannerDraftsService,
 } from '../planner/application/planner-drafts.service';
 import { PlannerRepository } from '../planner/infrastructure/planner.repository';
-import { splitDepositBalance } from './domain/phuket-deposit';
+import { canCollectPlannerBalance, splitDepositBalance } from './domain/phuket-deposit';
 import { DemoTripBookingsService } from './demo-trip-bookings.service';
 
 type CheckoutItinerary = Pick<PhuketPlannerDraftContent,
@@ -905,13 +905,10 @@ export class PhuketCheckoutService {
         ? 'confirmed'
         : 'awaiting_operations';
     const remainingMinor = Math.max(0, row.totalMinor - row.amountPaidMinor);
-    const canPayBalance =
-      (row.bookingKind === 'phuket_planner' || row.bookingKind === 'thailand_combo') &&
-      row.paymentStatus === 'deposit_paid' &&
-      remainingMinor > 0 &&
-      row.amountRefundedMinor === 0 &&
-      row.refundPendingMinor === 0 &&
-      fulfillmentStatus === 'confirmed';
+    const canPayBalance = canCollectPlannerBalance({
+      ...row,
+      allServicesConfirmed: fulfillmentStatus === 'confirmed',
+    });
     return {
       bookingId,
       paymentStatus: row.paymentStatus,

@@ -56,6 +56,13 @@ String bookingPhaseLabel(DemoTripBooking booking) {
   if (booking.paymentStatus == 'paid_in_full') {
     return 'Paid in full';
   }
+  if (booking.paymentStatus == 'deposit_paid') {
+    if ((booking.refundPendingMinor ?? 0) > 0) return 'Refund pending';
+    if ((booking.amountRefundedMinor ?? 0) > 0) return 'Refunded';
+    if (booking.services.any((service) => service.cancelled)) {
+      return 'Booking in progress · Needs attention';
+    }
+  }
   if (booking.paymentStatus == 'deposit_paid' &&
       booking.status == 'confirmed') {
     return 'Confirmed · Balance due';

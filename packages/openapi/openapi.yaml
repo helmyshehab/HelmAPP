@@ -4191,6 +4191,17 @@ components:
         balanceMinor: {type: integer}
         amountPaidMinor: {type: integer}
         balanceDueDate: {type: string, format: date, nullable: true}
+        amountRefundedMinor:
+          type: integer
+          description: Succeeded refunds. `amountPaidMinor` still counts what was charged.
+        refundPendingMinor:
+          type: integer
+          description: Refunds sent to the payment provider whose answer is not yet known.
+        canPayBalance:
+          type: boolean
+          description: |
+            Server decision on balance collection. False once any refund is pending or
+            succeeded, and until Operations confirms every service.
         syntheticPricing: {type: boolean}
         mockPayment: {type: boolean}
     StaffDemoTripBooking:
@@ -4293,6 +4304,12 @@ components:
         document:
           $ref: "#/components/schemas/DemoBookingServiceDocument"
         confirmedAt: {type: string, format: date-time, nullable: true}
+        cancelled:
+          type: boolean
+          description: |
+            True when this stay's booking was cancelled with the supplier and the
+            service has not been confirmed again. `attentionNote` carries the
+            traveler-facing explanation.
     UpdateDemoBookingServiceRequest:
       type: object
       additionalProperties: false

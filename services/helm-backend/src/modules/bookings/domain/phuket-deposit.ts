@@ -39,6 +39,29 @@ export function balanceDueDateOneMonthBefore(tripStartYmd: string): string {
   return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+/**
+ * Whether the traveler may pay the remaining balance now. Any refund, pending or
+ * succeeded, closes balance collection: the earlier balance is no longer due.
+ */
+export function canCollectPlannerBalance(args: {
+  bookingKind: string | null | undefined;
+  paymentStatus: string | null | undefined;
+  totalMinor: number;
+  amountPaidMinor: number;
+  amountRefundedMinor: number;
+  refundPendingMinor: number;
+  allServicesConfirmed: boolean;
+}): boolean {
+  return (
+    (args.bookingKind === 'phuket_planner' || args.bookingKind === 'thailand_combo') &&
+    args.paymentStatus === 'deposit_paid' &&
+    args.totalMinor - args.amountPaidMinor > 0 &&
+    args.amountRefundedMinor === 0 &&
+    args.refundPendingMinor === 0 &&
+    args.allServicesConfirmed
+  );
+}
+
 export function splitDepositBalance(args: {
   totalMinor: number;
   tripStartYmd: string;

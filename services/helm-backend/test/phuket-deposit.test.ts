@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   balanceDueDateOneMonthBefore,
+  canCollectPlannerBalance,
   daysInMonthUtc,
   splitDepositBalance,
 } from '../src/modules/bookings/domain/phuket-deposit.ts';
@@ -57,4 +58,24 @@ test('checkout on or after deadline collects 100% upfront', () => {
   });
   assert.equal(stillDeposit.collectFullUpfront, false);
   assert.equal(stillDeposit.balanceDueDate, '2027-02-16');
+});
+
+test('planner balance is collectable only while unrefunded, confirmed and outstanding', () => {
+  const eligible = {
+    bookingKind: 'thailand_combo', paymentStatus: 'deposit_paid', totalMinor: 2_000_000, amountPaidMinor: 600_000,
+    amountRefundedMinor: 0, refundPendingMinor: 0, allServicesConfirmed: true,
+  };
+  assert.equal(canCollectPlannerBalance(eligible), true);
+  assert.equal(canCollectPlannerBalance({ ...eligible, bookingKind: 'phuket_planner' }), true);
+  for (const blocked of [
+    { amountRefundedMinor: 100_000 },
+    { refundPendingMinor: 50_000 },
+    { allServicesConfirmed: false },
+    { paymentStatus: 'paid_in_full' },
+    { amountPaidMinor: 2_000_000 },
+    { bookingKind: 'demo' },
+    { bookingKind: null },
+  ]) {
+    assert.equal(canCollectPlannerBalance({ ...eligible, ...blocked }), false, JSON.stringify(blocked));
+  }
 });

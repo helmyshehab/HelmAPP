@@ -11,6 +11,7 @@ import 'package:helm_mobile/build/trip_gen/arrival_moments.dart';
 import 'package:helm_mobile/build/trip_gen/breathtaking_screen.dart';
 import 'package:helm_mobile/build/trip_gen/breathtaking_services.dart';
 import 'package:helm_mobile/build/trip_gen/breathtaking_trip.dart';
+import 'package:helm_mobile/build/trip_gen/trip_mode_access.dart';
 import 'package:helm_mobile/build/trip_gen/trip_wayfinding.dart';
 import 'package:helm_mobile/tabs/trips_tab.dart';
 import 'package:http/http.dart' as http;
@@ -1163,6 +1164,92 @@ void main() {
     expect(find.text('Bangkok–Krabi–Phuket voucher.pdf'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     auth.dispose();
+  });
+
+  test('a supplier-cancelled stay does not lock a confirmed activity', () {
+    const activity = DemoBookingService(
+        id: 'activity',
+        kind: 'activity',
+        activitySlug: null,
+        status: 'confirmed',
+        details: {},
+        attentionNote: null,
+        confirmedAt: null,
+        document: DemoBookingServiceDocument(
+            available: true,
+            fileName: 'Mock voucher.pdf',
+            contentType: 'application/pdf'));
+    const cancelledStay = DemoBookingService(
+        id: 'stay',
+        kind: 'stay',
+        activitySlug: null,
+        status: 'needs_attention',
+        details: {},
+        attentionNote: 'This stay was cancelled with the hotel.',
+        confirmedAt: null,
+        cancelled: true,
+        document: DemoBookingServiceDocument(
+            available: false, fileName: null, contentType: null));
+    final open = BreathtakingTrip.fromBooking(booking(
+        status: 'pending_confirmation',
+        services: const [cancelledStay, activity]));
+    expect(open, isNotNull);
+    expect(tripModeCancellationNotes(open!.booking),
+        ['This stay was cancelled with the hotel.']);
+    expect(
+        BreathtakingTrip.fromBooking(booking(
+            status: 'pending_confirmation', services: const [cancelledStay])),
+        isNull);
+    expect(
+        BreathtakingTrip.fromBooking(booking(
+            status: 'pending_confirmation',
+            services: const [
+              DemoBookingService(
+                  id: 'stay',
+                  kind: 'stay',
+                  activitySlug: null,
+                  status: 'needs_attention',
+                  details: {},
+                  attentionNote: 'Passport details needed.',
+                  confirmedAt: null,
+                  document: DemoBookingServiceDocument(
+                      available: false, fileName: null, contentType: null)),
+              activity,
+            ])),
+        isNull);
+  });
+
+  test('saved vouchers for withdrawn documents are forgotten', () {
+    final saved = [
+      {'key': 'traveler.test-booking.stay', 'name': 'stay.pdf', 'type': 'application/pdf'},
+      {'key': 'traveler.test-booking.activity', 'name': 'act.pdf', 'type': 'application/pdf'},
+      {'key': 'traveler.other-booking.x', 'name': 'other.pdf', 'type': 'application/pdf'},
+    ];
+    final current = booking(status: 'pending_confirmation', services: const [
+      DemoBookingService(
+          id: 'stay',
+          kind: 'stay',
+          activitySlug: null,
+          status: 'needs_attention',
+          details: {},
+          attentionNote: null,
+          confirmedAt: null,
+          cancelled: true,
+          document: DemoBookingServiceDocument(
+              available: false, fileName: null, contentType: null)),
+      DemoBookingService(
+          id: 'activity',
+          kind: 'activity',
+          activitySlug: null,
+          status: 'confirmed',
+          details: {},
+          attentionNote: null,
+          confirmedAt: null,
+          document: DemoBookingServiceDocument(
+              available: true, fileName: 'act.pdf', contentType: 'application/pdf')),
+    ]);
+    expect(BreathtakingServices.withdrawnVoucherKeys(saved, [current]).toList(),
+        ['traveler.test-booking.stay']);
   });
 
   test(

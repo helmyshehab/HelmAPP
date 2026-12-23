@@ -2201,6 +2201,15 @@ export interface components {
             amountPaidMinor?: number;
             /** Format: date */
             balanceDueDate?: string | null;
+            /** @description Succeeded refunds. `amountPaidMinor` still counts what was charged. */
+            amountRefundedMinor?: number;
+            /** @description Refunds sent to the payment provider whose answer is not yet known. */
+            refundPendingMinor?: number;
+            /**
+             * @description Server decision on balance collection. False once any refund is pending or
+             *     succeeded, and until Operations confirms every service.
+             */
+            canPayBalance?: boolean;
             syntheticPricing?: boolean;
             mockPayment?: boolean;
         };
@@ -2296,6 +2305,12 @@ export interface components {
             document: components["schemas"]["DemoBookingServiceDocument"];
             /** Format: date-time */
             confirmedAt: string | null;
+            /**
+             * @description True when this stay's booking was cancelled with the supplier and the
+             *     service has not been confirmed again. `attentionNote` carries the
+             *     traveler-facing explanation.
+             */
+            cancelled?: boolean;
         };
         UpdateDemoBookingServiceRequest: {
             /** @enum {string} */

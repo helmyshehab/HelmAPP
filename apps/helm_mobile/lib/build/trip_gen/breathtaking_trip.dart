@@ -1,5 +1,7 @@
 import 'package:helm_api_client/helm_api_client.dart';
 
+import 'trip_mode_access.dart';
+
 enum TripMood { original, slow, explore, rainy }
 
 typedef TripStop = Map<String, dynamic>;
@@ -19,7 +21,7 @@ class BreathtakingTrip {
   final int adults;
 
   static BreathtakingTrip? fromBooking(DemoTripBooking booking) {
-    if (booking.status != 'confirmed' ||
+    if (!tripModeAccessible(booking) ||
         booking.constraints['expansionDemo'] != true ||
         !const {'deposit_paid', 'paid_in_full'}
             .contains(booking.paymentStatus)) {
