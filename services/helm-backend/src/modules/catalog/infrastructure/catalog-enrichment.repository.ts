@@ -29,6 +29,26 @@ async function exec<T extends Record<string, unknown>>(
   return rowsOf<T>(await tx.execute(query));
 }
 
+const JOB_FINGERPRINT_INDEX = 'uq_enrichment_jobs_fingerprint';
+
+/** Drizzle wraps the driver error, so the SQLSTATE lives on `cause`. */
+export function isJobFingerprintConflict(err: unknown): boolean {
+  let current: unknown = err;
+  for (let depth = 0; depth < 6 && current && typeof current === 'object'; depth += 1) {
+    const fields = current as {
+      code?: unknown;
+      constraint_name?: unknown;
+      constraint?: unknown;
+      cause?: unknown;
+    };
+    if (fields.code === '23505') {
+      return (fields.constraint_name ?? fields.constraint) === JOB_FINGERPRINT_INDEX;
+    }
+    current = fields.cause;
+  }
+  return false;
+}
+
 function textArray(values: string[] | undefined | null): SQL {
   const list = values ?? [];
   if (list.length === 0) return sql`'{}'::text[]`;
@@ -637,8 +657,7 @@ export class CatalogEnrichmentRepository {
         return job;
       });
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      if (/uq_enrichment_jobs_fingerprint|duplicate key/i.test(message)) {
+      if (isJobFingerprintConflict(err)) {
         const existing = await this.findJobByFingerprint(input.fingerprint);
         if (existing) return existing;
       }
