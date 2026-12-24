@@ -37,6 +37,7 @@ import {
   validateCatalogImport,
   type CatalogImportPayload,
 } from '../domain/import-format';
+import { importErrorMessage, isUnexpectedImportError } from '../domain/import-error-message';
 import {
   isImportRunStatus,
   resolveImportRunStatus,
@@ -1544,6 +1545,11 @@ export class CatalogAdminService {
           });
           continue;
         }
+        await writer.assertDestinationIdentity(
+          dest,
+          byKey ? String(byKey.id) : null,
+          bySlug && !bySlug.externalKey ? String(bySlug.id) : null,
+        );
 
         if (byKey) {
           if (dest.updateIfExists) destinationsWouldUpdate += 1;
@@ -1566,10 +1572,7 @@ export class CatalogAdminService {
           pendingDestSlugs.add(dest.slug);
         }
       } catch (err) {
-        errors.push({
-          path: `destinations.${idx}`,
-          message: err instanceof Error ? err.message : String(err),
-        });
+        errors.push(this.importRowError(`destinations.${idx}`, err));
       }
     }
 
@@ -1587,15 +1590,15 @@ export class CatalogAdminService {
           });
           continue;
         }
-        const existing = await writer.findPlaceByExternalKey(place.externalKey);
-        if (!existing) placesWouldCreate += 1;
+        const { existingId } = await writer.resolvePlaceIdentity(
+          place,
+          dest.id === 'pending' ? null : String(dest.id),
+        );
+        if (!existingId) placesWouldCreate += 1;
         else if (place.updateIfExists) placesWouldUpdate += 1;
         else placesWouldSkip += 1;
       } catch (err) {
-        errors.push({
-          path: `places.${idx}`,
-          message: err instanceof Error ? err.message : String(err),
-        });
+        errors.push(this.importRowError(`places.${idx}`, err));
       }
     }
 
@@ -1616,6 +1619,10 @@ export class CatalogAdminService {
     };
   }
 
+  /**
+   * Applies the whole payload in one transaction. Each row runs in its own savepoint so every
+   * error is reported, and any error rolls back the entire import.
+   */
   private async applyImport(actor: AuthPrincipal, data: CatalogImportPayload) {
     const writer = this.importWriter();
     let destinationsCreated = 0;
@@ -1625,44 +1632,50 @@ export class CatalogAdminService {
     let placesUpdated = 0;
     let placesSkipped = 0;
     const errors: { path: string; message: string }[] = [];
+    const rollback = new Error('catalog import rolled back');
 
-    for (const [idx, dest] of data.destinations.entries()) {
-      try {
-        const result = await writer.importDestination(dest);
-        if (result.action === 'created') destinationsCreated += 1;
-        else if (result.action === 'updated') destinationsUpdated += 1;
-        else destinationsSkipped += 1;
-      } catch (err) {
-        errors.push({
-          path: `destinations.${idx}`,
-          message: err instanceof Error ? err.message : String(err),
-        });
-      }
-    }
-
-    for (const [idx, place] of data.places.entries()) {
-      try {
-        const dest = await writer.findDestinationBySlug(place.destinationSlug);
-        if (!dest) {
-          errors.push({
-            path: `places.${idx}.destinationSlug`,
-            message: `Unknown destination slug: ${place.destinationSlug}`,
-          });
-          continue;
+    try {
+      await this.requireDb().transaction(async (tx) => {
+        for (const [idx, dest] of data.destinations.entries()) {
+          try {
+            const result = await tx.transaction((row) => writer.importDestination(dest, row));
+            if (result.action === 'created') destinationsCreated += 1;
+            else if (result.action === 'updated') destinationsUpdated += 1;
+            else destinationsSkipped += 1;
+          } catch (err) {
+            errors.push(this.importRowError(`destinations.${idx}`, err));
+          }
         }
-        const result = await writer.importPlace(place, String(dest.id));
-        if (result.action === 'created') placesCreated += 1;
-        else if (result.action === 'updated') placesUpdated += 1;
-        else placesSkipped += 1;
-      } catch (err) {
-        errors.push({
-          path: `places.${idx}`,
-          message: err instanceof Error ? err.message : String(err),
-        });
-      }
+
+        for (const [idx, place] of data.places.entries()) {
+          try {
+            const dest = await writer.findDestinationBySlug(place.destinationSlug, tx);
+            if (!dest) {
+              errors.push({
+                path: `places.${idx}.destinationSlug`,
+                message: `Unknown destination slug: ${place.destinationSlug}`,
+              });
+              continue;
+            }
+            const result = await tx.transaction((row) => writer.importPlace(place, String(dest.id), row));
+            if (result.action === 'created') placesCreated += 1;
+            else if (result.action === 'updated') placesUpdated += 1;
+            else placesSkipped += 1;
+          } catch (err) {
+            errors.push(this.importRowError(`places.${idx}`, err));
+          }
+        }
+
+        if (errors.length > 0) throw rollback;
+      });
+    } catch (err) {
+      if (err !== rollback) throw err;
+      destinationsCreated = destinationsUpdated = destinationsSkipped = 0;
+      placesCreated = placesUpdated = placesSkipped = 0;
     }
 
     return {
+      rolledBack: errors.length > 0,
       destinationsInPayload: data.destinations.length,
       placesInPayload: data.places.length,
       destinationsCreated,
@@ -1677,6 +1690,20 @@ export class CatalogAdminService {
       errors,
       actorUserId: actor.userId,
     };
+  }
+
+  private importRowError(path: string, err: unknown): { path: string; message: string } {
+    if (isUnexpectedImportError(err)) {
+      this.logger?.warn(
+        {
+          msg: 'catalog_import_row_failed',
+          path,
+          detail: err instanceof Error ? err.message : String(err),
+        },
+        'CatalogAdminService',
+      );
+    }
+    return { path, message: importErrorMessage(err) };
   }
 
   private assertStaff(actor: AuthPrincipal) {

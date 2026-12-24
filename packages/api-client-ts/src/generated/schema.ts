@@ -3297,8 +3297,8 @@ export interface components {
         };
         /**
          * @description Persisted import-run lifecycle (catalog.import_runs.status).
-         *     completed = no row-level errors; partial = some successes with errors (or dry-run with preview errors);
-         *     failed = apply with errors and zero destination/place mutations.
+         *     completed = no row-level errors; partial = dry-run with preview errors (legacy runs: apply with some successes);
+         *     failed = apply with errors, rolled back with zero destination/place mutations.
          * @enum {string}
          */
         CatalogImportRunStatus: "completed" | "partial" | "failed";
@@ -3330,6 +3330,15 @@ export interface components {
             created?: number;
             updated?: number;
             skipped?: number;
+            /**
+             * @description Apply only. True when any row failed; the whole payload was rolled back and every
+             *     created/updated/skipped count is zero. `errors` lists each failing row.
+             */
+            rolledBack?: boolean;
+            /**
+             * @description Row-level problems. `path` names the failing row (for example `places.2`); `message` is an
+             *     actionable validation or identity-conflict reason and never contains SQL or database details.
+             */
             errors?: {
                 path?: string;
                 message?: string;

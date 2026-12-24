@@ -236,8 +236,16 @@ export function validateCatalogImport(input: unknown): {
   const placeKeys = new Set<string>();
   const destKeys = new Set<string>();
   const destSlugs = new Set<string>();
+  const destIds = new Set<string>();
+  const placeIds = new Set<string>();
 
   for (const [idx, dest] of parsed.data.destinations.entries()) {
+    if (dest.id) {
+      if (destIds.has(dest.id)) {
+        errors.push({ path: `destinations.${idx}.id`, message: `Duplicate destination id in payload: ${dest.id}` });
+      }
+      destIds.add(dest.id);
+    }
     if (destKeys.has(dest.externalKey)) {
       errors.push({
         path: `destinations.${idx}.externalKey`,
@@ -262,6 +270,12 @@ export function validateCatalogImport(input: unknown): {
       });
     }
     placeKeys.add(place.externalKey);
+    if (place.id) {
+      if (placeIds.has(place.id)) {
+        errors.push({ path: `places.${idx}.id`, message: `Duplicate place id in payload: ${place.id}` });
+      }
+      placeIds.add(place.id);
+    }
     errors.push(...validatePlaceDetailCompatibility(place, `places.${idx}`));
   }
 

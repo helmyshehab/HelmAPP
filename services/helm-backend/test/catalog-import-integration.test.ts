@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
@@ -249,6 +250,124 @@ test('import destination + hotel/restaurant details, tags, ratings; dry-run; upd
       (renamed as unknown as { n: string }[])[0]?.n,
       'Review Fix Boutique Hotel Updated',
     );
+  });
+});
+
+test('import rejects conflicting place identities in preview and apply, and applies all-or-nothing', async (t) => {
+  if (!databaseUrl) {
+    t.skip('DATABASE_URL not set');
+    return;
+  }
+
+  await withService(async (svc, db) => {
+    const runId = `idc${Date.now()}`;
+    const destSlug = `identity-${runId}`;
+    const placeId = randomUUID();
+    const placeKey = `${runId}:existing`;
+    await db.execute(sql`
+      insert into geo.countries (code, name_en, name_ar, default_currency)
+      values ('ID', 'Indonesia', 'إندونيسيا', 'USD')
+      on conflict (code) do nothing
+    `);
+    await db.execute(sql`select set_config('catalog.content_write_helper', '1', false)`);
+    await db.execute(sql`
+      insert into catalog.destinations (slug, name_en, name_ar, country_code, external_key, lifecycle_status)
+      values (${destSlug}, 'Identity Fixture', 'هوية', 'ID', ${`${runId}:dest`}, 'draft')
+    `);
+    await db.execute(sql`
+      insert into catalog.places (id, destination_id, category, subcategory, slug, name_en, name_ar, external_key, lifecycle_status)
+      select ${placeId}::uuid, id, 'accommodation', 'hotel', ${`existing-${runId}`}, 'Existing Fixture Villa', 'فيلا', ${placeKey}, 'draft'
+      from catalog.destinations where slug = ${destSlug}
+    `);
+
+    const place = (overrides: Record<string, unknown>) => ({
+      externalKey: placeKey,
+      destinationSlug: destSlug,
+      category: 'accommodation' as const,
+      subcategory: 'hotel',
+      slug: `existing-${runId}`,
+      nameEn: 'Existing Fixture Villa',
+      nameAr: 'فيلا',
+      updateIfExists: false,
+      ...overrides,
+    });
+    const payload = (places: unknown[]) => ({ formatVersion: 'helm.catalog.import.v1' as const, places });
+    const placeCount = async () => {
+      const rows = await db.execute(sql`
+        select count(*)::int as c from catalog.places p
+        join catalog.destinations d on d.id = p.destination_id where d.slug = ${destSlug}
+      `);
+      return Number((rows as unknown as { c: number }[])[0]?.c);
+    };
+    type Result = { errors: { path: string; message: string }[]; placesCreated?: number; placesWouldCreate?: number;
+      placesWouldSkip?: number; placesSkipped?: number; rolledBack?: boolean; status?: string };
+    const run = async (places: unknown[], dryRun: boolean) =>
+      (await svc.importCatalog(adminActor, payload(places), { dryRun })) as unknown as Result;
+
+    const same = await run([place({ id: placeId })], true);
+    assert.deepEqual(same.errors, []);
+    assert.equal(same.placesWouldSkip, 1);
+    assert.equal((await run([place({ id: placeId })], false)).placesSkipped, 1);
+
+    const conflicts: [string, Record<string, unknown>, RegExp][] = [
+      ['existing id under a new key', { id: placeId, externalKey: `${runId}:other-key`, slug: `id-reuse-${runId}` }, /already belongs to externalKey/],
+      ['existing key under a new id', { id: randomUUID() }, /belongs to place .* not the supplied id/],
+      ['existing slug under a new key', { externalKey: `${runId}:slug-reuse` }, /already exists with a different externalKey/],
+    ];
+    for (const [label, overrides, message] of conflicts) {
+      const preview = await run([place(overrides)], true);
+      assert.equal(preview.placesWouldCreate, 0, label);
+      assert.equal(preview.errors.length, 1, label);
+      assert.match(preview.errors[0]!.message, message, label);
+      const applied = await run([place(overrides)], false);
+      assert.equal(applied.placesCreated, 0, label);
+      assert.equal(applied.rolledBack, true, label);
+      assert.match(applied.errors[0]!.message, message, label);
+      assert.equal(await placeCount(), 1, label);
+    }
+
+    const freshKey = `${runId}:fresh`;
+    const fresh = place({ externalKey: freshKey, slug: `fresh-${runId}`, nameEn: 'Fresh Fixture Villa' });
+    const newDestSlug = `identity-new-${runId}`;
+    const mixed = (await svc.importCatalog(adminActor, {
+      formatVersion: 'helm.catalog.import.v1',
+      destinations: [{
+        externalKey: `${runId}:new-dest`, slug: newDestSlug, nameEn: 'New Identity Dest', nameAr: 'وجهة', countryCode: 'ID',
+      }],
+      places: [
+        { ...fresh, externalKey: `${runId}:in-new-dest`, slug: `in-new-dest-${runId}`, destinationSlug: newDestSlug },
+        fresh,
+        place({ externalKey: `${runId}:slug-reuse` }),
+      ],
+    }, { dryRun: false })) as unknown as Result & { destinationsCreated?: number };
+    assert.equal(mixed.rolledBack, true);
+    assert.equal(mixed.status, 'failed');
+    assert.equal(mixed.placesCreated, 0);
+    assert.equal(mixed.destinationsCreated, 0);
+    assert.deepEqual(mixed.errors.map((e) => e.path), ['places.2']);
+    assert.match(mixed.errors[0]!.message, /Place slug .* already exists with a different externalKey/);
+    assert.equal(await placeCount(), 1, 'the valid rows are rolled back with the conflicting one');
+    const newDest = await db.execute(sql`select 1 from catalog.destinations where slug = ${newDestSlug}`);
+    assert.equal((newDest as unknown as unknown[]).length, 0, 'the new destination is rolled back too');
+
+    const suppliedId = randomUUID();
+    const created = await run([{ ...fresh, id: suppliedId }], false);
+    assert.equal(created.placesCreated, 1);
+    assert.equal(created.rolledBack, false);
+    const [stored] = (await db.execute(sql`select id::text from catalog.places where external_key = ${freshKey}`)) as unknown as { id: string }[];
+    assert.equal(stored?.id, suppliedId);
+
+    const dupId = randomUUID();
+    await assert.rejects(
+      () => svc.importCatalog(adminActor, payload([
+        { ...fresh, externalKey: `${runId}:dup-a`, slug: `dup-a-${runId}`, id: dupId },
+        { ...fresh, externalKey: `${runId}:dup-b`, slug: `dup-b-${runId}`, id: dupId },
+      ]), { dryRun: true }),
+      (err: { detail?: string }) => /Duplicate place id in payload/.test(err.detail ?? ''),
+    );
+
+    await db.execute(sql`delete from catalog.places where destination_id in (select id from catalog.destinations where slug = ${destSlug})`);
+    await db.execute(sql`delete from catalog.destinations where slug = ${destSlug}`);
   });
 });
 

@@ -12,6 +12,7 @@ import {
 } from './content-write.helper';
 
 type Tx = Parameters<Parameters<DrizzleClient['transaction']>[0]>[0];
+type Executor = Pick<DrizzleClient, 'execute'>;
 
 export type ImportAction = 'created' | 'updated' | 'skipped';
 
@@ -61,10 +62,48 @@ async function listActiveProtectedFieldKeys(
 }
 
 async function exec<T extends Record<string, unknown>>(
-  tx: Tx,
+  tx: Executor,
   query: SQL,
 ): Promise<T[]> {
   return rowsOf<T>(await tx.execute(query));
+}
+
+/**
+ * A supplied catalog `id` must name the row that owns the externalKey, or be unused. A legacy row
+ * without an externalKey may only be adopted under its own id.
+ */
+async function assertSuppliedId(
+  executor: Executor,
+  entity: 'place' | 'destination',
+  input: { id?: string; externalKey: string },
+  keyOwnerId: string | null,
+  adoptableId: string | null,
+): Promise<void> {
+  if (!input.id) return;
+  const label = entity === 'place' ? 'Place' : 'Destination';
+  if (keyOwnerId && keyOwnerId !== input.id) {
+    throw AppException.validation(
+      `${label} externalKey '${input.externalKey}' belongs to ${entity} ${keyOwnerId}, not the supplied id ${input.id}`,
+    );
+  }
+  if (!keyOwnerId && adoptableId && adoptableId !== input.id) {
+    throw AppException.validation(
+      `${label} slug belongs to ${entity} ${adoptableId}, not the supplied id ${input.id}`,
+    );
+  }
+  const byId = await exec<{ externalKey: string | null }>(
+    executor,
+    entity === 'place'
+      ? sql`select external_key as "externalKey" from catalog.places where id = ${input.id}::uuid`
+      : sql`select external_key as "externalKey" from catalog.destinations where id = ${input.id}::uuid`,
+  );
+  if (!byId[0] || byId[0].externalKey === input.externalKey) return;
+  if (byId[0].externalKey === null && adoptableId === input.id) return;
+  throw AppException.validation(
+    `${label} id ${input.id} already belongs to ${
+      byId[0].externalKey ? `externalKey '${byId[0].externalKey}'` : 'a record without an externalKey'
+    }, not '${input.externalKey}'`,
+  );
 }
 
 async function ensureSource(
@@ -422,14 +461,14 @@ export class CatalogImportWriter {
     return rows[0] ?? null;
   }
 
-  async findDestinationBySlug(slug: string) {
+  async findDestinationBySlug(slug: string, executor: Executor = this.db) {
     const rows = rowsOf<{
       id: string;
       slug: string;
       lifecycleStatus: string;
       externalKey: string | null;
     }>(
-      await this.db.execute(sql`
+      await executor.execute(sql`
         select id, slug, lifecycle_status as "lifecycleStatus",
                external_key as "externalKey"
         from catalog.destinations where slug = ${slug} limit 1
@@ -449,11 +488,73 @@ export class CatalogImportWriter {
   }
 
   /**
+   * Resolves the existing place a payload row refers to, applying the same identity rules in
+   * preview and apply. A supplied `id` must agree with the place that owns the externalKey.
+   * `destinationId` is null when the destination is created by the same payload.
+   */
+  async resolvePlaceIdentity(
+    place: CatalogImportPlace,
+    destinationId: string | null,
+    executor: Executor = this.db,
+  ): Promise<{ existingId: string | null }> {
+    const byKey = await exec<{ id: string }>(
+      executor,
+      sql`select id from catalog.places where external_key = ${place.externalKey} limit 1`,
+    );
+    const bySlug = destinationId
+      ? await exec<{ id: string; external_key: string | null }>(
+          executor,
+          sql`
+            select id, external_key from catalog.places
+            where destination_id = ${destinationId}::uuid
+              and category = ${place.category}::catalog.place_category
+              and slug = ${place.slug}
+            limit 1
+          `,
+        )
+      : [];
+
+    if (bySlug[0] && byKey[0] && String(bySlug[0].id) !== String(byKey[0].id)) {
+      throw AppException.validation(
+        `Place slug '${place.slug}' conflicts with a different externalKey`,
+      );
+    }
+    if (
+      bySlug[0] &&
+      !byKey[0] &&
+      bySlug[0].external_key &&
+      bySlug[0].external_key !== place.externalKey
+    ) {
+      throw AppException.validation(
+        `Place slug '${place.slug}' already exists with a different externalKey`,
+      );
+    }
+    const existingId = byKey[0] ? String(byKey[0].id) : null;
+    await assertSuppliedId(executor, 'place', place, existingId, null);
+    return { existingId };
+  }
+
+  /** Rejects a supplied destination `id` that disagrees with the destination owning the externalKey. */
+  async assertDestinationIdentity(
+    dest: CatalogImportDestination,
+    keyOwnerId: string | null,
+    adoptableId: string | null,
+    executor: Executor = this.db,
+  ): Promise<void> {
+    await assertSuppliedId(executor, 'destination', dest, keyOwnerId, adoptableId);
+  }
+
+  /**
    * Import one destination atomically (row + tags + provenance).
    * Always creates as draft. Never silently overwrites without updateIfExists.
+   * Pass `tx` to join an outer import transaction.
    */
-  async importDestination(dest: CatalogImportDestination): Promise<ImportEntityResult> {
-    return this.db.transaction(async (tx) => {
+  async importDestination(dest: CatalogImportDestination, outer?: Tx): Promise<ImportEntityResult> {
+    if (outer) return this.importDestinationInTx(outer, dest);
+    return this.db.transaction((tx) => this.importDestinationInTx(tx, dest));
+  }
+
+  private async importDestinationInTx(tx: Tx, dest: CatalogImportDestination): Promise<ImportEntityResult> {
       await activateContentWriteHelper(tx);
       const countries = await exec<{ code: string }>(
         tx,
@@ -507,6 +608,13 @@ export class CatalogImportWriter {
           `Destination slug '${dest.slug}' already exists with a different externalKey`,
         );
       }
+      await assertSuppliedId(
+        tx,
+        'destination',
+        dest,
+        byKey[0] ? String(byKey[0].id) : null,
+        bySlug[0] && !bySlug[0].external_key ? String(bySlug[0].id) : null,
+      );
 
       let id: string;
       let action: ImportAction;
@@ -751,7 +859,6 @@ export class CatalogImportWriter {
       }
 
       return { id, action };
-    });
   }
 
   /**
@@ -777,40 +884,7 @@ export class CatalogImportWriter {
     destinationId: string,
   ): Promise<ImportEntityResult> {
       await activateContentWriteHelper(tx);
-      const byKey = await exec<{ id: string }>(
-        tx,
-        sql`
-          select id from catalog.places
-          where external_key = ${place.externalKey} limit 1
-        `,
-      );
-
-      const bySlug = await exec<{ id: string; external_key: string | null }>(
-        tx,
-        sql`
-          select id, external_key from catalog.places
-          where destination_id = ${destinationId}::uuid
-            and category = ${place.category}::catalog.place_category
-            and slug = ${place.slug}
-          limit 1
-        `,
-      );
-
-      if (bySlug[0] && byKey[0] && String(bySlug[0].id) !== String(byKey[0].id)) {
-        throw AppException.validation(
-          `Place slug '${place.slug}' conflicts with a different externalKey`,
-        );
-      }
-      if (
-        bySlug[0] &&
-        !byKey[0] &&
-        bySlug[0].external_key &&
-        bySlug[0].external_key !== place.externalKey
-      ) {
-        throw AppException.validation(
-          `Place slug '${place.slug}' already exists with a different externalKey`,
-        );
-      }
+      const { existingId } = await this.resolvePlaceIdentity(place, destinationId, tx);
 
       let id: string;
       let action: ImportAction;
@@ -818,11 +892,11 @@ export class CatalogImportWriter {
       let placeRowChanged = false;
       let protectedKeys = new Set<string>();
 
-      if (byKey[0]) {
+      if (existingId) {
         if (!place.updateIfExists) {
-          return { id: String(byKey[0].id), action: 'skipped' };
+          return { id: existingId, action: 'skipped' };
         }
-        id = String(byKey[0].id);
+        id = existingId;
         await lockEntityForContentWrite(tx, 'place', id);
         protectedKeys = await listActiveProtectedFieldKeys(tx, 'place', id);
         const before = await exec<{
@@ -944,13 +1018,14 @@ export class CatalogImportWriter {
           tx,
           sql`
             insert into catalog.places (
-              destination_id, category, subcategory, slug, name_en, name_ar,
+              id, destination_id, category, subcategory, slug, name_en, name_ar,
               short_description_en, short_description_ar,
               description_en, description_ar,
               latitude, longitude, address_text, website_url,
               contact_phone, contact_email, price_level,
               external_key, lifecycle_status
             ) values (
+              coalesce(${place.id ?? null}::uuid, gen_random_uuid()),
               ${destinationId}::uuid,
               ${place.category}::catalog.place_category,
               ${place.subcategory},
