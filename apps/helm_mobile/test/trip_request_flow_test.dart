@@ -310,6 +310,10 @@ void main() {
             .first,
       );
       await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: openDoc, matching: find.text('Open voucher')),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(const Key('trips-open-doc-stay-service')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));

@@ -272,7 +272,7 @@ class _PaymentReceived extends StatelessWidget {
                     ),
                     const SizedBox(height: HelmSpacing.sm),
                     Text(
-                      "Your payment has been received. We're taking care of the finer details.",
+                      "Your demo checkout is complete and no payment was collected. We're taking care of the finer details.",
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
@@ -311,7 +311,7 @@ class _PaymentReceived extends StatelessWidget {
                             _StatusRow(
                               icon: Icons.check_circle,
                               color: success,
-                              label: 'Payment received',
+                              label: 'Demo checkout · No payment collected',
                             ),
                             const SizedBox(height: HelmSpacing.sm),
                             _StatusRow(

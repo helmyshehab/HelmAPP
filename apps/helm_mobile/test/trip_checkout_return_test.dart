@@ -160,7 +160,8 @@ void main() {
       expect(find.text('Ubud'), findsOneWidget);
       expect(find.text('2 nights · 1 traveler'), findsOneWidget);
       expect(find.text('3000 EGP'), findsOneWidget);
-      expect(find.text('Payment received'), findsOneWidget);
+      expect(find.text('Demo checkout · No payment collected'), findsOneWidget);
+      expect(find.text('Payment received'), findsNothing);
       expect(find.text('Awaiting booking confirmation'), findsOneWidget);
       expect(find.text('Open Trip Mode'), findsNothing);
       expect(

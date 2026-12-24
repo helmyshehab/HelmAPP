@@ -463,13 +463,16 @@ TripPreviewDraftSnapshot? tryParseUbudTripPreviewDraft(
 ) =>
     tryParseTripPreviewDraft(constraints);
 
-String tripPreviewDraftTitle(TripAnswers answers) {
+/// [destinationLabel] overrides the answer's destination, e.g. the saved stay
+/// route from overnight stops.
+String tripPreviewDraftTitle(TripAnswers answers, {String? destinationLabel}) {
   final nights = answers.nights;
-  final place = switch (answers.destination) {
-    TripDestinationChoice.istanbul => 'Istanbul',
-    TripDestinationChoice.thailand => 'Thailand',
-    TripDestinationChoice.ubud || TripDestinationChoice.surprise => 'Ubud',
-  };
+  final place = destinationLabel ??
+      switch (answers.destination) {
+        TripDestinationChoice.istanbul => 'Istanbul',
+        TripDestinationChoice.thailand => 'Thailand',
+        TripDestinationChoice.ubud || TripDestinationChoice.surprise => 'Ubud',
+      };
   if (nights == null) return '$place trip preview';
   return '$place trip · $nights night${nights == 1 ? '' : 's'}';
 }

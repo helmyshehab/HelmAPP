@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 import 'package:http/http.dart' as http;
 
@@ -12,6 +11,7 @@ import '../build/trip_gen/trip_wayfinding.dart';
 import '../config/api_config.dart';
 import '../support/support_conversation_page.dart';
 import '../theme/helm_tokens.dart';
+import 'booking_document.dart';
 import 'booking_timeline.dart';
 import 'trip_brief.dart';
 import 'trip_mode_companion_card.dart';
@@ -409,11 +409,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
   }
 
   Future<void> _openDocument(DemoBookingService service) async {
-    if (_openingDoc ||
-        service.status != 'confirmed' ||
-        !service.document.available) {
-      return;
-    }
+    if (_openingDoc || !bookingDocumentOpenable(service)) return;
     final generation = _generation;
     setState(() {
       _openingDoc = true;
@@ -430,65 +426,11 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           ? NetworkImage(download.url)
           : null;
       final navigator = Navigator.of(context, rootNavigator: true);
-      final route = DialogRoute<void>(
+      final route = bookingDocumentDialogRoute(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          key: Key('trips-doc-dialog-${service.id}'),
-          title: Text(download.fileName),
-          content: image == null
-              ? const Text(
-                  'Copy the link to open this document in your browser.')
-              : SizedBox(
-                  width: 520,
-                  height: MediaQuery.sizeOf(dialogContext).height * 0.55,
-                  child: InteractiveViewer(
-                    child: Image(
-                      key: Key('trips-doc-image-${service.id}'),
-                      image: image,
-                      fit: BoxFit.contain,
-                      semanticLabel: download.fileName,
-                      frameBuilder: (context, child, frame, synchronous) =>
-                          synchronous || frame != null
-                              ? child
-                              : const Center(
-                                  child: CircularProgressIndicator()),
-                      errorBuilder: (context, error, stackTrace) =>
-                          const Center(
-                        child: Text(
-                            'Could not display this image. Close and try again.'),
-                      ),
-                    ),
-                  ),
-                ),
-          actions: [
-            TextButton(
-              onPressed: () async {
-                try {
-                  await Clipboard.setData(ClipboardData(text: download.url));
-                } catch (_) {
-                  if (dialogContext.mounted) {
-                    ScaffoldMessenger.maybeOf(dialogContext)?.showSnackBar(
-                      const SnackBar(
-                          content: Text('Could not copy the document link.')),
-                    );
-                  }
-                  return;
-                }
-                if (!dialogContext.mounted) return;
-                final messenger = ScaffoldMessenger.maybeOf(dialogContext);
-                Navigator.of(dialogContext).pop();
-                messenger?.showSnackBar(
-                  const SnackBar(content: Text('Document link copied.')),
-                );
-              },
-              child: const Text('Copy link'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Close'),
-            ),
-          ],
-        ),
+        download: download,
+        serviceId: service.id,
+        image: image,
       );
       _documentRoute = route;
       try {
@@ -805,12 +747,12 @@ class _ServiceBriefTile extends StatelessWidget {
             ),
           ),
         ],
-        if (service.status == 'confirmed' && service.document.available) ...[
+        if (bookingDocumentOpenable(service)) ...[
           const SizedBox(height: HelmSpacing.sm),
           TextButton(
             key: Key('trips-open-doc-${service.id}'),
             onPressed: openingDoc ? null : onOpenDocument,
-            child: const Text('Open ticket'),
+            child: Text(bookingDocumentActionLabel(service)),
           ),
         ],
         if (item.showContactHelm) ...[

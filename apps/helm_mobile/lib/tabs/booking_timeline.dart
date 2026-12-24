@@ -21,6 +21,19 @@ extension BookingTimelineStepX on BookingTimelineStep {
   }
 }
 
+/// Demo checkout creates the booking without collecting a payment.
+bool tripBookingIsDemoCheckout(DemoTripBooking booking) =>
+    booking.bookingKind == 'ubud_demo';
+
+String bookingTimelineStepLabel(
+  BookingTimelineStep step,
+  DemoTripBooking booking,
+) =>
+    step == BookingTimelineStep.paymentReceived &&
+            tripBookingIsDemoCheckout(booking)
+        ? 'Demo checkout complete'
+        : step.label;
+
 /// Maps a paid demo booking to timeline completion.
 ///
 /// Ubud demo rows are fully paid on create. Phuket planner rows may show
@@ -53,6 +66,9 @@ List<({BookingTimelineStep step, bool complete, bool current})>
 }
 
 String bookingPhaseLabel(DemoTripBooking booking) {
+  if (tripBookingIsDemoCheckout(booking)) {
+    return 'Demo checkout · No payment collected';
+  }
   if (booking.paymentStatus == 'paid_in_full') {
     return 'Paid in full';
   }
@@ -110,7 +126,7 @@ class BookingTimeline extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  steps[i].step.label,
+                  bookingTimelineStepLabel(steps[i].step, booking),
                   style: steps[i].current
                       ? theme.textTheme.titleMedium
                       : theme.textTheme.bodyLarge,

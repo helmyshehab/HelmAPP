@@ -5,6 +5,7 @@ import 'auth/fake_traveler_auth.dart';
 import 'auth/supabase_traveler_auth.dart';
 import 'auth/traveler_session.dart';
 import 'build/pending_build_handoff.dart';
+import 'build/trip_gen/booked_trip_view.dart';
 import 'build/trip_gen/breathtaking_screen.dart';
 import 'build/trip_gen/breathtaking_services.dart';
 import 'build/trip_gen/breathtaking_trip.dart';
@@ -15,6 +16,7 @@ import 'build/trip_gen/trip_preview_draft.dart';
 import 'config/api_config.dart';
 import 'config/build_info.dart';
 import 'support/support_inbox_page.dart';
+import 'tabs/booking_document.dart';
 import 'tabs/build_tab.dart';
 import 'tabs/discover_tab.dart';
 import 'tabs/packages_tab.dart';
@@ -113,6 +115,7 @@ class _HelmShellState extends State<HelmShell> {
   PendingBuildHandoff? _pendingHandoff;
   final GlobalKey _buildTabKey = GlobalKey();
   Route<void>? _tripModeRoute;
+  DialogRoute<void>? _tripDocumentRoute;
   late int _authGeneration;
   TravelerSession? _lastSession;
 
@@ -138,6 +141,11 @@ class _HelmShellState extends State<HelmShell> {
             .clearAlerts(previous.userId);
       }
       _authGeneration = widget.auth.authGeneration;
+      final document = _tripDocumentRoute;
+      if (document != null && document.isActive) {
+        document.navigator?.removeRoute(document);
+      }
+      _tripDocumentRoute = null;
       final route = _tripModeRoute;
       if (route != null && route.isActive) {
         Navigator.of(context).removeRoute(route);
@@ -317,6 +325,7 @@ class _HelmShellState extends State<HelmShell> {
         isPhuket ? phuketBookingTripModeDays(booking.constraints) : null;
     if (breathtaking == null && (isPhuket ? itinerary!.isEmpty : snapshot == null)) return;
     final trip = isPhuket ? null : planFromUbudTripPreviewDraft(snapshot!);
+    final generation = widget.auth.authGeneration;
     final route = MaterialPageRoute<void>(
       builder: (_) => breathtaking != null ? BreathtakingScreen(
         trip: breathtaking, account: session.userId,
@@ -328,12 +337,14 @@ class _HelmShellState extends State<HelmShell> {
           },
         ),
       ) : TripDemoModeScreen(
-        destinationName: trip?.destinationName ??
-            (booking.bookingKind == 'thailand_combo' ? 'Thailand' : 'Phuket'),
-        days: trip == null
-            ? const []
-            : demoBookingDays(trip, snapshot!.includedActivitySlugs),
+        destinationName: trip == null
+            ? (booking.bookingKind == 'thailand_combo' ? 'Thailand' : 'Phuket')
+            : bookedTripDestinationLabel(snapshot!, trip),
+        days: trip == null ? const [] : bookedTripDays(snapshot!, trip),
         itinerary: itinerary,
+        services: booking.services,
+        onOpenDocument: (service) =>
+            _openTripDocument(booking.id, service, generation),
       ),
     );
     _tripModeRoute = route;
@@ -341,6 +352,43 @@ class _HelmShellState extends State<HelmShell> {
       await Navigator.of(context).push(route);
     } finally {
       if (identical(_tripModeRoute, route)) _tripModeRoute = null;
+    }
+  }
+
+  Future<void> _openTripDocument(
+    String bookingId,
+    DemoBookingService service,
+    int generation,
+  ) async {
+    final session = widget.auth.session;
+    if (session == null ||
+        generation != widget.auth.authGeneration ||
+        !bookingDocumentOpenable(service)) {
+      return;
+    }
+    final api =
+        widget.apiClient ?? HelmApiClient(baseUrl: ApiConfig.apiBaseUrl);
+    final download = await api.getDemoBookingServiceDocument(
+      accessToken: session.accessToken,
+      bookingId: bookingId,
+      serviceId: service.id,
+    );
+    if (!mounted || generation != widget.auth.authGeneration) return;
+    final image = download.contentType.startsWith('image/')
+        ? NetworkImage(download.url)
+        : null;
+    final route = bookingDocumentDialogRoute(
+      context: context,
+      download: download,
+      serviceId: service.id,
+      image: image,
+    );
+    _tripDocumentRoute = route;
+    try {
+      await Navigator.of(context, rootNavigator: true).push(route);
+    } finally {
+      if (identical(_tripDocumentRoute, route)) _tripDocumentRoute = null;
+      if (image != null) await image.evict();
     }
   }
 

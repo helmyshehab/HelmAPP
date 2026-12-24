@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:helm_api_client/helm_api_client.dart';
 
+import '../../tabs/booking_document.dart';
+import 'trip_mode_vouchers.dart';
 import 'trip_planner.dart';
 
 /// Destination-independent day shown in Trip Mode.
@@ -83,9 +86,17 @@ class TripDemoModeScreen extends StatefulWidget {
     this.itinerary,
     this.onBack,
     this.fromBuildPreview = false,
+    this.services = const [],
+    this.onOpenDocument,
   });
 
   final String destinationName;
+
+  /// Booked services. Those with an openable document are listed as vouchers.
+  final List<DemoBookingService> services;
+
+  /// Opens a service document with the booking detail's dialog.
+  final Future<void> Function(DemoBookingService service)? onOpenDocument;
 
   /// Planner days. Used when [itinerary] is null.
   final List<TripPreviewDay> days;
@@ -104,6 +115,24 @@ class TripDemoModeScreen extends StatefulWidget {
 
 class _TripDemoModeScreenState extends State<TripDemoModeScreen> {
   int _dayIndex = 0;
+  bool _openingDoc = false;
+  String? _docError;
+
+  Future<void> _openDocument(DemoBookingService service) async {
+    final open = widget.onOpenDocument;
+    if (open == null || _openingDoc) return;
+    setState(() {
+      _openingDoc = true;
+      _docError = null;
+    });
+    try {
+      await open(service);
+    } catch (_) {
+      if (mounted) setState(() => _docError = 'Could not open this document.');
+    } finally {
+      if (mounted) setState(() => _openingDoc = false);
+    }
+  }
 
   List<TripModeDayRead> get _days =>
       widget.itinerary ??
@@ -116,6 +145,12 @@ class _TripDemoModeScreenState extends State<TripDemoModeScreen> {
     final day = days[_dayIndex];
     final dayCount = days.length;
     final fromBuild = widget.fromBuildPreview;
+    final documents = fromBuild || widget.onOpenDocument == null
+        ? const <DemoBookingService>[]
+        : [
+            for (final service in widget.services)
+              if (bookingDocumentOpenable(service)) service,
+          ];
     return PopScope<void>(
       canPop: widget.onBack == null,
       onPopInvokedWithResult: (didPop, _) {
@@ -189,6 +224,31 @@ class _TripDemoModeScreenState extends State<TripDemoModeScreen> {
                     ? null
                     : Text(stop.subtitle!),
               ),
+            if (documents.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(TripModeVouchers.heading, style: theme.textTheme.titleSmall),
+              const SizedBox(height: 4),
+              for (final service in documents)
+                ListTile(
+                  key: Key('trip-demo-voucher-${service.id}'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.confirmation_number_outlined),
+                  title: Text(tripModeVoucherServiceLabel(service)),
+                  subtitle: service.document.fileName == null
+                      ? null
+                      : Text(
+                          service.document.fileName!,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                  trailing: TextButton(
+                    key: Key('trip-demo-open-doc-${service.id}'),
+                    onPressed:
+                        _openingDoc ? null : () => _openDocument(service),
+                    child: Text(bookingDocumentActionLabel(service)),
+                  ),
+                ),
+              if (_docError != null) Text(_docError!),
+            ],
             if (fromBuild) ...[
               const SizedBox(height: 16),
               Text('Also in Trip Mode', style: theme.textTheme.titleSmall),
