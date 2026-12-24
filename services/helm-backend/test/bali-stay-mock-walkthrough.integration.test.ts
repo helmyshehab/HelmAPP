@@ -1,8 +1,10 @@
 /**
  * Bali stay quote to mock checkout through the planner, pricing, and checkout HTTP paths.
  * Research fixtures (Alaya, Impiana, Alila Seminyak, Villa Berawa) stay unpublished and never
- * price anything. A separate MOCK supplier quote supplies the payable totals.
- * Disposable Postgres database, mock payments, local HTTP only. Skips when DATABASE_URL is not set.
+ * price anything. A separate MOCK supplier quote supplies the payable totals. A fixed checkout clock
+ * keeps the booking far enough ahead for a deposit and a later balance, collected once Operations
+ * confirms every service. Disposable Postgres database, mock payments, local HTTP only.
+ * Skips when DATABASE_URL is not set.
  */
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
@@ -18,8 +20,12 @@ const databaseUrl = process.env.DATABASE_URL;
 const jwtSecret = process.env.SUPABASE_JWT_SECRET ?? 'test-only-helm-jwt-secret-min-32-chars!!';
 const CUSTOMER_ID = '55555555-5555-5555-5555-555555555555';
 const OPERATOR_ID = '66666666-6666-6666-6666-666666666666';
+const ADMIN_ID = '77777777-7777-7777-7777-777777777777';
 const CHECK_IN = '2027-03-12';
 const CHECK_OUT = '2027-03-15';
+/** 2026-12-20 in Bali: the balance for the 2027-03-12 check-in falls due on 2027-02-12. */
+const CHECKOUT_NOW = '2026-12-20T02:00:00.000Z';
+const BALANCE_DUE = '2027-02-12';
 const UBUD_RESEARCH = 'data/research/ubud-pilot-2027-03/proposed-normalized-records.json';
 const SEMINYAK_RESEARCH = 'data/research/seminyak-pilot-2027-03/proposed-normalized-records.json';
 const HANDOFF = 'data/research/bali-supplier-catalog-handoff-2027-03.json';
@@ -295,6 +301,7 @@ test('Bali stay: research stays out of totals; mock quote reaches mock checkout'
       PLANNER_DETERMINISTIC_ENABLED: 'true', PHUKET_BOOKING_CHECKOUT_ENABLED: 'true',
       PLANNER_STAY_COMPARISON_ENABLED: 'true', PLANNER_BALI_STAY_MOCK_ENABLED: 'true',
       HOTEL_LIVE_QUOTES_ENABLED: 'false', PLANNER_LIVE_ITINERARY_ENABLED: 'false',
+      PLANNER_THAILAND_EXACT_UNIT_STAYS_ENABLED: 'false',
     });
     globalThis.fetch = (input, init) => {
       const target = new URL(input instanceof Request ? input.url : input);
@@ -308,17 +315,27 @@ test('Bali stay: research stays out of totals; mock quote reaches mock checkout'
     const { DRIZZLE } = await import('../src/infrastructure/adapters/drizzle/drizzle.client.ts');
     const { APP_ENV } = await import('../src/infrastructure/config/env.ts');
     const { EstimateService } = await import('../src/modules/pricing/application/estimate.service.ts');
+    const { CLOCK_PORT } = await import('../src/infrastructure/ports/clock.port.ts');
+    const { MockPaymentAdapter } = await import('../src/infrastructure/adapters/mock/mock-payment.adapter.ts');
 
     const nestApp = await NestFactory.create(AppModule, { logger: false });
     nestApp.setGlobalPrefix('v1');
     await nestApp.listen(0, '127.0.0.1');
     app = nestApp;
+    let checkoutNow = new Date(CHECKOUT_NOW);
+    (nestApp.get(CLOCK_PORT) as { now(): Date }).now = () => checkoutNow;
+    const payments = nestApp.get(MockPaymentAdapter);
+    /** Charges the mock provider confirmed for a booking. */
+    const providerCharges = (bookingId: string) => [...payments['sessions'].values()]
+      .filter((session) => session.status === 'succeeded' && session.clientPayload.bookingId === bookingId)
+      .map(({ clientPayload }) => ({ purpose: clientPayload.purpose, amountMinor: clientPayload.amountMinor }));
     nestClient = (nestApp.get(DRIZZLE) as { $client?: { end: (opts?: object) => Promise<void> } }).$client;
     const env = nestApp.get(APP_ENV) as { PLANNER_BALI_STAY_MOCK_ENABLED: string };
     const baseUrl = await nestApp.getUrl();
     const auth = nestApp.get(MockAuthAdapter);
     const customer = await auth.issueAccessToken({ userId: CUSTOMER_ID, email: 'demo.customer@helm.local' });
     const operator = await auth.issueAccessToken({ userId: OPERATOR_ID, email: 'demo.operator@helm.local' });
+    const administrator = await auth.issueAccessToken({ userId: ADMIN_ID, email: 'demo.admin@helm.local' });
     const call = async (route: string, token: string | null, body?: unknown, method = body ? 'POST' : 'GET') => {
       const res = await fetch(`${baseUrl}/v1${route}`, {
         method,
@@ -455,85 +472,135 @@ test('Bali stay: research stays out of totals; mock quote reaches mock checkout'
     assert.equal((await call(`/trips/drafts/${expiredDraft}/quote`, customer, {})).status, 409, 'legacy quote path stays blocked');
 
     // 5. Save the accepted upgrade with the total the traveler reviewed.
+    type Response = Awaited<ReturnType<typeof call>>;
     const draftId = await saveDraft('Bali MOCK villa stay', { ...swapRequest, acceptUpgrade: true, reviewedTotalMinor: 1_740_000 });
-    const first = await prepare(draftId, 'bali-first');
-    assert.equal(first.status, 200, JSON.stringify(first.json));
-    assert.equal(first.json.requiresAcceptance, false);
-    assert.equal(first.json.payment.totalMinor, 1_740_000);
-    assert.equal(first.json.payment.currency, 'EGP');
-    assert.equal(first.json.payment.mockPayment, true);
-    assert.equal(first.json.payment.syntheticPricing, true);
-    assert.deepEqual(first.json.frozenPreview.priceLines, [], 'traveler checkout hides stay and transfer lines');
-
-    // 6. Quote expiry: an expired checkout offer cannot be paid.
-    await db`update bookings.checkout_offers set expires_at = now() - interval '1 minute' where status = 'open'`;
-    const expiredPay = await call('/planner/checkout/pay', customer, {
-      offerToken: first.json.offerToken, offerFingerprint: first.json.offerFingerprint, clientRequestKey: 'bali-expired-pay',
-    });
-    assert.equal(expiredPay.status, 409, JSON.stringify(expiredPay.json));
-    assert.match(JSON.stringify(expiredPay.json), /expired/i);
-
-    // 7. The supplier changes the villa rate after an offer was prepared: the old offer cannot be paid.
-    const second = await prepare(draftId, 'bali-second');
-    assert.equal(second.status, 200);
-    await mockRate(mock.villaOffer, 5200, '2027-06-01', 'MOCK supplier quote v2 for the Bali walkthrough; not a real rate');
-    const stalePay = await call('/planner/checkout/pay', customer, {
-      offerToken: second.json.offerToken, offerFingerprint: second.json.offerFingerprint, clientRequestKey: 'bali-stale-pay',
-    });
-    assert.equal(stalePay.status, 409, JSON.stringify(stalePay.json));
-    assert.match(JSON.stringify(stalePay.json), /Supplier prices changed/);
-    const ledger = async () => {
-      const [row] = await db<{ bookings: number; intents: number; succeeded: number; paid: number }[]>`
+    const ledgerFor = async (forDraft: string) => {
+      const [row] = await db<{ bookings: number; intents: number; deposits: number; balances: number; paid: number }[]>`
         select
-          (select count(*)::int from bookings.demo_trip_bookings where draft_id = ${draftId}::uuid) as bookings,
+          (select count(*)::int from bookings.demo_trip_bookings where draft_id = ${forDraft}::uuid) as bookings,
           (select count(*)::int from bookings.payment_intents i join bookings.demo_trip_bookings b on b.id = i.booking_id
-            where b.draft_id = ${draftId}::uuid) as intents,
+            where b.draft_id = ${forDraft}::uuid) as intents,
           (select count(*)::int from bookings.payment_intents i join bookings.demo_trip_bookings b on b.id = i.booking_id
-            where b.draft_id = ${draftId}::uuid and i.status = 'succeeded') as succeeded,
-          (select coalesce(sum(amount_paid_minor), 0)::int from bookings.demo_trip_bookings where draft_id = ${draftId}::uuid) as paid
+            where b.draft_id = ${forDraft}::uuid and i.status = 'succeeded' and i.purpose = 'deposit') as deposits,
+          (select count(*)::int from bookings.payment_intents i join bookings.demo_trip_bookings b on b.id = i.booking_id
+            where b.draft_id = ${forDraft}::uuid and i.status = 'succeeded' and i.purpose = 'balance') as balances,
+          (select coalesce(sum(amount_paid_minor), 0)::int from bookings.demo_trip_bookings where draft_id = ${forDraft}::uuid) as paid
       `;
-      return row!;
+      return { ...row! };
     };
-    assert.deepEqual(await ledger(), { bookings: 0, intents: 0, succeeded: 0, paid: 0 }, 'a stale price creates no booking or payment');
+    const ledger = () => ledgerFor(draftId);
+    const nothingCharged = { bookings: 0, intents: 0, deposits: 0, balances: 0, paid: 0 };
+    let first!: Response;
+    let second!: Response;
+    let third!: Response;
 
-    // 8. The fresh offer shows the changed total and needs the traveler's acceptance.
-    const third = await prepare(draftId, 'bali-third');
-    assert.equal(third.status, 200, JSON.stringify(third.json));
-    assert.equal(third.json.requiresAcceptance, true);
-    assert.equal(third.json.previousTotalMinor, 1_740_000);
-    assert.equal(third.json.payment.totalMinor, 1_800_000);
-    assert.notEqual(third.json.offerFingerprint, second.json.offerFingerprint);
-    const payBody = {
-      offerToken: third.json.offerToken, offerFingerprint: third.json.offerFingerprint, clientRequestKey: 'bali-deposit',
-    };
-    const wrongFingerprint = await call('/planner/checkout/pay', customer, { ...payBody, offerFingerprint: second.json.offerFingerprint });
-    assert.equal(wrongFingerprint.status, 409);
-    assert.match(JSON.stringify(wrongFingerprint.json), /accept the updated totals/);
+    await t.test('deposit: the fixed clock quotes total, deposit, balance and due date; stale or unaccepted prices charge nothing', async () => {
+      first = await prepare(draftId, 'bali-first');
+      assert.equal(first.status, 200, JSON.stringify(first.json));
+      assert.equal(first.json.requiresAcceptance, false);
+      assert.deepEqual(first.json.payment, {
+        mode: 'deposit', currency: 'EGP', totalMinor: 1_740_000, dueNowMinor: 870_000, balanceMinor: 870_000,
+        balanceDueDate: BALANCE_DUE, mockPayment: true, syntheticPricing: true,
+      });
+      assert.deepEqual(first.json.frozenPreview.priceLines, [], 'traveler checkout hides stay and transfer lines');
+
+      // 6. Quote expiry: an expired checkout offer cannot be paid.
+      await db`update bookings.checkout_offers set expires_at = now() - interval '1 minute' where status = 'open'`;
+      const expiredPay = await call('/planner/checkout/pay', customer, {
+        offerToken: first.json.offerToken, offerFingerprint: first.json.offerFingerprint, clientRequestKey: 'bali-expired-pay',
+      });
+      assert.equal(expiredPay.status, 409, JSON.stringify(expiredPay.json));
+      assert.match(JSON.stringify(expiredPay.json), /expired/i);
+
+      // Once the balance falls due, a deposit offer cannot be paid and checkout collects the full total.
+      const depositOffer = await prepare(draftId, 'bali-before-due');
+      assert.equal(depositOffer.json.payment.mode, 'deposit');
+      checkoutNow = new Date(`${BALANCE_DUE}T02:00:00.000Z`);
+      try {
+        const latePay = await call('/planner/checkout/pay', customer, {
+          offerToken: depositOffer.json.offerToken, offerFingerprint: depositOffer.json.offerFingerprint,
+          clientRequestKey: 'bali-deposit-after-due',
+        });
+        assert.equal(latePay.status, 409, JSON.stringify(latePay.json));
+        assert.match(JSON.stringify(latePay.json), /prepare a fresh checkout offer/i);
+        const fullOffer = await prepare(draftId, 'bali-after-due');
+        assert.deepEqual(
+          [fullOffer.json.payment.mode, fullOffer.json.payment.dueNowMinor, fullOffer.json.payment.balanceMinor,
+            fullOffer.json.payment.balanceDueDate],
+          ['full', 1_740_000, 0, null],
+        );
+      } finally {
+        checkoutNow = new Date(CHECKOUT_NOW);
+      }
+      assert.deepEqual(await ledger(), nothingCharged, 'a changed payment schedule creates no booking or payment');
+
+      // 7. The supplier changes the villa rate after an offer was prepared: the old offer cannot be paid.
+      second = await prepare(draftId, 'bali-second');
+      assert.equal(second.status, 200);
+      await mockRate(mock.villaOffer, 5200, '2027-06-01', 'MOCK supplier quote v2 for the Bali walkthrough; not a real rate');
+      const stalePay = await call('/planner/checkout/pay', customer, {
+        offerToken: second.json.offerToken, offerFingerprint: second.json.offerFingerprint, clientRequestKey: 'bali-stale-pay',
+      });
+      assert.equal(stalePay.status, 409, JSON.stringify(stalePay.json));
+      assert.match(JSON.stringify(stalePay.json), /Supplier prices changed/);
+      assert.deepEqual(await ledger(), nothingCharged, 'a stale price creates no booking or payment');
+
+      // 8. The fresh offer shows the changed total and needs the traveler's acceptance.
+      third = await prepare(draftId, 'bali-third');
+      assert.equal(third.status, 200, JSON.stringify(third.json));
+      assert.equal(third.json.requiresAcceptance, true);
+      assert.equal(third.json.previousTotalMinor, 1_740_000);
+      assert.deepEqual(third.json.payment, {
+        mode: 'deposit', currency: 'EGP', totalMinor: 1_800_000, dueNowMinor: 900_000, balanceMinor: 900_000,
+        balanceDueDate: BALANCE_DUE, mockPayment: true, syntheticPricing: true,
+      });
+      assert.notEqual(third.json.offerFingerprint, second.json.offerFingerprint);
+      const wrongFingerprint = await call('/planner/checkout/pay', customer, {
+        offerToken: third.json.offerToken, offerFingerprint: second.json.offerFingerprint, clientRequestKey: 'bali-deposit',
+      });
+      assert.equal(wrongFingerprint.status, 409);
+      assert.match(JSON.stringify(wrongFingerprint.json), /accept the updated totals/);
+      assert.deepEqual(await ledger(), nothingCharged, 'an unaccepted price change creates no booking or payment');
+    });
 
     // 9. Accepting the changed total pays the mock deposit.
-    const paid = await call('/planner/checkout/pay', customer, payBody);
-    assert.equal(paid.status, 200, JSON.stringify(paid.json));
-    assert.equal(paid.json.paymentAttempt.status, 'succeeded');
-    assert.equal(paid.json.totalMinor, 1_800_000);
-    assert.equal(paid.json.amountPaidMinor, third.json.payment.dueNowMinor);
-    assert.ok(['deposit_paid', 'paid_in_full'].includes(paid.json.paymentStatus));
-    assert.equal(paid.json.canPayBalance, false);
-    const bookingId = paid.json.bookingId as string;
-    const replay = await call('/planner/checkout/pay', customer, payBody);
-    assert.equal(replay.json.bookingId, bookingId);
-    assert.equal(replay.json.paymentAttempt.reused, true);
-    const sameOfferNewKey = await call('/planner/checkout/pay', customer, { ...payBody, clientRequestKey: 'bali-deposit-retry' });
-    assert.equal(sameOfferNewKey.status, 200);
-    assert.equal(sameOfferNewKey.json.paymentAttempt.reused, true);
-    const fourth = await prepare(draftId, 'bali-fourth');
-    assert.equal(fourth.status, 200, JSON.stringify(fourth.json));
-    const secondDeposit = await call('/planner/checkout/pay', customer, {
-      offerToken: fourth.json.offerToken, offerFingerprint: fourth.json.offerFingerprint, clientRequestKey: 'bali-second-deposit',
+    let bookingId = '';
+    let fourth!: Response;
+    let paid!: Response;
+    let replay!: Response;
+    await t.test('deposit: paying and replaying leaves one booking and one deposit charge', async () => {
+      const payBody = {
+        offerToken: third.json.offerToken, offerFingerprint: third.json.offerFingerprint, clientRequestKey: 'bali-deposit',
+      };
+      paid = await call('/planner/checkout/pay', customer, payBody);
+      assert.equal(paid.status, 200, JSON.stringify(paid.json));
+      assert.deepEqual(paid.json.paymentAttempt, { status: 'succeeded', reused: false, amountMinor: 900_000 });
+      assert.deepEqual(
+        [paid.json.paymentStatus, paid.json.totalMinor, paid.json.depositMinor, paid.json.balanceMinor,
+          paid.json.amountPaidMinor, paid.json.remainingMinor, paid.json.balanceDueDate],
+        ['deposit_paid', 1_800_000, 900_000, 900_000, 900_000, 900_000, BALANCE_DUE],
+      );
+      assert.equal(paid.json.fulfillmentStatus, 'awaiting_operations');
+      assert.equal(paid.json.canPayBalance, false);
+      bookingId = paid.json.bookingId as string;
+      replay = await call('/planner/checkout/pay', customer, payBody);
+      assert.equal(replay.status, 200);
+      assert.equal(replay.json.bookingId, bookingId);
+      assert.deepEqual(replay.json.paymentAttempt, { status: 'succeeded', reused: true, amountMinor: 900_000 });
+      const sameOfferNewKey = await call('/planner/checkout/pay', customer, { ...payBody, clientRequestKey: 'bali-deposit-retry' });
+      assert.equal(sameOfferNewKey.status, 200);
+      assert.equal(sameOfferNewKey.json.paymentAttempt.reused, true);
+      fourth = await prepare(draftId, 'bali-fourth');
+      assert.equal(fourth.status, 200, JSON.stringify(fourth.json));
+      const secondDeposit = await call('/planner/checkout/pay', customer, {
+        offerToken: fourth.json.offerToken, offerFingerprint: fourth.json.offerFingerprint, clientRequestKey: 'bali-second-deposit',
+      });
+      assert.equal(secondDeposit.status, 409, JSON.stringify(secondDeposit.json));
+      assert.match(JSON.stringify(secondDeposit.json), /already received its initial payment/);
+      assert.deepEqual(await ledger(), { bookings: 1, intents: 1, deposits: 1, balances: 0, paid: 900_000 },
+        'retries never create a second deposit');
+      assert.deepEqual(providerCharges(bookingId), [{ purpose: 'deposit', amountMinor: 900_000 }]);
     });
-    assert.equal(secondDeposit.status, 409, JSON.stringify(secondDeposit.json));
-    assert.match(JSON.stringify(secondDeposit.json), /already received its initial payment/);
-    assert.deepEqual(await ledger(), { bookings: 1, intents: 1, succeeded: 1, paid: third.json.payment.dueNowMinor },
-      'retries never create a second deposit');
 
     // 10. Travelers see the package total; staff see each cost line.
     const travelerBooking = await call(`/trips/demo-bookings/${bookingId}`, customer);
@@ -588,37 +655,191 @@ test('Bali stay: research stays out of totals; mock quote reaches mock checkout'
     `;
     assert.equal(researchPublished!.n, 0);
 
-    // 11. Each gate on its own closes every Bali route and booking creation.
-    const balance = () => call(`/planner/checkout/bookings/${bookingId}/pay-balance`, customer, { clientRequestKey: 'bali-balance' });
-    assert.equal((await balance()).status, 409, 'balance payment is not offered for Bali bookings');
-    const gardenDraft = await saveDraft('Bali gate check', baseRequest);
-    const gateOffer = await prepare(gardenDraft, 'bali-gate-offer');
-    assert.equal(gateOffer.status, 200, JSON.stringify(gateOffer.json));
-    const gateEnv = env as unknown as { PLANNER_BALI_STAY_MOCK_ENABLED: string; NODE_ENV: string; PAYMENT_PROVIDER: string };
-    const gates: Array<[keyof typeof gateEnv, string]> = [
-      ['PLANNER_BALI_STAY_MOCK_ENABLED', 'false'], ['NODE_ENV', 'production'], ['PAYMENT_PROVIDER', 'paymob'],
-    ];
-    for (const [name, closed] of gates) {
-      const open = gateEnv[name];
-      gateEnv[name] = closed;
-      try {
-        assert.equal((await call(quoteRoute, customer, baseRequest)).status, 404, name);
-        assert.equal((await call(staffQuoteRoute, operator, baseRequest)).status, 404, name);
-        assert.equal((await prepare(gardenDraft, 'bali-gate-prepare')).status, 404, name);
-        assert.equal((await call('/planner/checkout/pay', customer, {
-          offerToken: gateOffer.json.offerToken, offerFingerprint: gateOffer.json.offerFingerprint,
-          clientRequestKey: 'bali-gate-pay-' + name.toLowerCase(),
-        })).status, 404, name);
-        assert.equal((await balance()).status, 404, name);
-      } finally {
-        gateEnv[name] = open;
+    // 11. The balance is collected once Operations confirms every service through the staff workflow.
+    const payBalance = (id: string, clientRequestKey: string) =>
+      call(`/planner/checkout/bookings/${id}/pay-balance`, customer, { clientRequestKey });
+    const paymentView = async (id: string) => (await call(`/planner/checkout/bookings/${id}`, customer)).json;
+    const staffServices = async (id: string) =>
+      (await call(`/admin/trips/demo-bookings?id=${id}`, operator)).json.items[0].services as Json[];
+    const updateService = (id: string, serviceId: string, body: Json) =>
+      call(`/admin/trips/demo-bookings/${id}/services/${serviceId}`, operator, body, 'PATCH');
+    const confirmation = (service: Json) => service.kind === 'stay'
+      ? {
+          property: 'MOCK Bali stay', room: 'MOCK room', checkInAt: `${CHECK_IN}T15:00:00+08:00`,
+          checkOutAt: `${CHECK_OUT}T11:00:00+08:00`, reservationReference: `MOCK-STAY-${service.id.slice(0, 8)}`,
+        }
+      : {
+          pickup: 'DPS airport', dropoff: 'MOCK Bali stay', pickupAt: `${CHECK_IN}T10:00:00+08:00`,
+          providerContact: 'MOCK transfer desk', confirmationReference: `MOCK-TRF-${service.id.slice(0, 8)}`,
+        };
+    const confirmServices = async (id: string, services: Json[]) => {
+      for (const service of services) {
+        const confirmed = await updateService(id, service.id, { status: 'confirmed', details: confirmation(service) });
+        assert.equal(confirmed.status, 200, JSON.stringify(confirmed.json));
       }
-    }
-    const [gateBookings] = await db<{ n: number }[]>`
-      select count(*)::int as n from bookings.demo_trip_bookings where draft_id = ${gardenDraft}::uuid
-    `;
-    assert.equal(gateBookings!.n, 0, 'no booking is created while any gate is closed');
-    assert.equal(env.PLANNER_BALI_STAY_MOCK_ENABLED, 'true');
+    };
+    /** A paid deposit on a fresh garden-hotel draft: 1,380,000 total, 690,000 now and 690,000 later. */
+    const depositBooking = async (title: string, key: string) => {
+      const ownDraft = await saveDraft(title, baseRequest);
+      const offer = await prepare(ownDraft, `${key}-offer`);
+      assert.equal(offer.status, 200, JSON.stringify(offer.json));
+      assert.deepEqual([offer.json.payment.mode, offer.json.payment.dueNowMinor, offer.json.payment.balanceMinor],
+        ['deposit', 690_000, 690_000]);
+      const deposit = await call('/planner/checkout/pay', customer, {
+        offerToken: offer.json.offerToken, offerFingerprint: offer.json.offerFingerprint, clientRequestKey: `${key}-deposit`,
+      });
+      assert.equal(deposit.status, 200, JSON.stringify(deposit.json));
+      assert.equal(deposit.json.paymentStatus, 'deposit_paid');
+      return { draftId: ownDraft, bookingId: deposit.json.bookingId as string };
+    };
+
+    await t.test('balance: waits until Operations confirms every required service', async () => {
+      const early = await payBalance(bookingId, 'bali-balance-early');
+      assert.equal(early.status, 409, JSON.stringify(early.json));
+      assert.match(JSON.stringify(early.json), /after Operations confirms/);
+      const services = await staffServices(bookingId);
+      const stay = services.find(({ kind }) => kind === 'stay')!;
+      await confirmServices(bookingId, [stay]);
+      assert.equal((await payBalance(bookingId, 'bali-balance-partial')).status, 409, 'unconfirmed transfers hold the balance');
+      assert.equal((await paymentView(bookingId)).canPayBalance, false);
+      await confirmServices(bookingId, services.filter((service) => service !== stay));
+      const ready = await paymentView(bookingId);
+      assert.deepEqual(
+        [ready.fulfillmentStatus, ready.canPayBalance, ready.paymentStatus, ready.remainingMinor],
+        ['confirmed', true, 'deposit_paid', 900_000],
+      );
+      assert.deepEqual(await ledger(), { bookings: 1, intents: 1, deposits: 1, balances: 0, paid: 900_000 });
+    });
+
+    await t.test('balance: one charge of the outstanding amount across concurrent requests and retries', async () => {
+      const keys = ['bali-balance-a', 'bali-balance-a', 'bali-balance-b', 'bali-balance-c'];
+      const attempts = await Promise.all(keys.map((key) => payBalance(bookingId, key)));
+      const outcomes = JSON.stringify(attempts.map(({ status, json }) => [status, json.paymentAttempt ?? json.detail]));
+      const charged = attempts.filter(({ status, json }) => status === 200 && json.paymentAttempt.reused === false);
+      assert.equal(charged.length, 1, outcomes);
+      const original = charged[0]!.json;
+      const winningKey = keys[attempts.indexOf(charged[0]!)]!;
+      attempts.forEach((attempt, i) => {
+        if (attempt === charged[0]) return;
+        if (keys[i] === winningKey) {
+          assert.equal(attempt.status, 200, outcomes);
+          assert.deepEqual(attempt.json.paymentAttempt, { status: 'succeeded', reused: true, amountMinor: 900_000 });
+        } else {
+          assert.equal(attempt.status, 409, outcomes);
+        }
+      });
+      assert.deepEqual(original.paymentAttempt, { status: 'succeeded', reused: false, amountMinor: 900_000 });
+      const settled = (view: Json) => [view.bookingId, view.paymentStatus, view.totalMinor, view.amountPaidMinor,
+        view.remainingMinor, view.canPayBalance];
+      assert.deepEqual(settled(original), [bookingId, 'paid_in_full', 1_800_000, 1_800_000, 0, false]);
+
+      const sameKey = await payBalance(bookingId, winningKey);
+      assert.equal(sameKey.status, 200, JSON.stringify(sameKey.json));
+      assert.deepEqual(sameKey.json.paymentAttempt, { status: 'succeeded', reused: true, amountMinor: 900_000 });
+      assert.deepEqual(settled(sameKey.json), settled(original), 'a same-key retry returns the original result');
+      const newKey = await payBalance(bookingId, 'bali-balance-late');
+      assert.equal(newKey.status, 409, JSON.stringify(newKey.json));
+
+      assert.deepEqual(await ledger(), { bookings: 1, intents: 2, deposits: 1, balances: 1, paid: 1_800_000 });
+      const intents = await db<Json[]>`
+        select purpose, status, amount_minor::int as "amountMinor", provider, mock from bookings.payment_intents
+        where booking_id = ${bookingId}::uuid order by created_at, id
+      `;
+      assert.deepEqual(intents.map((row) => ({ ...row })), [
+        { purpose: 'deposit', status: 'succeeded', amountMinor: 900_000, provider: 'mock', mock: true },
+        { purpose: 'balance', status: 'succeeded', amountMinor: 900_000, provider: 'mock', mock: true },
+      ]);
+      const [row] = await db<Json[]>`
+        select payment_status as "paymentStatus", total_minor::int as "totalMinor",
+          amount_paid_minor::int as "amountPaidMinor", (total_minor - amount_paid_minor)::int as "remainingMinor"
+        from bookings.demo_trip_bookings where id = ${bookingId}::uuid
+      `;
+      assert.deepEqual({ ...row }, { paymentStatus: 'paid_in_full', totalMinor: 1_800_000, amountPaidMinor: 1_800_000, remainingMinor: 0 });
+      assert.deepEqual(providerCharges(bookingId), [
+        { purpose: 'deposit', amountMinor: 900_000 },
+        { purpose: 'balance', amountMinor: 900_000 },
+      ]);
+    });
+
+    await t.test('balance: pending or completed refunds and a cancelled stay block collection without a charge', async () => {
+      const refunded = await depositBooking('Bali refund hold', 'bali-refund');
+      await confirmServices(refunded.bookingId, await staffServices(refunded.bookingId));
+      assert.equal((await paymentView(refunded.bookingId)).canPayBalance, true);
+      const ledgerBefore = await call(`/admin/refunds?bookingId=${refunded.bookingId}`, administrator);
+      assert.equal(ledgerBefore.status, 200, JSON.stringify(ledgerBefore.json));
+      payments.refundScript.push('unreachable');
+      const pending = await call('/admin/refunds', administrator, {
+        bookingId: refunded.bookingId, paymentIntentId: ledgerBefore.json.charges[0].id, amountMinor: 100_000,
+        reason: 'MOCK goodwill refund', clientRequestKey: 'bali-refund-goodwill',
+      });
+      assert.equal(pending.status, 503, JSON.stringify(pending.json));
+      const pendingHold = await payBalance(refunded.bookingId, 'bali-refund-pending-balance');
+      assert.equal(pendingHold.status, 409, JSON.stringify(pendingHold.json));
+      assert.match(JSON.stringify(pendingHold.json), /has a refund/);
+      const [openRefund] = (await call(`/admin/refunds?bookingId=${refunded.bookingId}`, administrator)).json.refunds as Json[];
+      assert.equal(openRefund!.status, 'requested');
+      const completed = await call(`/admin/refunds/${openRefund!.id}/retry`, administrator, {});
+      assert.equal(completed.json.status, 'succeeded', JSON.stringify(completed.json));
+      const completedHold = await payBalance(refunded.bookingId, 'bali-refund-completed-balance');
+      assert.equal(completedHold.status, 409, JSON.stringify(completedHold.json));
+      assert.equal((await paymentView(refunded.bookingId)).canPayBalance, false);
+      assert.deepEqual(await ledgerFor(refunded.draftId), { bookings: 1, intents: 1, deposits: 1, balances: 0, paid: 690_000 });
+      assert.deepEqual(providerCharges(refunded.bookingId), [{ purpose: 'deposit', amountMinor: 690_000 }]);
+
+      // Bali mock stays have no supplier booking, so Operations records the hotel's cancellation on the stay itself.
+      const cancelled = await depositBooking('Bali cancelled stay', 'bali-cancel');
+      const services = await staffServices(cancelled.bookingId);
+      await confirmServices(cancelled.bookingId, services);
+      assert.equal((await paymentView(cancelled.bookingId)).canPayBalance, true);
+      const stay = services.find(({ kind }) => kind === 'stay')!;
+      const cancel = await updateService(cancelled.bookingId, stay.id, {
+        status: 'needs_attention', attentionNote: 'MOCK: the hotel cancelled this stay. HELM will contact you about next steps.',
+      });
+      assert.equal(cancel.status, 200, JSON.stringify(cancel.json));
+      const cancelledHold = await payBalance(cancelled.bookingId, 'bali-cancel-balance');
+      assert.equal(cancelledHold.status, 409, JSON.stringify(cancelledHold.json));
+      const cancelledView = await paymentView(cancelled.bookingId);
+      assert.deepEqual([cancelledView.fulfillmentStatus, cancelledView.canPayBalance], ['awaiting_operations', false]);
+      assert.deepEqual(await ledgerFor(cancelled.draftId), { bookings: 1, intents: 1, deposits: 1, balances: 0, paid: 690_000 });
+      assert.deepEqual(providerCharges(cancelled.bookingId), [{ purpose: 'deposit', amountMinor: 690_000 }]);
+    });
+
+    // 12. Each gate on its own closes every Bali route, booking creation, and balance collection.
+    await t.test('gates: each mock-only gate closes every Bali route, including balance payment', async () => {
+      const payable = await depositBooking('Bali gate balance', 'bali-gate-balance');
+      await confirmServices(payable.bookingId, await staffServices(payable.bookingId));
+      assert.equal((await paymentView(payable.bookingId)).canPayBalance, true);
+      const gardenDraft = await saveDraft('Bali gate check', baseRequest);
+      const gateOffer = await prepare(gardenDraft, 'bali-gate-offer');
+      assert.equal(gateOffer.status, 200, JSON.stringify(gateOffer.json));
+      const gateEnv = env as unknown as { PLANNER_BALI_STAY_MOCK_ENABLED: string; NODE_ENV: string; PAYMENT_PROVIDER: string };
+      const gates: Array<[keyof typeof gateEnv, string]> = [
+        ['PLANNER_BALI_STAY_MOCK_ENABLED', 'false'], ['NODE_ENV', 'production'], ['PAYMENT_PROVIDER', 'paymob'],
+      ];
+      for (const [name, closed] of gates) {
+        const open = gateEnv[name];
+        gateEnv[name] = closed;
+        try {
+          assert.equal((await call(quoteRoute, customer, baseRequest)).status, 404, name);
+          assert.equal((await call(staffQuoteRoute, operator, baseRequest)).status, 404, name);
+          assert.equal((await prepare(gardenDraft, 'bali-gate-prepare')).status, 404, name);
+          assert.equal((await call('/planner/checkout/pay', customer, {
+            offerToken: gateOffer.json.offerToken, offerFingerprint: gateOffer.json.offerFingerprint,
+            clientRequestKey: 'bali-gate-pay-' + name.toLowerCase(),
+          })).status, 404, name);
+          assert.equal((await payBalance(payable.bookingId, 'bali-gate-balance-' + name.toLowerCase())).status, 404, name);
+        } finally {
+          gateEnv[name] = open;
+        }
+      }
+      const [gateBookings] = await db<{ n: number }[]>`
+        select count(*)::int as n from bookings.demo_trip_bookings where draft_id = ${gardenDraft}::uuid
+      `;
+      assert.equal(gateBookings!.n, 0, 'no booking is created while any gate is closed');
+      assert.deepEqual(await ledgerFor(payable.draftId), { bookings: 1, intents: 1, deposits: 1, balances: 0, paid: 690_000 });
+      assert.deepEqual(providerCharges(payable.bookingId), [{ purpose: 'deposit', amountMinor: 690_000 }]);
+      assert.equal(env.PLANNER_BALI_STAY_MOCK_ENABLED, 'true');
+    });
   } catch (error) {
     primaryError = error;
     throw error;

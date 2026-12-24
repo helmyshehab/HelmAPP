@@ -9,6 +9,7 @@ import { AppException } from '../../common/errors/app.exception';
 import type { AuthPrincipal } from '../../infrastructure/ports/auth.port';
 import { DRIZZLE, type DrizzleClient } from '../../infrastructure/adapters/drizzle/drizzle.client';
 import { APP_ENV, type AppEnv } from '../../infrastructure/config/env';
+import { CLOCK_PORT, type ClockPort } from '../../infrastructure/ports/clock.port';
 import { PAYMENT_PORT, type PaymentPort } from '../../infrastructure/ports/payment.port';
 import {
   extractPhuketPlannerDraftContent,
@@ -127,19 +128,16 @@ function fingerprintOffer(parts: unknown): string {
   return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 }
 
-function todayIn(timeZone: string): string {
+function todayIn(timeZone: string, now: Date): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(new Date());
+  }).format(now);
 }
 
-function todayInPhuket(): string {
-  return todayIn('Asia/Bangkok');
-}
-
+const PHUKET_TIME_ZONE = 'Asia/Bangkok';
 const BALI_TIME_ZONE = 'Asia/Makassar';
 
 function majorFromMinor(minor: number): string {
@@ -159,7 +157,13 @@ export class PhuketCheckoutService {
     @Optional() @Inject(ThailandExpansionLiveService) private readonly thailandLive?: ThailandExpansionLiveService,
     @Optional() @Inject(BaliStayMockService) private readonly baliStay?: BaliStayMockService,
     @Optional() @Inject(ThailandComboQuoteValidator) private readonly comboQuotes?: ThailandComboQuoteValidator,
+    @Optional() @Inject(CLOCK_PORT) private readonly clock?: ClockPort,
   ) {}
+
+  /** Calendar date for payment schedules. Offer expiry stays on wall time because Postgres compares it with now(). */
+  private checkoutToday(timeZone: string): string {
+    return todayIn(timeZone, this.clock?.now() ?? new Date());
+  }
 
   private requireBaliStayMock(): BaliStayMockService {
     if (!this.baliStay) throw AppException.notFound('Bali mock stay quote is disabled');
@@ -466,7 +470,7 @@ export class PhuketCheckoutService {
     }
 
     const tripStart = itinerary.selectedCheckIn;
-    const checkoutDate = baliStayMock ? todayIn(BALI_TIME_ZONE) : todayInPhuket();
+    const checkoutDate = this.checkoutToday(baliStayMock ? BALI_TIME_ZONE : PHUKET_TIME_ZONE);
     if (tripStart < checkoutDate) {
       throw AppException.conflict('The selected trip start has passed. Choose new dates before checkout');
     }
@@ -696,7 +700,7 @@ export class PhuketCheckoutService {
       const payload = offer.payload;
       const payment = payload.payment as OfferPayment;
       const tripStart = (frozenPreview.itinerary as PhuketPlannerDraftContent).selectedCheckIn;
-      const checkoutDate = baliStayMock ? todayIn(BALI_TIME_ZONE) : todayInPhuket();
+      const checkoutDate = this.checkoutToday(baliStayMock ? BALI_TIME_ZONE : PHUKET_TIME_ZONE);
       if (tripStart < checkoutDate ||
           (payment.balanceDueDate != null && checkoutDate >= payment.balanceDueDate)) {
         throw AppException.conflict('The payment schedule changed. Prepare a fresh checkout offer');
@@ -1064,7 +1068,7 @@ export class PhuketCheckoutService {
     if (!destinationId) {
       throw AppException.conflict('No published Phuket destination is available');
     }
-    const asOfDate = todayInPhuket();
+    const asOfDate = this.checkoutToday(PHUKET_TIME_ZONE);
     // Older drafts can be repriced from the original traveler-visible answers.
     // Current drafts additionally retain mandatory restrictions in the saved request.
     const requestLike: PlannerGenerateRequest = {
