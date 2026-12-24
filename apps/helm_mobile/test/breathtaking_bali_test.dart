@@ -10,6 +10,7 @@ import 'package:helm_mobile/build/trip_gen/breathtaking_screen.dart';
 import 'package:helm_mobile/build/trip_gen/breathtaking_services.dart';
 import 'package:helm_mobile/build/trip_gen/breathtaking_trip.dart';
 import 'package:helm_mobile/build/trip_gen/trip_mode_assistance.dart';
+import 'package:helm_mobile/build/trip_gen/trip_mode_vouchers.dart';
 import 'package:helm_mobile/build/trip_gen/trip_wayfinding.dart';
 import 'package:helm_mobile/main.dart' show HelmShell;
 import 'package:helm_mobile/tabs/trip_brief.dart';
@@ -84,11 +85,12 @@ const _pdf = DemoBookingServiceDocument(
     contentType: 'application/pdf');
 
 DemoBookingService _service(String id, String kind, Map<String, dynamic> details,
-        {String status = 'confirmed', bool document = false}) =>
+        {String status = 'confirmed', bool document = false, String? lodgingSlug}) =>
     DemoBookingService(
         id: id,
         kind: kind,
         activitySlug: null,
+        lodgingSlug: lodgingSlug,
         status: status,
         details: details,
         attentionNote: null,
@@ -101,6 +103,7 @@ DemoBookingService _service(String id, String kind, Map<String, dynamic> details
 DemoTripBooking _bali(
         {String stayStatus = 'confirmed',
         String payment = 'paid_in_full',
+        String? acceptedHotel = 'Seminyak Mock Hotel',
         List<Map<String, dynamic>> days = _baliDays}) =>
     DemoTripBooking(
       id: 'bali-booking',
@@ -118,6 +121,14 @@ DemoTripBooking _bali(
           'selectedCheckIn': '2027-03-12',
           'selectedCheckOut': '2027-03-14',
           'answers': {'destination': 'seminyak', 'adults': 2},
+          'schedule': [
+            {
+              'dayNumber': 1,
+              'role': 'accommodation',
+              'label': acceptedHotel,
+              'accommodationUnitId': 'unit-1',
+            }
+          ],
           'tripMode': {'days': days, 'flexibleDays': []},
         },
       },
@@ -135,7 +146,8 @@ DemoTripBooking _bali(
                   }
                 : {},
             status: stayStatus,
-            document: stayStatus == 'confirmed'),
+            document: stayStatus == 'confirmed',
+            lodgingSlug: 'bali-stay-unit-1'),
         _service('arrival', 'transfers', {
           'pickup': 'DPS Arrivals Hall',
           'dropoff': 'Seminyak Mock Hotel',
@@ -185,6 +197,7 @@ Map<String, dynamic> _bookingJson(DemoTripBooking booking) => {
             'id': service.id,
             'kind': service.kind,
             'activitySlug': null,
+            'lodgingSlug': service.lodgingSlug,
             'status': service.status,
             'details': service.details,
             'attentionNote': null,
@@ -229,6 +242,60 @@ void main() {
           TripBriefTripModeState.preparing);
       expect(buildTripBrief(_bali()).tripModeState,
           TripBriefTripModeState.open);
+    });
+
+    test(
+        'a pending stay is named from the accepted booking, stays pending, and has no voucher',
+        () {
+      TripBriefService stay(DemoTripBooking booking) =>
+          buildTripBrief(booking).services.firstWhere((s) => s.service.kind == 'stay');
+
+      final pending = stay(_bali(stayStatus: 'pending'));
+      expect(pending.label, 'Accommodation · Seminyak Mock Hotel');
+      expect(pending.statusLabel, 'Pending');
+      expect(pending.service.document.available, isFalse);
+      expect(pending.detailLines, isEmpty);
+      expect(stay(_bali(stayStatus: 'pending', acceptedHotel: null)).label,
+          'Hotel stay');
+      expect(stay(_bali(stayStatus: 'pending', acceptedHotel: ' ')).label,
+          'Hotel stay');
+      expect(stay(_bali()).label, 'Accommodation · Seminyak Mock Hotel');
+
+      final thailandStay = _service('stay', 'stay', const {},
+          status: 'pending', lodgingSlug: 'phuket-sample-stay');
+      final thailand = DemoTripBooking(
+          id: 'thai',
+          draftId: 'draft',
+          title: null,
+          status: 'pending',
+          bookingKind: 'phuket_planner',
+          quote: _quote,
+          createdAt: '',
+          constraints: const {},
+          services: [thailandStay]);
+      expect(tripBriefServiceLabel(thailandStay, booking: thailand),
+          'Accommodation · phuket-sample-stay');
+    });
+
+    testWidgets('the voucher action says Open voucher only when it opens the dialog',
+        (tester) async {
+      final service = _bali().services.first;
+      Future<void> pump({required bool opensDocument}) => tester.pumpWidget(
+          MaterialApp(
+              home: Scaffold(
+                  body: TripModeVouchers(
+                      services: [service],
+                      savedIds: const {},
+                      busyId: null,
+                      opensDocument: opensDocument,
+                      onOpenOrSave: (_) {}))));
+
+      await pump(opensDocument: true);
+      expect(find.byTooltip('Open voucher'), findsOneWidget);
+      expect(find.byTooltip('Save voucher offline'), findsNothing);
+      await pump(opensDocument: false);
+      expect(find.byTooltip('Save voucher offline'), findsOneWidget);
+      expect(find.byTooltip('Open voucher'), findsNothing);
     });
 
     test('ignores Thailand days on a Bali booking', () {
@@ -335,7 +402,8 @@ void main() {
       await tester.tap(vouchers);
       await tester.pumpAndSettle();
       expect(find.text('Seminyak voucher.pdf'), findsOneWidget);
-      await tester.tap(find.byTooltip('Save voucher offline'));
+      expect(find.byTooltip('Save voucher offline'), findsNothing);
+      await tester.tap(find.byTooltip('Open voucher'));
       await tester.pumpAndSettle();
       expect(run.opened, ['stay']);
       expect(run.nativeCalls, isNot(contains('saveVoucher')));

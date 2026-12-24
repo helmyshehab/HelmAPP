@@ -13,6 +13,7 @@ class TripModeVouchers extends StatelessWidget {
     required this.savedIds,
     required this.busyId,
     required this.onOpenOrSave,
+    this.opensDocument = false,
   });
 
   static const heading = 'Trip vouchers';
@@ -25,6 +26,9 @@ class TripModeVouchers extends StatelessWidget {
   final Set<String> savedIds;
   final String? busyId;
   final ValueChanged<DemoBookingService> onOpenOrSave;
+
+  /// The action opens the document dialog instead of saving offline.
+  final bool opensDocument;
 
   @override
   Widget build(BuildContext context) {
@@ -71,6 +75,7 @@ class TripModeVouchers extends StatelessWidget {
               saved: savedIds.contains(documents[i].id),
               busy: busyId == documents[i].id,
               locked: busyId != null,
+              opensDocument: opensDocument,
               onOpenOrSave: () => onOpenOrSave(documents[i]),
             ),
           ],
@@ -108,6 +113,7 @@ class _VoucherRow extends StatelessWidget {
     required this.saved,
     required this.busy,
     required this.locked,
+    required this.opensDocument,
     required this.onOpenOrSave,
   });
 
@@ -115,6 +121,7 @@ class _VoucherRow extends StatelessWidget {
   final bool saved;
   final bool busy;
   final bool locked;
+  final bool opensDocument;
   final VoidCallback onOpenOrSave;
 
   @override
@@ -180,10 +187,16 @@ class _VoucherRow extends StatelessWidget {
             )
           else
             IconButton(
-              tooltip: saved ? 'Open offline voucher' : 'Save voucher offline',
+              tooltip: opensDocument
+                  ? 'Open voucher'
+                  : saved
+                      ? 'Open offline voucher'
+                      : 'Save voucher offline',
               onPressed: locked ? null : onOpenOrSave,
               icon: Icon(
-                saved ? Icons.open_in_new : Icons.download_outlined,
+                opensDocument || saved
+                    ? Icons.open_in_new
+                    : Icons.download_outlined,
                 color: TripModeTheme.champagne,
               ),
             ),

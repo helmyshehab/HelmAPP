@@ -246,7 +246,7 @@ TripBrief buildTripBrief(
       if (_includeService(service, booking))
         TripBriefService(
           service: service,
-          label: tripBriefServiceLabel(service),
+          label: tripBriefServiceLabel(service, booking: booking),
           statusLabel: tripBriefServiceStatusLabel(service),
           detailLines:
               tripBriefServiceDetailLines(service,
@@ -301,7 +301,10 @@ String tripBriefPrimaryActionLabel(
   }
 }
 
-String tripBriefServiceLabel(DemoBookingService service) {
+/// A Bali stay without confirmed details is named from [booking]'s accepted
+/// checkout snapshot, or "Hotel stay" when the snapshot has no name.
+String tripBriefServiceLabel(DemoBookingService service,
+    {DemoTripBooking? booking}) {
   if (service.details['label'] case final String label when label.startsWith('Sample ')) {
     return label;
   }
@@ -311,9 +314,13 @@ String tripBriefServiceLabel(DemoBookingService service) {
     case 'domestic_flights':
       return 'Domestic flights';
     case 'stay':
-      final property = _stringDetail(service.details, 'property') ??
-          _stringDetail(service.details, 'propertyName') ??
-          service.lodgingSlug;
+      final named = _stringDetail(service.details, 'property') ??
+          _stringDetail(service.details, 'propertyName');
+      if (named == null && booking?.bookingKind == 'bali_stay_mock') {
+        final accepted = _acceptedStayName(booking!, service);
+        return accepted == null ? 'Hotel stay' : 'Accommodation · $accepted';
+      }
+      final property = named ?? service.lodgingSlug;
       final area = _stringDetail(service.details, 'areaLabel');
       if (property != null && area != null) {
         return 'Accommodation · $property ($area)';
@@ -330,6 +337,27 @@ String tripBriefServiceLabel(DemoBookingService service) {
     default:
       return service.kind;
   }
+}
+
+String? _acceptedStayName(DemoTripBooking booking, DemoBookingService service) {
+  final itinerary = booking.constraints['itinerary'];
+  final schedule = itinerary is Map ? itinerary['schedule'] : null;
+  if (schedule is! List) return null;
+  final stays = [
+    for (final entry in schedule)
+      if (entry is Map && entry['role'] == 'accommodation') entry,
+  ];
+  final slug = service.lodgingSlug;
+  for (final entry in stays) {
+    if (slug != null && slug != 'bali-stay-${entry['accommodationUnitId']}') {
+      continue;
+    }
+    if (slug == null && stays.length != 1) return null;
+    final label = entry['label'];
+    if (label is String && label.trim().isNotEmpty) return label.trim();
+    return null;
+  }
+  return null;
 }
 
 String tripBriefServiceStatusLabel(DemoBookingService service) {

@@ -1108,6 +1108,7 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
         savedIds: _cached,
         busyId: _voucherBusy,
         onOpenOrSave: _openOrSaveVoucher,
+        opensDocument: widget.openDocument != null,
       );
 
   Widget _chatView() => TripModeAskHelm(

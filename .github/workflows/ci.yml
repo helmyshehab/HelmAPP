@@ -118,7 +118,9 @@ jobs:
           grep -E 'Bali Breathtaking Trip Mode shows Bali time, hides THB spending, weather, ideas, and chat, and opens the PDF in the document dialog$' "$out"
           grep -E 'Bali Breathtaking Trip Mode stays gated until every service is confirmed and paid$' "$out"
           grep -E 'Bali Breathtaking Trip Mode Trips opens Breathtaking Trip Mode for a confirmed Bali stay$' "$out"
-          grep -E '\+7: All tests passed!$' "$out"
+          grep -E 'Bali Breathtaking Trip Mode a pending stay is named from the accepted booking, stays pending, and has no voucher$' "$out"
+          grep -E 'Bali Breathtaking Trip Mode the voucher action says Open voucher only when it opens the dialog$' "$out"
+          grep -E '\+9: All tests passed!$' "$out"
       # Flutter 3.27.4 LocalFileComparator writes diffs beside the test file,
       # not under goldens/<os>/. Verified path: apps/helm_mobile/test/failures/.
       - name: Upload feel-step golden failure images
