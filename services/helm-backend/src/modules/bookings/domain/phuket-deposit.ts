@@ -53,7 +53,8 @@ export function canCollectPlannerBalance(args: {
   allServicesConfirmed: boolean;
 }): boolean {
   return (
-    (args.bookingKind === 'phuket_planner' || args.bookingKind === 'thailand_combo') &&
+    (args.bookingKind === 'phuket_planner' || args.bookingKind === 'thailand_combo' ||
+      args.bookingKind === 'bali_stay_mock') &&
     args.paymentStatus === 'deposit_paid' &&
     args.totalMinor - args.amountPaidMinor > 0 &&
     args.amountRefundedMinor === 0 &&

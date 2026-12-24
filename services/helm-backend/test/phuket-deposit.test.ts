@@ -67,7 +67,9 @@ test('planner balance is collectable only while unrefunded, confirmed and outsta
   };
   assert.equal(canCollectPlannerBalance(eligible), true);
   assert.equal(canCollectPlannerBalance({ ...eligible, bookingKind: 'phuket_planner' }), true);
+  assert.equal(canCollectPlannerBalance({ ...eligible, bookingKind: 'bali_stay_mock' }), true);
   for (const blocked of [
+    { bookingKind: 'ubud_demo' },
     { amountRefundedMinor: 100_000 },
     { refundPendingMinor: 50_000 },
     { allServicesConfirmed: false },

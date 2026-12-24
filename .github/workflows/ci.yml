@@ -503,9 +503,15 @@ jobs:
             test/bali-stay-mock-migration.integration.test.ts | tee "$out"
           grep -E '^ok [0-9]+ - Bali booking-kind migration preserves existing kinds and records$' "$out"
           grep -E '^ok [0-9]+ - Bali stay: research stays out of totals; mock quote reaches mock checkout$' "$out"
-          if grep -E '# SKIP' "$out"; then exit 1; fi
-          grep -E '^# tests 4$' "$out"
-          grep -E '^# pass 4$' "$out"
+          grep -E '^    ok [0-9]+ - deposit: the fixed clock quotes total, deposit, balance and due date; stale or unaccepted prices charge nothing$' "$out"
+          grep -E '^    ok [0-9]+ - deposit: paying and replaying leaves one booking and one deposit charge$' "$out"
+          grep -E '^    ok [0-9]+ - balance: waits until Operations confirms every required service$' "$out"
+          grep -E '^    ok [0-9]+ - balance: one charge of the outstanding amount across concurrent requests and retries$' "$out"
+          grep -E '^    ok [0-9]+ - balance: pending or completed refunds and a cancelled stay block collection without a charge$' "$out"
+          grep -E '^    ok [0-9]+ - gates: each mock-only gate closes every Bali route, including balance payment$' "$out"
+          if grep -E '# (SKIP|TODO)' "$out"; then exit 1; fi
+          grep -E '^# tests 10$' "$out"
+          grep -E '^# pass 10$' "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
       - name: Checkout stale-price rejection for Phuket and Thailand live (must not skip)
