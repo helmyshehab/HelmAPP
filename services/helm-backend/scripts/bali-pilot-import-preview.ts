@@ -4,9 +4,11 @@
  * joins the identity handoff and destination ledgers, and writes the checkpoint.
  *
  *   HELM_EXPANSION_IDENTITY_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:<port>/helm_qa_bali_preview \
- *     node --import tsx scripts/bali-pilot-import-preview.ts [--check] [outDir]
+ *     node --import tsx scripts/bali-pilot-import-preview.ts [--check] [--enrichment <file>] [outDir]
  *
  * --check compares the rebuilt outcomes with the saved preview.json and writes nothing.
+ * --enrichment overlays a research enrichment file (Arabic names, verified locations, outcome holds)
+ * and reports field changes against the baseline checkpoint; pass a separate outDir.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -16,6 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 import { adaptExpansionResearchSeed } from '../src/modules/catalog/domain/expansion-research-seed.ts';
+import { catalogImportSchema } from '../src/modules/catalog/domain/import-format.ts';
 import { loadExpansionResearchIdentityIndex } from './expansion-research-identity-index.ts';
 import {
   ALILA_EXTERNAL_KEY,
@@ -127,7 +130,63 @@ function ledgerEvidence(lead: Json, ledger: Json) {
   return { claims, sources, ratingClaims, priceClaimIds };
 }
 
-function buildLead(lead: Json, row: Json, ledger: Json) {
+const isVerified = (field: Json) => String(field?.status ?? '').startsWith('verified');
+
+function applyEnrichment(seedId: string, fields: Json, enrichment: Json): void {
+  const name = enrichment.arabicNames?.entries?.[seedId];
+  if (name) {
+    fields.nameAr = {
+      required: true,
+      status: 'editorial_draft',
+      value: name.nameAr,
+      label: name.label,
+      basis: name.basis,
+      sourceName: name.sourceName,
+      officialArabicName: name.officialArabicName,
+      pronunciationReview: name.pronunciationReview,
+      referenceRenderings: name.referenceRenderings,
+    };
+  }
+  for (const [field, entry] of [
+    ['addressText', enrichment.location?.address?.[seedId]],
+    ['coordinates', enrichment.location?.coordinates?.[seedId]],
+  ] as const) {
+    if (!entry || fields[field].status === 'in_ledger') continue;
+    fields[field] = { required: false, status: entry.status, value: entry.value ?? null, baselineStatus: fields[field].status, enrichment: entry };
+  }
+  const destination = enrichment.location?.destination?.[seedId];
+  if (destination) fields.destinationSlug = { ...fields.destinationSlug, enrichment: destination };
+}
+
+function contractCheck(outcome: Json) {
+  const fields = outcome.importFields;
+  const coordinates = fields.coordinates.value;
+  const place = {
+    externalKey: outcome.seedId,
+    destinationSlug: fields.destinationSlug.value ?? '',
+    category: 'accommodation',
+    slug: outcome.seedId.split('--')[1],
+    nameEn: outcome.name,
+    nameAr: fields.nameAr.value ?? '',
+    ...(fields.addressText.value ? { addressText: fields.addressText.value } : {}),
+    ...(coordinates ? { latitude: coordinates.latitude, longitude: coordinates.longitude } : {}),
+    sources: (fields.sources.value ?? []).slice(0, 20).map((source: Json) => ({
+      sourceType: source.sourceType,
+      name: String(source.name).slice(0, 200),
+      url: source.url,
+      ...(source.collectedAt ? { collectedAt: source.collectedAt } : {}),
+    })),
+  };
+  const parsed = catalogImportSchema.safeParse({ formatVersion: 'helm.catalog.import.v1', places: [place] });
+  return {
+    contract: 'helm.catalog.import.v1',
+    valid: parsed.success,
+    issues: parsed.success ? [] : parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`),
+    note: 'Schema check of a candidate draft row only; slug is derived from the seed ID and the row is not submitted anywhere.',
+  };
+}
+
+function buildLead(lead: Json, row: Json, ledger: Json, enrichment: Json | null) {
   const ledgerLead = ledger.leads.find((entry: Json) => entry.seed_id === lead.seed_id);
   const evidence = ledgerEvidence(lead, ledger);
   const isBerawa = ledgerLead?.identity_resolution === 'pending_two_candidates';
@@ -182,11 +241,17 @@ function buildLead(lead: Json, row: Json, ledger: Json) {
         ledgerEvidence: field.status === 'in_ledger' ? field : undefined,
       }]))
     : draftFields;
+  if (enrichment && !confirmedLink) applyEnrichment(lead.seed_id, fields, enrichment);
 
   const inLedger = Object.entries(fields).filter(([, field]) => field.status === 'in_ledger').map(([name]) => name);
   const toCollect = Object.entries(fields)
-    .filter(([, field]) => ['missing', 'conflicted', 'candidate_only', 'pending_decision'].includes(field.status))
+    .filter(([, field]) => ['missing', 'conflicted', 'inconclusive', 'candidate_only', 'pending_decision'].includes(field.status))
     .map(([name, field]) => `${name} (${field.status})`);
+  const toReview = Object.entries(fields)
+    .filter(([, field]) => ['editorial_draft', 'verified_official_only'].includes(field.status))
+    .map(([name, field]) => `${name} (${field.status})`);
+  const hold = enrichment?.outcomeHolds?.[lead.seed_id];
+  const hasLocation = Boolean(lead.address || lead.coordinates || isVerified(fields.addressText) || isVerified(fields.coordinates));
 
   let outcome: Outcome;
   let reason: string;
@@ -200,7 +265,12 @@ function buildLead(lead: Json, row: Json, ledger: Json) {
   } else if (isBerawa) {
     outcome = 'blocked';
     reason = 'Seed name matches two different properties (14-room Joglo resort on Jl. Pantai Berawa vs a 2BR Nova Oasis villa); both candidates stay separate and unresolved, and the seed carries only a name.';
-  } else if (!lead.address && !lead.coordinates) {
+  } else if (hold) {
+    assert.equal(hold.outcome, 'blocked', `${lead.seed_id}: enrichment holds may only block a lead`);
+    outcome = 'blocked';
+    reason = hold.reason;
+    identityEvidence.splice(0, identityEvidence.length, ...hold.remaining);
+  } else if (!hasLocation) {
     outcome = 'blocked';
     reason = `Pending location evidence: no verified address or coordinates, so no identity comparison is possible. ${lead.ambiguity}.`;
   } else if (browseRegionPending) {
@@ -221,7 +291,11 @@ function buildLead(lead: Json, row: Json, ledger: Json) {
     outcome,
     reason,
     linkedPropertyId: outcome === 'link_existing_property' ? ALILA_PLACE_ID : null,
-    remainingEvidence: { identity: identityEvidence, importFieldsToCollect: toCollect },
+    remainingEvidence: {
+      identity: identityEvidence,
+      importFieldsToCollect: toCollect,
+      ...(enrichment ? { importFieldsToReview: toReview } : {}),
+    },
     alreadyInLedgersMissingFromPreview: inLedger,
     importFields: fields,
     identityCandidates: isBerawa
@@ -235,6 +309,7 @@ function buildLead(lead: Json, row: Json, ledger: Json) {
           claimIds: candidate.claim_ids,
         }))
       : undefined,
+    identityRecheck: isBerawa && enrichment ? enrichment.location?.villaBerawa : undefined,
     siblingsKeptSeparate: lead.siblings_kept_separate,
     ledger: { verdict: ledgerLead?.verdict ?? null, reason: ledgerLead?.reason ?? null, claimCount: evidence.claims.length },
     priceRelatedClaims: {
@@ -273,7 +348,7 @@ function tallyCounts(outcomes: Json[]): Json {
   };
 }
 
-function assertInvariants(outcomes: Json[], counts: Json, handoff: Json): void {
+function assertInvariants(outcomes: Json[], counts: Json, handoff: Json, enriched: boolean): void {
   const ids = outcomes.map((o) => o.seedId);
   assert.equal(ids.length, 28, 'expected 28 Bali leads');
   assert.equal(new Set(ids).size, 28, 'each seed ID must appear once');
@@ -297,8 +372,13 @@ function assertInvariants(outcomes: Json[], counts: Json, handoff: Json): void {
   assert.equal(berawa.importFields.addressText.status, 'candidate_only');
   const surf = outcomes.find((o) => o.seedId === 'uluwatu--uluwatu-surf-villas')!;
   assert.equal(surf.outcome, 'blocked');
-  assert.equal(surf.importFields.addressText.status, 'missing');
-  assert.equal(surf.importFields.coordinates.status, 'missing');
+  if (enriched) {
+    assert.ok(outcomes.filter((o) => o.outcome === 'proposed_draft_create_pending_identity_clearance')
+      .every((o) => o.importFields.nameAr.status === 'editorial_draft' && o.importFields.nameAr.value), 'every draft carries an editorial Arabic name');
+  } else {
+    assert.equal(surf.importFields.addressText.status, 'missing');
+    assert.equal(surf.importFields.coordinates.status, 'missing');
+  }
   const villaM = outcomes.find((o) => o.seedId === 'canggu--villa-m-bali-umalas')!;
   assert.equal(villaM.outcome, 'blocked');
   assert.equal(villaM.importFields.destinationSlug.status, 'pending_decision');
@@ -320,6 +400,10 @@ const STATUS_SHORT: Record<string, string> = {
   pending_decision: 'pending decision',
   not_inferred: 'not inferred',
   not_applicable: 'n/a (linked)',
+  editorial_draft: 'editorial draft',
+  verified_corroborated: 'verified (corroborated)',
+  verified_official_only: 'verified (official only)',
+  inconclusive: 'inconclusive',
 };
 
 function renderReadme(result: Json): string {
@@ -333,8 +417,31 @@ function renderReadme(result: Json): string {
   };
   const statusLine = (name: string) =>
     Object.entries(counts.importFieldStatus[name]).map(([s, n]) => `${STATUS_SHORT[s] ?? s} ${n}`).join(', ');
+  const enrichmentSection = result.enrichment ? [
+    '## Enrichment against the baseline checkpoint',
+    '',
+    `Enrichment file: \`${result.enrichment.file}\` (checked ${result.enrichment.checkedOn}, SHA-256 \`${result.enrichment.sha256}\` over LF-normalized content). The saved file is the only input for reruns; nothing is fetched again, and \`--check\` fails if the file changes. Field changes from the baseline: ${result.gapChanges.closed} closed, ${result.gapChanges.closedPendingReview} filled but pending review (editorial Arabic names or official-only locations), ${result.gapChanges.stillOpenWithNewEvidence} still open with new evidence recorded. Outcome changes: ${result.gapChanges.outcomeChanges}.`,
+    '',
+    '| Lead | Field | Baseline | Now | Result |',
+    '|---|---|---|---|---|',
+    ...result.gapChanges.changes.map((c: Json) => `| ${c.seedId} | ${c.field} | ${STATUS_SHORT[c.before] ?? c.before} | ${STATUS_SHORT[c.after] ?? c.after} | ${(c.result ?? '').replaceAll('_', ' ')} |`),
+    '',
+    `Contract check of the ${outcomes.filter((o: Json) => o.contractCheck).length} draft rows against helm.catalog.import.v1: ${outcomes.filter((o: Json) => o.contractCheck?.valid).length} valid, ${outcomes.filter((o: Json) => o.contractCheck && !o.contractCheck.valid).length} invalid. Rows are checked in memory only and never submitted.`,
+    '',
+    '| Lead | Arabic display name (editorial draft) | Pronunciation review |',
+    '|---|---|---|',
+    ...outcomes.filter((o: Json) => o.importFields.nameAr.status === 'editorial_draft')
+      .map((o: Json) => `| ${cell(o.name)} | ${o.importFields.nameAr.value} | ${o.importFields.nameAr.pronunciationReview ? 'yes' : 'no'} |`),
+    '',
+    'Recheck this enriched preview after the fixture step in Reproduce (from services/helm-backend):',
+    '',
+    '```powershell',
+    `node --import tsx scripts/bali-pilot-import-preview.ts --check --enrichment ../../${result.enrichment.file} ../../${result.enrichment.outDir}`,
+    '```',
+    '',
+  ] : [];
   return [
-    '# Bali pilot import preview (draft only), March 2027',
+    result.enrichment ? '# Bali pilot import preview with enrichment (draft only), March 2027' : '# Bali pilot import preview (draft only), March 2027',
     '',
     `Read-only research checkpoint. Apply not authorized; Bali stays unpublished; exact-room stays stay off. Generated from \`${result.generatedFrom.gitHead.slice(0, 7)}\` with \`services/helm-backend/scripts/bali-pilot-import-preview.ts\` on a disposable Postgres database.`,
     '',
@@ -350,6 +457,7 @@ function renderReadme(result: Json): string {
     '',
     'Price-related ledger claims are staff research evidence only. They are not offers, rate versions or traveler totals, and are not carried into import fields.',
     '',
+    ...enrichmentSection,
     '## Outcomes',
     '',
     '| Lead | Destination | Outcome | Reason | Identity evidence still needed |',
@@ -403,10 +511,53 @@ function renderReadme(result: Json): string {
 
 const stableOutcomes = (outcomes: Json[]) => JSON.stringify(outcomes);
 
+const CLOSED_STATUSES = new Set(['in_ledger', 'in_seed', 'editorial_draft', 'verified_corroborated', 'verified_official_only', 'not_applicable']);
+
+function compareWithBaseline(outcomes: Json[], baseline: Json) {
+  const changes: Json[] = [];
+  for (const outcome of outcomes) {
+    const before = baseline.outcomes.find((o: Json) => o.seedId === outcome.seedId);
+    if (!before) throw new Error(`baseline missing ${outcome.seedId}`);
+    if (before.outcome !== outcome.outcome) {
+      changes.push({ seedId: outcome.seedId, field: 'outcome', before: before.outcome, after: outcome.outcome });
+    }
+    for (const field of Object.keys(outcome.importFields)) {
+      const from = before.importFields[field]?.status;
+      const to = outcome.importFields[field].status;
+      if (from !== to) {
+        changes.push({
+          seedId: outcome.seedId,
+          field,
+          before: from,
+          after: to,
+          result: CLOSED_STATUSES.has(to) ? (to === 'editorial_draft' || to === 'verified_official_only' ? 'closed_pending_review' : 'closed') : 'still_open',
+        });
+      }
+    }
+  }
+  const tally = (result: string) => changes.filter((c) => c.result === result).length;
+  return { closed: tally('closed'), closedPendingReview: tally('closed_pending_review'), stillOpenWithNewEvidence: tally('still_open'), outcomeChanges: changes.filter((c) => c.field === 'outcome').length, changes };
+}
+
 async function main(): Promise<void> {
-  const check = process.argv.includes('--check');
-  const positional = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
-  const outDir = path.resolve(positional[0] ?? path.join(repoRoot, 'data/research/bali-import-preview-2027-03'));
+  const args = process.argv.slice(2);
+  const check = args.includes('--check');
+  const enrichmentIndex = args.indexOf('--enrichment');
+  const enrichmentPath = enrichmentIndex >= 0 ? args[enrichmentIndex + 1] : undefined;
+  if (enrichmentIndex >= 0 && !enrichmentPath) throw new Error('--enrichment needs a file path.');
+  const positional = args.filter((arg, index) => !arg.startsWith('--') && (enrichmentIndex < 0 || index !== enrichmentIndex + 1));
+  const baselineDir = path.join(repoRoot, 'data/research/bali-import-preview-2027-03');
+  const outDir = path.resolve(positional[0] ?? baselineDir);
+  const comparable = (p: string) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
+  const fromBaseline = path.relative(comparable(baselineDir), comparable(outDir));
+  if (enrichmentPath && !fromBaseline.startsWith('..') && !path.isAbsolute(fromBaseline)) {
+    throw new Error('Refusing: write an enriched preview to its own outDir, not over the baseline checkpoint.');
+  }
+  const enrichmentRaw = enrichmentPath ? readFileSync(path.resolve(enrichmentPath)) : null;
+  const enrichment: Json | null = enrichmentRaw ? JSON.parse(enrichmentRaw.toString('utf8')) : null;
+  const enrichmentSha256 = enrichmentRaw
+    ? createHash('sha256').update(enrichmentRaw.toString('utf8').replace(/\r\n/g, '\n')).digest('hex')
+    : null;
   const databaseUrl = process.env.HELM_EXPANSION_IDENTITY_DATABASE_URL;
   if (!databaseUrl) throw new Error('Set HELM_EXPANSION_IDENTITY_DATABASE_URL to the disposable helm_qa_ database.');
   assertDisposableDatabaseUrl(databaseUrl);
@@ -434,16 +585,20 @@ async function main(): Promise<void> {
     const row = adapted.preview.rows.find((entry: Json) => entry.seedId === lead.seed_id);
     const ledger = ledgers[lead.destination];
     if (!row || !ledger) throw new Error(`no adapter row or ledger for ${lead.seed_id}`);
-    return buildLead(lead, row, ledger);
+    const built: Json = buildLead(lead, row, ledger, enrichment);
+    if (enrichment && built.outcome === 'proposed_draft_create_pending_identity_clearance') built.contractCheck = contractCheck(built);
+    return built;
   });
   const counts = tallyCounts(outcomes);
-  assertInvariants(outcomes, counts, handoff);
+  assertInvariants(outcomes, counts, handoff, Boolean(enrichment));
+  const gapChanges = enrichment ? compareWithBaseline(outcomes, JSON.parse(readFileSync(path.join(baselineDir, 'preview.json'), 'utf8'))) : undefined;
 
   if (check) {
     const saved = JSON.parse(readFileSync(path.join(outDir, 'preview.json'), 'utf8'));
     assert.equal(stableOutcomes(outcomes), stableOutcomes(saved.outcomes), 'outcomes differ from saved preview.json');
     assert.deepEqual(counts, saved.counts, 'counts differ from saved preview.json');
     assert.equal(sourceSha256, saved.generatedFrom.seedSha256, 'seed file differs from the saved checkpoint');
+    assert.equal(enrichmentSha256, saved.enrichment?.sha256 ?? null, 'enrichment file differs from the saved preview');
     console.log(JSON.stringify({ check: 'pass', counts: { leads: counts.leads, link: counts.link_existing_property,
       proposedDraftCreate: counts.proposed_draft_create_pending_identity_clearance, blocked: counts.blocked,
       applicable: counts.applicable }, tablesChanged: changed, alila: after.alila, manualRates: after.manualRates }, null, 2));
@@ -452,7 +607,17 @@ async function main(): Promise<void> {
 
   const result = {
     schemaVersion: 'bali-import-preview-2027-03-2',
-    mode: 'draft_only_read_only_preview',
+    mode: enrichment ? 'draft_only_read_only_preview_with_enrichment' : 'draft_only_read_only_preview',
+    ...(enrichment && enrichmentPath && enrichmentRaw ? {
+      enrichment: {
+        file: path.relative(repoRoot, path.resolve(enrichmentPath)).replaceAll('\\', '/'),
+        sha256: enrichmentSha256,
+        checkedOn: enrichment.checkedOn,
+        outDir: path.relative(repoRoot, outDir).replaceAll('\\', '/'),
+        baseline: 'data/research/bali-import-preview-2027-03/preview.json',
+      },
+      gapChanges,
+    } : {}),
     applyAuthorized: false,
     publicationAllowed: false,
     generatedFrom: {

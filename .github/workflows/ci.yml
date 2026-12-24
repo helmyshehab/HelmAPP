@@ -529,8 +529,8 @@ jobs:
             --test-timeout=600000 \
             test/bali-pilot-import-preview.integration.test.ts | tee "$out"
           if grep -E '# (SKIP|TODO)' "$out"; then echo "a case was skipped"; exit 1; fi
-          grep -E '^# tests 3$' "$out"
-          grep -E '^# pass 3$' "$out"
+          grep -E '^# tests 4$' "$out"
+          grep -E '^# pass 4$' "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
       - name: Bali stay mock walkthrough and booking-kind migration (must not skip)

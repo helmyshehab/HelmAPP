@@ -1,0 +1,1412 @@
+{
+  "schemaVersion": "bali-enrichment-2027-03-1",
+  "status": "research",
+  "applyAuthorized": false,
+  "publicationAllowed": false,
+  "checkedOn": "2026-12-24",
+  "baseline": {
+    "preview": "data/research/bali-import-preview-2027-03/preview.json",
+    "mainCommit": "3784d3b45b50382968e6df1e7caa046e7ba222b7"
+  },
+  "method": {
+    "sources": "Operator websites fetched directly (HTML), operator Google Maps short links resolved, OpenStreetMap Nominatim for independent corroboration. No SerpApi, supplier APIs, bookings or payments.",
+    "coordinateRule": "Operator place pins and explicit coordinates are accepted; marked corroborated when an independent same-name match lies within 500 m, official-only when no independent match exists, conflicted when the independent match is farther or two official pins differ by more than 150 m. A labelled map-embed centre is accepted only when corroborated within 500 m and the map spans under 5 km; otherwise inconclusive.",
+    "addressRule": "An address is carried forward only when official sources agree with each other and no corroborating source contradicts the street or locality. Otherwise the field stays blank and the conflict is recorded.",
+    "arabicNameRule": "Use an official Arabic name when the operator or brand publishes one. Otherwise transliterate the HELM English name word by word from one glossary so recurring words stay identical, and label the result editorial_draft for native-speaker review."
+  },
+  "arabicNames": {
+    "officialChecks": [
+      {
+        "brand": "Radisson",
+        "url": "https://www.radissonhotels.com/ar-ae/destination/indonesia/bali",
+        "checkedOn": "2026-12-24",
+        "finding": "Official Arabic site lists the property only in Latin script (\"Radisson Blu Resort & Villas, Bali Uluwatu\"). Direct property page in Arabic returned HTTP 403."
+      },
+      {
+        "brand": "Hyatt (Alila)",
+        "url": "https://www.hyatt.com/alila-hotels-and-resorts/en-US/dpsas-alila-seminyak/faqs",
+        "checkedOn": "2026-12-24",
+        "finding": "No Arabic-language Hyatt property site found; Arabic-locale URLs returned HTTP 429."
+      },
+      {
+        "brand": "Independent operators",
+        "checkedOn": "2026-12-24",
+        "finding": "Fetched operator pages contained no Arabic text."
+      }
+    ],
+    "glossary": {
+      "Karma": "كارما",
+      "Kandara": "كاندارا",
+      "Hideaway": "هايدواي",
+      "Villas": "فيلاز",
+      "Villa": "فيلا",
+      "Bali": "بالي",
+      "Uluwatu": "أولواتو",
+      "Mahi": "ماهي",
+      "Suites": "سويتس",
+      "Radisson": "راديسون",
+      "Blu": "بلو",
+      "PinkCoco": "بينك كوكو",
+      "Ametis": "أميتيس",
+      "Theanna": "ثيانا",
+      "and": "آند",
+      "Spa": "سبا",
+      "The": "ذا",
+      "Dream": "دريم",
+      "Resort": "ريزورت",
+      "Echo": "إيكو",
+      "Beach": "بيتش",
+      "Canggu": "تشانغو",
+      "FRii": "فري",
+      "Eastin": "إيستن",
+      "Ashta": "أشتا",
+      "Hanging": "هانغينغ",
+      "Gardens": "غاردنز",
+      "of": "أوف",
+      "Komaneka": "كومانيكا",
+      "at": "آت",
+      "Tanggayuda": "تانغايودا",
+      "Samaya": "سامايا",
+      "Ubud": "أوبود",
+      "Adiwana": "أديوانا",
+      "Dara": "دارا",
+      "Ayu": "أيو",
+      "Padi": "بادي",
+      "Alaya": "ألايا",
+      "Bisma": "بيسما",
+      "Seminyak": "سيمينياك",
+      "DISINI": "ديسيني",
+      "Luxury": "لاكشري",
+      "Wolas": "وولاس",
+      "Impiana": "إمبيانا",
+      "Private": "برايفت",
+      "Pradha": "برادا",
+      "Alila": "أليلا",
+      "IZE": "آيز"
+    },
+    "entries": {
+      "uluwatu--karma-kandara": {
+        "nameAr": "كارما كاندارا",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Karma Kandara",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "uluwatu--hideaway-villas-bali-uluwatu": {
+        "nameAr": "هايدواي فيلاز بالي أولواتو",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Hideaway Villas Bali Uluwatu",
+        "officialArabicName": null,
+        "pronunciationReview": true,
+        "referenceRenderings": []
+      },
+      "uluwatu--mahi-mahi-villa-suites": {
+        "nameAr": "ماهي ماهي فيلا سويتس",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Mahi Mahi Villa Suites",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "uluwatu--radisson-blu-bali-uluwatu": {
+        "nameAr": "راديسون بلو بالي أولواتو",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Radisson Blu Bali Uluwatu",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "uluwatu--pinkcoco-uluwatu": {
+        "nameAr": "بينك كوكو أولواتو",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "PinkCoco Uluwatu",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "canggu--ametis-villa": {
+        "nameAr": "أميتيس فيلا",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Ametis Villa",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "canggu--theanna-villa-and-spa-canggu": {
+        "nameAr": "ثيانا فيلا آند سبا",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Theanna Villa and Spa",
+        "officialArabicName": null,
+        "pronunciationReview": true,
+        "referenceRenderings": []
+      },
+      "canggu--the-bali-dream-villa-resort-echo-beach-canggu": {
+        "nameAr": "ذا بالي دريم فيلا ريزورت إيكو بيتش تشانغو",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "The Bali Dream Villa Resort Echo Beach Canggu",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "canggu--frii-bali-echo-beach": {
+        "nameAr": "فري بالي إيكو بيتش",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "FRii Bali Echo Beach",
+        "officialArabicName": null,
+        "pronunciationReview": true,
+        "referenceRenderings": []
+      },
+      "canggu--eastin-ashta-resort-canggu": {
+        "nameAr": "إيستن أشتا ريزورت تشانغو",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Eastin Ashta Resort Canggu",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": [
+          {
+            "rendering": "إيستين آشتا ريزورت كانجو",
+            "source": "https://ar.hotelscombined.com/Hotel/Eastin_Ashta_Resort_Canggu.htm",
+            "kind": "travel agency listing, not official"
+          }
+        ]
+      },
+      "ubud--hanging-gardens-of-bali": {
+        "nameAr": "هانغينغ غاردنز أوف بالي",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Hanging Gardens of Bali",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "ubud--komaneka-at-tanggayuda": {
+        "nameAr": "كومانيكا آت تانغايودا",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Komaneka at Tanggayuda",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "ubud--the-samaya-ubud": {
+        "nameAr": "ذا سامايا أوبود بالي",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "The Samaya Ubud Bali",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "ubud--adiwana-dara-ayu-villas": {
+        "nameAr": "أديوانا دارا أيو فيلاز",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Adiwana Dara Ayu Villas",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "ubud--ubud-padi-villas": {
+        "nameAr": "أوبود بادي فيلاز",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Ubud Padi Villas",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "ubud--alaya-resort-ubud": {
+        "nameAr": "ألايا ريزورت أوبود",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Alaya Resort Ubud",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "ubud--adiwana-bisma": {
+        "nameAr": "أديوانا بيسما",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Adiwana Bisma",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "seminyak--the-samaya-seminyak": {
+        "nameAr": "ذا سامايا سيمينياك بالي",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "The Samaya Seminyak Bali",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "seminyak--disini-luxury-spa-villas": {
+        "nameAr": "ديسيني لاكشري سبا فيلاز",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "DISINI Luxury Spa Villas",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "seminyak--the-wolas-villas": {
+        "nameAr": "ذا وولاس فيلاز",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "The Wolas Villas",
+        "officialArabicName": null,
+        "pronunciationReview": true,
+        "referenceRenderings": []
+      },
+      "seminyak--impiana-private-villas-seminyak": {
+        "nameAr": "إمبيانا برايفت فيلاز سيمينياك",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Impiana Private Villas Seminyak",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "seminyak--pradha-villas-seminyak": {
+        "nameAr": "برادا فيلاز سيمينياك",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Pradha Villas Seminyak",
+        "officialArabicName": null,
+        "pronunciationReview": true,
+        "referenceRenderings": []
+      },
+      "seminyak--alila-seminyak": {
+        "nameAr": "أليلا سيمينياك",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Alila Seminyak",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": [
+          {
+            "rendering": "أليلا سيمينياك",
+            "source": "https://www.expedia.sa/Seminyak-Hotels-Alila-Seminyak.h11210559.Hotel-Information",
+            "kind": "travel agency listing, not official"
+          }
+        ]
+      },
+      "seminyak--ize-seminyak": {
+        "nameAr": "آيز سيمينياك",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "IZE Seminyak",
+        "officialArabicName": null,
+        "pronunciationReview": true,
+        "referenceRenderings": []
+      }
+    }
+  },
+  "location": {
+    "coordinates": {
+      "uluwatu--uluwatu-surf-villas": {
+        "status": "verified_official_only",
+        "value": {
+          "latitude": -8.8188565,
+          "longitude": 115.0875389
+        },
+        "official": {
+          "basis": "operator_place_pin",
+          "lat": "-8.8188565",
+          "lng": "115.0875389",
+          "label": "Uluwatu Surf Villas",
+          "sources": [
+            {
+              "url": "https://uluwatusurfvillas.com/contact/",
+              "finalUrl": "https://uluwatusurfvillas.com/contact/",
+              "httpStatus": 200,
+              "checkedAt": "2026-12-24T12:26:11.989Z",
+              "sha256": "09f1b782cdbd5b0cbb943808955fd9d51c00f42aeb661f929223b8bde680713a",
+              "title": "Contact | Uluwatu Surf Villas"
+            },
+            {
+              "url": "https://goo.gl/maps/bSdJhngWWsGg3VMM7",
+              "resolvedTo": "https://www.google.com/maps/place/Uluwatu+Surf+Villas/@-8.818856,115.087539,16z/data=!4m8!3m7!1s0x0:0x490d770ad36c7f51!5m2!4m1!1i2!8m2!3d-8.8188565!4d115.0875389?hl=en-GB&shorturl=1",
+              "checkedAt": "2026-12-24T12:29:22.190Z"
+            }
+          ]
+        },
+        "corroboration": {
+          "source": "OpenStreetMap Nominatim (public geocoder)",
+          "query": "Uluwatu Surf Villas",
+          "checkedAt": "2026-12-24T12:29:35.555Z",
+          "url": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=id&viewbox=114.9,-8.3,115.4,-8.95&bounded=1&q=Uluwatu%20Surf%20Villas",
+          "match": null,
+          "otherResults": [
+            "CARI Surf Villas (node/11784753593)"
+          ],
+          "distanceMetres": null
+        },
+        "precision": "property pin published by the operator"
+      },
+      "uluwatu--mahi-mahi-villa-suites": {
+        "status": "verified_corroborated",
+        "value": {
+          "latitude": -8.80619139124647,
+          "longitude": 115.11376277583568
+        },
+        "official": {
+          "basis": "labelled_map_embed_centre",
+          "lat": "-8.80619139124647",
+          "lng": "115.11376277583568",
+          "spanMetres": 1971,
+          "label": "Mahi Mahi Bingin",
+          "sources": [
+            {
+              "url": "https://www.mahimahibingin.com/contact/",
+              "finalUrl": "https://www.mahimahibingin.com/contact/",
+              "httpStatus": 200,
+              "checkedAt": "2026-12-24T12:26:16.486Z",
+              "sha256": "6dd6989b83a664ca41e911eab48bb70cc2ff0db1270010c6467706aade0b4f11",
+              "title": "Contact - Mahi Mahi"
+            }
+          ]
+        },
+        "corroboration": {
+          "source": "OpenStreetMap Nominatim (public geocoder)",
+          "query": "Mahi Mahi Bingin",
+          "checkedAt": "2026-12-24T12:29:36.888Z",
+          "url": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=id&viewbox=114.9,-8.3,115.4,-8.95&bounded=1&q=Mahi%20Mahi%20Bingin",
+          "match": {
+            "name": "Mahi Mahi Bingin",
+            "osm": "way/1276775522",
+            "category": "tourism/hotel",
+            "displayName": "Mahi Mahi Bingin, Jalan Suara Ombak, Pecatu, Kuta Selatan, Badung, Bali, 80362, Indonesia",
+            "lat": -8.8061979,
+            "lng": 115.1162746
+          },
+          "otherResults": [],
+          "distanceMetres": 276
+        },
+        "precision": "map-embed centre, 276 m from the independent match"
+      },
+      "canggu--the-bali-dream-villa-resort-echo-beach-canggu": {
+        "status": "verified_corroborated",
+        "value": {
+          "latitude": -8.648179,
+          "longitude": 115.128875
+        },
+        "official": {
+          "basis": "operator_explicit_coordinates",
+          "lat": "-8.648179",
+          "lng": "115.128875",
+          "label": "The Bali Dream Villa & Resort Echo Beach Canggu",
+          "sources": [
+            {
+              "url": "https://www.thebalidreamvillaresort.com/contact/",
+              "finalUrl": "https://www.thebalidreamvillaresort.com/contact/",
+              "httpStatus": 200,
+              "checkedAt": "2026-12-24T12:26:21.342Z",
+              "sha256": "ca2fabf7dfd6e8e65319661dab459f4d3782b6534c41abfc45abfaa3c4b839f8",
+              "title": "The Bali Dream Villa & Resort Echo Beach Canggu - Official Site | Contact"
+            }
+          ]
+        },
+        "corroboration": {
+          "source": "OpenStreetMap Nominatim (public geocoder)",
+          "query": "The Bali Dream Villa",
+          "checkedAt": "2026-12-24T12:29:40.110Z",
+          "url": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=id&viewbox=114.9,-8.3,115.4,-8.95&bounded=1&q=The%20Bali%20Dream%20Villa",
+          "match": {
+            "name": "The Bali Dream Villa",
+            "osm": "way/1132425200",
+            "category": "tourism/hotel",
+            "displayName": "The Bali Dream Villa, Jalan Munduk Kedungu, Pengembungan, Pererenan, Mengwi, Badung, Bali, 80351, Indonesia",
+            "lat": -8.6470456,
+            "lng": 115.1291416
+          },
+          "otherResults": [
+            "The Bali Dream Villa (node/3766765360)"
+          ],
+          "distanceMetres": 129
+        },
+        "precision": "property pin published by the operator"
+      },
+      "canggu--eastin-ashta-resort-canggu": {
+        "status": "conflicted",
+        "value": null,
+        "official": {
+          "basis": "operator_explicit_coordinates",
+          "lat": "-8.65477",
+          "lng": "115.12945",
+          "alternate": {
+            "lat": -8.6538,
+            "lng": 115.1322
+          },
+          "label": "Eastin Ashta Resort Canggu (two GeoCoordinates blocks in the page structured data)",
+          "sources": [
+            {
+              "url": "https://www.eastinhotelsresidences.com/eastincanggu/",
+              "finalUrl": "https://www.eastinhotelsresidences.com/eastincanggu/",
+              "httpStatus": 200,
+              "checkedAt": "2026-12-24T12:26:23.505Z",
+              "sha256": "924b28382dc6ca97643160b48368fda180a412e12e0e37328bd4830d8f33c257",
+              "title": "Eastin Ashta Resort Canggu | Bali Beach Resort | Official Website"
+            }
+          ]
+        },
+        "corroboration": {
+          "source": "OpenStreetMap Nominatim (public geocoder)",
+          "query": "Eastin Ashta Resort Canggu",
+          "checkedAt": "2026-12-24T12:29:41.929Z",
+          "url": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=id&viewbox=114.9,-8.3,115.4,-8.95&bounded=1&q=Eastin%20Ashta%20Resort%20Canggu",
+          "match": null,
+          "otherResults": [],
+          "distanceMetres": null
+        },
+        "conflict": "Official sources give two pins 321 m apart."
+      },
+      "ubud--hanging-gardens-of-bali": {
+        "status": "inconclusive",
+        "value": null,
+        "official": {
+          "basis": "labelled_map_embed_centre",
+          "lat": "-8.412754",
+          "lng": "115.23863900000002",
+          "spanMetres": 37454,
+          "label": "Hanging Gardens Of Bali",
+          "sources": [
+            {
+              "url": "https://hanginggardensofbali.com/contact-us",
+              "finalUrl": "https://hanginggardensofbali.com/contact-us",
+              "httpStatus": 200,
+              "checkedAt": "2026-12-24T12:26:24.519Z",
+              "sha256": "6747d5d18e5ef5d929fe297b5b3ee079864c13ac265b7b6b942a7d899f2a7d89",
+              "title": "Get in Touch with Our Team"
+            }
+          ]
+        },
+        "corroboration": {
+          "source": "OpenStreetMap Nominatim (public geocoder)",
+          "query": "Hanging Gardens of Bali",
+          "checkedAt": "2026-12-24T12:29:43.592Z",
+          "url": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=id&viewbox=114.9,-8.3,115.4,-8.95&bounded=1&q=Hanging%20Gardens%20of%20Bali",
+          "match": null,
+          "otherResults": [],
+          "distanceMetres": null
+        },
+        "conflict": "Official map is centred at a 37 km span; the centre is not a property pin."
+      },
+      "ubud--ubud-padi-villas": {
+        "status": "verified_corroborated",
+        "value": {
+          "latitude": -8.488012,
+          "longitude": 115.2480332
+        },
+        "official": {
+          "basis": "operator_place_pin",
+          "lat": "-8.488012",
+          "lng": "115.2480332",
+          "label": "Ubud Padi Villas",
+          "sources": [
+            {
+              "url": "https://ubudpadivillas.com/contact/",
+              "finalUrl": "https://ubudpadivillas.com/contact/",
+              "httpStatus": 200,
+              "checkedAt": "2026-12-24T12:26:30.688Z",
+              "sha256": "2ed669f60051df4b6584e6042e548739bf285843dac7811a39a1fcaec523a377",
+              "title": "Contact Us &#8211; Ubud Padi Villas"
+            },
+            {
+              "url": "https://maps.app.goo.gl/3PwM65dBix9cNaee8",
+              "resolvedTo": "https://www.google.com/maps/place/Ubud+Padi+Villas/@-8.488012,115.2480332,1082m/data=!3m2!1e3!4b1!4m9!3m8!1s0x2dd23d2d567c1a69:0xbb359c68fad30b79!5m2!4m1!1i2!8m2!3d-8.488012!4d115.2480332!16s%2Fg%2F12hm6x4nq?sa=X&ved=1t:2428&ictx=111&entry=tts&g_ep=EgoyMDI1MDExNC4wIPu8ASoASAFQAw%3D%3D",
+              "checkedAt": "2026-12-24T12:29:20.475Z"
+            }
+          ]
+        },
+        "corroboration": {
+          "source": "OpenStreetMap Nominatim (public geocoder)",
+          "query": "Ubud Padi Villas",
+          "checkedAt": "2026-12-24T12:29:46.827Z",
+          "url": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=id&viewbox=114.9,-8.3,115.4,-8.95&bounded=1&q=Ubud%20Padi%20Villas",
+          "match": {
+            "name": "Ubud Padi Villas",
+            "osm": "node/4769136126",
+            "category": "tourism/hotel",
+            "displayName": "Ubud Padi Villas, Jalan Raya Kedewatan, Kedewatan, Ubud District, Gianyar, Bali, 80571, Indonesia",
+            "lat": -8.4879648,
+            "lng": 115.2480471
+          },
+          "otherResults": [],
+          "distanceMetres": 5
+        },
+        "precision": "property pin published by the operator"
+      },
+      "ubud--adiwana-bisma": {
+        "status": "verified_official_only",
+        "value": {
+          "latitude": -8.5137788,
+          "longitude": 115.2581282
+        },
+        "official": {
+          "basis": "operator_place_pin",
+          "lat": "-8.5137788",
+          "lng": "115.2581282",
+          "label": "Adiwana Bisma",
+          "sources": [
+            {
+              "url": "https://adiwanahotels.com/bisma-resort-ubud-bali/",
+              "finalUrl": "https://adiwanahotels.com/bisma-resort-ubud-bali/",
+              "httpStatus": 200,
+              "checkedAt": "2026-12-24T12:26:34.261Z",
+              "sha256": "20a81b7ab3af31f7133ecb596a9583011443f8d1b51831bce4e89bf62c4fcc32",
+              "title": "Adiwana Bisma | Ubud&#039;s Sophisticated Hideaway"
+            },
+            {
+              "url": "https://maps.app.goo.gl/P9ZoEPTyLduVwLHf9",
+              "resolvedTo": "https://www.google.com/maps/place/Adiwana+Bisma/@-8.5137788,115.2581282,17z/data=!3m1!4b1!4m9!3m8!1s0x2dd23daed01582cf:0x310c5d9402422f63!5m2!4m1!1i2!8m2!3d-8.5137788!4d115.2581282!16s%2Fg%2F11h2p3l7t6?entry=tts&g_ep=EgoyMDI1MDcyMC4wIPu8ASoASAFQAw%3D%3D&skid=c1f50944-5aeb-4019-9bb3-9d8ded9ddf13",
+              "checkedAt": "2026-12-24T12:29:21.214Z"
+            }
+          ]
+        },
+        "corroboration": {
+          "source": "OpenStreetMap Nominatim (public geocoder)",
+          "query": "Adiwana Bisma",
+          "checkedAt": "2026-12-24T12:29:49.760Z",
+          "url": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=id&viewbox=114.9,-8.3,115.4,-8.95&bounded=1&q=Adiwana%20Bisma",
+          "match": null,
+          "otherResults": [],
+          "distanceMetres": null
+        },
+        "precision": "property pin published by the operator"
+      },
+      "seminyak--disini-luxury-spa-villas": {
+        "status": "verified_corroborated",
+        "value": {
+          "latitude": -8.6831509,
+          "longitude": 115.1599273
+        },
+        "official": {
+          "basis": "operator_place_pin",
+          "lat": "-8.6831509",
+          "lng": "115.1599273",
+          "label": "Disini Villas (structured-data hasMap place link)",
+          "sources": [
+            {
+              "url": "https://www.disinivillas.com/contact/",
+              "finalUrl": "https://www.disinivillas.com/contact/",
+              "httpStatus": 200,
+              "checkedAt": "2026-12-24T12:26:43.675Z",
+              "sha256": "09c3518ce4cd92031fda0a93a8efd785216fed8d37e2b8f7520ec438dff0bbfc",
+              "title": "Disini Villas Seminyak | Contact Us"
+            }
+          ]
+        },
+        "corroboration": {
+          "source": "OpenStreetMap Nominatim (public geocoder)",
+          "query": "Disini Villas",
+          "checkedAt": "2026-12-24T12:29:51.689Z",
+          "url": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=id&viewbox=114.9,-8.3,115.4,-8.95&bounded=1&q=Disini%20Villas",
+          "match": {
+            "name": "Disini Luxury Spa Villas Kerobokan Kelod",
+            "osm": "way/594294554",
+            "category": "amenity/spa",
+            "displayName": "Disini Luxury Spa Villas Kerobokan Kelod, Gang Mertasari, Kerobokan Kelod, North Kuta, Badung, Bali, 80363, Indonesia",
+            "lat": -8.6830672,
+            "lng": 115.1600226
+          },
+          "otherResults": [],
+          "distanceMetres": 14
+        },
+        "precision": "property pin published by the operator"
+      },
+      "seminyak--the-wolas-villas": {
+        "status": "verified_official_only",
+        "value": {
+          "latitude": -8.690019099999999,
+          "longitude": 115.17428689999997
+        },
+        "official": {
+          "basis": "operator_explicit_coordinates",
+          "lat": "-8.690019099999999",
+          "lng": "115.17428689999997",
+          "label": "The Wolas Villas (hotel_coords and directions link)",
+          "sources": [
+            {
+              "url": "https://www.thewolasvillas.com/",
+              "finalUrl": "https://www.thewolasvillas.com/",
+              "httpStatus": 200,
+              "checkedAt": "2026-12-24T12:26:56.030Z",
+              "sha256": "bddcf93f723826f5fa5e66cfc4124d758d6d0b993a6baf150e29b51d97272b38",
+              "title": "The Wolas Villas and Spa Seminyak, Bali | Luxury Private Pool Villas in Bali"
+            }
+          ]
+        },
+        "corroboration": {
+          "source": "OpenStreetMap Nominatim (public geocoder)",
+          "query": "The Wolas Villas",
+          "checkedAt": "2026-12-24T12:29:53.528Z",
+          "url": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=id&viewbox=114.9,-8.3,115.4,-8.95&bounded=1&q=The%20Wolas%20Villas",
+          "match": null,
+          "otherResults": [],
+          "distanceMetres": null
+        },
+        "precision": "property pin published by the operator"
+      },
+      "seminyak--impiana-private-villas-seminyak": {
+        "status": "conflicted",
+        "value": null,
+        "official": {
+          "basis": "operator_explicit_coordinates",
+          "lat": "-8.688736411036475",
+          "lng": "115.17006670253335",
+          "label": "Impiana Private Villas Seminyak (location-page map marker)",
+          "sources": [
+            {
+              "url": "https://www.impianaseminyak.com/location/",
+              "finalUrl": "https://www.impianaseminyak.com/location/",
+              "httpStatus": 200,
+              "checkedAt": "2026-12-24T12:27:19.163Z",
+              "sha256": "0004d0cd42075d6ca0944843eb5964772d125535f75e6534a051a96608fc6ee1",
+              "title": "Location - Impiana Private Villas Seminyak"
+            }
+          ]
+        },
+        "corroboration": {
+          "source": "OpenStreetMap Nominatim (public geocoder)",
+          "query": "Impiana Private Villas Seminyak",
+          "checkedAt": "2026-12-24T12:29:54.908Z",
+          "url": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=id&viewbox=114.9,-8.3,115.4,-8.95&bounded=1&q=Impiana%20Private%20Villas%20Seminyak",
+          "match": {
+            "name": "Impiana Private Villas",
+            "osm": "node/9789663075",
+            "category": "tourism/hotel",
+            "displayName": "Impiana Private Villas, Gang Ratna, Seminyak, Kuta, Badung, Bali, 80361, Indonesia",
+            "lat": -8.6940263,
+            "lng": 115.1681819
+          },
+          "otherResults": [],
+          "distanceMetres": 624
+        },
+        "conflict": "Official pin is 624 m from the independent match (limit 500 m)."
+      },
+      "seminyak--pradha-villas-seminyak": {
+        "status": "verified_corroborated",
+        "value": {
+          "latitude": -8.682128690807646,
+          "longitude": 115.15285851454547
+        },
+        "official": {
+          "basis": "labelled_map_embed_centre",
+          "lat": "-8.682128690807646",
+          "lng": "115.15285851454547",
+          "spanMetres": 3944,
+          "label": "Pradha Villas Seminyak",
+          "sources": [
+            {
+              "url": "https://www.pradhavillas.com/location/",
+              "finalUrl": "https://www.pradhavillas.com/location/",
+              "httpStatus": 200,
+              "checkedAt": "2026-12-24T12:27:20.362Z",
+              "sha256": "bf8b59ee005a5272c00d2a17216f7ac1b2cad21b3367b4a05a4c99422db05340",
+              "title": "Pradha Villas Seminyak | Location"
+            }
+          ]
+        },
+        "corroboration": {
+          "source": "OpenStreetMap Nominatim (public geocoder)",
+          "query": "Pradha Villas",
+          "checkedAt": "2026-12-24T12:29:56.270Z",
+          "url": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=id&viewbox=114.9,-8.3,115.4,-8.95&bounded=1&q=Pradha%20Villas",
+          "match": {
+            "name": "Pradha Villas Seminyak",
+            "osm": "way/568835629",
+            "category": "tourism/hotel",
+            "displayName": "Pradha Villas Seminyak, Jalan Kayu Jati, Kerobokan Kelod, North Kuta, Badung, Bali, 80363, Indonesia",
+            "lat": -8.6825949,
+            "lng": 115.1550184
+          },
+          "otherResults": [],
+          "distanceMetres": 243
+        },
+        "precision": "map-embed centre, 243 m from the independent match"
+      },
+      "uluwatu--pinkcoco-uluwatu": {
+        "status": "missing",
+        "value": null,
+        "attempts": [
+          {
+            "url": "https://www.pinkhotels.com/pinkcoco-uluwatu/contact/",
+            "httpStatus": null,
+            "error": "UND_ERR_SOCKET",
+            "checkedAt": "2026-12-24T12:26:18.406Z"
+          },
+          {
+            "url": "https://www.pinkhotels.com/pinkcoco-uluwatu/",
+            "httpStatus": null,
+            "error": "UND_ERR_SOCKET",
+            "checkedAt": "2026-12-24T12:26:19.138Z"
+          },
+          {
+            "url": "https://www.pinkhotels.com/pinkcoco-uluwatu/contact/",
+            "httpStatus": null,
+            "error": "UND_ERR_SOCKET",
+            "checkedAt": "2026-12-24T12:29:25.857Z",
+            "retry": true
+          }
+        ],
+        "corroboration": {
+          "source": "OpenStreetMap Nominatim (public geocoder)",
+          "query": "PinkCoco Uluwatu",
+          "checkedAt": "2026-12-24T12:29:38.678Z",
+          "url": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=id&viewbox=114.9,-8.3,115.4,-8.95&bounded=1&q=PinkCoco%20Uluwatu",
+          "match": {
+            "name": "PinkCoco Uluwatu",
+            "osm": "node/4792775923",
+            "category": "tourism/hotel",
+            "displayName": "PinkCoco Uluwatu, Jalan Labuan Sait- Pecatu, Pecatu, Kuta Selatan, Badung, Bali, 80362, Indonesia",
+            "lat": -8.8126622,
+            "lng": 115.1066431
+          },
+          "otherResults": []
+        },
+        "note": "Official site refused connections on two attempts; an independent map match exists but is not an official source."
+      },
+      "ubud--the-samaya-ubud": {
+        "status": "missing",
+        "value": null,
+        "attempts": [
+          {
+            "url": "https://thesamaya.com/ubud/contact-us.html",
+            "httpStatus": 200,
+            "error": null,
+            "checkedAt": "2026-12-24T12:26:27.241Z"
+          }
+        ],
+        "corroboration": {
+          "source": "OpenStreetMap Nominatim (public geocoder)",
+          "query": "The Samaya Ubud",
+          "checkedAt": "2026-12-24T12:29:44.942Z",
+          "url": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=id&viewbox=114.9,-8.3,115.4,-8.95&bounded=1&q=The%20Samaya%20Ubud",
+          "match": {
+            "name": "The Samaya Ubud Bali",
+            "osm": "node/1036801290",
+            "category": "tourism/hotel",
+            "displayName": "The Samaya Ubud Bali, Jalan Pahlawan, Penestanan, Sayan, Ubud District, Gianyar, Bali, 80571, Indonesia",
+            "lat": -8.5131212,
+            "lng": 115.2366028
+          },
+          "otherResults": []
+        },
+        "note": "Official contact page gives \"Banjar Baung, Desa Sayan\" and an empty directions link; no property pin."
+      },
+      "ubud--alaya-resort-ubud": {
+        "status": "missing",
+        "value": null,
+        "attempts": [
+          {
+            "url": "https://alayahotels.com/alaya-resort-ubud/",
+            "httpStatus": 200,
+            "error": null,
+            "checkedAt": "2026-12-24T12:26:33.435Z"
+          },
+          {
+            "url": "https://alayahotels.com/alaya-resort-ubud/contact-us/",
+            "httpStatus": 200,
+            "error": null,
+            "checkedAt": "2026-12-24T12:26:32.014Z"
+          }
+        ],
+        "corroboration": {
+          "source": "OpenStreetMap Nominatim (public geocoder)",
+          "query": "Alaya Resort Ubud",
+          "checkedAt": "2026-12-24T12:29:48.404Z",
+          "url": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=id&viewbox=114.9,-8.3,115.4,-8.95&bounded=1&q=Alaya%20Resort%20Ubud",
+          "match": {
+            "name": "Alaya Resort Ubud",
+            "osm": "node/2995762679",
+            "category": "tourism/hotel",
+            "displayName": "Alaya Resort Ubud, Jalan Raya Pengosekan, Ubud, Mas, Ubud District, Gianyar, Bali, 80571, Indonesia",
+            "lat": -8.5185229,
+            "lng": 115.2636592
+          },
+          "otherResults": []
+        },
+        "note": "Official pages give \"Jl. Hanoman, Ubud\" with no pin; the independent match labels the street Jalan Raya Pengosekan."
+      },
+      "seminyak--alila-seminyak": {
+        "status": "missing",
+        "value": null,
+        "attempts": [
+          {
+            "url": "https://www.hyatt.com/alila-hotels-and-resorts/en-US/dpsas-alila-seminyak/",
+            "httpStatus": 429,
+            "error": null,
+            "checkedAt": "2026-12-24T12:27:21.453Z"
+          },
+          {
+            "url": "https://www.hyatt.com/alila-hotels-and-resorts/en-US/dpsas-alila-seminyak/",
+            "httpStatus": 429,
+            "error": null,
+            "checkedAt": "2026-12-24T12:29:33.912Z",
+            "retry": true
+          }
+        ],
+        "corroboration": {
+          "source": "OpenStreetMap Nominatim (public geocoder)",
+          "query": "Alila Seminyak",
+          "checkedAt": "2026-12-24T12:29:57.762Z",
+          "url": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=id&viewbox=114.9,-8.3,115.4,-8.95&bounded=1&q=Alila%20Seminyak",
+          "match": {
+            "name": "Alila Seminyak",
+            "osm": "way/1094017902",
+            "category": "tourism/hotel",
+            "displayName": "Alila Seminyak, 9, Jalan Petitenget, Kerobokan Kelod, North Kuta, Badung, Bali, 80361, Indonesia",
+            "lat": -8.680351,
+            "lng": 115.1505316
+          },
+          "otherResults": []
+        },
+        "note": "Official Hyatt pages returned HTTP 429 on three attempts; no official pin obtained."
+      }
+    },
+    "address": {
+      "uluwatu--uluwatu-surf-villas": {
+        "status": "verified_official_only",
+        "value": "Jalan Pantai Suluban, Uluwatu, Pecatu, Bali",
+        "sources": [
+          {
+            "url": "https://uluwatusurfvillas.com/contact/",
+            "finalUrl": "https://uluwatusurfvillas.com/contact/",
+            "httpStatus": 200,
+            "checkedAt": "2026-12-24T12:26:11.989Z",
+            "sha256": "09f1b782cdbd5b0cbb943808955fd9d51c00f42aeb661f929223b8bde680713a",
+            "title": "Contact | Uluwatu Surf Villas"
+          }
+        ],
+        "note": "Operator contact page. No independent source names this property; the nearest independent map match is a different property (CARI Surf Villas)."
+      },
+      "ubud--ubud-padi-villas": {
+        "status": "conflicted",
+        "value": null,
+        "sources": [
+          {
+            "url": "https://ubudpadivillas.com/contact/",
+            "finalUrl": "https://ubudpadivillas.com/contact/",
+            "httpStatus": 200,
+            "checkedAt": "2026-12-24T12:26:30.688Z",
+            "sha256": "2ed669f60051df4b6584e6042e548739bf285843dac7811a39a1fcaec523a377",
+            "title": "Contact Us &#8211; Ubud Padi Villas"
+          },
+          {
+            "url": "https://ubudpadivillas.com/",
+            "finalUrl": "https://ubudpadivillas.com/",
+            "httpStatus": 200,
+            "checkedAt": "2026-12-24T12:26:29.648Z",
+            "sha256": "a6066a16ec2975bda970daacd7e756fd2d89c624eb6aef95f74b00bcb2347ceb",
+            "title": "Ubud Padi Villas"
+          }
+        ],
+        "conflict": "The operator contact page itself lists both \"Jl. Raya Lungsiakan, Kedewatan\" and \"Jl. Pura Ulun Carik No. 4, Banjar Lungsiakan\"; the homepage uses Jl. Pura Ulun Carik No. 4. The independent match labels the street Jalan Raya Kedewatan."
+      },
+      "seminyak--disini-luxury-spa-villas": {
+        "status": "conflicted",
+        "value": null,
+        "sources": [
+          {
+            "url": "https://www.disinivillas.com/contact/",
+            "finalUrl": "https://www.disinivillas.com/contact/",
+            "httpStatus": 200,
+            "checkedAt": "2026-12-24T12:26:43.675Z",
+            "sha256": "09c3518ce4cd92031fda0a93a8efd785216fed8d37e2b8f7520ec438dff0bbfc",
+            "title": "Disini Villas Seminyak | Contact Us"
+          }
+        ],
+        "conflict": "Street and number agree (Jalan Mertasari 28). The operator gives the locality as Seminyak 80361; the booking engine (ledger DS-L06) and the independent match give Kerobokan Kelod, North Kuta."
+      },
+      "seminyak--alila-seminyak": {
+        "status": "conflicted",
+        "value": null,
+        "sources": [
+          {
+            "url": "https://www.hyatt.com/alila-hotels-and-resorts/en-US/dpsas-alila-seminyak",
+            "httpStatus": 429,
+            "checkedAt": "2026-12-24T12:29:33.912Z",
+            "note": "Direct fetch rate-limited; the search-index copy of the page shows \"Jalan Taman Ganesha No. 9 Petitenget, Seminyak, Bali 80361\"."
+          }
+        ],
+        "conflict": "Hyatt gives Jalan Taman Ganesha No. 9, Petitenget, Seminyak 80361; the independent match gives 9 Jalan Petitenget, Kerobokan Kelod, North Kuta. Street name and locality both differ."
+      }
+    },
+    "destination": {
+      "canggu--villa-m-bali-umalas": {
+        "status": "pending_decision",
+        "note": "Browse-region decision stays pending (Umalas, Kerobokan). No new check made."
+      },
+      "canggu--the-bali-dream-villa-resort-echo-beach-canggu": {
+        "status": "unchanged",
+        "note": "Operator address names Desa Pererenan, Canggu; the independent match places it in Pererenan, Mengwi. Seed destination kept; locality recorded for the browse-region review.",
+        "sources": [
+          {
+            "url": "https://www.thebalidreamvillaresort.com/contact/",
+            "finalUrl": "https://www.thebalidreamvillaresort.com/contact/",
+            "httpStatus": 200,
+            "checkedAt": "2026-12-24T12:26:21.342Z",
+            "sha256": "ca2fabf7dfd6e8e65319661dab459f4d3782b6534c41abfc45abfaa3c4b839f8",
+            "title": "The Bali Dream Villa & Resort Echo Beach Canggu - Official Site | Contact"
+          }
+        ]
+      },
+      "seminyak--pradha-villas-seminyak": {
+        "status": "unchanged",
+        "note": "Operator says Seminyak; the independent match places it in Kerobokan Kelod, North Kuta. Seed destination kept; locality recorded.",
+        "sources": [
+          {
+            "url": "https://www.pradhavillas.com/location/",
+            "finalUrl": "https://www.pradhavillas.com/location/",
+            "httpStatus": 200,
+            "checkedAt": "2026-12-24T12:27:20.362Z",
+            "sha256": "bf8b59ee005a5272c00d2a17216f7ac1b2cad21b3367b4a05a4c99422db05340",
+            "title": "Pradha Villas Seminyak | Location"
+          }
+        ]
+      }
+    },
+    "villaBerawa": {
+      "status": "unresolved",
+      "attempts": [
+        {
+          "url": "https://www.villaberawabali.com/",
+          "error": "ECONNREFUSED",
+          "checkedAt": "2026-12-24T12:26:23.600Z"
+        }
+      ],
+      "note": "Official domain refused connections again. Both candidates stay separate and unlinked; no location evidence is attributed to the lead."
+    }
+  },
+  "outcomeHolds": {
+    "uluwatu--uluwatu-surf-villas": {
+      "outcome": "blocked",
+      "reason": "Operator address and pin now recorded, but the unit-count conflict (37 vs 36) and the rule that named units nest under one property remain unresolved.",
+      "remaining": [
+        "Operator unit count",
+        "Read-only catalog match at property level, with units nested under it"
+      ]
+    }
+  },
+  "sourceChecks": [
+    {
+      "lead": "uluwatu--uluwatu-surf-villas",
+      "url": "https://uluwatusurfvillas.com/",
+      "finalUrl": "https://uluwatusurfvillas.com/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:10.039Z",
+      "sha256": "e96891bf558988cf389123097851c43b62cdf352ff5bb97bac5d82638ff6e773"
+    },
+    {
+      "lead": "uluwatu--uluwatu-surf-villas",
+      "url": "https://uluwatusurfvillas.com/contact/",
+      "finalUrl": "https://uluwatusurfvillas.com/contact/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:11.989Z",
+      "sha256": "09f1b782cdbd5b0cbb943808955fd9d51c00f42aeb661f929223b8bde680713a"
+    },
+    {
+      "lead": "uluwatu--uluwatu-surf-villas",
+      "url": "https://uluwatusurfvillas.com/location/",
+      "finalUrl": "https://uluwatusurfvillas.com/location/",
+      "httpStatus": 404,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:13.191Z",
+      "sha256": "d245980ca6ac8ee1cc20fc1b612de8e0899ddf36c177fca58ea7b2f5f49cc8cc"
+    },
+    {
+      "lead": "uluwatu--uluwatu-surf-villas",
+      "url": "https://uluwatusurfvillas.com/terms-and-conditions/",
+      "finalUrl": "https://uluwatusurfvillas.com/terms-and-conditions/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:14.394Z",
+      "sha256": "429f5611d726c7dea0601d627bc6b24234d580e159544f44a9883b892a722ce7"
+    },
+    {
+      "lead": "uluwatu--mahi-mahi-villa-suites",
+      "url": "https://www.mahimahibingin.com/",
+      "finalUrl": "https://www.mahimahibingin.com/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:15.776Z",
+      "sha256": "c99a052f5c6ae94668791a00cb62c655f365925248240bbf38a9490f6925aff6"
+    },
+    {
+      "lead": "uluwatu--mahi-mahi-villa-suites",
+      "url": "https://www.mahimahibingin.com/contact/",
+      "finalUrl": "https://www.mahimahibingin.com/contact/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:16.486Z",
+      "sha256": "6dd6989b83a664ca41e911eab48bb70cc2ff0db1270010c6467706aade0b4f11"
+    },
+    {
+      "lead": "uluwatu--mahi-mahi-villa-suites",
+      "url": "https://www.mahimahibingin.com/reservation/",
+      "finalUrl": "https://www.mahimahibingin.com/reservation/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:17.535Z",
+      "sha256": "4cf231c0e23236fb57c8bc031a102c9c42407ea4e60c978ee13a8c0fd0f0ba64"
+    },
+    {
+      "lead": "uluwatu--pinkcoco-uluwatu",
+      "url": "https://www.pinkhotels.com/pinkcoco-uluwatu/contact/",
+      "finalUrl": null,
+      "httpStatus": null,
+      "error": "UND_ERR_SOCKET",
+      "checkedAt": "2026-12-24T12:26:18.406Z",
+      "sha256": null
+    },
+    {
+      "lead": "uluwatu--pinkcoco-uluwatu",
+      "url": "https://www.pinkhotels.com/pinkcoco-uluwatu/",
+      "finalUrl": null,
+      "httpStatus": null,
+      "error": "UND_ERR_SOCKET",
+      "checkedAt": "2026-12-24T12:26:19.138Z",
+      "sha256": null
+    },
+    {
+      "lead": "canggu--the-bali-dream-villa-resort-echo-beach-canggu",
+      "url": "https://www.thebalidreamvillaresort.com/",
+      "finalUrl": "https://www.thebalidreamvillaresort.com/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:19.795Z",
+      "sha256": "7e4fcbf473192a5b5cdf3192a896c6818491ac4d33885b21be04b64d3d1ad050"
+    },
+    {
+      "lead": "canggu--the-bali-dream-villa-resort-echo-beach-canggu",
+      "url": "https://www.thebalidreamvillaresort.com/contact/",
+      "finalUrl": "https://www.thebalidreamvillaresort.com/contact/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:21.342Z",
+      "sha256": "ca2fabf7dfd6e8e65319661dab459f4d3782b6534c41abfc45abfaa3c4b839f8"
+    },
+    {
+      "lead": "canggu--the-bali-dream-villa-resort-echo-beach-canggu",
+      "url": "https://www.thebalidreamvillaresort.com/contact-us/",
+      "finalUrl": "https://www.thebalidreamvillaresort.com/contact-us/",
+      "httpStatus": 404,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:22.516Z",
+      "sha256": "3e7e80d2406b37f0c678a7ffab8b75aee31234835848fec8f3ef7979188b26ff"
+    },
+    {
+      "lead": "canggu--eastin-ashta-resort-canggu",
+      "url": "https://www.eastinhotelsresidences.com/eastincanggu/contact",
+      "finalUrl": "https://www.eastinhotelsresidences.com/eastincanggu/contact",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:23.202Z",
+      "sha256": "d3804d6c032106d0f04f713959e6561dade026954249734bac63a448ad2960b0"
+    },
+    {
+      "lead": "canggu--eastin-ashta-resort-canggu",
+      "url": "https://www.eastinhotelsresidences.com/eastincanggu/",
+      "finalUrl": "https://www.eastinhotelsresidences.com/eastincanggu/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:23.505Z",
+      "sha256": "924b28382dc6ca97643160b48368fda180a412e12e0e37328bd4830d8f33c257"
+    },
+    {
+      "lead": "canggu--villa-berawa",
+      "url": "https://www.villaberawabali.com/",
+      "finalUrl": null,
+      "httpStatus": null,
+      "error": "ECONNREFUSED",
+      "checkedAt": "2026-12-24T12:26:23.600Z",
+      "sha256": null
+    },
+    {
+      "lead": "ubud--hanging-gardens-of-bali",
+      "url": "https://hanginggardensofbali.com/",
+      "finalUrl": "https://hanginggardensofbali.com/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:23.686Z",
+      "sha256": "62ade8fefaf5e7d5f6a9a504f202b434af3629f7a234b1f6901515424e7958b9"
+    },
+    {
+      "lead": "ubud--hanging-gardens-of-bali",
+      "url": "https://hanginggardensofbali.com/contact-us",
+      "finalUrl": "https://hanginggardensofbali.com/contact-us",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:24.519Z",
+      "sha256": "6747d5d18e5ef5d929fe297b5b3ee079864c13ac265b7b6b942a7d899f2a7d89"
+    },
+    {
+      "lead": "ubud--hanging-gardens-of-bali",
+      "url": "https://hanginggardensofbali.com/faq",
+      "finalUrl": "https://hanginggardensofbali.com/faq",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:24.879Z",
+      "sha256": "867ed5ec903ec8e2d09a07569cd9fcf0c10306d847ac556e9c20ef0d74a196f9"
+    },
+    {
+      "lead": "ubud--the-samaya-ubud",
+      "url": "https://thesamaya.com/ubud/",
+      "finalUrl": "https://thesamaya.com/ubud/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:25.248Z",
+      "sha256": "edf79f0ec9a9104f1a0e0fd76e51c6343359778b0e4cd488392427155519b7e6"
+    },
+    {
+      "lead": "ubud--the-samaya-ubud",
+      "url": "https://thesamaya.com/ubud/contact-us.html",
+      "finalUrl": "https://thesamaya.com/ubud/contact-us.html",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:27.241Z",
+      "sha256": "3fbb1077e1dc9b76553ef4c7b5b916a4609026e10df0c79cb1c5ef94d7d27b84"
+    },
+    {
+      "lead": "ubud--the-samaya-ubud",
+      "url": "https://thesamaya.com/ubud/location.html",
+      "finalUrl": "https://thesamaya.com/ubud/location.html",
+      "httpStatus": 404,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:28.802Z",
+      "sha256": "0d19a9dc6e7d3f4a3383498d853a8d34a1cdca7a14f46008efe6cc702f5b07f6"
+    },
+    {
+      "lead": "ubud--ubud-padi-villas",
+      "url": "https://ubudpadivillas.com/",
+      "finalUrl": "https://ubudpadivillas.com/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:29.648Z",
+      "sha256": "a6066a16ec2975bda970daacd7e756fd2d89c624eb6aef95f74b00bcb2347ceb"
+    },
+    {
+      "lead": "ubud--ubud-padi-villas",
+      "url": "https://ubudpadivillas.com/contact/",
+      "finalUrl": "https://ubudpadivillas.com/contact/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:30.688Z",
+      "sha256": "2ed669f60051df4b6584e6042e548739bf285843dac7811a39a1fcaec523a377"
+    },
+    {
+      "lead": "ubud--ubud-padi-villas",
+      "url": "https://ubudpadivillas.com/villas/",
+      "finalUrl": "https://ubudpadivillas.com/villas/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:31.291Z",
+      "sha256": "4439984b20e40610698120416c9c405cce45aeafd5e14c5147056440fe89ac40"
+    },
+    {
+      "lead": "ubud--alaya-resort-ubud",
+      "url": "https://alayahotels.com/alaya-resort-ubud/contact-us/",
+      "finalUrl": "https://alayahotels.com/alaya-resort-ubud/contact-us/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:32.014Z",
+      "sha256": "bea9df446aa9709457de989025304b4ed7ce4cf6b6b946e003806f65fdd24abe"
+    },
+    {
+      "lead": "ubud--alaya-resort-ubud",
+      "url": "https://alayahotels.com/alaya-resort-ubud/",
+      "finalUrl": "https://alayahotels.com/alaya-resort-ubud/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:33.435Z",
+      "sha256": "2256adc95e529ccce32a842bb02839bb437c7bb0b410d2371c7069b64c84390c"
+    },
+    {
+      "lead": "ubud--adiwana-bisma",
+      "url": "https://adiwanahotels.com/bisma-resort-ubud-bali/",
+      "finalUrl": "https://adiwanahotels.com/bisma-resort-ubud-bali/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:34.261Z",
+      "sha256": "20a81b7ab3af31f7133ecb596a9583011443f8d1b51831bce4e89bf62c4fcc32"
+    },
+    {
+      "lead": "ubud--adiwana-bisma",
+      "url": "https://adiwanahotels.com/bisma-resort-ubud-bali/contact-us/",
+      "finalUrl": "https://adiwanahotels.com/bisma-resort-ubud-bali/contact-us/",
+      "httpStatus": 404,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:35.619Z",
+      "sha256": "f519cd789ca2cb578357df94f7f086e45e66f8e95f5dba2eac0c9406687934a6"
+    },
+    {
+      "lead": "ubud--adiwana-bisma",
+      "url": "https://adiwanahotels.com/contact-us/",
+      "finalUrl": "https://adiwanahotels.com/contact-us/",
+      "httpStatus": 404,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:38.266Z",
+      "sha256": "b33771e295f4440283ec6e1dd3bffedb6b3ce3ba65a8e2de26425349ab91654a"
+    },
+    {
+      "lead": "seminyak--disini-luxury-spa-villas",
+      "url": "https://www.disinivillas.com/",
+      "finalUrl": "https://www.disinivillas.com/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:42.196Z",
+      "sha256": "93ae29a43071734dbc0e6d295b4d9f79fdb8ef943a13ecff128988468ce33b35"
+    },
+    {
+      "lead": "seminyak--disini-luxury-spa-villas",
+      "url": "https://www.disinivillas.com/contact/",
+      "finalUrl": "https://www.disinivillas.com/contact/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:43.675Z",
+      "sha256": "09c3518ce4cd92031fda0a93a8efd785216fed8d37e2b8f7520ec438dff0bbfc"
+    },
+    {
+      "lead": "seminyak--disini-luxury-spa-villas",
+      "url": "https://www.disinivillas.com/location/",
+      "finalUrl": "https://www.disinivillas.com/location/",
+      "httpStatus": 404,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:43.896Z",
+      "sha256": "a72e7a42e1ba30566134f846b5945dc4d51140a660da30624b3fb6fe8b1fc2b1"
+    },
+    {
+      "lead": "seminyak--the-wolas-villas",
+      "url": "https://www.thewolasvillas.com/location/",
+      "finalUrl": null,
+      "httpStatus": null,
+      "error": "UND_ERR_CONNECT_TIMEOUT",
+      "checkedAt": "2026-12-24T12:26:45.361Z",
+      "sha256": null
+    },
+    {
+      "lead": "seminyak--the-wolas-villas",
+      "url": "https://www.thewolasvillas.com/",
+      "finalUrl": "https://www.thewolasvillas.com/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:26:56.030Z",
+      "sha256": "bddcf93f723826f5fa5e66cfc4124d758d6d0b993a6baf150e29b51d97272b38"
+    },
+    {
+      "lead": "seminyak--impiana-private-villas-seminyak",
+      "url": "https://www.impianaseminyak.com/",
+      "finalUrl": "https://www.impianaseminyak.com/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:27:11.690Z",
+      "sha256": "2c852aa7f1cb2d57c434c96b29148b7cbee0460ca6eb5cad39d53ebaa518b5cd"
+    },
+    {
+      "lead": "seminyak--impiana-private-villas-seminyak",
+      "url": "https://www.impianaseminyak.com/contact/",
+      "finalUrl": "https://www.impianaseminyak.com/contact/",
+      "httpStatus": 404,
+      "error": null,
+      "checkedAt": "2026-12-24T12:27:17.462Z",
+      "sha256": "9406ac1727937a672d99037787e9b65401b374f1f0e6a534235eb1f89e18cb11"
+    },
+    {
+      "lead": "seminyak--impiana-private-villas-seminyak",
+      "url": "https://www.impianaseminyak.com/location/",
+      "finalUrl": "https://www.impianaseminyak.com/location/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:27:19.163Z",
+      "sha256": "0004d0cd42075d6ca0944843eb5964772d125535f75e6534a051a96608fc6ee1"
+    },
+    {
+      "lead": "seminyak--pradha-villas-seminyak",
+      "url": "https://www.pradhavillas.com/location/",
+      "finalUrl": "https://www.pradhavillas.com/location/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:27:20.362Z",
+      "sha256": "bf8b59ee005a5272c00d2a17216f7ac1b2cad21b3367b4a05a4c99422db05340"
+    },
+    {
+      "lead": "seminyak--pradha-villas-seminyak",
+      "url": "https://www.pradhavillas.com/",
+      "finalUrl": "https://www.pradhavillas.com/",
+      "httpStatus": 200,
+      "error": null,
+      "checkedAt": "2026-12-24T12:27:21.202Z",
+      "sha256": "655502c14fc0df6a830720a2eb2e8580914c61af6b7e15fc7a4f5c5139b8f271"
+    },
+    {
+      "lead": "seminyak--alila-seminyak",
+      "url": "https://www.hyatt.com/alila-hotels-and-resorts/en-US/dpsas-alila-seminyak/",
+      "finalUrl": "https://www.hyatt.com/alila-hotels-and-resorts/en-US/dpsas-alila-seminyak/",
+      "httpStatus": 429,
+      "error": null,
+      "checkedAt": "2026-12-24T12:27:21.453Z",
+      "sha256": "02bed44e91be16a1f1b1d61ebab60fe046a21b7904f5794455a36ec75a8f0516"
+    },
+    {
+      "lead": "seminyak--alila-seminyak",
+      "url": "https://www.alilahotels.com/seminyak",
+      "finalUrl": "https://www.hyatt.com/alila-hotels-and-resorts/en-US/dpsas-alila-seminyak",
+      "httpStatus": 429,
+      "error": null,
+      "checkedAt": "2026-12-24T12:27:21.998Z",
+      "sha256": "9220000800b483039ad40ce06cfdef3eb1c48c4422baf0e8cc474e992345870d"
+    },
+    {
+      "lead": "arabic:radisson",
+      "url": "https://www.radissonhotels.com/ar-ae/hotels/radisson-blu-bali-uluwatu",
+      "finalUrl": "https://www.radissonhotels.com/ar-ae/hotels/radisson-blu-bali-uluwatu",
+      "httpStatus": 403,
+      "error": null,
+      "checkedAt": "2026-12-24T12:27:22.906Z",
+      "sha256": "73bc95e2eeff9eeeb908d03d3e47472e8ad66e0f920fa7a49fc0e671cadbfac2"
+    },
+    {
+      "lead": "arabic:hyatt-alila-seminyak",
+      "url": "https://www.hyatt.com/ar-AE/hotel/indonesia/alila-seminyak/dpsas",
+      "finalUrl": "https://www.hyatt.com/ar-AE/hotel/indonesia/alila-seminyak/dpsas",
+      "httpStatus": 429,
+      "error": null,
+      "checkedAt": "2026-12-24T12:27:23.275Z",
+      "sha256": "b055c48a0c2632ff558559c1ef343b42ad9efe84d7c012e5c11e283db50c18e2"
+    },
+    {
+      "lead": "arabic:hyatt-alila-seminyak",
+      "url": "https://www.hyatt.com/alila-hotels-and-resorts/ar-AE/dpsas-alila-seminyak/",
+      "finalUrl": "https://www.hyatt.com/alila-hotels-and-resorts/ar-AE/dpsas-alila-seminyak/",
+      "httpStatus": 429,
+      "error": null,
+      "checkedAt": "2026-12-24T12:27:23.522Z",
+      "sha256": "7a497583b2838c131c7b74ed4b9ef353cb20f978557ae1fddf239d80999153c9"
+    },
+    {
+      "lead": "arabic:eastin",
+      "url": "https://www.eastinhotelsresidences.com/ar/eastincanggu/",
+      "finalUrl": "https://www.eastinhotelsresidences.com/ar/eastincanggu/",
+      "httpStatus": 404,
+      "error": null,
+      "checkedAt": "2026-12-24T12:27:23.752Z",
+      "sha256": "3c166d1afbd567d1d5a48d9326eefa435488b96d280a005eb0894c51a9143ce2"
+    }
+  ]
+}
