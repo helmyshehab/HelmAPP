@@ -249,6 +249,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/hotel-bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List paid property-level stays awaiting a hotel booking made by staff
+         * @description Requires a database-backed operator or administrator role. Lists paid Bali mock stays that are not confirmed and have no confirmed hotel reservation, oldest booking first.
+         */
+        get: operations["listHotelBookingQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/hotel-bookings/{serviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a stay's accepted booking snapshot and recorded hotel reservation
+         * @description Accepted terms come only from the booking snapshot frozen at checkout, never from the current catalog. Supplier cost and internal notes are staff-only.
+         */
+        get: operations["getHotelBooking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/hotel-bookings/{serviceId}/reservation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record or update the hotel reservation staff made outside HELM
+         * @description Records the booking channel, actual supplier cost, confirmation reference, internal notes, and the booked terms. Material differences from the accepted terms (property, dates, guests, a traveler price increase, or another flagged change) need the traveler's acceptance of that exact version before confirmation. Supplier cost never changes the accepted total. A confirmed reservation cannot be changed. No supplier call or payment is made.
+         */
+        put: operations["recordHotelReservation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/hotel-bookings/{serviceId}/voucher": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attach a validated PDF voucher to the stay in private storage
+         * @description Accepts only a complete PDF up to 10 MB. The traveler can open it only after the stay is confirmed. A failed upload leaves the previous voucher in place.
+         */
+        post: operations["uploadHotelBookingVoucher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/hotel-bookings/{serviceId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the stay from its recorded hotel reservation
+         * @description Requires a confirmation reference and, when terms changed materially, the traveler's acceptance of the current version. Records who confirmed the stay and when. Repeating the request after success returns the same confirmation with `replayed: true`.
+         */
+        post: operations["confirmHotelBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/trips/demo-bookings": {
         parameters: {
             query?: never;
@@ -298,6 +398,46 @@ export interface paths {
         get: operations["getDemoBookingServiceDocument"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trips/demo-bookings/{id}/services/{serviceId}/hotel-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show the booking owner how the hotel booking differs from the accepted stay
+         * @description Never includes supplier cost, booking channel, or internal notes.
+         */
+        get: operations["getHotelChange"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trips/demo-bookings/{id}/services/{serviceId}/hotel-change/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept one exact version of the changed hotel terms
+         * @description Records acceptance only. No payment is taken for a higher total.
+         */
+        post: operations["acceptHotelChange"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2189,7 +2329,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             /** @enum {string} */
-            bookingKind?: "ubud_demo" | "phuket_planner" | "thailand_combo";
+            bookingKind?: "ubud_demo" | "phuket_planner" | "thailand_combo" | "bali_stay_mock";
             /** @enum {string} */
             paymentStatus?: "awaiting_payment" | "deposit_paid" | "paid_in_full";
             /** @enum {string} */
@@ -2227,7 +2367,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             /** @enum {string} */
-            bookingKind?: "ubud_demo" | "phuket_planner" | "thailand_combo";
+            bookingKind?: "ubud_demo" | "phuket_planner" | "thailand_combo" | "bali_stay_mock";
             /** @enum {string} */
             paymentStatus?: "awaiting_payment" | "deposit_paid" | "paid_in_full";
             /** @enum {string} */
@@ -2331,6 +2471,179 @@ export interface components {
             expiresInSeconds: number;
             fileName: string;
             contentType: string;
+        };
+        /** @enum {string} */
+        HotelBookingQueueStatus: "awaiting_hotel_booking" | "awaiting_confirmation_reference" | "awaiting_traveler_acceptance" | "ready_to_confirm";
+        HotelGuests: {
+            adults: number;
+            children: number;
+        };
+        HotelBookingQueue: {
+            items: {
+                /** Format: uuid */
+                serviceId: string;
+                /** Format: uuid */
+                bookingId: string;
+                title: string | null;
+                propertyName: string;
+                /** Format: date */
+                checkIn: string;
+                /** Format: date */
+                checkOut: string;
+                guests: components["schemas"]["HotelGuests"];
+                /** @enum {string} */
+                paymentStatus: "deposit_paid" | "paid_in_full";
+                /** @enum {string} */
+                serviceStatus: "pending" | "needs_attention";
+                /** Format: date-time */
+                bookedAt: string;
+                queueStatus: components["schemas"]["HotelBookingQueueStatus"];
+            }[];
+        };
+        /** @description What the traveler accepted at checkout, read only from the frozen booking snapshot. */
+        AcceptedStayTerms: {
+            propertyName: string;
+            placeId: string | null;
+            area: string | null;
+            /** Format: date */
+            checkIn: string;
+            /** Format: date */
+            checkOut: string;
+            nights: number;
+            guests: components["schemas"]["HotelGuests"];
+            room: {
+                /** @enum {string} */
+                status: "not_promised";
+                note: string;
+            };
+            meals: components["schemas"]["UnconfirmedStayTerm"];
+            cancellation: components["schemas"]["UnconfirmedStayTerm"];
+            acceptedTotal: components["schemas"]["MinorAmount"];
+            /** Format: date-time */
+            frozenAt: string | null;
+        };
+        UnconfirmedStayTerm: {
+            /** @enum {string} */
+            status: "never_confirmed";
+            note: string;
+        };
+        MinorAmount: {
+            currency: string;
+            totalMinor: number;
+        };
+        HotelMaterialChange: {
+            /** @enum {string} */
+            term: "property" | "checkIn" | "checkOut" | "guests" | "travelerPrice" | "other";
+            accepted: string | null;
+            booked: string;
+        };
+        /** @enum {string} */
+        HotelBookingChannel: "hotel_direct" | "hotel_extranet" | "bed_bank" | "online_travel_agency" | "travel_agent" | "other";
+        RecordHotelReservationRequest: {
+            bookingChannel: components["schemas"]["HotelBookingChannel"];
+            /** @description Actual cost staff paid. Staff-only. */
+            supplierCostMinor: number;
+            supplierCurrency: string;
+            confirmationReference?: string | null;
+            /** @description Staff-only. */
+            internalNotes?: string | null;
+            /** @description False when the booked property is not the accepted one. */
+            propertyMatches: boolean;
+            /** Format: date-time */
+            checkInAt: string;
+            /** Format: date-time */
+            checkOutAt: string;
+            adults: number;
+            /** @default 0 */
+            children: number;
+            room?: string | null;
+            meals?: string | null;
+            cancellationTerms?: string | null;
+            /**
+             * @description Extra amount the traveler would pay. Any increase needs traveler acceptance.
+             * @default 0
+             */
+            travelerPriceIncreaseMinor: number;
+            otherMaterialChange?: string | null;
+        };
+        HotelReservation: {
+            /** Format: uuid */
+            id: string;
+            bookingChannel: components["schemas"]["HotelBookingChannel"];
+            supplierCostMinor: number;
+            supplierCurrency: string;
+            confirmationReference: string | null;
+            internalNotes: string | null;
+            propertyMatches: boolean;
+            /** Format: date-time */
+            checkInAt: string;
+            /** Format: date-time */
+            checkOutAt: string;
+            adults: number;
+            children: number;
+            room: string | null;
+            meals: string | null;
+            cancellationTerms: string | null;
+            travelerPriceIncreaseMinor: number;
+            otherMaterialChange: string | null;
+            materialChanges: components["schemas"]["HotelMaterialChange"][];
+            termsVersion: string;
+            travelerAcceptedVersion: string | null;
+            travelerAcceptedAt: string | null;
+            /** @enum {string} */
+            status: "open" | "confirmed";
+            confirmedAt: string | null;
+            /** Format: uuid */
+            confirmedBy: string | null;
+            /** Format: uuid */
+            recordedBy: string;
+            /** Format: uuid */
+            updatedBy: string;
+            createdAt: string;
+            updatedAt: string;
+            /** @description Supplier cost minus the accepted stay cost line, when both use the same currency. Staff-only. */
+            internalCostDifferenceMinor: number | null;
+        };
+        HotelBookingDetail: {
+            /** Format: uuid */
+            serviceId: string;
+            /** Format: uuid */
+            bookingId: string;
+            title: string | null;
+            /** @enum {string} */
+            bookingKind: "bali_stay_mock";
+            /** @enum {string} */
+            paymentStatus: "deposit_paid" | "paid_in_full";
+            /** @enum {string} */
+            serviceStatus: "pending" | "confirmed" | "needs_attention";
+            /** Format: date-time */
+            bookedAt: string;
+            acceptedTerms: components["schemas"]["AcceptedStayTerms"];
+            /** @description The accepted stay cost line from the frozen quote. Staff-only. */
+            acceptedStayCost: components["schemas"]["MinorAmount"] | null;
+            reservation: components["schemas"]["HotelReservation"] | null;
+            voucher: {
+                available: boolean;
+                fileName: string | null;
+                contentType: string | null;
+                byteSize: number | null;
+            };
+            queueStatus: components["schemas"]["HotelBookingQueueStatus"] | null;
+            canConfirm: boolean;
+            blockers: string[];
+        };
+        /** @description Traveler view of hotel changes. Never includes supplier cost, booking channel, or internal notes. */
+        HotelChange: {
+            /** @enum {string} */
+            status: "none" | "awaiting_acceptance" | "accepted";
+            version: string | null;
+            changes: components["schemas"]["HotelMaterialChange"][];
+            bookedTerms: {
+                room: string | null;
+                meals: string | null;
+                cancellationTerms: string | null;
+            } | null;
+            newTotal: components["schemas"]["MinorAmount"] | null;
         };
         DemoTripBookingList: {
             items: components["schemas"]["DemoTripBooking"][];
@@ -4493,6 +4806,165 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    listHotelBookingQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Awaiting hotel booking queue */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HotelBookingQueue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getHotelBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hotel booking detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HotelBookingDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    recordHotelReservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordHotelReservationRequest"];
+            };
+        };
+        responses: {
+            /** @description Hotel booking detail with the recorded reservation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HotelBookingDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The stay or its reservation is already confirmed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    uploadHotelBookingVoucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Hotel booking detail with voucher metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HotelBookingDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description No hotel reservation has been recorded yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirmHotelBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed hotel booking */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HotelBookingDetail"] & {
+                        replayed: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description A reference or the traveler's acceptance is missing */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listDemoTripBookings: {
         parameters: {
             query?: never;
@@ -4595,6 +5067,71 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getHotelChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hotel changes, if any */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HotelChange"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    acceptHotelChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted hotel changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HotelChange"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description No changes are waiting, or the changes were updated since they were shown */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     listSupportThreads: {

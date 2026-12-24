@@ -8,6 +8,8 @@ import { BookingSupportService } from './booking-support.service';
 import { BreathtakingController } from './breathtaking.controller';
 import { DemoTripBookingsController, DemoTripBookingStaffController } from './demo-trip-bookings.controller';
 import { DemoTripBookingsService } from './demo-trip-bookings.service';
+import { ManualHotelBookingsAdminController, ManualHotelChangeController } from './manual-hotel-bookings.controller';
+import { ManualHotelBookingsService } from './manual-hotel-bookings.service';
 import { PhuketCheckoutController } from './phuket-checkout.controller';
 import { PaymentRefundsAdminController } from './payment-refunds-admin.controller';
 import { PaymentRefundsService } from './payment-refunds.service';
@@ -26,9 +28,12 @@ import { SupplierBookingsService } from './supplier-bookings.service';
     BreathtakingController,
     SupplierBookingsAdminController,
     PaymentRefundsAdminController,
+    ManualHotelBookingsAdminController,
+    ManualHotelChangeController,
   ],
   providers: [
     DemoTripBookingsService, BookingSupportService, PhuketCheckoutService, SupplierBookingsService, PaymentRefundsService,
+    ManualHotelBookingsService,
   ],
   exports: [DemoTripBookingsService, PhuketCheckoutService],
 })

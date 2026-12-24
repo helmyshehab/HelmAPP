@@ -26,6 +26,7 @@ import {
   type DemoBookingServiceKind,
   type DemoBookingServiceStatus,
 } from './demo-booking-service-details';
+import { MANUAL_HOTEL_BOOKING_KINDS, documentContentMatches } from './domain/manual-stay-reservation';
 import { canCollectPlannerBalance } from './domain/phuket-deposit';
 
 export type DemoBookingServiceItem = {
@@ -485,7 +486,8 @@ export class DemoTripBookingsService {
             `);
           } catch (err) {
             const fields = postgresErrorFields(err);
-            if (fields?.pgCode === '23514' && fields.pgMessage?.includes('supplier booking')) {
+            if (fields?.pgCode === '23514' &&
+                (fields.pgMessage?.includes('supplier booking') || fields.pgMessage?.includes('hotel reservation'))) {
               throw AppException.conflict(fields.pgMessage);
             }
             throw err;
@@ -542,6 +544,9 @@ export class DemoTripBookingsService {
         `Booking document exceeds maximum size of ${BOOKING_DOCUMENT_MAX_BYTES} bytes`,
       );
     }
+    if (!documentContentMatches(file.buffer, file.mimetype)) {
+      throw AppException.validation('The document content does not match its file type');
+    }
     const storage = this.requireStorage();
     const path = `${bookingId}/${serviceId}/${randomUUID()}`;
     const fileName = (file.originalname || 'document').slice(0, 200);
@@ -551,14 +556,19 @@ export class DemoTripBookingsService {
         id: string;
         document_bucket: string | null;
         document_path: string | null;
+        manual_stay: boolean;
       }>(sql`
-        select s.id::text as id, s.document_bucket, s.document_path
+        select s.id::text as id, s.document_bucket, s.document_path,
+          (s.kind = 'stay' and b.booking_kind in (select value from jsonb_array_elements_text(${JSON.stringify(MANUAL_HOTEL_BOOKING_KINDS)}::jsonb))) as manual_stay
         from bookings.demo_booking_services s
         join bookings.demo_trip_bookings b on b.id = s.booking_id
         where s.id = ${serviceId}::uuid and s.booking_id = ${bookingId}::uuid
         for update of s
       `);
       if (!rows[0]) throw AppException.notFound('Demo booking service not found');
+      if (rows[0].manual_stay) {
+        throw AppException.conflict('Attach this stay\'s voucher from the hotel booking queue');
+      }
 
       await storage.uploadPrivateObject({
         bucket: BOOKING_DOCUMENTS_BUCKET,
