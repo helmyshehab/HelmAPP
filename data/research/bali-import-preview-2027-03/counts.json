@@ -1,0 +1,70 @@
+{
+  "leads": 28,
+  "link_existing_property": 1,
+  "proposed_draft_create_pending_identity_clearance": 24,
+  "blocked": 3,
+  "applicable": 0,
+  "byDestination": {
+    "uluwatu": {
+      "link_existing_property": 1,
+      "proposed_draft_create_pending_identity_clearance": 5,
+      "blocked": 1
+    },
+    "canggu": {
+      "link_existing_property": 0,
+      "proposed_draft_create_pending_identity_clearance": 5,
+      "blocked": 2
+    },
+    "ubud": {
+      "link_existing_property": 0,
+      "proposed_draft_create_pending_identity_clearance": 7,
+      "blocked": 0
+    },
+    "seminyak": {
+      "link_existing_property": 0,
+      "proposed_draft_create_pending_identity_clearance": 7,
+      "blocked": 0
+    }
+  },
+  "importFieldStatus": {
+    "nameAr": {
+      "missing": 27,
+      "not_applicable": 1
+    },
+    "destinationSlug": {
+      "in_seed": 26,
+      "not_applicable": 1,
+      "pending_decision": 1
+    },
+    "addressText": {
+      "candidate_only": 1,
+      "conflicted": 3,
+      "in_ledger": 22,
+      "missing": 1,
+      "not_applicable": 1
+    },
+    "coordinates": {
+      "candidate_only": 1,
+      "in_ledger": 11,
+      "missing": 15,
+      "not_applicable": 1
+    },
+    "sources": {
+      "in_ledger": 27,
+      "not_applicable": 1
+    },
+    "rating": {
+      "in_ledger": 25,
+      "missing": 2,
+      "not_applicable": 1
+    },
+    "websiteUrl": {
+      "not_applicable": 1,
+      "not_inferred": 27
+    },
+    "helmGeoCheck": {
+      "missing": 27,
+      "not_applicable": 1
+    }
+  }
+}
