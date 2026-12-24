@@ -1,6 +1,7 @@
 import 'package:helm_api_client/helm_api_client.dart';
 
 import '../build/trip_gen/booked_trip_view.dart';
+import '../build/trip_gen/breathtaking_trip.dart';
 import '../build/trip_gen/planner_strings.dart';
 import '../build/trip_gen/trip_answers.dart';
 import '../build/trip_gen/trip_demo_mode_screen.dart';
@@ -162,6 +163,7 @@ TripBrief buildTripBrief(
   final plan = resolved == null ? null : planFromTripPreviewDraft(resolved);
   final clock = now ?? DateTime.now();
   final stayZone = tripBriefStayTimeZone(booking, resolved);
+  final pickupZone = booking.bookingKind == 'bali_stay_mock' ? stayZone : null;
 
   final destination = _destinationLabel(booking, resolved, plan);
   final dates = _datesLabel(booking, resolved, stayZone);
@@ -169,9 +171,11 @@ TripBrief buildTripBrief(
       booking.services.any((service) => service.status == 'needs_attention');
   final tripReady = booking.status == 'confirmed';
   final canViewItinerary = tripModeAccessible(booking) &&
-      (_isPlannerBooking(booking)
-          ? phuketBookingTripModeDays(booking.constraints).isNotEmpty
-          : resolved != null);
+      (booking.bookingKind == 'bali_stay_mock'
+          ? BreathtakingTrip.fromBooking(booking) != null
+          : _isPlannerBooking(booking)
+              ? phuketBookingTripModeDays(booking.constraints).isNotEmpty
+              : resolved != null);
 
   final hasRefund = tripBookingHasRefund(booking);
   final canPayBalance = _isPlannerBooking(booking) &&
@@ -245,7 +249,8 @@ TripBrief buildTripBrief(
           label: tripBriefServiceLabel(service),
           statusLabel: tripBriefServiceStatusLabel(service),
           detailLines:
-              tripBriefServiceDetailLines(service, stayZone: stayZone),
+              tripBriefServiceDetailLines(service,
+                  stayZone: stayZone, pickupZone: pickupZone),
           attentionAction: service.status == 'needs_attention'
               ? tripBriefAttentionAction(service)
               : null,
@@ -271,6 +276,7 @@ TripBrief buildTripBrief(
       answers: resolved?.answers,
       now: clock,
       stayZone: stayZone,
+      pickupZone: pickupZone,
     ),
     itineraryDays: itineraryDays,
     services: services,
@@ -378,9 +384,11 @@ String tripBriefSupportStarter(DemoBookingService service) {
 /// invent times, places, or references.
 ///
 /// Stay check-in and check-out use [stayZone] when the property zone is known.
+/// Transfer pickups use [pickupZone] when given, otherwise the viewer's zone.
 List<String> tripBriefServiceDetailLines(
   DemoBookingService service, {
   TripBriefStayTimeZone? stayZone,
+  TripBriefStayTimeZone? pickupZone,
 }) {
   if (service.details.isEmpty) return const [];
   final lines = <String>[];
@@ -435,7 +443,9 @@ List<String> tripBriefServiceDetailLines(
     case 'transfers':
       add('Pickup', _stringDetail(service.details, 'pickup'));
       add('Drop-off', _stringDetail(service.details, 'dropoff'));
-      addWhen('Pickup time', _stringDetail(service.details, 'pickupAt'));
+      final pickupAt = _formatStayDateTime(
+          _stringDetail(service.details, 'pickupAt'), pickupZone);
+      if (pickupAt != null) lines.add('Pickup time: $pickupAt');
       add('Contact', _stringDetail(service.details, 'providerContact'));
       add(
         'Reference',
@@ -644,12 +654,13 @@ TripBriefUpcomingItem? _nextUpcoming({
   required TripAnswers? answers,
   required DateTime now,
   required TripBriefStayTimeZone? stayZone,
+  required TripBriefStayTimeZone? pickupZone,
 }) {
   final candidates = <({DateTime at, TripBriefUpcomingItem item})>[];
 
   for (final service in booking.services) {
     if (service.status != 'confirmed') continue;
-    final dated = _serviceDatedEvent(service, stayZone);
+    final dated = _serviceDatedEvent(service, stayZone, pickupZone);
     if (dated == null) continue;
     candidates.add(dated);
   }
@@ -705,6 +716,7 @@ TripBriefUpcomingItem? _nextUpcoming({
 ({DateTime at, TripBriefUpcomingItem item})? _serviceDatedEvent(
   DemoBookingService service,
   TripBriefStayTimeZone? stayZone,
+  TripBriefStayTimeZone? pickupZone,
 ) {
   switch (service.kind) {
     case 'flights':
@@ -754,7 +766,7 @@ TripBriefUpcomingItem? _nextUpcoming({
         at: at,
         item: TripBriefUpcomingItem(
           title: route.isEmpty ? tripBriefServiceLabel(service) : route,
-          whenLabel: formatTripBriefDateTime(raw),
+          whenLabel: _formatStayDateTime(raw, pickupZone),
           locationLabel: pickup,
           source: TripBriefUpcomingSource.service,
         ),

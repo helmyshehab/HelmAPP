@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
@@ -324,7 +325,9 @@ class _HelmShellState extends State<HelmShell> {
     final itinerary =
         isPhuket ? phuketBookingTripModeDays(booking.constraints) : null;
     if (breathtaking == null && (isPhuket ? itinerary!.isEmpty : snapshot == null)) return;
-    final trip = isPhuket ? null : planFromUbudTripPreviewDraft(snapshot!);
+    final trip = isPhuket || breathtaking != null
+        ? null
+        : planFromUbudTripPreviewDraft(snapshot!);
     final generation = widget.auth.authGeneration;
     final route = MaterialPageRoute<void>(
       builder: (_) => breathtaking != null ? BreathtakingScreen(
@@ -336,6 +339,9 @@ class _HelmShellState extends State<HelmShell> {
             return active?.userId == session.userId ? active?.accessToken : null;
           },
         ),
+        openDocument: kIsWeb
+            ? (service) => _openTripDocument(booking.id, service, generation)
+            : null,
       ) : TripDemoModeScreen(
         destinationName: trip == null
             ? (booking.bookingKind == 'thailand_combo' ? 'Thailand' : 'Phuket')

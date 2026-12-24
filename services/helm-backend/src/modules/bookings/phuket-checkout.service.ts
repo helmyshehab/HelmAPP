@@ -24,7 +24,7 @@ import { buildThailandExpansionItinerary, type EstimatedSpendingAbroad } from '.
 import { ThailandExpansionLiveService } from '../planner/application/thailand-expansion-live.service';
 import { BaliStayMockService } from '../planner/application/bali-stay-mock.service';
 import { ThailandComboQuoteValidator } from '../planner/application/thailand-combo-quote.validator';
-import { BALI_STAY_MOCK_KIND, baliStayMockRequest } from '../planner/domain/bali-stay-mock';
+import { BALI_STAY_MOCK_KIND, baliStayMockRequest, baliStayTripModeDays } from '../planner/domain/bali-stay-mock';
 import type { LivePilotProviderEvidence } from '../planner/domain/quotes/compose-live-pilot-estimate';
 import {
   publicEstimateSummary,
@@ -323,6 +323,7 @@ export class PhuketCheckoutService {
           accommodationUnitId: hotel.unitId, areaSlug: hotel.areaSlug ?? request.destination,
           startLocal: '15:00', endLocal: '15:30', durationMinutes: 30,
         }],
+        tripMode: { days: baliStayTripModeDays(request, hotel.areaSlug ?? request.destination), flexibleDays: [] },
         limitations: [{ code: 'synthetic_test_pricing', message: 'Mock Bali supplier quote for testing only. Payment is simulated.' }],
       };
       estimateSummary = summary;

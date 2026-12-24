@@ -57,19 +57,7 @@ class PickupDriver {
       ];
 }
 
-DateTime? _thailandTime(Object? value) {
-  final time = _text(value);
-  if (time == null) return null;
-  final explicitZone = RegExp(r'(?:Z|[+-]\d\d:\d\d)$').hasMatch(time);
-  return DateTime.tryParse(explicitZone ? time : '$time+07:00')?.toUtc();
-}
-
-String thailandLabel(DateTime time) => time
-    .toUtc()
-    .add(const Duration(hours: 7))
-    .toIso8601String()
-    .substring(0, 16)
-    .replaceFirst('T', ' ');
+String thailandLabel(DateTime time) => TripClock.thailand.local(time);
 
 String? _namedMeetingPoint(String? place) {
   if (place == null ||
@@ -90,10 +78,12 @@ class GuidedStop {
       this.dropoff,
       this.operator,
       this.service,
-      this.query});
+      this.query,
+      this.clock = TripClock.thailand});
 
   final String title;
   final DateTime time;
+  final TripClock clock;
   final String? meetingPoint;
   final String? address;
   final String? dropoff;
@@ -109,12 +99,13 @@ class GuidedStop {
           {'api': '1', 'destination': query},
         );
 
-  static GuidedStop? fromTransfer(DemoBookingService service) {
+  static GuidedStop? fromTransfer(DemoBookingService service,
+      [TripClock clock = TripClock.thailand]) {
     if (service.status != 'confirmed' || service.kind != 'transfers') {
       return null;
     }
     final details = service.details;
-    final time = _thailandTime(details['pickupAt']);
+    final time = clock.parse(details['pickupAt']);
     final pickup = _text(details['pickup']);
     if (time == null || pickup == null) return null;
     final address = _text(details['pickupAddress']);
@@ -128,7 +119,8 @@ class GuidedStop {
       dropoff: dropoff,
       operator: _text(details['providerContact']),
       service: service,
-      query: destination == null ? null : '$destination, Thailand',
+      query: destination == null ? null : '$destination, ${clock.country}',
+      clock: clock,
     );
   }
 
@@ -148,7 +140,7 @@ class GuidedStop {
               item.status == 'confirmed' &&
               item.details['activityName'] == label)
           .firstOrNull;
-      final time = _thailandTime(booked?.details['time']);
+      final time = day.clock.parse(booked?.details['time']);
       if (time == null) return null;
       final meetingPoint = _text(booked?.details['meetingPoint']);
       final address = _text(booked?.details['meetingAddress']);
@@ -162,10 +154,11 @@ class GuidedStop {
         service: booked,
         query: destination == null
             ? null
-            : '$destination, ${day.cityLabel}, Thailand',
+            : '$destination, ${day.cityLabel}, ${day.clock.country}',
+        clock: day.clock,
       );
     }
-    final time = _thailandTime('${day.date}T${stop['startLocal']}:00');
+    final time = day.clock.parse('${day.date}T${stop['startLocal']}:00');
     if (time == null) return null;
     final catalogStop =
         _text(stop['placeId']) != null || stop['gateAdmissionMinor'] != null;
@@ -173,7 +166,10 @@ class GuidedStop {
         title: label,
         time: time,
         meetingPoint: label,
-        query: catalogStop ? '$label, ${day.cityLabel}, Thailand' : null);
+        query: catalogStop
+            ? '$label, ${day.cityLabel}, ${day.clock.country}'
+            : null,
+        clock: day.clock);
   }
 }
 
@@ -190,11 +186,11 @@ GuidedStop? nextGuidedStop({
         .map((stop) => GuidedStop.fromStop(day, stop, trip.booking.services))
         .whereType<GuidedStop>(),
     ...trip.booking.services
-        .map(GuidedStop.fromTransfer)
+        .map((service) => GuidedStop.fromTransfer(service, trip.clock))
         .whereType<GuidedStop>(),
   ]
       .where((candidate) =>
-          thailandLabel(candidate.time).startsWith(day.date) &&
+          trip.clock.local(candidate.time).startsWith(day.date) &&
           !candidate.time.isBefore(now))
       .toList();
   candidates.sort((a, b) => a.time.compareTo(b.time));
@@ -210,10 +206,10 @@ Map<String, String> confirmedPickupSummary(BreathtakingTrip trip) => {
                     service.details['activityName'])
                 case final name?)
               name,
-            if (_thailandTime(
+            if (trip.clock.parse(
                     service.details['pickupAt'] ?? service.details['time'])
                 case final time?)
-              thailandLabel(time),
+              trip.clock.local(time),
             if (_text(service.details['pickup'] ??
                     service.details['meetingPoint'])
                 case final point?)
@@ -244,7 +240,7 @@ List<Map<String, Object>> bookedStopReminders(
     [
       ...trip.reminders(now, account),
       for (final pickup in trip.booking.services
-          .map(GuidedStop.fromTransfer)
+          .map((service) => GuidedStop.fromTransfer(service, trip.clock))
           .whereType<GuidedStop>())
         if (pickup.time.subtract(const Duration(hours: 1)).isAfter(now))
           {
@@ -279,7 +275,7 @@ Future<void> showNextStop(
           final dial = _dialNumber(next.operator);
           final details = [
             next.title,
-            '${thailandLabel(next.time)} · Thailand time',
+            '${next.clock.local(next.time)} · ${next.clock.label}',
             if (next.meetingPoint != null) 'Meet at ${next.meetingPoint}',
             if (next.address != null) next.address!,
             if (next.dropoff != null) 'Drop-off · ${next.dropoff}',
@@ -419,10 +415,11 @@ class OfflineTripCard {
       'trip-card.${Uri.encodeComponent(account)}|';
 
   factory OfflineTripCard.fromTrip(BreathtakingTrip trip) {
+    final clock = trip.clock;
     final confirmed =
         trip.booking.services.where((service) => service.status == 'confirmed');
     final pickups = confirmed
-        .map(GuidedStop.fromTransfer)
+        .map((service) => GuidedStop.fromTransfer(service, clock))
         .whereType<GuidedStop>()
         .toList()
       ..sort((a, b) => a.time.compareTo(b.time));
@@ -437,7 +434,7 @@ class OfflineTripCard {
           (
             title: 'Trip dates',
             lines: [
-              '${trip.days.first.date} to ${trip.days.last.date} · Thailand time'
+              '${trip.days.first.date} to ${trip.days.last.date} · ${clock.label}'
             ]
           ),
           for (final stay
@@ -450,19 +447,19 @@ class OfflineTripCard {
                     address,
                   if (_text(stay.details['localAddress']) case final address?)
                     address,
-                  if (_thailandTime(stay.details['checkInAt'])
+                  if (clock.parse(stay.details['checkInAt'])
                       case final arrival?)
-                    'Check-in · ${thailandLabel(arrival)}',
-                  if (_thailandTime(stay.details['checkOutAt'])
+                    'Check-in · ${clock.local(arrival)}',
+                  if (clock.parse(stay.details['checkOutAt'])
                       case final departure?)
-                    'Check-out · ${thailandLabel(departure)}',
+                    'Check-out · ${clock.local(departure)}',
                 ]
               ),
           for (final pickup in pickups)
             (
               title: pickup.title,
               lines: [
-                'Pickup · ${thailandLabel(pickup.time)}',
+                'Pickup · ${clock.local(pickup.time)}',
                 if (pickup.meetingPoint != null) pickup.meetingPoint!,
                 if (pickup.address != null) pickup.address!,
                 if (pickup.operator != null) 'Operator · ${pickup.operator}',
@@ -475,8 +472,8 @@ class OfflineTripCard {
               (
                 title: title,
                 lines: [
-                  if (_thailandTime(activity.details['time']) case final start?)
-                    'Starts · ${thailandLabel(start)}',
+                  if (clock.parse(activity.details['time']) case final start?)
+                    'Starts · ${clock.local(start)}',
                   if (_text(activity.details['meetingPoint']) case final point?)
                     'Meet at $point',
                   if (_text(activity.details['meetingAddress'])

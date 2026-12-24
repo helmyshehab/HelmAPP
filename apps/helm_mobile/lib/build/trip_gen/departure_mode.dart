@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
+import 'breathtaking_trip.dart';
 import 'driver_destination.dart';
 import 'trip_wayfinding.dart';
 
@@ -9,15 +10,17 @@ class DepartureBoard extends StatelessWidget {
       {super.key,
       required this.date,
       required this.booking,
-      required this.onVoucher});
+      required this.onVoucher,
+      this.clock = TripClock.thailand});
 
   final String date;
   final DemoTripBooking booking;
   final Future<void> Function(DemoBookingService) onVoucher;
+  final TripClock clock;
 
   bool _onDate(Object? value) {
     final time = _instant(value);
-    return time != null && thailandLabel(time).startsWith(date);
+    return time != null && clock.local(time).startsWith(date);
   }
 
   DateTime? _instant(Object? value) =>
@@ -25,7 +28,7 @@ class DepartureBoard extends StatelessWidget {
 
   String _time(Object? value) {
     final time = _instant(value);
-    return time == null ? 'Time pending' : thailandLabel(time).substring(11);
+    return time == null ? 'Time pending' : clock.local(time).substring(11);
   }
 
   Widget _nextStay(BuildContext context, DemoBookingService stay) {
@@ -81,8 +84,8 @@ class DepartureBoard extends StatelessWidget {
       initiallyExpanded: true,
       leading: const Icon(Icons.luggage_outlined),
       title: const Text('Departure Mode'),
-      subtitle: const Text(
-          'Today’s checkout and confirmed transport · Thailand time'),
+      subtitle: Text(
+          'Today’s checkout and confirmed transport · ${clock.label}'),
       children: [
         for (final stay in departing)
           ListTile(

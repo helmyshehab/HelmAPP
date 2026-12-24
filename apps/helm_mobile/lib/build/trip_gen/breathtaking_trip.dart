@@ -13,20 +13,64 @@ List<TripStop> tripRows(Object? value) => value is List
         .toList()
     : const [];
 
+/// Trip-local wall time. Neither zone observes daylight saving, so a fixed
+/// offset is exact and independent of the viewer's timezone.
+class TripClock {
+  const TripClock._(this.offset, this.label, this.country, this.cities);
+
+  static const thailand = TripClock._(Duration(hours: 7), 'Thailand time',
+      'Thailand', {'bangkok', 'krabi', 'phuket'});
+
+  /// Asia/Makassar.
+  static const bali =
+      TripClock._(Duration(hours: 8), 'Bali time', 'Indonesia', {'bali'});
+
+  final Duration offset;
+  final String label;
+  final String country;
+  final Set<String> cities;
+
+  String get zone => '+${offset.inHours.toString().padLeft(2, '0')}:00';
+
+  /// `yyyy-MM-dd HH:mm` in trip-local time.
+  String local(DateTime time) => time
+      .toUtc()
+      .add(offset)
+      .toIso8601String()
+      .substring(0, 16)
+      .replaceFirst('T', ' ');
+
+  DateTime at(String date, String hm) => DateTime.parse('${date}T$hm:00$zone');
+
+  /// Reads an ISO time; one without an offset is trip-local.
+  DateTime? parse(Object? value) {
+    if (value is! String || value.trim().isEmpty) return null;
+    final time = value.trim();
+    final explicitZone = RegExp(r'(?:Z|[+-]\d\d:\d\d)$').hasMatch(time);
+    return DateTime.tryParse(explicitZone ? time : '$time$zone')?.toUtc();
+  }
+}
+
 class BreathtakingTrip {
-  BreathtakingTrip._(this.booking, this.days, this.adults);
+  BreathtakingTrip._(this.booking, this.days, this.adults, this.clock);
 
   final DemoTripBooking booking;
   final List<BreathtakingDay> days;
   final int adults;
+  final TripClock clock;
+
+  /// Bali stays have no THB spending, weather, local ideas, or chat.
+  bool get isBali => booking.bookingKind == 'bali_stay_mock';
 
   static BreathtakingTrip? fromBooking(DemoTripBooking booking) {
+    final bali = booking.bookingKind == 'bali_stay_mock';
     if (!tripModeAccessible(booking) ||
-        booking.constraints['expansionDemo'] != true ||
+        (!bali && booking.constraints['expansionDemo'] != true) ||
         !const {'deposit_paid', 'paid_in_full'}
             .contains(booking.paymentStatus)) {
       return null;
     }
+    final clock = bali ? TripClock.bali : TripClock.thailand;
     final itinerary = booking.constraints['itinerary'];
     if (itinerary is! Map) return null;
     final tripMode = itinerary['tripMode'];
@@ -38,7 +82,7 @@ class BreathtakingTrip {
       final city = day['city'];
       if (date is! String ||
           DateTime.tryParse(date) == null ||
-          !const {'bangkok', 'krabi', 'phuket'}.contains(city)) {
+          !clock.cities.contains(city)) {
         continue;
       }
       final original = tripRows(day['stops']).map((stop) {
@@ -52,22 +96,24 @@ class BreathtakingTrip {
         final details = service?.details;
         final confirmed = DateTime.tryParse(details?['time'] as String? ?? '');
         if (confirmed == null) return stop;
-        final thailandTime =
-            confirmed.toUtc().add(const Duration(hours: 7)).toIso8601String();
         return {
           ...stop,
           'confirmedStart': confirmed.toUtc().toIso8601String(),
-          'confirmedLocal':
-              thailandTime.substring(0, 16).replaceFirst('T', ' '),
+          'confirmedLocal': clock.local(confirmed),
           if (details?['meetingPoint'] is String)
             'meetingPoint': details!['meetingPoint'],
         };
       }).toList();
-      days.add(BreathtakingDay(date, city as String, original, [
-        for (final item in choices.where((row) => row['date'] == date))
-          for (final choice in tripRows(item['choices']))
-            tripRows(choice['stops']),
-      ]));
+      days.add(BreathtakingDay(
+          date,
+          city as String,
+          original,
+          [
+            for (final item in choices.where((row) => row['date'] == date))
+              for (final choice in tripRows(item['choices']))
+                tripRows(choice['stops']),
+          ],
+          clock: clock));
     }
     final adults = (itinerary['answers'] as Map?)?['adults'];
     return days.isEmpty
@@ -76,15 +122,12 @@ class BreathtakingTrip {
             booking,
             List.unmodifiable(days),
             adults is int && adults > 0 ? adults : 2,
+            clock,
           );
   }
 
   int todayIndex(DateTime now) {
-    final date = now
-        .toUtc()
-        .add(const Duration(hours: 7))
-        .toIso8601String()
-        .substring(0, 10);
+    final date = clock.local(now).substring(0, 10);
     final index = days.indexWhere((day) => day.date.compareTo(date) >= 0);
     return index < 0 ? days.length - 1 : index;
   }
@@ -95,14 +138,11 @@ class BreathtakingTrip {
       for (final stop
           in day.original.where((stop) => stop['prepaid'] == true)) {
         final start = DateTime.tryParse(stop['confirmedStart'] as String? ??
-            '${day.date}T${stop['startLocal']}:00+07:00');
+            '${day.date}T${stop['startLocal']}:00${clock.zone}');
         if (start == null || !start.isAfter(now)) continue;
-        final localDate = start
-            .toUtc()
-            .add(const Duration(hours: 7))
-            .toIso8601String()
-            .substring(0, 10);
-        final previousEvening = DateTime.parse('${localDate}T18:00:00+07:00')
+        final localDate = clock.local(start).substring(0, 10);
+        final previousEvening = clock
+            .at(localDate, '18:00')
             .subtract(const Duration(days: 1));
         final oneHourBefore = start.subtract(const Duration(hours: 1));
         for (final (time, message) in [
@@ -125,11 +165,13 @@ class BreathtakingTrip {
 }
 
 class BreathtakingDay {
-  BreathtakingDay(this.date, this.city, this.original, this.choices);
+  BreathtakingDay(this.date, this.city, this.original, this.choices,
+      {this.clock = TripClock.thailand});
   final String date;
   final String city;
   final List<TripStop> original;
   final List<List<TripStop>> choices;
+  final TripClock clock;
 
   String get cityLabel => city[0].toUpperCase() + city.substring(1);
 

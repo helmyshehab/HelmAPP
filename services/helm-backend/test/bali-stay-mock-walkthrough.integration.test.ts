@@ -23,6 +23,7 @@ const OPERATOR_ID = '66666666-6666-6666-6666-666666666666';
 const ADMIN_ID = '77777777-7777-7777-7777-777777777777';
 const CHECK_IN = '2027-03-12';
 const CHECK_OUT = '2027-03-15';
+const STAFF_NOTE = 'MOCK staff-only note: supplier allotment';
 /** 2026-12-20 in Bali: the balance for the 2027-03-12 check-in falls due on 2027-02-12. */
 const CHECKOUT_NOW = '2026-12-20T02:00:00.000Z';
 const BALANCE_DUE = '2027-02-12';
@@ -675,6 +676,7 @@ test('Bali stay: research stays out of totals; mock quote reaches mock checkout'
             bookingChannel: 'hotel_direct', supplierCostMinor: 1_000_000, supplierCurrency: 'EGP',
             confirmationReference: `MOCK-STAY-${service.id.slice(0, 8)}`, propertyMatches: true,
             checkInAt: `${CHECK_IN}T15:00:00+08:00`, checkOutAt: `${CHECK_OUT}T11:00:00+08:00`, adults: 2, children: 0,
+            internalNotes: STAFF_NOTE,
           }, 'PUT');
           assert.equal(recorded.status, 200, JSON.stringify(recorded.json));
           const confirmed = await call(`/admin/hotel-bookings/${service.id}/confirm`, operator, {});
@@ -766,6 +768,50 @@ test('Bali stay: research stays out of totals; mock quote reaches mock checkout'
         { purpose: 'deposit', amountMinor: 900_000 },
         { purpose: 'balance', amountMinor: 900_000 },
       ]);
+    });
+
+    await t.test('trip mode: a confirmed stay carries Bali-time days; supplier cost, staff notes, and Thailand-only tools stay closed', async () => {
+      const opened = await call(`/trips/demo-bookings/${bookingId}`, customer);
+      assert.equal(opened.status, 200, JSON.stringify(opened.json));
+      assert.deepEqual([opened.json.bookingKind, opened.json.status, opened.json.paymentStatus],
+        ['bali_stay_mock', 'confirmed', 'paid_in_full']);
+      const tripMode = opened.json.constraints.itinerary.tripMode;
+      assert.deepEqual(tripMode.flexibleDays, []);
+      assert.deepEqual(tripMode.days.map(({ date, city, stops }: Json) => [date, city, stops.map(({ role, label, startLocal }: Json) =>
+        [role, label, startLocal])]), [
+        ['2027-03-12', 'bali', [['transfer', 'Arrival and hotel check-in', '15:00']]],
+        ['2027-03-13', 'bali', [['rest', 'Free time near the hotel', '10:00']]],
+        ['2027-03-14', 'bali', [['rest', 'Free time near the hotel', '10:00']]],
+        ['2027-03-15', 'bali', [['transfer', 'Hotel checkout and departure', '09:00']]],
+      ]);
+      const stay = (opened.json.services as Json[]).find(({ kind }) => kind === 'stay')!;
+      assert.equal(stay.details.checkInAt, `${CHECK_IN}T15:00:00+08:00`);
+      const transfers = (opened.json.services as Json[]).filter(({ kind }) => kind === 'transfers');
+      assert.ok(transfers.every(({ details }) => details.pickupAt === `${CHECK_IN}T10:00:00+08:00`));
+
+      const text = JSON.stringify(opened.json);
+      for (const secret of [STAFF_NOTE, 'internalNotes', 'supplierCostMinor', 'supplierCurrency', 'bookingChannel', 'hotel_direct']) {
+        assert.ok(!text.includes(secret), `the traveler booking exposes ${secret}`);
+      }
+      assert.ok(!/\b1000000\b/.test(text), 'the traveler booking exposes the supplier cost');
+
+      for (const path of [`weather/${CHECK_IN}`, `night-edit/${CHECK_IN}`]) {
+        const closed = await call(`/trips/demo-bookings/${bookingId}/breathtaking/${path}`, customer);
+        assert.equal(closed.status, 409, `${path}: ${JSON.stringify(closed.json)}`);
+      }
+      const chat = await call(`/trips/demo-bookings/${bookingId}/breathtaking/chat`, customer, { date: CHECK_IN, question: 'Dinner?' });
+      assert.equal(chat.status, 409, JSON.stringify(chat.json));
+      const detour = await call(`/trips/demo-bookings/${bookingId}/breathtaking/day-detour`, customer, { date: CHECK_IN, mode: 'detour' });
+      assert.equal(detour.status, 409, JSON.stringify(detour.json));
+
+      const pending = await depositBooking('Bali pending trip mode', 'bali-trip-mode-pending');
+      const waiting = await call(`/trips/demo-bookings/${pending.bookingId}`, customer);
+      assert.equal(waiting.status, 200, JSON.stringify(waiting.json));
+      assert.equal(waiting.json.status, 'pending_confirmation');
+      const pendingStay = (waiting.json.services as Json[]).find(({ kind }) => kind === 'stay')!;
+      assert.deepEqual([pendingStay.status, pendingStay.document.available], ['pending', false]);
+      const pendingDocument = await call(`/trips/demo-bookings/${pending.bookingId}/services/${pendingStay.id}/document`, customer);
+      assert.equal(pendingDocument.status, 404, JSON.stringify(pendingDocument.json));
     });
 
     await t.test('balance: pending or completed refunds and a cancelled stay block collection without a charge', async () => {
