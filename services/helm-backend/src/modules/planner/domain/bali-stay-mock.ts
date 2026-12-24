@@ -166,6 +166,26 @@ export function composeBaliStayQuote(candidates: BaliStayCandidate[], request: B
 
 export type BaliStayQuote = ReturnType<typeof composeBaliStayQuote>;
 
+/**
+ * Trip Mode days for a Bali stay, in Bali time (Asia/Makassar). Fixed pickup times come
+ * from the confirmed transfer services, so these stops only frame each day.
+ */
+export function baliStayTripModeDays(request: Pick<BaliStayMockRequest, 'checkIn' | 'checkOut'>, zone: string) {
+  const stop = (role: 'transfer' | 'rest', label: string, startLocal: string, endLocal: string, durationMinutes: number) =>
+    ({ label, role, startLocal, endLocal, durationMinutes });
+  const dates: string[] = [];
+  for (let day = Date.parse(request.checkIn + 'T00:00:00Z'); day <= Date.parse(request.checkOut + 'T00:00:00Z');
+    day += 86_400_000) {
+    dates.push(new Date(day).toISOString().slice(0, 10));
+  }
+  return dates.map((date, index) => ({
+    dayNumber: index + 1, date, city: 'bali', zone,
+    stops: [index === 0 ? stop('transfer', 'Arrival and hotel check-in', '15:00', '17:00', 120)
+      : index === dates.length - 1 ? stop('transfer', 'Hotel checkout and departure', '09:00', '11:00', 120)
+        : stop('rest', 'Free time near the hotel', '10:00', '11:00', 60)],
+  }));
+}
+
 /** Travelers see the package total and each hotel's difference, never the cost lines. */
 export function travelerBaliStayQuote<T extends BaliStayQuote>(quote: T) {
   const { lines: _lines, optionCosts: _costs, ...traveler } = quote;

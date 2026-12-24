@@ -110,6 +110,17 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-pub lib test tool
       - run: flutter test --no-pub
+      - name: Bali Breathtaking Trip Mode (must not skip)
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          flutter test --no-pub --reporter expanded test/breathtaking_bali_test.dart | tee "$out"
+          grep -E 'Bali Breathtaking Trip Mode shows Bali time, hides THB spending, weather, ideas, and chat, and opens the PDF in the document dialog$' "$out"
+          grep -E 'Bali Breathtaking Trip Mode stays gated until every service is confirmed and paid$' "$out"
+          grep -E 'Bali Breathtaking Trip Mode Trips opens Breathtaking Trip Mode for a confirmed Bali stay$' "$out"
+          grep -E 'Bali Breathtaking Trip Mode a pending stay is named from the accepted booking, stays pending, and has no voucher$' "$out"
+          grep -E 'Bali Breathtaking Trip Mode the voucher action says Open voucher only when it opens the dialog$' "$out"
+          grep -E '\+9: All tests passed!$' "$out"
       # Flutter 3.27.4 LocalFileComparator writes diffs beside the test file,
       # not under goldens/<os>/. Verified path: apps/helm_mobile/test/failures/.
       - name: Upload feel-step golden failure images
@@ -553,11 +564,12 @@ jobs:
           grep -E '^    ok [0-9]+ - deposit: paying and replaying leaves one booking and one deposit charge$' "$out"
           grep -E '^    ok [0-9]+ - balance: waits until Operations confirms every required service$' "$out"
           grep -E '^    ok [0-9]+ - balance: one charge of the outstanding amount across concurrent requests and retries$' "$out"
+          grep -E '^    ok [0-9]+ - trip mode: a confirmed stay carries Bali-time days; supplier cost, staff notes, and Thailand-only tools stay closed$' "$out"
           grep -E '^    ok [0-9]+ - balance: pending or completed refunds and a cancelled stay block collection without a charge$' "$out"
           grep -E '^    ok [0-9]+ - gates: each mock-only gate closes every Bali route, including balance payment$' "$out"
           if grep -E '# (SKIP|TODO)' "$out"; then exit 1; fi
-          grep -E '^# tests 10$' "$out"
-          grep -E '^# pass 10$' "$out"
+          grep -E '^# tests 11$' "$out"
+          grep -E '^# pass 11$' "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
       - name: Checkout stale-price rejection for Phuket and Thailand live (must not skip)

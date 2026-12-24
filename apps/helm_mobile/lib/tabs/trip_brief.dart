@@ -1,6 +1,7 @@
 import 'package:helm_api_client/helm_api_client.dart';
 
 import '../build/trip_gen/booked_trip_view.dart';
+import '../build/trip_gen/breathtaking_trip.dart';
 import '../build/trip_gen/planner_strings.dart';
 import '../build/trip_gen/trip_answers.dart';
 import '../build/trip_gen/trip_demo_mode_screen.dart';
@@ -162,6 +163,7 @@ TripBrief buildTripBrief(
   final plan = resolved == null ? null : planFromTripPreviewDraft(resolved);
   final clock = now ?? DateTime.now();
   final stayZone = tripBriefStayTimeZone(booking, resolved);
+  final pickupZone = booking.bookingKind == 'bali_stay_mock' ? stayZone : null;
 
   final destination = _destinationLabel(booking, resolved, plan);
   final dates = _datesLabel(booking, resolved, stayZone);
@@ -169,9 +171,11 @@ TripBrief buildTripBrief(
       booking.services.any((service) => service.status == 'needs_attention');
   final tripReady = booking.status == 'confirmed';
   final canViewItinerary = tripModeAccessible(booking) &&
-      (_isPlannerBooking(booking)
-          ? phuketBookingTripModeDays(booking.constraints).isNotEmpty
-          : resolved != null);
+      (booking.bookingKind == 'bali_stay_mock'
+          ? BreathtakingTrip.fromBooking(booking) != null
+          : _isPlannerBooking(booking)
+              ? phuketBookingTripModeDays(booking.constraints).isNotEmpty
+              : resolved != null);
 
   final hasRefund = tripBookingHasRefund(booking);
   final canPayBalance = _isPlannerBooking(booking) &&
@@ -242,10 +246,11 @@ TripBrief buildTripBrief(
       if (_includeService(service, booking))
         TripBriefService(
           service: service,
-          label: tripBriefServiceLabel(service),
+          label: tripBriefServiceLabel(service, booking: booking),
           statusLabel: tripBriefServiceStatusLabel(service),
           detailLines:
-              tripBriefServiceDetailLines(service, stayZone: stayZone),
+              tripBriefServiceDetailLines(service,
+                  stayZone: stayZone, pickupZone: pickupZone),
           attentionAction: service.status == 'needs_attention'
               ? tripBriefAttentionAction(service)
               : null,
@@ -271,6 +276,7 @@ TripBrief buildTripBrief(
       answers: resolved?.answers,
       now: clock,
       stayZone: stayZone,
+      pickupZone: pickupZone,
     ),
     itineraryDays: itineraryDays,
     services: services,
@@ -295,7 +301,10 @@ String tripBriefPrimaryActionLabel(
   }
 }
 
-String tripBriefServiceLabel(DemoBookingService service) {
+/// A Bali stay without confirmed details is named from [booking]'s accepted
+/// checkout snapshot, or "Hotel stay" when the snapshot has no name.
+String tripBriefServiceLabel(DemoBookingService service,
+    {DemoTripBooking? booking}) {
   if (service.details['label'] case final String label when label.startsWith('Sample ')) {
     return label;
   }
@@ -305,9 +314,13 @@ String tripBriefServiceLabel(DemoBookingService service) {
     case 'domestic_flights':
       return 'Domestic flights';
     case 'stay':
-      final property = _stringDetail(service.details, 'property') ??
-          _stringDetail(service.details, 'propertyName') ??
-          service.lodgingSlug;
+      final named = _stringDetail(service.details, 'property') ??
+          _stringDetail(service.details, 'propertyName');
+      if (named == null && booking?.bookingKind == 'bali_stay_mock') {
+        final accepted = _acceptedStayName(booking!, service);
+        return accepted == null ? 'Hotel stay' : 'Accommodation · $accepted';
+      }
+      final property = named ?? service.lodgingSlug;
       final area = _stringDetail(service.details, 'areaLabel');
       if (property != null && area != null) {
         return 'Accommodation · $property ($area)';
@@ -324,6 +337,27 @@ String tripBriefServiceLabel(DemoBookingService service) {
     default:
       return service.kind;
   }
+}
+
+String? _acceptedStayName(DemoTripBooking booking, DemoBookingService service) {
+  final itinerary = booking.constraints['itinerary'];
+  final schedule = itinerary is Map ? itinerary['schedule'] : null;
+  if (schedule is! List) return null;
+  final stays = [
+    for (final entry in schedule)
+      if (entry is Map && entry['role'] == 'accommodation') entry,
+  ];
+  final slug = service.lodgingSlug;
+  for (final entry in stays) {
+    if (slug != null && slug != 'bali-stay-${entry['accommodationUnitId']}') {
+      continue;
+    }
+    if (slug == null && stays.length != 1) return null;
+    final label = entry['label'];
+    if (label is String && label.trim().isNotEmpty) return label.trim();
+    return null;
+  }
+  return null;
 }
 
 String tripBriefServiceStatusLabel(DemoBookingService service) {
@@ -378,9 +412,11 @@ String tripBriefSupportStarter(DemoBookingService service) {
 /// invent times, places, or references.
 ///
 /// Stay check-in and check-out use [stayZone] when the property zone is known.
+/// Transfer pickups use [pickupZone] when given, otherwise the viewer's zone.
 List<String> tripBriefServiceDetailLines(
   DemoBookingService service, {
   TripBriefStayTimeZone? stayZone,
+  TripBriefStayTimeZone? pickupZone,
 }) {
   if (service.details.isEmpty) return const [];
   final lines = <String>[];
@@ -435,7 +471,9 @@ List<String> tripBriefServiceDetailLines(
     case 'transfers':
       add('Pickup', _stringDetail(service.details, 'pickup'));
       add('Drop-off', _stringDetail(service.details, 'dropoff'));
-      addWhen('Pickup time', _stringDetail(service.details, 'pickupAt'));
+      final pickupAt = _formatStayDateTime(
+          _stringDetail(service.details, 'pickupAt'), pickupZone);
+      if (pickupAt != null) lines.add('Pickup time: $pickupAt');
       add('Contact', _stringDetail(service.details, 'providerContact'));
       add(
         'Reference',
@@ -644,12 +682,13 @@ TripBriefUpcomingItem? _nextUpcoming({
   required TripAnswers? answers,
   required DateTime now,
   required TripBriefStayTimeZone? stayZone,
+  required TripBriefStayTimeZone? pickupZone,
 }) {
   final candidates = <({DateTime at, TripBriefUpcomingItem item})>[];
 
   for (final service in booking.services) {
     if (service.status != 'confirmed') continue;
-    final dated = _serviceDatedEvent(service, stayZone);
+    final dated = _serviceDatedEvent(service, stayZone, pickupZone);
     if (dated == null) continue;
     candidates.add(dated);
   }
@@ -705,6 +744,7 @@ TripBriefUpcomingItem? _nextUpcoming({
 ({DateTime at, TripBriefUpcomingItem item})? _serviceDatedEvent(
   DemoBookingService service,
   TripBriefStayTimeZone? stayZone,
+  TripBriefStayTimeZone? pickupZone,
 ) {
   switch (service.kind) {
     case 'flights':
@@ -754,7 +794,7 @@ TripBriefUpcomingItem? _nextUpcoming({
         at: at,
         item: TripBriefUpcomingItem(
           title: route.isEmpty ? tripBriefServiceLabel(service) : route,
-          whenLabel: formatTripBriefDateTime(raw),
+          whenLabel: _formatStayDateTime(raw, pickupZone),
           locationLabel: pickup,
           source: TripBriefUpcomingSource.service,
         ),

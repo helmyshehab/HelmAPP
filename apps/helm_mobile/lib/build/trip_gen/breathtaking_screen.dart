@@ -40,12 +40,17 @@ class BreathtakingScreen extends StatefulWidget {
       required this.services,
       required this.account,
       this.launchDirections = openTripDirections,
+      this.openDocument,
       this.now});
 
   final BreathtakingTrip trip;
   final BreathtakingServices services;
   final String account;
   final DirectionsLauncher launchDirections;
+
+  /// Opens a voucher in the booking document dialog instead of saving it
+  /// offline, for platforms without the native voucher store.
+  final Future<void> Function(DemoBookingService)? openDocument;
   final DateTime Function()? now;
 
   @override
@@ -560,8 +565,20 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
     }
   }
 
+  Future<void> _openDocument(DemoBookingService service) async {
+    setState(() => _voucherBusy = service.id);
+    try {
+      await widget.openDocument!(service);
+    } catch (_) {
+      _message('This voucher could not be opened. Check your connection.');
+    } finally {
+      if (mounted) setState(() => _voucherBusy = null);
+    }
+  }
+
   Future<void> _showStopVoucher(DemoBookingService service) async {
     if (_voucherBusy != null) return;
+    if (widget.openDocument != null) return _openDocument(service);
     setState(() => _voucherBusy = service.id);
     try {
       final key = _voucherKey(service.id);
@@ -588,7 +605,7 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
               bookingId: trip.booking.id,
               bookingTitle: trip.booking.title,
               initialDraft:
-                  'I need help with ${stop.title} on ${thailandLabel(stop.time)} (Thailand time).'
+                  'I need help with ${stop.title} on ${trip.clock.local(stop.time)} (${trip.clock.label}).'
                   '${stop.meetingPoint == null ? '' : ' Meeting point: ${stop.meetingPoint}.'}',
             )));
   }
@@ -731,7 +748,19 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
     return '${weekdays[parsed.weekday - 1]} ${parsed.day} ${months[parsed.month - 1]}';
   }
 
-  Widget _hero() => FutureBuilder<Map<String, dynamic>>(
+  Widget _hero() => trip.isBali
+      ? TripModeHero(
+          cityLabel: day.cityLabel,
+          countryLabel: trip.clock.country,
+          chapterLabel: 'Day ${_dayIndex + 1} of ${trip.days.length}',
+          dateLabel: _readableDate(day.date),
+          progressLabel: trip.clock.label,
+          dayIndex: _dayIndex,
+          dayCount: trip.days.length,
+          imageUrl: _visibleCoverUrl(),
+          weather: const SizedBox.shrink(),
+        )
+      : FutureBuilder<Map<String, dynamic>>(
         future: _forecasts.putIfAbsent(
             day.date, () => widget.services.weather(trip.booking.id, day.date)),
         builder: (context, snap) {
@@ -798,7 +827,7 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
     final high = spending.fold(0, (total, line) => total + line.high);
     final upcoming = stops.where((item) {
       final time = DateTime.tryParse(item['confirmedStart'] as String? ??
-          '${day.date}T${item['startLocal']}:00+07:00');
+          '${day.date}T${item['startLocal']}:00${trip.clock.zone}');
       return !_visited(day, item) && time != null && time.isAfter(now);
     }).firstOrNull;
     final momentStop = guided == null
@@ -806,7 +835,7 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
         : stops.where((item) => item['label'] == guided.title).firstOrNull;
     final momentTitle = guided?.title ?? upcoming?['label'] as String?;
     final momentTime = guided != null
-        ? thailandLabel(guided.time).substring(11)
+        ? trip.clock.local(guided.time).substring(11)
         : upcoming?['confirmedLocal'] as String? ??
             upcoming?['startLocal'] as String?;
     final momentMeeting = guided?.meetingPoint ??
@@ -892,6 +921,7 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
                   DepartureBoard(
                       date: day.date,
                       booking: trip.booking,
+                      clock: trip.clock,
                       onVoucher: _showStopVoucher),
                 if (revised != null)
                   Card(
@@ -931,8 +961,9 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
                           child: const Text('Got it')),
                     ],
                   )),
-                Card(
-                    child: ExpansionTile(
+                if (!trip.isBali)
+                  Card(
+                      child: ExpansionTile(
                   title: Text('THB $low–$high for ${trip.adults}',
                       key: const Key('breathtaking-spend')),
                   subtitle: const Text(
@@ -981,7 +1012,8 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
                 ),
                 const SizedBox(height: HelmSpacing.md),
                 const Divider(height: 1, color: TripModeTheme.border),
-                TripModeAssistance(
+                if (!trip.isBali)
+                  TripModeAssistance(
                   mood: mood,
                   onMood: _changeMood,
                   showActions: !_bookingNeedsAttention,
@@ -1052,6 +1084,7 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
 
   Future<void> _openOrSaveVoucher(DemoBookingService service) async {
     if (_voucherBusy != null) return;
+    if (widget.openDocument != null) return _openDocument(service);
     final key = _voucherKey(service.id);
     setState(() => _voucherBusy = service.id);
     try {
@@ -1075,6 +1108,7 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
         savedIds: _cached,
         busyId: _voucherBusy,
         onOpenOrSave: _openOrSaveVoucher,
+        opensDocument: widget.openDocument != null,
       );
 
   Widget _chatView() => TripModeAskHelm(
@@ -1121,7 +1155,7 @@ class _BreathtakingScreenState extends State<BreathtakingScreen>
         child: Scaffold(
           appBar: TripModeHeader(
             onBack: _pane == _TripPane.today ? null : _returnToToday,
-            onAskHelm: _pane == _TripPane.today
+            onAskHelm: _pane == _TripPane.today && !trip.isBali
                 ? () => setState(() => _pane = _TripPane.chat)
                 : null,
           ),
