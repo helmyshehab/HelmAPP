@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -15,6 +15,7 @@ import {
 
 const backendRoot = fileURLToPath(new URL('../', import.meta.url));
 const checkpoint = fileURLToPath(new URL('../../../data/research/bali-import-preview-2027-03/preview.json', import.meta.url));
+const enrichmentFile = fileURLToPath(new URL('../../../data/research/bali-enrichment-2027-03/enrichment.json', import.meta.url));
 const localServer = process.env.HELM_EXPANSION_TEST_SERVER_URL;
 const skip = !localServer && 'Set HELM_EXPANSION_TEST_SERVER_URL to a local Postgres server with CREATE DATABASE.';
 const clientOptions = { max: 1, onnotice() {} };
@@ -119,6 +120,89 @@ test('Bali preview reproduces the saved checkpoint read-only and rejects a chang
     assert.match(changed.stderr, /outcomes differ from saved preview\.json/);
   } finally {
     rmSync(changedDir, { recursive: true, force: true });
+    await dropDatabase(name);
+  }
+});
+
+type Json = Record<string, any>;
+type Row = Json & { seedId: string; outcome: string; importFields: Record<string, Json> };
+
+test('Bali preview enrichment mode writes its own folder, records the evidence hash and keeps labels', { skip, timeout: 600_000 }, async () => {
+  const { name, url } = disposableUrl();
+  const outDir = mkdtempSync(path.join(tmpdir(), 'helm-bali-enriched-'));
+  const alteredDir = mkdtempSync(path.join(tmpdir(), 'helm-bali-enrichment-'));
+  try {
+    const fixture = runScript('bali-pilot-import-preview-fixture.ts', [url], url);
+    assert.equal(fixture.status, 0, fixture.stderr);
+
+    const baselineBefore = readFileSync(checkpoint);
+    const refused = runScript('bali-pilot-import-preview.ts', ['--enrichment', enrichmentFile, path.dirname(checkpoint)], url);
+    assert.notEqual(refused.status, 0, 'enrichment must not write over the baseline');
+    assert.match(refused.stderr, /Refusing: write an enriched preview to its own outDir/);
+    assert.ok(readFileSync(checkpoint).equals(baselineBefore), 'baseline checkpoint must be untouched');
+
+    const written = runScript('bali-pilot-import-preview.ts', ['--enrichment', enrichmentFile, outDir], url);
+    assert.equal(written.status, 0, written.stderr);
+    const preview = JSON.parse(readFileSync(path.join(outDir, 'preview.json'), 'utf8'));
+    const expectedSha = createHash('sha256').update(readFileSync(enrichmentFile, 'utf8').replace(/\r\n/g, '\n')).digest('hex');
+    assert.equal(preview.enrichment.sha256, expectedSha);
+    assert.equal(preview.counts.link_existing_property, 1);
+    assert.equal(preview.counts.proposed_draft_create_pending_identity_clearance, 24);
+    assert.equal(preview.counts.blocked, 3);
+    assert.equal(preview.counts.applicable, 0);
+    assert.deepEqual(
+      [preview.gapChanges.closed, preview.gapChanges.closedPendingReview, preview.gapChanges.stillOpenWithNewEvidence, preview.gapChanges.outcomeChanges],
+      [5, 28, 3, 0],
+    );
+    assert.deepEqual(preview.database.tablesChangedDuringPreview, []);
+    assert.equal(preview.database.alila.id, ALILA_PLACE_ID);
+    assert.equal(preview.database.manualRates[0].amount, '9000000.000000');
+    assert.deepEqual(preview.database.publishedBali, []);
+
+    const outcomes: Row[] = preview.outcomes;
+    const drafts = outcomes.filter((o) => o.outcome === 'proposed_draft_create_pending_identity_clearance');
+    assert.ok(drafts.every((o) => o.importFields.nameAr.status === 'editorial_draft' && o.importFields.nameAr.officialArabicName === null));
+    assert.ok(drafts.every((o) => o.contractCheck.valid), 'draft rows satisfy helm.catalog.import.v1');
+    assert.equal(outcomes.filter((o) => o.importFields.nameAr.pronunciationReview === true).length, 6);
+    const withCoordinates = (status: string) =>
+      outcomes.filter((o) => o.importFields.coordinates.status === status).map((o) => o.seedId).sort();
+    assert.deepEqual(withCoordinates('verified_corroborated'), [
+      'canggu--the-bali-dream-villa-resort-echo-beach-canggu', 'seminyak--disini-luxury-spa-villas',
+      'seminyak--pradha-villas-seminyak', 'ubud--ubud-padi-villas', 'uluwatu--mahi-mahi-villa-suites',
+    ]);
+    assert.deepEqual(withCoordinates('verified_official_only'), [
+      'seminyak--the-wolas-villas', 'ubud--adiwana-bisma', 'uluwatu--uluwatu-surf-villas',
+    ]);
+    for (const o of outcomes) {
+      for (const field of ['addressText', 'coordinates']) {
+        if (['conflicted', 'inconclusive', 'missing', 'candidate_only'].includes(o.importFields[field].status)) {
+          assert.equal(o.importFields[field].value ?? null, null, `${o.seedId} ${field} must stay blank`);
+        }
+      }
+    }
+    const bySeed = (id: string) => outcomes.find((o) => o.seedId === id)!;
+    assert.ok(Object.values(bySeed('uluwatu--alila-villas-uluwatu').importFields).every((f) => f.status === 'not_applicable'));
+    assert.equal(bySeed('uluwatu--uluwatu-surf-villas').outcome, 'blocked');
+    assert.equal(bySeed('canggu--villa-berawa').importFields.addressText.status, 'candidate_only');
+    assert.equal(bySeed('canggu--villa-m-bali-umalas').importFields.destinationSlug.status, 'pending_decision');
+    const pending = outcomes.filter((o) => o.outcome !== 'link_existing_property');
+    assert.equal(pending.length, 27);
+    assert.ok(pending.every((o) => o.remainingEvidence.identity.some((e: string) => e.startsWith('Unpublished-record match: pending'))));
+
+    const check = runScript('bali-pilot-import-preview.ts', ['--check', '--enrichment', enrichmentFile, outDir], url);
+    assert.equal(check.status, 0, check.stderr);
+    assert.equal(JSON.parse(check.stdout).check, 'pass');
+
+    const altered = JSON.parse(readFileSync(enrichmentFile, 'utf8'));
+    altered.checkedOn = '2000-01-01';
+    const alteredFile = path.join(alteredDir, 'enrichment.json');
+    writeFileSync(alteredFile, JSON.stringify(altered));
+    const mismatch = runScript('bali-pilot-import-preview.ts', ['--check', '--enrichment', alteredFile, outDir], url);
+    assert.notEqual(mismatch.status, 0, '--check must fail when the evidence file changes');
+    assert.match(mismatch.stderr, /enrichment file differs from the saved preview/);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+    rmSync(alteredDir, { recursive: true, force: true });
     await dropDatabase(name);
   }
 });
