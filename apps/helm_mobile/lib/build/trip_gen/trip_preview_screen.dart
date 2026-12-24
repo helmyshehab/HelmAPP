@@ -15,6 +15,7 @@ import '../../theme/helm_typography.dart';
 import '../../widgets/helm_editorial_row.dart';
 import '../draft_title_patch.dart';
 import 'bali_demo_catalog.dart';
+import 'booked_trip_view.dart';
 import 'istanbul_demo_catalog.dart';
 import 'overnight_stops.dart';
 import 'published_catalog.dart';
@@ -395,11 +396,13 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     if (quote == null) return;
     final plan = _plan;
     final days = demoBookingDays(plan, _includedActivitySlugs);
+    final destination =
+        stayDestinationLabel(_overnightStops) ?? plan.destinationName;
     final route = MaterialPageRoute<void>(
       builder: (_) => TripDemoCheckoutScreen(
-        tripLabel: _tripLabel(plan),
+        tripLabel: _tripLabel(plan, destination),
         quote: quote,
-        destinationName: plan.destinationName,
+        destinationName: destination,
         days: days,
         createBooking: () => _createDemoBooking(quote),
         confirmDemoService: widget.allowDemoStaffConfirmation
@@ -1162,7 +1165,10 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
     });
 
     final constraints = _snapshotConstraints();
-    final title = tripPreviewDraftTitle(_plan.answers);
+    final title = tripPreviewDraftTitle(
+      _plan.answers,
+      destinationLabel: stayDestinationLabel(_overnightStops),
+    );
 
     try {
       await widget.apiClient.bootstrapCustomerProfile(
@@ -1849,10 +1855,10 @@ class _TripPreviewScreenState extends State<TripPreviewScreen> {
 }
 
 
-String _tripLabel(TripPreviewPlan plan) {
+String _tripLabel(TripPreviewPlan plan, String destination) {
   final travelers = plan.answers.travelerCount!;
   final nights = plan.answers.nights!;
-  return '${plan.destinationName} · $travelers ${travelers == 1 ? 'traveler' : 'travelers'}'
+  return '$destination · $travelers ${travelers == 1 ? 'traveler' : 'travelers'}'
       ' · $nights ${nights == 1 ? 'night' : 'nights'}';
 }
 
