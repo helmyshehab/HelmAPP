@@ -266,7 +266,8 @@ function buildLead(lead: Json, row: Json, ledger: Json, enrichment: Json | null)
     outcome = 'blocked';
     reason = 'Seed name matches two different properties (14-room Joglo resort on Jl. Pantai Berawa vs a 2BR Nova Oasis villa); both candidates stay separate and unresolved, and the seed carries only a name.';
   } else if (hold) {
-    outcome = hold.outcome;
+    assert.equal(hold.outcome, 'blocked', `${lead.seed_id}: enrichment holds may only block a lead`);
+    outcome = 'blocked';
     reason = hold.reason;
     identityEvidence.splice(0, identityEvidence.length, ...hold.remaining);
   } else if (!hasLocation) {
@@ -547,7 +548,9 @@ async function main(): Promise<void> {
   const positional = args.filter((arg, index) => !arg.startsWith('--') && (enrichmentIndex < 0 || index !== enrichmentIndex + 1));
   const baselineDir = path.join(repoRoot, 'data/research/bali-import-preview-2027-03');
   const outDir = path.resolve(positional[0] ?? baselineDir);
-  if (enrichmentPath && outDir === path.resolve(baselineDir)) {
+  const comparable = (p: string) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
+  const fromBaseline = path.relative(comparable(baselineDir), comparable(outDir));
+  if (enrichmentPath && !fromBaseline.startsWith('..') && !path.isAbsolute(fromBaseline)) {
     throw new Error('Refusing: write an enriched preview to its own outDir, not over the baseline checkpoint.');
   }
   const enrichmentRaw = enrichmentPath ? readFileSync(path.resolve(enrichmentPath)) : null;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -139,7 +139,19 @@ test('Bali preview enrichment mode writes its own folder, records the evidence h
     const refused = runScript('bali-pilot-import-preview.ts', ['--enrichment', enrichmentFile, path.dirname(checkpoint)], url);
     assert.notEqual(refused.status, 0, 'enrichment must not write over the baseline');
     assert.match(refused.stderr, /Refusing: write an enriched preview to its own outDir/);
+    const nested = runScript('bali-pilot-import-preview.ts', ['--enrichment', enrichmentFile, path.join(path.dirname(checkpoint), 'enriched')], url);
+    assert.notEqual(nested.status, 0, 'enrichment must not write inside the baseline folder');
+    assert.match(nested.stderr, /Refusing: write an enriched preview to its own outDir/);
+    assert.ok(!existsSync(path.join(path.dirname(checkpoint), 'enriched')));
     assert.ok(readFileSync(checkpoint).equals(baselineBefore), 'baseline checkpoint must be untouched');
+
+    const unblocking = JSON.parse(readFileSync(enrichmentFile, 'utf8'));
+    unblocking.outcomeHolds['uluwatu--uluwatu-surf-villas'].outcome = 'proposed_draft_create_pending_identity_clearance';
+    const unblockingFile = path.join(alteredDir, 'unblocking.json');
+    writeFileSync(unblockingFile, JSON.stringify(unblocking));
+    const unblocked = runScript('bali-pilot-import-preview.ts', ['--enrichment', unblockingFile, path.join(alteredDir, 'out')], url);
+    assert.notEqual(unblocked.status, 0, 'an enrichment hold must not unblock a lead');
+    assert.match(unblocked.stderr, /enrichment holds may only block a lead/);
 
     const written = runScript('bali-pilot-import-preview.ts', ['--enrichment', enrichmentFile, outDir], url);
     assert.equal(written.status, 0, written.stderr);
