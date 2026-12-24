@@ -103,6 +103,12 @@ export type MaterialChange = {
   booked: string;
 };
 
+function moneyLabel(minor: number, currency: string): string {
+  const format = new Intl.NumberFormat('en-US', { style: 'currency', currency, currencyDisplay: 'code' });
+  const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
+  return format.format(minor / 10 ** digits).replace(/\u00a0/g, ' ');
+}
+
 /** Terms the traveler must accept again. A supplier cost difference alone is never one. */
 export function materialChanges(accepted: AcceptedStayTerms, booked: RecordManualReservation): MaterialChange[] {
   const changes: MaterialChange[] = [];
@@ -123,8 +129,8 @@ export function materialChanges(accepted: AcceptedStayTerms, booked: RecordManua
   if (booked.travelerPriceIncreaseMinor > 0) {
     changes.push({
       term: 'travelerPrice',
-      accepted: `${accepted.acceptedTotal.totalMinor} ${accepted.acceptedTotal.currency}`,
-      booked: `${accepted.acceptedTotal.totalMinor + booked.travelerPriceIncreaseMinor} ${accepted.acceptedTotal.currency}`,
+      accepted: moneyLabel(accepted.acceptedTotal.totalMinor, accepted.acceptedTotal.currency),
+      booked: moneyLabel(accepted.acceptedTotal.totalMinor + booked.travelerPriceIncreaseMinor, accepted.acceptedTotal.currency),
     });
   }
   if (booked.otherMaterialChange) changes.push({ term: 'other', accepted: null, booked: booked.otherMaterialChange });

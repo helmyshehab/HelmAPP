@@ -133,7 +133,8 @@ function ReservationForm({
       <div className={styles.formGrid}>
         <label className={styles.field}>
           <span>Booking channel</span>
-          <select className={styles.select} name="bookingChannel" defaultValue={saved?.bookingChannel ?? ""} required>
+          <select key={saved?.bookingChannel ?? ""} className={styles.select} name="bookingChannel"
+            defaultValue={saved?.bookingChannel ?? ""} required>
             <option value="" disabled>Choose a channel</option>
             {Object.entries(bookingChannelLabels).map(([value, label]) => (
               <option key={value} value={value}>{label}</option>
@@ -209,8 +210,9 @@ function ReservationForm({
           defaultValue={saved?.internalNotes ?? ""} />
       </label>
       <p className={styles.muted}>
-        A different property, dates, guests, a traveler price increase, or another material change keeps the stay
-        pending until the traveler accepts it. A supplier cost difference alone never changes the traveler&apos;s total.
+        A different property, dates, guests, or another material change keeps the stay pending until the traveler
+        accepts it. A traveler price increase blocks confirmation until HELM can collect and reconcile the difference.
+        A supplier cost difference alone never changes the traveler&apos;s total.
       </p>
       <div className={styles.actionsRow}>
         <button className={styles.button} type="submit" disabled={busy}>Save reservation</button>
@@ -273,7 +275,7 @@ export function HotelBookingWorkflow({
           <p className={styles.infoBox}>
             {reservation.travelerAcceptedVersion === reservation.termsVersion
               ? `The traveler accepted these changes${reservation.travelerAcceptedAt ? ` on ${reservation.travelerAcceptedAt.slice(0, 10)}` : ""}.`
-              : "Waiting for the traveler to accept these changes. No payment is collected for a price increase."}
+              : "Waiting for the traveler to accept these changes."}
           </p>
         </section>
       ) : null}

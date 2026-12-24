@@ -497,9 +497,10 @@ paths:
       description: >
         Records the booking channel, actual supplier cost, confirmation reference, internal notes,
         and the booked terms. Material differences from the accepted terms (property, dates, guests,
-        a traveler price increase, or another flagged change) need the traveler's acceptance of that
-        exact version before confirmation. Supplier cost never changes the accepted total. A
-        confirmed reservation cannot be changed. No supplier call or payment is made.
+        or another flagged change) need the traveler's acceptance of that exact version before
+        confirmation. A traveler price increase blocks confirmation until HELM can collect and
+        reconcile the difference. Supplier cost never changes the accepted total. A confirmed
+        reservation cannot be changed. No supplier call or payment is made.
       tags: [trips]
       security:
         - bearerAuth: []
@@ -579,8 +580,8 @@ paths:
       operationId: confirmHotelBooking
       summary: Confirm the stay from its recorded hotel reservation
       description: >
-        Requires a confirmation reference and, when terms changed materially, the traveler's
-        acceptance of the current version. Records who confirmed the stay and when. Repeating
+        Requires a confirmation reference, no traveler price increase, and, when terms changed
+        materially, the traveler's acceptance of the current version. Records who confirmed the stay and when. Repeating
         the request after success returns the same confirmation with `replayed: true`.
       tags: [trips]
       security:
@@ -609,7 +610,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: A reference or the traveler's acceptance is missing
+          description: A reference or the traveler's acceptance is missing, or the traveler price would increase
   /v1/trips/demo-bookings:
     get:
       operationId: listDemoTripBookings
@@ -742,7 +743,7 @@ paths:
     post:
       operationId: acceptHotelChange
       summary: Accept one exact version of the changed hotel terms
-      description: Records acceptance only. No payment is taken for a higher total.
+      description: Records acceptance only. No payment is taken, and a higher total keeps the stay unconfirmed.
       tags: [trips]
       security:
         - bearerAuth: []
@@ -4580,7 +4581,7 @@ components:
         contentType: {type: string}
     HotelBookingQueueStatus:
       type: string
-      enum: [awaiting_hotel_booking, awaiting_confirmation_reference, awaiting_traveler_acceptance, ready_to_confirm]
+      enum: [awaiting_hotel_booking, blocked_price_increase, awaiting_confirmation_reference, awaiting_traveler_acceptance, ready_to_confirm]
     HotelGuests:
       type: object
       required: [adults, children]
@@ -4681,7 +4682,7 @@ components:
           type: integer
           minimum: 0
           default: 0
-          description: Extra amount the traveler would pay. Any increase needs traveler acceptance.
+          description: Extra amount the traveler would pay. Any increase blocks confirmation until HELM can collect it.
         otherMaterialChange: {type: string, maxLength: 1000, nullable: true}
     HotelReservation:
       type: object

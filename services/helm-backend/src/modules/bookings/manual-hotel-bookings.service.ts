@@ -25,12 +25,15 @@ import {
 
 const STAFF = ['operator', 'administrator', 'super-administrator'] as const;
 const ROOM_ASSIGNED_BY_HOTEL = 'Assigned by the hotel';
+const PRICE_INCREASE_BLOCKER =
+  'This booking would raise the traveler price. It cannot be confirmed until HELM can collect and reconcile the difference';
 
 type Tx = Pick<DrizzleClient, 'execute'>;
 type Json = Record<string, unknown>;
 
 export type HotelQueueStatus =
   | 'awaiting_hotel_booking'
+  | 'blocked_price_increase'
   | 'awaiting_confirmation_reference'
   | 'awaiting_traveler_acceptance'
   | 'ready_to_confirm';
@@ -124,7 +127,8 @@ const isManualStay = sql`
  * Operations books property-level stays outside HELM and records the reservation here: channel, actual supplier
  * cost, confirmation reference, internal notes, what was booked, and a PDF voucher. The traveler's accepted terms come
  * only from the frozen booking snapshot. Material differences hold the stay until the traveler accepts that exact
- * version; supplier cost never changes the accepted total. Confirmation locks booking, service, then reservation, and
+ * version; a traveler price increase blocks confirmation outright because no workflow collects it yet. Supplier cost
+ * never changes the accepted total. Confirmation locks booking, service, then reservation, and
  * a repeat is a no-op. Every staff change rechecks the role and writes one audit row. No supplier call or payment.
  */
 @Injectable()
@@ -470,6 +474,7 @@ function needsAcceptance(reservation: ReservationRow): boolean {
 
 function confirmBlockers(reservation: ReservationRow): string[] {
   const blockers: string[] = [];
+  if (reservation.travelerPriceIncreaseMinor > 0) blockers.push(PRICE_INCREASE_BLOCKER);
   if (!reservation.confirmationReference) blockers.push('A confirmation reference is required to confirm this stay');
   if (needsAcceptance(reservation)) {
     blockers.push('The traveler must accept the changed hotel terms before this stay is confirmed');
@@ -479,6 +484,7 @@ function confirmBlockers(reservation: ReservationRow): string[] {
 
 function queueStatus(reservation: ReservationRow | null): HotelQueueStatus {
   if (!reservation) return 'awaiting_hotel_booking';
+  if (reservation.travelerPriceIncreaseMinor > 0) return 'blocked_price_increase';
   if (needsAcceptance(reservation)) return 'awaiting_traveler_acceptance';
   if (!reservation.confirmationReference) return 'awaiting_confirmation_reference';
   return 'ready_to_confirm';

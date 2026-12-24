@@ -16,6 +16,7 @@ export const bookingChannelLabels: Record<HotelBookingChannel, string> = {
 
 export const queueStatusLabels: Record<HotelBookingQueueStatus, string> = {
   awaiting_hotel_booking: "Awaiting hotel booking",
+  blocked_price_increase: "Blocked: traveler price increase",
   awaiting_confirmation_reference: "Awaiting confirmation reference",
   awaiting_traveler_acceptance: "Awaiting traveler acceptance",
   ready_to_confirm: "Ready to confirm",

@@ -74,7 +74,7 @@ export default async function HotelBookingPage({ params }: { params: Promise<{ s
           409: "Save the hotel reservation before attaching its voucher.",
         },
         confirm: {
-          409: "This stay cannot be confirmed yet. Add the confirmation reference and wait for the traveler to accept any changed terms.",
+          409: "This stay cannot be confirmed yet. Check the reasons listed under Confirm stay.",
         },
       };
       const message = (status != null && messages[operation]?.[status])

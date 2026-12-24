@@ -1,8 +1,9 @@
 -- Manual hotel reservations recorded by staff for property-level stays. Staff book the hotel outside HELM and record
 -- the booking channel, the actual supplier cost and currency, the confirmation reference, internal notes, and what was
 -- actually booked. One row per stay service. Supplier cost and notes are staff-only and never reach a traveler.
--- When the booked terms differ materially from what the traveler accepted (property, dates, guests, a traveler price
--- increase, or a change staff flag), the stay stays pending until the traveler accepts that exact version of the terms.
+-- When the booked terms differ materially from what the traveler accepted (property, dates, guests, or a change staff
+-- flag), the stay stays pending until the traveler accepts that exact version of the terms. A booking that would raise
+-- the traveler's price cannot be confirmed at all until HELM can collect and reconcile the difference.
 -- The supplier cost never changes the traveler's accepted total.
 -- A confirmed reservation is never changed and no reservation is deleted. A Bali mock stay can be confirmed only
 -- through its confirmed reservation, with the same reference. The accepted booking snapshot on planner bookings is
@@ -92,6 +93,10 @@ begin
     raise exception 'a hotel reservation is recorded before it is confirmed' using errcode = 'check_violation';
   end if;
 
+  if new.status = 'confirmed' and new.traveler_price_increase_minor > 0 then
+    raise exception 'a traveler price increase cannot be confirmed until HELM can collect and reconcile the difference'
+      using errcode = 'check_violation';
+  end if;
   if new.status = 'confirmed' and jsonb_array_length(new.material_changes) > 0
      and new.traveler_accepted_version is distinct from new.terms_version then
     raise exception 'the traveler must accept the changed hotel terms before this stay is confirmed'

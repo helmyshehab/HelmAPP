@@ -1,8 +1,8 @@
 /**
  * Manual hotel booking for a paid Bali mock stay: the stay waits in the Admin queue with the terms the traveler
  * accepted, staff record the reservation they made outside HELM (channel, actual cost, reference, PDF voucher), and
- * confirm it once. A material difference holds the stay until the traveler accepts that exact version. The quote
- * total never changes and travelers never see supplier cost. Disposable Postgres database, mock payments and mock
+ * confirm it once. A material difference holds the stay until the traveler accepts that exact version, and a traveler
+ * price increase blocks confirmation outright. The quote total never changes and travelers never see supplier cost. Disposable Postgres database, mock payments and mock
  * storage, local HTTP only. No supplier call, payment, or refund is made by this workflow.
  * Skips when DATABASE_URL is not set.
  */
@@ -441,18 +441,67 @@ test('Manual hotel booking: queue, record, confirm once, and traveler view for a
       }
     });
 
-    await t.test('differing offer: changed dates or a higher price hold the stay until the traveler accepts that version', async () => {
+    await t.test('price increase: a higher traveler price blocks confirmation even after acceptance; supplier cost alone does not', async () => {
+      const other = await paidBooking('increase');
+      const route = `${queueRoute}/${other.stayId}`;
+      const changeRoute = `/trips/demo-bookings/${other.bookingId}/services/${other.stayId}/hotel-change`;
+      const before = await snapshot(other.bookingId);
+      const otherIntents = await intents(other.bookingId);
+
+      const costOnly = await call(`${route}/reservation`, operator, reservationBody({
+        confirmationReference: 'MOCK-HTL-0200', supplierCostMinor: 1_350_000,
+      }), 'PUT');
+      assert.equal(costOnly.status, 200, JSON.stringify(costOnly.json));
+      assert.deepEqual(costOnly.json.reservation.materialChanges, [], 'a higher supplier cost is HELM\'s, not the traveler\'s');
+      assert.equal(costOnly.json.reservation.internalCostDifferenceMinor, 150_000);
+      assert.deepEqual([costOnly.json.queueStatus, costOnly.json.canConfirm], ['ready_to_confirm', true]);
+      assert.equal((await call(changeRoute, customer)).json.status, 'none');
+      assert.deepEqual(await snapshot(other.bookingId), before);
+
+      const increased = await call(`${route}/reservation`, operator, reservationBody({
+        confirmationReference: 'MOCK-HTL-0200', supplierCostMinor: 1_350_000, travelerPriceIncreaseMinor: 100_000,
+      }), 'PUT');
+      assert.equal(increased.status, 200, JSON.stringify(increased.json));
+      assert.deepEqual(increased.json.reservation.materialChanges.map(({ term }: Json) => term), ['travelerPrice']);
+      assert.deepEqual([increased.json.queueStatus, increased.json.canConfirm], ['blocked_price_increase', false]);
+      assert.match(increased.json.blockers[0], /raise the traveler price/);
+      const queued = (await call(queueRoute, operator)).json.items as Json[];
+      assert.equal(queued.find(({ serviceId }) => serviceId === other.stayId)!.queueStatus, 'blocked_price_increase');
+
+      const pending = await call(changeRoute, customer);
+      assert.deepEqual(pending.json.newTotal, { currency: 'EGP', totalMinor: 1_480_000 });
+      const accepted = await call(`${changeRoute}/accept`, customer, { version: pending.json.version });
+      assert.deepEqual([accepted.status, accepted.json.status], [200, 'accepted']);
+      const blocked = await call(`${route}/confirm`, operator, {});
+      assert.equal(blocked.status, 409, JSON.stringify(blocked.json));
+      assert.match(JSON.stringify(blocked.json), /raise the traveler price/);
+      await assert.rejects(
+        db`update bookings.manual_stay_reservations set status = 'confirmed', confirmed_at = now(),
+             confirmed_by = ${OPERATOR_ID}::uuid where service_id = ${other.stayId}::uuid`,
+        rejectsWith('23514', /traveler price increase cannot be confirmed/),
+      );
+
+      assert.deepEqual(await snapshot(other.bookingId), before, 'the quote total stays unchanged');
+      assert.equal(await intents(other.bookingId), otherIntents, 'no payment is attempted for the difference');
+      const travelerBooking = await call(`/trips/demo-bookings/${other.bookingId}`, customer);
+      assert.equal(travelerBooking.json.totalMinor, 1_380_000);
+      const stay = (travelerBooking.json.services as Json[]).find(({ id }) => id === other.stayId)!;
+      assert.equal(stay.status, 'pending');
+      assert.equal(stay.document.available, false);
+      travelerLeaks(travelerBooking.json, 'blocked booking');
+    });
+
+    await t.test('changed terms: other material changes wait for acceptance, and editing them voids the earlier acceptance', async () => {
       const other = await paidBooking('changed');
       const route = `${queueRoute}/${other.stayId}`;
       const changeRoute = `/trips/demo-bookings/${other.bookingId}/services/${other.stayId}/hotel-change`;
       const before = await snapshot(other.bookingId);
       const otherIntents = await intents(other.bookingId);
       const changed = await call(`${route}/reservation`, operator, reservationBody({
-        confirmationReference: 'MOCK-HTL-0100', checkOutAt: '2027-03-16T11:00:00+08:00',
-        travelerPriceIncreaseMinor: 100_000, meals: 'Breakfast for two',
+        confirmationReference: 'MOCK-HTL-0100', checkOutAt: '2027-03-16T11:00:00+08:00', meals: 'Breakfast for two',
       }), 'PUT');
       assert.equal(changed.status, 200, JSON.stringify(changed.json));
-      assert.deepEqual(changed.json.reservation.materialChanges.map(({ term }: Json) => term), ['checkOut', 'travelerPrice']);
+      assert.deepEqual(changed.json.reservation.materialChanges.map(({ term }: Json) => term), ['checkOut']);
       assert.equal(changed.json.queueStatus, 'awaiting_traveler_acceptance');
       assert.equal(changed.json.canConfirm, false);
       const held = await call(`${route}/confirm`, operator, {});
@@ -467,7 +516,7 @@ test('Manual hotel booking: queue, record, confirm once, and traveler view for a
       const pending = await call(changeRoute, customer);
       assert.equal(pending.status, 200, JSON.stringify(pending.json));
       assert.equal(pending.json.status, 'awaiting_acceptance');
-      assert.deepEqual(pending.json.newTotal, { currency: 'EGP', totalMinor: 1_480_000 });
+      assert.equal(pending.json.newTotal, null);
       assert.equal(pending.json.bookedTerms.meals, 'Breakfast for two');
       travelerLeaks(pending.json, 'hotel-change');
       const stale = await call(`${changeRoute}/accept`, customer, { version: 'b'.repeat(64) });
@@ -478,10 +527,15 @@ test('Manual hotel booking: queue, record, confirm once, and traveler view for a
       // Editing the booked terms needs a fresh acceptance; the earlier one does not carry over.
       const edited = await call(`${route}/reservation`, operator, reservationBody({
         confirmationReference: 'MOCK-HTL-0100', checkOutAt: '2027-03-16T11:00:00+08:00',
-        travelerPriceIncreaseMinor: 100_000, meals: 'Breakfast for two', room: 'MOCK Garden room',
+        meals: 'Breakfast for two', room: 'MOCK Garden room',
       }), 'PUT');
       assert.equal(edited.json.queueStatus, 'awaiting_traveler_acceptance');
-      assert.equal((await call(`${route}/confirm`, operator, {})).status, 409);
+      assert.equal(edited.json.reservation.travelerAcceptedVersion, null);
+      const voided = await call(`${route}/confirm`, operator, {});
+      assert.equal(voided.status, 409, JSON.stringify(voided.json));
+      assert.match(JSON.stringify(voided.json), /traveler must accept/);
+      const staleAcceptance = await call(`${changeRoute}/accept`, customer, { version: pending.json.version });
+      assert.equal(staleAcceptance.status, 409, 'the earlier version cannot be accepted again');
       const repeat = await call(changeRoute, customer);
       assert.notEqual(repeat.json.version, pending.json.version);
       const acceptedAgain = await call(`${changeRoute}/accept`, customer, { version: repeat.json.version });
@@ -491,7 +545,7 @@ test('Manual hotel booking: queue, record, confirm once, and traveler view for a
       assert.equal(ok.json.serviceStatus, 'confirmed');
 
       assert.deepEqual(await snapshot(other.bookingId), before, 'the quote total stays unchanged');
-      assert.equal(await intents(other.bookingId), otherIntents, 'no payment is taken for the accepted increase');
+      assert.equal(await intents(other.bookingId), otherIntents, 'no payment is taken for the accepted change');
       const travelerBooking = await call(`/trips/demo-bookings/${other.bookingId}`, customer);
       assert.equal(travelerBooking.json.totalMinor, 1_380_000);
       const stay = (travelerBooking.json.services as Json[]).find(({ id }) => id === other.stayId)!;

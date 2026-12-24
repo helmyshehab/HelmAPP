@@ -299,7 +299,7 @@ export interface paths {
         get?: never;
         /**
          * Record or update the hotel reservation staff made outside HELM
-         * @description Records the booking channel, actual supplier cost, confirmation reference, internal notes, and the booked terms. Material differences from the accepted terms (property, dates, guests, a traveler price increase, or another flagged change) need the traveler's acceptance of that exact version before confirmation. Supplier cost never changes the accepted total. A confirmed reservation cannot be changed. No supplier call or payment is made.
+         * @description Records the booking channel, actual supplier cost, confirmation reference, internal notes, and the booked terms. Material differences from the accepted terms (property, dates, guests, or another flagged change) need the traveler's acceptance of that exact version before confirmation. A traveler price increase blocks confirmation until HELM can collect and reconcile the difference. Supplier cost never changes the accepted total. A confirmed reservation cannot be changed. No supplier call or payment is made.
          */
         put: operations["recordHotelReservation"];
         post?: never;
@@ -340,7 +340,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm the stay from its recorded hotel reservation
-         * @description Requires a confirmation reference and, when terms changed materially, the traveler's acceptance of the current version. Records who confirmed the stay and when. Repeating the request after success returns the same confirmation with `replayed: true`.
+         * @description Requires a confirmation reference, no traveler price increase, and, when terms changed materially, the traveler's acceptance of the current version. Records who confirmed the stay and when. Repeating the request after success returns the same confirmation with `replayed: true`.
          */
         post: operations["confirmHotelBooking"];
         delete?: never;
@@ -435,7 +435,7 @@ export interface paths {
         put?: never;
         /**
          * Accept one exact version of the changed hotel terms
-         * @description Records acceptance only. No payment is taken for a higher total.
+         * @description Records acceptance only. No payment is taken, and a higher total keeps the stay unconfirmed.
          */
         post: operations["acceptHotelChange"];
         delete?: never;
@@ -2473,7 +2473,7 @@ export interface components {
             contentType: string;
         };
         /** @enum {string} */
-        HotelBookingQueueStatus: "awaiting_hotel_booking" | "awaiting_confirmation_reference" | "awaiting_traveler_acceptance" | "ready_to_confirm";
+        HotelBookingQueueStatus: "awaiting_hotel_booking" | "blocked_price_increase" | "awaiting_confirmation_reference" | "awaiting_traveler_acceptance" | "ready_to_confirm";
         HotelGuests: {
             adults: number;
             children: number;
@@ -2560,7 +2560,7 @@ export interface components {
             meals?: string | null;
             cancellationTerms?: string | null;
             /**
-             * @description Extra amount the traveler would pay. Any increase needs traveler acceptance.
+             * @description Extra amount the traveler would pay. Any increase blocks confirmation until HELM can collect it.
              * @default 0
              */
             travelerPriceIncreaseMinor: number;
@@ -4956,7 +4956,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description A reference or the traveler's acceptance is missing */
+            /** @description A reference or the traveler's acceptance is missing, or the traveler price would increase */
             409: {
                 headers: {
                     [name: string]: unknown;
