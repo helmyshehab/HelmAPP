@@ -65,6 +65,26 @@ export class AccommodationUnitEvidenceService {
       return await this.db.transaction(async (tx) => {
         const unit = await this.unitState(tx, unitId, true);
         const verified = input.evidenceState === 'verified';
+        // A replay of the field's latest claim by the same actor returns that claim unchanged.
+        const [replayed] = await tx.execute<EvidenceRow>(sql`
+          ${evidenceColumns()}
+          where e.id = (
+            select latest.id from catalog.accommodation_unit_evidence latest
+            where latest.accommodation_unit_id = ${unitId}::uuid and latest.field_key = ${input.fieldKey}
+            order by latest.created_at desc, latest.id desc
+            limit 1
+          )
+            and e.claimed_value = ${JSON.stringify(input.claimedValue)}::text::jsonb
+            and e.evidence_state = ${input.evidenceState}
+            and e.source_type = ${input.sourceType}
+            and e.source_url is not distinct from ${input.sourceUrl ?? null}
+            and e.source_ref is not distinct from ${input.sourceRef ?? null}
+            and e.retrieved_on is not distinct from ${input.retrievedOn ?? null}::date
+            and e.notes is not distinct from ${input.notes ?? null}
+            and e.created_by = ${actor.userId}::uuid
+            and (not ${verified} or e.verified_at = current_date)
+        `);
+        if (replayed) return replayed;
         const [created] = await tx.execute<{ id: string }>(sql`
           insert into catalog.accommodation_unit_evidence (
             accommodation_unit_id, field_key, claimed_value, evidence_state, source_type,

@@ -6272,8 +6272,8 @@ components:
       type: string
       description: |
         Persisted import-run lifecycle (catalog.import_runs.status).
-        completed = no row-level errors; partial = some successes with errors (or dry-run with preview errors);
-        failed = apply with errors and zero destination/place mutations.
+        completed = no row-level errors; partial = dry-run with preview errors (legacy runs: apply with some successes);
+        failed = apply with errors, rolled back with zero destination/place mutations.
       enum: [completed, partial, failed]
     CatalogImportResult:
       type: object
@@ -6329,8 +6329,16 @@ components:
           type: integer
         skipped:
           type: integer
+        rolledBack:
+          type: boolean
+          description: |
+            Apply only. True when any row failed; the whole payload was rolled back and every
+            created/updated/skipped count is zero. `errors` lists each failing row.
         errors:
           type: array
+          description: |
+            Row-level problems. `path` names the failing row (for example `places.2`); `message` is an
+            actionable validation or identity-conflict reason and never contains SQL or database details.
           items:
             type: object
             properties:

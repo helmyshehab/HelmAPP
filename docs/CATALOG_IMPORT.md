@@ -13,7 +13,11 @@ Curated destination datasets (Bali, Thailand, etc.) import into the **same** cat
 - Category-specific blocks (`accommodation`, `dining`, …) must match the place `category` or the import is rejected.
 - Existing records are **not** overwritten unless `updateIfExists: true`.
 - Imports create entries as `draft` — never auto-verified or published.
-- Each destination/place write is transactional (row + details + tags + ratings + provenance).
+- Apply is all-or-nothing: the whole payload runs in one transaction. If any row fails, nothing is written, the
+  response has `rolledBack: true` with zero counts, and `errors[]` names every failing row (`places.2`, …).
+- A valid payload may create a destination and import its places in the same request.
+- Row error messages are actionable validation or identity reasons; database errors are reported generically and
+  never include SQL or constraint details.
 - Record provenance via `sources[]`.
 - Do not invent ratings, prices, or verification claims.
 
@@ -31,8 +35,11 @@ When `updateIfExists: true` and a matching `externalKey` exists:
 
 Conflicts:
 
-- Duplicate `externalKey` or `slug` **within the same payload** → validation failure.
+- Duplicate `externalKey`, `slug`, or `id` **within the same payload** → validation failure.
 - DB slug already owned by a **different** `externalKey` → rejected (no silent overwrite).
+- Optional `id`: must be unused or belong to the row that owns the same `externalKey`. An `id` owned by a different
+  `externalKey`, or an `externalKey` owned by a different `id`, is rejected. New rows are created with the supplied `id`.
+- Dry-run applies the same identity rules as apply, so a preview without errors predicts the apply outcome.
 - Existing row with same `externalKey` and `updateIfExists: false` → **skipped** (deterministic, no duplicate).
 
 ## Endpoint

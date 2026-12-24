@@ -200,6 +200,23 @@ test('unit evidence and manual prices through admin HTTP, guarded writes, and th
     assert.equal(operatorClaim.json.evidenceState, 'claimed');
     assert.equal(operatorClaim.json.verifiedBy, null);
     assert.equal(operatorClaim.json.createdBy, OPERATOR_ID);
+    const replayedClaim = await httpJson(baseUrl, 'POST', `${unitPath(poolVillaId)}/evidence`, operator, poolClaim('claimed'));
+    assert.equal(replayedClaim.status, 201, JSON.stringify(replayedClaim.json));
+    assert.equal(replayedClaim.json.id, operatorClaim.json.id, 'an identical replay returns the existing claim');
+    assert.equal(await evidenceCount(poolVillaId), 1);
+
+    const roomClaim = poolClaim('claimed', { claimedValue: { poolAccess: 'shared_only' }, sourceUrl: 'https://example.test/resort/rooms/deluxe' });
+    const concurrent = await Promise.all(
+      Array.from({ length: 6 }, () => httpJson(baseUrl, 'POST', `${unitPath(roomId)}/evidence`, operator, roomClaim)),
+    );
+    assert.ok(concurrent.every((res) => res.status === 201), JSON.stringify(concurrent.map((res) => res.json)));
+    assert.equal(new Set(concurrent.map((res) => res.json.id)).size, 1, 'concurrent identical claims share one row');
+    assert.equal(await evidenceCount(roomId), 1);
+    const changedClaim = await httpJson(baseUrl, 'POST', `${unitPath(roomId)}/evidence`, operator,
+      { ...roomClaim, notes: 'Rechecked the room page' });
+    assert.equal(changedClaim.status, 201, JSON.stringify(changedClaim.json));
+    assert.notEqual(changedClaim.json.id, concurrent[0]!.json.id, 'a changed claim adds a history row');
+    assert.equal(await evidenceCount(roomId), 2);
 
     const operatorLink = await httpJson(baseUrl, 'PUT', `${unitPath(poolVillaId)}/evidence-links`, operator, {
       poolEvidenceId: operatorClaim.json.id,
