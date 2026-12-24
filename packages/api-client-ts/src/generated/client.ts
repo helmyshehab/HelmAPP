@@ -23,6 +23,15 @@ export type CreateDemoTripBookingRequest = components["schemas"]["CreateDemoTrip
 export type UpdateDemoBookingServiceRequest =
   components["schemas"]["UpdateDemoBookingServiceRequest"];
 export type BookingDocumentDownload = components["schemas"]["BookingDocumentDownload"];
+export type HotelBookingQueue = components["schemas"]["HotelBookingQueue"];
+export type HotelBookingQueueStatus = components["schemas"]["HotelBookingQueueStatus"];
+export type HotelBookingDetail = components["schemas"]["HotelBookingDetail"];
+export type HotelBookingChannel = components["schemas"]["HotelBookingChannel"];
+export type HotelReservation = components["schemas"]["HotelReservation"];
+export type HotelMaterialChange = components["schemas"]["HotelMaterialChange"];
+export type RecordHotelReservationRequest = components["schemas"]["RecordHotelReservationRequest"];
+export type AcceptedStayTerms = components["schemas"]["AcceptedStayTerms"];
+export type HotelChange = components["schemas"]["HotelChange"];
 export type SupportMessage = components["schemas"]["SupportMessage"];
 export type SupportThreadSummary = components["schemas"]["SupportThreadSummary"];
 export type SupportThreadDetail = components["schemas"]["SupportThreadDetail"];
@@ -287,6 +296,75 @@ export function createHelmClient(options: HelmClientOptions) {
       if (!res.ok) throw new Error(`getStaffDemoBookingServiceDocument failed: ${res.status}`);
       return (await res.json()) as BookingDocumentDownload;
     },
+    async listHotelBookingQueue(accessToken?: string): Promise<HotelBookingQueue> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("listHotelBookingQueue requires an access token");
+      const res = await fetchImpl(`${base}/v1/admin/hotel-bookings`, {
+        cache: "no-store",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`listHotelBookingQueue failed: ${res.status}`);
+      return (await res.json()) as HotelBookingQueue;
+    },
+    async getHotelBooking(serviceId: string, accessToken?: string): Promise<HotelBookingDetail> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("getHotelBooking requires an access token");
+      const res = await fetchImpl(`${base}/v1/admin/hotel-bookings/${encodeURIComponent(serviceId)}`, {
+        cache: "no-store",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`getHotelBooking failed: ${res.status}`);
+      return (await res.json()) as HotelBookingDetail;
+    },
+    async recordHotelReservation(
+      serviceId: string,
+      body: RecordHotelReservationRequest,
+      accessToken?: string,
+    ): Promise<HotelBookingDetail> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("recordHotelReservation requires an access token");
+      const path = `/v1/admin/hotel-bookings/${encodeURIComponent(serviceId)}/reservation`;
+      const res = await fetchImpl(`${base}${path}`, {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`recordHotelReservation failed: ${res.status}`);
+      return (await res.json()) as HotelBookingDetail;
+    },
+    async uploadHotelBookingVoucher(
+      serviceId: string,
+      file: Blob,
+      fileName?: string,
+      accessToken?: string,
+    ): Promise<HotelBookingDetail> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("uploadHotelBookingVoucher requires an access token");
+      const form = new FormData();
+      form.append("file", file, fileName ?? "voucher.pdf");
+      const path = `/v1/admin/hotel-bookings/${encodeURIComponent(serviceId)}/voucher`;
+      const res = await fetchImpl(`${base}${path}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+      if (!res.ok) throw new Error(`uploadHotelBookingVoucher failed: ${res.status}`);
+      return (await res.json()) as HotelBookingDetail;
+    },
+    async confirmHotelBooking(
+      serviceId: string,
+      accessToken?: string,
+    ): Promise<HotelBookingDetail & { replayed: boolean }> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("confirmHotelBooking requires an access token");
+      const path = `/v1/admin/hotel-bookings/${encodeURIComponent(serviceId)}/confirm`;
+      const res = await fetchImpl(`${base}${path}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`confirmHotelBooking failed: ${res.status}`);
+      return (await res.json()) as HotelBookingDetail & { replayed: boolean };
+    },
     async listDemoTripBookings(accessToken?: string): Promise<DemoTripBookingList> {
       const token = accessToken ?? options.accessToken;
       if (!token) throw new Error("listDemoTripBookings requires an access token");
@@ -318,6 +396,33 @@ export function createHelmClient(options: HelmClientOptions) {
       });
       if (!res.ok) throw new Error(`getDemoBookingServiceDocument failed: ${res.status}`);
       return (await res.json()) as BookingDocumentDownload;
+    },
+    async getHotelChange(id: string, serviceId: string, accessToken?: string): Promise<HotelChange> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("getHotelChange requires an access token");
+      const path = `/v1/trips/demo-bookings/${encodeURIComponent(id)}/services/${encodeURIComponent(serviceId)}/hotel-change`;
+      const res = await fetchImpl(`${base}${path}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`getHotelChange failed: ${res.status}`);
+      return (await res.json()) as HotelChange;
+    },
+    async acceptHotelChange(
+      id: string,
+      serviceId: string,
+      version: string,
+      accessToken?: string,
+    ): Promise<HotelChange> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("acceptHotelChange requires an access token");
+      const path = `/v1/trips/demo-bookings/${encodeURIComponent(id)}/services/${encodeURIComponent(serviceId)}/hotel-change/accept`;
+      const res = await fetchImpl(`${base}${path}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ version }),
+      });
+      if (!res.ok) throw new Error(`acceptHotelChange failed: ${res.status}`);
+      return (await res.json()) as HotelChange;
     },
     async createDemoTripBooking(
       body: CreateDemoTripBookingRequest,

@@ -716,6 +716,32 @@ jobs:
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
 
+      - name: Manual hotel booking queue (must not skip)
+        timeout-minutes: 10
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          SUPABASE_JWT_SECRET: test-only-helm-jwt-secret-min-32-chars!!
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          pnpm --filter @helm/helm-backend exec node --import tsx --test \
+            --test-reporter=tap --test-concurrency=1 --test-force-exit \
+            --test-timeout=600000 \
+            test/manual-hotel-booking-domain.test.ts \
+            test/manual-hotel-booking.integration.test.ts | tee "$out"
+          grep -E '^ok [0-9]+ - Manual hotel booking: queue, record, confirm once, and traveler view for a Bali mock stay$' "$out"
+          grep -E '^    ok [0-9]+ - queue: a paid Bali stay waits with the accepted terms, even after the catalog changes$' "$out"
+          grep -E '^    ok [0-9]+ - unauthorized: travelers and anonymous callers cannot use the queue; other travelers see nothing$' "$out"
+          grep -E '^    ok [0-9]+ - record and confirm: cost, reference, and PDF voucher; repeats and concurrent confirms record one confirmation$' "$out"
+          grep -E '^    ok [0-9]+ - traveler: sees the confirmed stay, reference, and voucher, never the supplier cost$' "$out"
+          grep -E '^    ok [0-9]+ - price increase: a higher traveler price blocks confirmation even after acceptance; supplier cost alone does not$' "$out"
+          grep -E '^    ok [0-9]+ - changed terms: other material changes wait for acceptance, and editing them voids the earlier acceptance$' "$out"
+          if grep -E '# (SKIP|TODO)' "$out"; then exit 1; fi
+          grep -E '^# tests 12$' "$out"
+          grep -E '^# pass 12$' "$out"
+          grep -E '^# fail 0$' "$out"
+          grep -E '^# skipped 0$' "$out"
+
       - name: Bangkok–Krabi–Phuket checkout and Trip Mode walkthroughs
         timeout-minutes: 5
         env:

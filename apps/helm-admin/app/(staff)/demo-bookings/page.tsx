@@ -162,6 +162,7 @@ export default async function DemoBookingsPage({
         </label>
         <button className={styles.button} type="submit">Find booking</button>
         {id && <Link href="/demo-bookings">Recent bookings</Link>}
+        <Link href="/demo-bookings/hotel-queue">Awaiting hotel booking</Link>
       </form>
       {error ? (
         <p role="alert" className={styles.errorBox}>{error}</p>

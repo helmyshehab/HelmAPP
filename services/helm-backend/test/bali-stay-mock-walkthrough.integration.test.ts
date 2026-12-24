@@ -663,18 +663,25 @@ test('Bali stay: research stays out of totals; mock quote reaches mock checkout'
       (await call(`/admin/trips/demo-bookings?id=${id}`, operator)).json.items[0].services as Json[];
     const updateService = (id: string, serviceId: string, body: Json) =>
       call(`/admin/trips/demo-bookings/${id}/services/${serviceId}`, operator, body, 'PATCH');
-    const confirmation = (service: Json) => service.kind === 'stay'
-      ? {
-          property: 'MOCK Bali stay', room: 'MOCK room', checkInAt: `${CHECK_IN}T15:00:00+08:00`,
-          checkOutAt: `${CHECK_OUT}T11:00:00+08:00`, reservationReference: `MOCK-STAY-${service.id.slice(0, 8)}`,
-        }
-      : {
-          pickup: 'DPS airport', dropoff: 'MOCK Bali stay', pickupAt: `${CHECK_IN}T10:00:00+08:00`,
-          providerContact: 'MOCK transfer desk', confirmationReference: `MOCK-TRF-${service.id.slice(0, 8)}`,
-        };
+    const transferConfirmation = (service: Json) => ({
+      pickup: 'DPS airport', dropoff: 'MOCK Bali stay', pickupAt: `${CHECK_IN}T10:00:00+08:00`,
+      providerContact: 'MOCK transfer desk', confirmationReference: `MOCK-TRF-${service.id.slice(0, 8)}`,
+    });
+    /** Bali stays are confirmed through the hotel reservation Operations records; transfers through the generic route. */
     const confirmServices = async (id: string, services: Json[]) => {
       for (const service of services) {
-        const confirmed = await updateService(id, service.id, { status: 'confirmed', details: confirmation(service) });
+        if (service.kind === 'stay') {
+          const recorded = await call(`/admin/hotel-bookings/${service.id}/reservation`, operator, {
+            bookingChannel: 'hotel_direct', supplierCostMinor: 1_000_000, supplierCurrency: 'EGP',
+            confirmationReference: `MOCK-STAY-${service.id.slice(0, 8)}`, propertyMatches: true,
+            checkInAt: `${CHECK_IN}T15:00:00+08:00`, checkOutAt: `${CHECK_OUT}T11:00:00+08:00`, adults: 2, children: 0,
+          }, 'PUT');
+          assert.equal(recorded.status, 200, JSON.stringify(recorded.json));
+          const confirmed = await call(`/admin/hotel-bookings/${service.id}/confirm`, operator, {});
+          assert.equal(confirmed.status, 200, JSON.stringify(confirmed.json));
+          continue;
+        }
+        const confirmed = await updateService(id, service.id, { status: 'confirmed', details: transferConfirmation(service) });
         assert.equal(confirmed.status, 200, JSON.stringify(confirmed.json));
       }
     };

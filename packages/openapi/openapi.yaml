@@ -439,6 +439,178 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /v1/admin/hotel-bookings:
+    get:
+      operationId: listHotelBookingQueue
+      summary: List paid property-level stays awaiting a hotel booking made by staff
+      description: >
+        Requires a database-backed operator or administrator role. Lists paid Bali mock stays
+        that are not confirmed and have no confirmed hotel reservation, oldest booking first.
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Awaiting hotel booking queue
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HotelBookingQueue"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/hotel-bookings/{serviceId}:
+    get:
+      operationId: getHotelBooking
+      summary: Get a stay's accepted booking snapshot and recorded hotel reservation
+      description: >
+        Accepted terms come only from the booking snapshot frozen at checkout, never from
+        the current catalog. Supplier cost and internal notes are staff-only.
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: serviceId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Hotel booking detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HotelBookingDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/admin/hotel-bookings/{serviceId}/reservation:
+    put:
+      operationId: recordHotelReservation
+      summary: Record or update the hotel reservation staff made outside HELM
+      description: >
+        Records the booking channel, actual supplier cost, confirmation reference, internal notes,
+        and the booked terms. Material differences from the accepted terms (property, dates, guests,
+        or another flagged change) need the traveler's acceptance of that exact version before
+        confirmation. A traveler price increase blocks confirmation until HELM can collect and
+        reconcile the difference. Supplier cost never changes the accepted total. A confirmed
+        reservation cannot be changed. No supplier call or payment is made.
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: serviceId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordHotelReservationRequest"
+      responses:
+        "200":
+          description: Hotel booking detail with the recorded reservation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HotelBookingDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The stay or its reservation is already confirmed
+  /v1/admin/hotel-bookings/{serviceId}/voucher:
+    post:
+      operationId: uploadHotelBookingVoucher
+      summary: Attach a validated PDF voucher to the stay in private storage
+      description: >
+        Accepts only a complete PDF up to 10 MB. The traveler can open it only after the stay is
+        confirmed. A failed upload leaves the previous voucher in place.
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: serviceId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Hotel booking detail with voucher metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HotelBookingDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: No hotel reservation has been recorded yet
+  /v1/admin/hotel-bookings/{serviceId}/confirm:
+    post:
+      operationId: confirmHotelBooking
+      summary: Confirm the stay from its recorded hotel reservation
+      description: >
+        Requires a confirmation reference, no traveler price increase, and, when terms changed
+        materially, the traveler's acceptance of the current version. Records who confirmed the stay and when. Repeating
+        the request after success returns the same confirmation with `replayed: true`.
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: serviceId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Confirmed hotel booking
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/HotelBookingDetail"
+                  - type: object
+                    required: [replayed]
+                    properties:
+                      replayed: {type: boolean}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: A reference or the traveler's acceptance is missing, or the traveler price would increase
   /v1/trips/demo-bookings:
     get:
       operationId: listDemoTripBookings
@@ -537,6 +709,78 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /v1/trips/demo-bookings/{id}/services/{serviceId}/hotel-change:
+    get:
+      operationId: getHotelChange
+      summary: Show the booking owner how the hotel booking differs from the accepted stay
+      description: Never includes supplier cost, booking channel, or internal notes.
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: serviceId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Hotel changes, if any
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HotelChange"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/trips/demo-bookings/{id}/services/{serviceId}/hotel-change/accept:
+    post:
+      operationId: acceptHotelChange
+      summary: Accept one exact version of the changed hotel terms
+      description: Records acceptance only. No payment is taken, and a higher total keeps the stay unconfirmed.
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: serviceId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties:
+                version: {type: string, pattern: "^[0-9a-f]{64}$"}
+      responses:
+        "200":
+          description: Accepted hotel changes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HotelChange"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: No changes are waiting, or the changes were updated since they were shown
   /v1/support/threads:
     get:
       operationId: listSupportThreads
@@ -4182,7 +4426,7 @@ components:
           type: object
           additionalProperties: true
         createdAt: {type: string, format: date-time}
-        bookingKind: {type: string, enum: [ubud_demo, phuket_planner, thailand_combo]}
+        bookingKind: {type: string, enum: [ubud_demo, phuket_planner, thailand_combo, bali_stay_mock]}
         paymentStatus: {type: string, enum: [awaiting_payment, deposit_paid, paid_in_full]}
         fulfillmentStatus: {type: string, enum: [awaiting_operations, confirmed]}
         currency: {type: string}
@@ -4221,7 +4465,7 @@ components:
           type: object
           additionalProperties: true
         createdAt: {type: string, format: date-time}
-        bookingKind: {type: string, enum: [ubud_demo, phuket_planner, thailand_combo]}
+        bookingKind: {type: string, enum: [ubud_demo, phuket_planner, thailand_combo, bali_stay_mock]}
         paymentStatus: {type: string, enum: [awaiting_payment, deposit_paid, paid_in_full]}
         fulfillmentStatus: {type: string, enum: [awaiting_operations, confirmed]}
         currency: {type: string}
@@ -4335,6 +4579,211 @@ components:
         expiresInSeconds: {type: integer, minimum: 1}
         fileName: {type: string}
         contentType: {type: string}
+    HotelBookingQueueStatus:
+      type: string
+      enum: [awaiting_hotel_booking, blocked_price_increase, awaiting_confirmation_reference, awaiting_traveler_acceptance, ready_to_confirm]
+    HotelGuests:
+      type: object
+      required: [adults, children]
+      properties:
+        adults: {type: integer}
+        children: {type: integer}
+    HotelBookingQueue:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [serviceId, bookingId, title, propertyName, checkIn, checkOut, guests, paymentStatus, serviceStatus, bookedAt, queueStatus]
+            properties:
+              serviceId: {type: string, format: uuid}
+              bookingId: {type: string, format: uuid}
+              title: {type: string, nullable: true}
+              propertyName: {type: string}
+              checkIn: {type: string, format: date}
+              checkOut: {type: string, format: date}
+              guests:
+                $ref: "#/components/schemas/HotelGuests"
+              paymentStatus: {type: string, enum: [deposit_paid, paid_in_full]}
+              serviceStatus: {type: string, enum: [pending, needs_attention]}
+              bookedAt: {type: string, format: date-time}
+              queueStatus:
+                $ref: "#/components/schemas/HotelBookingQueueStatus"
+    AcceptedStayTerms:
+      type: object
+      description: What the traveler accepted at checkout, read only from the frozen booking snapshot.
+      required: [propertyName, placeId, area, checkIn, checkOut, nights, guests, room, meals, cancellation, acceptedTotal, frozenAt]
+      properties:
+        propertyName: {type: string}
+        placeId: {type: string, nullable: true}
+        area: {type: string, nullable: true}
+        checkIn: {type: string, format: date}
+        checkOut: {type: string, format: date}
+        nights: {type: integer}
+        guests:
+          $ref: "#/components/schemas/HotelGuests"
+        room:
+          type: object
+          required: [status, note]
+          properties:
+            status: {type: string, enum: [not_promised]}
+            note: {type: string}
+        meals:
+          $ref: "#/components/schemas/UnconfirmedStayTerm"
+        cancellation:
+          $ref: "#/components/schemas/UnconfirmedStayTerm"
+        acceptedTotal:
+          $ref: "#/components/schemas/MinorAmount"
+        frozenAt: {type: string, format: date-time, nullable: true}
+    UnconfirmedStayTerm:
+      type: object
+      required: [status, note]
+      properties:
+        status: {type: string, enum: [never_confirmed]}
+        note: {type: string}
+    MinorAmount:
+      type: object
+      required: [currency, totalMinor]
+      properties:
+        currency: {type: string}
+        totalMinor: {type: integer}
+    HotelMaterialChange:
+      type: object
+      required: [term, accepted, booked]
+      properties:
+        term: {type: string, enum: [property, checkIn, checkOut, guests, travelerPrice, other]}
+        accepted: {type: string, nullable: true}
+        booked: {type: string}
+    HotelBookingChannel:
+      type: string
+      enum: [hotel_direct, hotel_extranet, bed_bank, online_travel_agency, travel_agent, other]
+    RecordHotelReservationRequest:
+      type: object
+      additionalProperties: false
+      required: [bookingChannel, supplierCostMinor, supplierCurrency, propertyMatches, checkInAt, checkOutAt, adults]
+      properties:
+        bookingChannel:
+          $ref: "#/components/schemas/HotelBookingChannel"
+        supplierCostMinor: {type: integer, minimum: 1, description: Actual cost staff paid. Staff-only.}
+        supplierCurrency: {type: string, pattern: "^[A-Z]{3}$"}
+        confirmationReference: {type: string, maxLength: 120, nullable: true}
+        internalNotes: {type: string, maxLength: 4000, nullable: true, description: Staff-only.}
+        propertyMatches: {type: boolean, description: False when the booked property is not the accepted one.}
+        checkInAt: {type: string, format: date-time}
+        checkOutAt: {type: string, format: date-time}
+        adults: {type: integer, minimum: 1, maximum: 20}
+        children: {type: integer, minimum: 0, maximum: 20, default: 0}
+        room: {type: string, maxLength: 200, nullable: true}
+        meals: {type: string, maxLength: 200, nullable: true}
+        cancellationTerms: {type: string, maxLength: 1000, nullable: true}
+        travelerPriceIncreaseMinor:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Extra amount the traveler would pay. Any increase blocks confirmation until HELM can collect it.
+        otherMaterialChange: {type: string, maxLength: 1000, nullable: true}
+    HotelReservation:
+      type: object
+      required: [id, bookingChannel, supplierCostMinor, supplierCurrency, confirmationReference, internalNotes, propertyMatches, checkInAt, checkOutAt, adults, children, room, meals, cancellationTerms, travelerPriceIncreaseMinor, otherMaterialChange, materialChanges, termsVersion, travelerAcceptedVersion, travelerAcceptedAt, status, confirmedAt, confirmedBy, recordedBy, updatedBy, createdAt, updatedAt, internalCostDifferenceMinor]
+      properties:
+        id: {type: string, format: uuid}
+        bookingChannel:
+          $ref: "#/components/schemas/HotelBookingChannel"
+        supplierCostMinor: {type: integer}
+        supplierCurrency: {type: string}
+        confirmationReference: {type: string, nullable: true}
+        internalNotes: {type: string, nullable: true}
+        propertyMatches: {type: boolean}
+        checkInAt: {type: string, format: date-time}
+        checkOutAt: {type: string, format: date-time}
+        adults: {type: integer}
+        children: {type: integer}
+        room: {type: string, nullable: true}
+        meals: {type: string, nullable: true}
+        cancellationTerms: {type: string, nullable: true}
+        travelerPriceIncreaseMinor: {type: integer}
+        otherMaterialChange: {type: string, nullable: true}
+        materialChanges:
+          type: array
+          items:
+            $ref: "#/components/schemas/HotelMaterialChange"
+        termsVersion: {type: string}
+        travelerAcceptedVersion: {type: string, nullable: true}
+        travelerAcceptedAt: {type: string, nullable: true}
+        status: {type: string, enum: [open, confirmed]}
+        confirmedAt: {type: string, nullable: true}
+        confirmedBy: {type: string, format: uuid, nullable: true}
+        recordedBy: {type: string, format: uuid}
+        updatedBy: {type: string, format: uuid}
+        createdAt: {type: string}
+        updatedAt: {type: string}
+        internalCostDifferenceMinor:
+          type: integer
+          nullable: true
+          description: Supplier cost minus the accepted stay cost line, when both use the same currency. Staff-only.
+    HotelBookingDetail:
+      type: object
+      required: [serviceId, bookingId, title, bookingKind, paymentStatus, serviceStatus, bookedAt, acceptedTerms, acceptedStayCost, reservation, voucher, queueStatus, canConfirm, blockers]
+      properties:
+        serviceId: {type: string, format: uuid}
+        bookingId: {type: string, format: uuid}
+        title: {type: string, nullable: true}
+        bookingKind: {type: string, enum: [bali_stay_mock]}
+        paymentStatus: {type: string, enum: [deposit_paid, paid_in_full]}
+        serviceStatus: {type: string, enum: [pending, confirmed, needs_attention]}
+        bookedAt: {type: string, format: date-time}
+        acceptedTerms:
+          $ref: "#/components/schemas/AcceptedStayTerms"
+        acceptedStayCost:
+          allOf:
+            - $ref: "#/components/schemas/MinorAmount"
+          nullable: true
+          description: The accepted stay cost line from the frozen quote. Staff-only.
+        reservation:
+          allOf:
+            - $ref: "#/components/schemas/HotelReservation"
+          nullable: true
+        voucher:
+          type: object
+          required: [available, fileName, contentType, byteSize]
+          properties:
+            available: {type: boolean}
+            fileName: {type: string, nullable: true}
+            contentType: {type: string, nullable: true}
+            byteSize: {type: integer, nullable: true}
+        queueStatus:
+          allOf:
+            - $ref: "#/components/schemas/HotelBookingQueueStatus"
+          nullable: true
+        canConfirm: {type: boolean}
+        blockers:
+          type: array
+          items: {type: string}
+    HotelChange:
+      type: object
+      description: Traveler view of hotel changes. Never includes supplier cost, booking channel, or internal notes.
+      required: [status, version, changes, bookedTerms, newTotal]
+      properties:
+        status: {type: string, enum: [none, awaiting_acceptance, accepted]}
+        version: {type: string, nullable: true}
+        changes:
+          type: array
+          items:
+            $ref: "#/components/schemas/HotelMaterialChange"
+        bookedTerms:
+          type: object
+          nullable: true
+          required: [room, meals, cancellationTerms]
+          properties:
+            room: {type: string, nullable: true}
+            meals: {type: string, nullable: true}
+            cancellationTerms: {type: string, nullable: true}
+        newTotal:
+          allOf:
+            - $ref: "#/components/schemas/MinorAmount"
+          nullable: true
     DemoTripBookingList:
       type: object
       required: [items]
