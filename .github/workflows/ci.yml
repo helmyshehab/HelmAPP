@@ -517,6 +517,22 @@ jobs:
           grep -E '^# pass 6$' "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
+      - name: Bali pilot import preview scripts (must not skip)
+        timeout-minutes: 15
+        env:
+          HELM_EXPANSION_TEST_SERVER_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          pnpm --filter @helm/helm-backend exec node --import tsx --test \
+            --test-reporter=tap --test-concurrency=1 --test-force-exit \
+            --test-timeout=600000 \
+            test/bali-pilot-import-preview.integration.test.ts | tee "$out"
+          if grep -E '# (SKIP|TODO)' "$out"; then echo "a case was skipped"; exit 1; fi
+          grep -E '^# tests 3$' "$out"
+          grep -E '^# pass 3$' "$out"
+          grep -E '^# fail 0$' "$out"
+          grep -E '^# skipped 0$' "$out"
       - name: Bali stay mock walkthrough and booking-kind migration (must not skip)
         timeout-minutes: 10
         env:
