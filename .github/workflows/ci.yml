@@ -255,6 +255,36 @@ jobs:
             test/catalog-public-details.test.ts test/destination-cover-db.integration.test.ts | tee "$out"
           grep -E '^# pass 2$' "$out"
           grep -E '^# skipped 0$' "$out"
+      - name: Catalog, destination, and geo database suites (must not skip)
+        timeout-minutes: 10
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          SUPABASE_JWT_SECRET: test-only-helm-jwt-secret-min-32-chars!!
+        run: |
+          set -euo pipefail
+          # Each suite runs on its own so a suite that fails to load or run cannot hide behind another's count.
+          for spec in \
+            destination-admin-integration:5 \
+            destination-parent-cycle-db:7 \
+            geo-public:1 \
+            catalog-import-integration:2 \
+            catalog-import-update-semantics:1 \
+            catalog-integration:4; do
+            suite="${spec%%:*}"
+            expected="${spec##*:}"
+            out="$(mktemp)"
+            echo "::group::${suite} (expects ${expected})"
+            pnpm --filter @helm/helm-backend exec node --import tsx --test \
+              --test-reporter=tap --test-concurrency=1 --test-force-exit --test-timeout=300000 \
+              "test/${suite}.test.ts" | tee "$out"
+            echo "::endgroup::"
+            if grep -E '# (SKIP|TODO)' "$out"; then echo "${suite}: a case was skipped"; exit 1; fi
+            grep -E "^# tests ${expected}$" "$out"
+            grep -E "^# pass ${expected}$" "$out"
+            grep -E '^# fail 0$' "$out"
+            grep -E '^# skipped 0$' "$out"
+            grep -E '^# todo 0$' "$out"
+          done
       - name: Customer profile bootstrap Nest HTTP (must not skip)
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
