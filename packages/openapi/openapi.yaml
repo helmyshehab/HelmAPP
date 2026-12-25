@@ -4725,7 +4725,7 @@ components:
           description: Supplier cost minus the accepted stay cost line, when both use the same currency. Staff-only.
     HotelBookingDetail:
       type: object
-      required: [serviceId, bookingId, title, bookingKind, paymentStatus, serviceStatus, bookedAt, acceptedTerms, acceptedStayCost, reservation, voucher, queueStatus, canConfirm, blockers]
+      required: [serviceId, bookingId, title, bookingKind, paymentStatus, serviceStatus, bookedAt, acceptedTerms, acceptedStayCost, reservation, voucher, queueStatus, canConfirm, blockers, scheduleConflicts]
       properties:
         serviceId: {type: string, format: uuid}
         bookingId: {type: string, format: uuid}
@@ -4761,6 +4761,12 @@ components:
         blockers:
           type: array
           items: {type: string}
+        scheduleConflicts:
+          type: array
+          items: {type: string}
+          description: >-
+            Confirmed flights, transfers, or activities whose booked times no longer fit the booked hotel dates, in Bali
+            time. They are never moved automatically; staff review them. Staff-only.
     HotelChange:
       type: object
       description: Traveler view of hotel changes. Never includes supplier cost, booking channel, or internal notes.

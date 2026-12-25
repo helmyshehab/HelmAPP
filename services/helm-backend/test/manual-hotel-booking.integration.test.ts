@@ -497,11 +497,26 @@ test('Manual hotel booking: queue, record, confirm once, and traveler view for a
       const changeRoute = `/trips/demo-bookings/${other.bookingId}/services/${other.stayId}/hotel-change`;
       const before = await snapshot(other.bookingId);
       const otherIntents = await intents(other.bookingId);
+      const [departure] = await db<{ id: string }[]>`
+        select id::text from bookings.demo_booking_services
+        where booking_id = ${other.bookingId}::uuid and service_key like '%hotel_to_airport'
+      `;
+      const departurePickup = `${CHECK_OUT}T08:00:00+08:00`;
+      const transferConfirmed = await call(`/admin/trips/demo-bookings/${other.bookingId}/services/${departure!.id}`, operator, {
+        status: 'confirmed',
+        details: {
+          pickup: 'MOCK Garden Hotel', dropoff: 'Ngurah Rai International Airport (DPS)', pickupAt: departurePickup,
+          providerContact: '+62 361 000 000', confirmationReference: 'MOCK-TRF-0100',
+        },
+      }, 'PATCH');
+      assert.equal(transferConfirmed.status, 200, JSON.stringify(transferConfirmed.json));
       const changed = await call(`${route}/reservation`, operator, reservationBody({
         confirmationReference: 'MOCK-HTL-0100', checkOutAt: '2027-03-16T11:00:00+08:00', meals: 'Breakfast for two',
       }), 'PUT');
       assert.equal(changed.status, 200, JSON.stringify(changed.json));
       assert.deepEqual(changed.json.reservation.materialChanges.map(({ term }: Json) => term), ['checkOut']);
+      const conflict = `The departure transfer is booked for ${CHECK_OUT} 08:00 Bali time, but the hotel checkout is 2027-03-16.`;
+      assert.deepEqual(changed.json.scheduleConflicts, [conflict]);
       assert.equal(changed.json.queueStatus, 'awaiting_traveler_acceptance');
       assert.equal(changed.json.canConfirm, false);
       const held = await call(`${route}/confirm`, operator, {});
@@ -567,6 +582,11 @@ test('Manual hotel booking: queue, record, confirm once, and traveler view for a
       const ok = await call(`${route}/confirm`, operator, {});
       assert.equal(ok.status, 200, JSON.stringify(ok.json));
       assert.equal(ok.json.serviceStatus, 'confirmed');
+      assert.deepEqual(ok.json.scheduleConflicts, [conflict], 'confirming the stay does not move the transfer');
+      const [kept] = await db<{ pickupAt: string }[]>`
+        select details->>'pickupAt' as "pickupAt" from bookings.demo_booking_services where id = ${departure!.id}::uuid
+      `;
+      assert.equal(kept!.pickupAt, departurePickup);
 
       assert.deepEqual(await snapshot(other.bookingId), before, 'the quote total stays unchanged');
       assert.equal(await intents(other.bookingId), otherIntents, 'no payment is taken for the accepted change');

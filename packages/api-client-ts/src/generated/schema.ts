@@ -2631,6 +2631,8 @@ export interface components {
             queueStatus: components["schemas"]["HotelBookingQueueStatus"] | null;
             canConfirm: boolean;
             blockers: string[];
+            /** @description Confirmed flights, transfers, or activities whose booked times no longer fit the booked hotel dates, in Bali time. They are never moved automatically; staff review them. Staff-only. */
+            scheduleConflicts: string[];
         };
         /** @description Traveler view of hotel changes. Never includes supplier cost, booking channel, or internal notes. */
         HotelChange: {
