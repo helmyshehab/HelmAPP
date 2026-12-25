@@ -521,8 +521,32 @@ test('Manual hotel booking: queue, record, confirm once, and traveler view for a
       travelerLeaks(pending.json, 'hotel-change');
       const stale = await call(`${changeRoute}/accept`, customer, { version: 'b'.repeat(64) });
       assert.equal(stale.status, 409, JSON.stringify(stale.json));
+      assert.equal((await call(changeRoute, otherTraveler)).status, 404);
+      assert.equal((await call(`${changeRoute}/accept`, otherTraveler, { version: pending.json.version })).status, 404);
       const acceptedFirst = await call(`${changeRoute}/accept`, customer, { version: pending.json.version });
       assert.deepEqual([acceptedFirst.status, acceptedFirst.json.status], [200, 'accepted']);
+
+      // A retry after a lost response returns the same acceptance and records nothing new.
+      const acceptance = async () => {
+        const [row] = await db`select traveler_accepted_at::text as at, traveler_accepted_by::text as by
+                                 from bookings.manual_stay_reservations where service_id = ${other.stayId}::uuid`;
+        const [audit] = await db`select count(*)::int as n from ops.audit_events
+                                  where action = 'bookings.manual_stay_reservation.traveler_accepted'
+                                    and after_json->>'termsVersion' = ${pending.json.version}`;
+        return { ...row, audits: audit.n };
+      };
+      const firstAcceptance = await acceptance();
+      assert.equal(firstAcceptance.audits, 1);
+      const retried = await call(`${changeRoute}/accept`, customer, { version: pending.json.version });
+      assert.deepEqual([retried.status, retried.json.status, retried.json.version], [200, 'accepted', pending.json.version]);
+      assert.deepEqual(await acceptance(), firstAcceptance);
+
+      // Accepting does not confirm the stay or unlock its voucher.
+      const afterAccept = await call(`/trips/demo-bookings/${other.bookingId}`, customer);
+      const pendingStay = (afterAccept.json.services as Json[]).find(({ id }) => id === other.stayId)!;
+      assert.deepEqual([pendingStay.status, pendingStay.document.available], ['pending', false]);
+      assert.equal((await call(`/trips/demo-bookings/${other.bookingId}/services/${other.stayId}/document`, customer)).status, 404);
+      assert.equal(await intents(other.bookingId), otherIntents, 'accepting takes no payment');
 
       // Editing the booked terms needs a fresh acceptance; the earlier one does not carry over.
       const edited = await call(`${route}/reservation`, operator, reservationBody({

@@ -317,7 +317,7 @@ String tripBriefServiceLabel(DemoBookingService service,
       final named = _stringDetail(service.details, 'property') ??
           _stringDetail(service.details, 'propertyName');
       if (named == null && booking?.bookingKind == 'bali_stay_mock') {
-        final accepted = _acceptedStayName(booking!, service);
+        final accepted = tripBriefAcceptedStayName(booking!, service);
         return accepted == null ? 'Hotel stay' : 'Accommodation · $accepted';
       }
       final property = named ?? service.lodgingSlug;
@@ -339,7 +339,9 @@ String tripBriefServiceLabel(DemoBookingService service,
   }
 }
 
-String? _acceptedStayName(DemoTripBooking booking, DemoBookingService service) {
+/// The property name [booking]'s checkout snapshot accepted for [service].
+String? tripBriefAcceptedStayName(
+    DemoTripBooking booking, DemoBookingService service) {
   final itinerary = booking.constraints['itinerary'];
   final schedule = itinerary is Map ? itinerary['schedule'] : null;
   if (schedule is! List) return null;

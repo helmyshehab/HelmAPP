@@ -121,6 +121,16 @@ jobs:
           grep -E 'Bali Breathtaking Trip Mode a pending stay is named from the accepted booking, stays pending, and has no voucher$' "$out"
           grep -E 'Bali Breathtaking Trip Mode the voucher action says Open voucher only when it opens the dialog$' "$out"
           grep -E '\+9: All tests passed!$' "$out"
+      - name: Review hotel changes (must not skip)
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          flutter test --no-pub --reporter expanded test/hotel_change_review_test.dart | tee "$out"
+          grep -E 'Review hotel changes accepts exactly the version shown and leaves the stay pending$' "$out"
+          grep -E 'Review hotel changes a stale version refreshes and asks for a new review$' "$out"
+          grep -E 'Review hotel changes a price increase explains HELM review and offers no Accept$' "$out"
+          grep -E 'Review hotel changes a lost accept response recovers without a second acceptance$' "$out"
+          grep -E '\+8: All tests passed!$' "$out"
       # Flutter 3.27.4 LocalFileComparator writes diffs beside the test file,
       # not under goldens/<os>/. Verified path: apps/helm_mobile/test/failures/.
       - name: Upload feel-step golden failure images
