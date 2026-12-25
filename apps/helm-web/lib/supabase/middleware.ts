@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getTravelerAuthEnv } from "../env";
-import { isLoginPath, safeNextPath } from "../auth/paths";
+import { isLoginPath, isTravelerStayPath, safeNextPath } from "../auth/paths";
 
 /**
  * Refresh Supabase SSR cookies on Build/login paths.
@@ -45,6 +45,13 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = next;
     url.search = "";
+    return NextResponse.redirect(url);
+  }
+
+  if (isTravelerStayPath(pathname) && !user) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = `?next=${encodeURIComponent(`${pathname}${request.nextUrl.search}`)}`;
     return NextResponse.redirect(url);
   }
 

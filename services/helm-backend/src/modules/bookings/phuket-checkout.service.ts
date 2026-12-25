@@ -25,6 +25,8 @@ import { ThailandExpansionLiveService } from '../planner/application/thailand-ex
 import { BaliStayMockService } from '../planner/application/bali-stay-mock.service';
 import { ThailandComboQuoteValidator } from '../planner/application/thailand-combo-quote.validator';
 import { BALI_STAY_MOCK_KIND, baliStayMockRequest, baliStayTripModeDays } from '../planner/domain/bali-stay-mock';
+import { STAFF_ISSUED_STAY_QUOTE_KIND } from './domain/staff-stay-quote';
+import { StaffStayQuotesService } from './staff-stay-quotes.service';
 import type { LivePilotProviderEvidence } from '../planner/domain/quotes/compose-live-pilot-estimate';
 import {
   publicEstimateSummary,
@@ -36,9 +38,13 @@ import { DemoTripBookingsService } from './demo-trip-bookings.service';
 
 type CheckoutItinerary = Pick<PhuketPlannerDraftContent,
   'selectedCheckIn' | 'selectedCheckOut' | 'nights' | 'schedule' | 'limitations' | 'estimateSummary'> & {
-  answers: Omit<PhuketPlannerDraftContent['answers'], 'destination'> & { destination: string };
+  answers: Omit<PhuketPlannerDraftContent['answers'], 'destination'> & { destination: string; children?: number };
   estimatedSpendingAbroad?: EstimatedSpendingAbroad;
   tripMode?: Pick<NonNullable<Awaited<ReturnType<typeof buildThailandExpansionItinerary>>>, 'days' | 'flexibleDays'>;
+  includedTerms?: string | null;
+  includedTermsUnknown?: boolean;
+  cancellationTerms?: string | null;
+  cancellationTermsUnknown?: boolean;
 };
 type SampleService = {
   key: string;
@@ -82,6 +88,7 @@ type DraftQuote = {
   bookingKind: 'bali_stay_mock' | 'thailand_combo' | 'phuket_planner';
   expansionDemo: boolean;
   baliStayMock: boolean;
+  staffIssuedStayQuote: boolean;
 };
 
 export type PhuketCheckoutOffer = {
@@ -157,6 +164,7 @@ export class PhuketCheckoutService {
     @Optional() @Inject(ThailandExpansionLiveService) private readonly thailandLive?: ThailandExpansionLiveService,
     @Optional() @Inject(BaliStayMockService) private readonly baliStay?: BaliStayMockService,
     @Optional() @Inject(ThailandComboQuoteValidator) private readonly comboQuotes?: ThailandComboQuoteValidator,
+    @Optional() @Inject(StaffStayQuotesService) private readonly staffQuotes?: StaffStayQuotesService,
     @Optional() @Inject(CLOCK_PORT) private readonly clock?: ClockPort,
   ) {}
 
@@ -169,6 +177,12 @@ export class PhuketCheckoutService {
     if (!this.baliStay) throw AppException.notFound('Bali mock stay quote is disabled');
     this.baliStay.requireEnabled();
     return this.baliStay;
+  }
+
+  private requireStaffIssuedQuote(): StaffStayQuotesService {
+    if (!this.staffQuotes) throw AppException.notFound('Staff-issued stay quotes are disabled');
+    this.staffQuotes.requireEnabled();
+    return this.staffQuotes;
   }
 
   private requireDb(): DrizzleClient {
@@ -253,7 +267,7 @@ export class PhuketCheckoutService {
       where id = ${draftId}::uuid and user_id = ${userId}::uuid
         and deleted_at is null
         and (planner_source is not null
-          or constraints_json->>'kind' in (${THAILAND_EXPANSION_DEMO_KIND}, ${BALI_STAY_MOCK_KIND}))
+          or constraints_json->>'kind' in (${THAILAND_EXPANSION_DEMO_KIND}, ${BALI_STAY_MOCK_KIND}, ${STAFF_ISSUED_STAY_QUOTE_KIND}))
     `);
     return owned[0];
   }
@@ -269,11 +283,12 @@ export class PhuketCheckoutService {
     const plannerDraft = extractPhuketPlannerDraftContent(row.constraints);
     const expansionDemo = row.constraints.kind === THAILAND_EXPANSION_DEMO_KIND;
     const baliStayMock = row.constraints.kind === BALI_STAY_MOCK_KIND;
-    if (!plannerDraft && !expansionDemo && !baliStayMock) {
+    const staffIssuedStayQuote = row.constraints.kind === STAFF_ISSUED_STAY_QUOTE_KIND;
+    if (!plannerDraft && !expansionDemo && !baliStayMock && !staffIssuedStayQuote) {
       throw AppException.validation('Draft is not a Phuket planner draft');
     }
-    const thailandCombo = expansionDemo || (!baliStayMock && isThailandComboConstraints(row.constraints));
-    const bookingKind = baliStayMock ? 'bali_stay_mock' : thailandCombo ? 'thailand_combo' : 'phuket_planner';
+    const thailandCombo = expansionDemo || (!baliStayMock && !staffIssuedStayQuote && isThailandComboConstraints(row.constraints));
+    const bookingKind = baliStayMock || staffIssuedStayQuote ? 'bali_stay_mock' : thailandCombo ? 'thailand_combo' : 'phuket_planner';
     const comboState = thailandCombo ? row.constraints.thailandCombo as { quoteExpiresAt?: string } | undefined : null;
     const liveThailandCombo = !expansionDemo && typeof comboState?.quoteExpiresAt === 'string';
     let sampleServices: SampleService[] = [];
@@ -289,7 +304,52 @@ export class PhuketCheckoutService {
     let quoteExpiresAt: string | null | undefined;
     let expansionLive = false;
 
-    if (baliStayMock) {
+    if (staffIssuedStayQuote) {
+      const quotes = this.requireStaffIssuedQuote();
+      const quote = await quotes.requireAcceptedQuoteForCheckout(principal.userId, draftId);
+      const nights = Math.round((Date.parse(quote.checkOut) - Date.parse(quote.checkIn)) / 86_400_000);
+      const summary: CheckoutItinerary['estimateSummary'] = {
+        currency: quote.currency, groupTotalMinor: quote.travelerTotalMinor, groupSubtotalMinor: quote.travelerTotalMinor,
+        isComplete: true, hardBudgetEligible: false, hardBudgetFit: null, supplierConfirmationRequired: true,
+        syntheticPricing: true, missingCodes: [], inclusionNotes: [],
+      };
+      itinerary = {
+        selectedCheckIn: quote.checkIn,
+        selectedCheckOut: quote.checkOut,
+        nights,
+        answers: {
+          destination: quote.destinationSlug, adults: quote.adults, children: quote.children,
+          budgetInclusions: ['stays'],
+        },
+        estimateSummary: summary,
+        schedule: [{
+          dayNumber: 1, role: 'accommodation', label: quote.propertyName, placeId: quote.placeId,
+          areaSlug: quote.destinationSlug, startLocal: '15:00', endLocal: '15:30', durationMinutes: 30,
+        }],
+        includedTerms: quote.includedTermsUnknown ? null : quote.includedTerms,
+        includedTermsUnknown: quote.includedTermsUnknown,
+        cancellationTerms: quote.cancellationTermsUnknown ? null : quote.cancellationTerms,
+        cancellationTermsUnknown: quote.cancellationTermsUnknown,
+        limitations: [{
+          code: 'synthetic_test_pricing',
+          message: 'MOCK staff-issued stay quote for testing only. Payment is simulated.',
+        }],
+      };
+      estimateSummary = summary;
+      priceLines = [{
+        key: 'stay:staff-issued', kind: 'accommodation_night', label: 'MOCK staff-issued stay total',
+        totalMinor: quote.travelerTotalMinor, currency: quote.currency,
+      }];
+      quoteExpiresAt = quote.expiresAt;
+      liveFingerprintParts = {
+        quoteId: quote.id, revision: quote.revision, totalMinor: quote.travelerTotalMinor, currency: quote.currency,
+        checkIn: quote.checkIn, checkOut: quote.checkOut, adults: quote.adults, children: quote.children,
+        includedTerms: quote.includedTerms, cancellationTerms: quote.cancellationTerms, expiresAt: quote.expiresAt,
+      };
+      sampleServices = [{
+        key: 'staff-stay-' + quote.placeId, kind: 'stay', label: quote.propertyName + ' · ' + quote.destinationSlug,
+      }];
+    } else if (baliStayMock) {
       const bali = this.requireBaliStayMock();
       const parsed = baliStayMockRequest.safeParse(row.constraints.request);
       if (!parsed.success) throw AppException.validation('The Bali draft needs a valid mock stay request');
@@ -466,12 +526,13 @@ export class PhuketCheckoutService {
         'Trip estimate is incomplete; resolve missing costs before checkout',
       );
     }
-    if (estimateSummary.currency !== 'EGP') {
+    const quoteCurrency = String(estimateSummary.currency);
+    if (quoteCurrency !== 'EGP') {
       throw AppException.conflict('Phuket checkout requires a complete quote in EGP');
     }
 
     const tripStart = itinerary.selectedCheckIn;
-    const checkoutDate = this.checkoutToday(baliStayMock ? BALI_TIME_ZONE : PHUKET_TIME_ZONE);
+    const checkoutDate = this.checkoutToday(baliStayMock || staffIssuedStayQuote ? BALI_TIME_ZONE : PHUKET_TIME_ZONE);
     if (tripStart < checkoutDate) {
       throw AppException.conflict('The selected trip start has passed. Choose new dates before checkout');
     }
@@ -504,7 +565,7 @@ export class PhuketCheckoutService {
     return {
       draftId, planVersion, estimateSnapshotId, itinerary, estimateSummary, payment, offerFingerprint,
       priceLines, sampleServices, quoteExpiresAt, requiresAcceptance, previousTotalMinor, tripStart,
-      syntheticPricing, bookingKind, expansionDemo, baliStayMock,
+      syntheticPricing, bookingKind, expansionDemo, baliStayMock, staffIssuedStayQuote,
     };
   }
 
@@ -513,7 +574,7 @@ export class PhuketCheckoutService {
     const {
       draftId, planVersion, estimateSnapshotId, itinerary, estimateSummary, payment, offerFingerprint,
       priceLines, sampleServices, quoteExpiresAt, requiresAcceptance, previousTotalMinor, tripStart,
-      syntheticPricing, bookingKind, expansionDemo, baliStayMock,
+      syntheticPricing, bookingKind, expansionDemo, baliStayMock, staffIssuedStayQuote,
     } = quote;
     const offerToken = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
     const now = Date.now();
@@ -539,6 +600,9 @@ export class PhuketCheckoutService {
       limitations: itinerary.limitations,
       ...(expansionDemo ? { sampleServices, expansionDemo: true, sampleRequest: row.constraints.request } : {}),
       ...(baliStayMock ? { sampleServices, baliStayMock: true, sampleRequest: row.constraints.request } : {}),
+      ...(staffIssuedStayQuote ? {
+        sampleServices, staffIssuedStayQuote: true, sampleRequest: row.constraints.request,
+      } : {}),
       priceLines,
       payment,
       syntheticPricing,
@@ -664,7 +728,9 @@ export class PhuketCheckoutService {
       const frozenPreview = offer.payload.frozenPreview as Record<string, unknown>;
       if (frozenPreview.expansionDemo === true) this.requireExpansionMockCheckout();
       const baliStayMock = frozenPreview.baliStayMock === true;
+      const staffIssuedStayQuote = frozenPreview.staffIssuedStayQuote === true;
       if (baliStayMock) this.requireBaliStayMock();
+      if (staffIssuedStayQuote) this.requireStaffIssuedQuote();
       if (offer.offerFingerprint !== input.offerFingerprint) {
         throw AppException.conflict('Offer changed; review and accept the updated totals before payment');
       }
@@ -691,17 +757,21 @@ export class PhuketCheckoutService {
         for update
       `);
       const sampleKind = frozenPreview.expansionDemo === true ? THAILAND_EXPANSION_DEMO_KIND
-        : baliStayMock ? BALI_STAY_MOCK_KIND : null;
+        : baliStayMock ? BALI_STAY_MOCK_KIND
+        : staffIssuedStayQuote ? STAFF_ISSUED_STAY_QUOTE_KIND : null;
       if (!currentDraft[0] || (sampleKind != null &&
           (currentDraft[0].constraints.kind !== sampleKind ||
            !isDeepStrictEqual(currentDraft[0].constraints.request, frozenPreview.sampleRequest)))) {
         throw AppException.conflict('Draft changed; prepare a fresh offer');
       }
+      if (staffIssuedStayQuote) {
+        await this.requireStaffIssuedQuote().requireAcceptedQuoteForCheckout(principal.userId, offer.draftId);
+      }
 
       const payload = offer.payload;
       const payment = payload.payment as OfferPayment;
       const tripStart = (frozenPreview.itinerary as PhuketPlannerDraftContent).selectedCheckIn;
-      const checkoutDate = this.checkoutToday(baliStayMock ? BALI_TIME_ZONE : PHUKET_TIME_ZONE);
+      const checkoutDate = this.checkoutToday(baliStayMock || staffIssuedStayQuote ? BALI_TIME_ZONE : PHUKET_TIME_ZONE);
       if (tripStart < checkoutDate ||
           (payment.balanceDueDate != null && checkoutDate >= payment.balanceDueDate)) {
         throw AppException.conflict('The payment schedule changed. Prepare a fresh checkout offer');
@@ -797,6 +867,9 @@ export class PhuketCheckoutService {
               accepted_at = clock_timestamp()
           where id = ${offer.id}::uuid
         `);
+        if (staffIssuedStayQuote) {
+          await this.requireStaffIssuedQuote().markPaid(tx, offer.draftId);
+        }
       }
 
       return { bookingId, paymentAttempt: payResult };
@@ -813,16 +886,18 @@ export class PhuketCheckoutService {
     this.requireEnabled();
     const db = this.requireDb();
     const result = await db.transaction(async (tx) => {
-      const owned = await tx.execute<{ expansion: boolean; bookingKind: string }>(sql`
+      const owned = await tx.execute<{ expansion: boolean; bookingKind: string; staffIssued: boolean }>(sql`
         select coalesce(constraints_json->>'expansionDemo' = 'true', false) as expansion,
-          booking_kind as "bookingKind"
+          booking_kind as "bookingKind",
+          coalesce(constraints_json->>'staffIssuedStayQuote' = 'true', false) as "staffIssued"
         from bookings.demo_trip_bookings
         where id = ${bookingId}::uuid and user_id = ${principal.userId}::uuid
         for update
       `);
       if (!owned[0]) throw AppException.notFound('Booking not found');
       if (owned[0].expansion) this.requireExpansionMockCheckout();
-      if (owned[0].bookingKind === 'bali_stay_mock') this.requireBaliStayMock();
+      if (owned[0].staffIssued) this.requireStaffIssuedQuote();
+      else if (owned[0].bookingKind === 'bali_stay_mock') this.requireBaliStayMock();
       const [paid] = await tx.execute<{ amount: number }>(sql`
         select amount_minor::int as amount from bookings.payment_intents
         where booking_id = ${bookingId}::uuid and purpose = 'balance'
@@ -1225,7 +1300,8 @@ export class PhuketCheckoutService {
     bookingId: string,
     frozenPreview: Record<string, unknown>,
   ) {
-    if (frozenPreview.expansionDemo === true || frozenPreview.baliStayMock === true) {
+    if (frozenPreview.expansionDemo === true || frozenPreview.baliStayMock === true
+        || frozenPreview.staffIssuedStayQuote === true) {
       for (const service of frozenPreview.sampleServices as SampleService[]) {
         await tx.execute(sql`
           insert into bookings.demo_booking_services (

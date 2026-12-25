@@ -11,6 +11,16 @@ export function isBuildPath(pathname: string): boolean {
   return pathname === "/build" || pathname.startsWith("/build/");
 }
 
+/** Signed-in traveler quote review, mock checkout, and voucher access. */
+export function isTravelerStayPath(pathname: string): boolean {
+  return (
+    pathname === "/quotes" ||
+    pathname.startsWith("/quotes/") ||
+    pathname === "/trips" ||
+    pathname.startsWith("/trips/")
+  );
+}
+
 export function loginRedirectUrl(pathname: string, search = ""): string {
   const next = `${pathname}${search}`;
   if (!next || next === "/") {

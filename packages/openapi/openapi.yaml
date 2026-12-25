@@ -4107,6 +4107,202 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /v1/admin/hotel-quotes:
+    get:
+      operationId: listStaffStayQuotes
+      summary: List staff-issued hotel quotes
+      description: >
+        Requires a database-backed operator or administrator role. Includes staff-only
+        internal cost and notes. Does not publish the quoted place.
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: placeId
+          in: query
+          required: false
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Staff stay quotes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffStayQuoteList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: issueStaffStayQuote
+      summary: Issue a property-level stay quote for one traveler
+      description: >
+        Quotes an accommodation place, including an unpublished draft, for one traveler and stay.
+        Records traveler-facing total in EGP, included terms, cancellation terms, and expiry.
+        Unknown terms must be marked. Internal cost and notes stay staff-only. Does not publish
+        the place, require a supplier mapping, or enable exact-room sales.
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueStaffStayQuoteRequest"
+      responses:
+        "201":
+          description: Issued staff stay quote
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffStayQuote"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/admin/hotel-quotes/{id}:
+    get:
+      operationId: getStaffStayQuote
+      summary: Get a staff-issued stay quote
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Staff stay quote
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffStayQuote"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: reviseStaffStayQuote
+      summary: Revise a staff-issued stay quote
+      description: An edit raises the revision and clears the traveler's earlier acceptance.
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviseStaffStayQuoteRequest"
+      responses:
+        "200":
+          description: Revised staff stay quote
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffStayQuote"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/trips/hotel-quotes:
+    get:
+      operationId: listTravelerStayQuotes
+      summary: List stay quotes issued to the signed-in traveler
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Traveler stay quotes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TravelerStayQuoteList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/trips/hotel-quotes/{id}:
+    get:
+      operationId: getTravelerStayQuote
+      summary: Review a stay quote issued to the signed-in traveler
+      description: Internal cost and staff notes are omitted.
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Traveler stay quote
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TravelerStayQuote"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/trips/hotel-quotes/{id}/accept:
+    post:
+      operationId: acceptTravelerStayQuote
+      summary: Accept the current unexpired stay quote
+      description: Only the assigned traveler may accept the current revision. An edit requires a fresh acceptance.
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptStaffStayQuoteRequest"
+      responses:
+        "200":
+          description: Accepted traveler stay quote
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TravelerStayQuote"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 components:
   securitySchemes:
     bearerAuth:
@@ -4707,8 +4903,121 @@ components:
       type: object
       required: [status, note]
       properties:
-        status: {type: string, enum: [never_confirmed]}
+        status: {type: string, enum: [never_confirmed, unknown, recorded]}
         note: {type: string}
+    StayQuoteTerm:
+      type: object
+      required: [status, note]
+      properties:
+        status: {type: string, enum: [unknown, recorded]}
+        note: {type: string, nullable: true}
+    TravelerStayQuote:
+      type: object
+      required: [id, draftId, revision, status, acceptedRevision, expired, propertyName, placeId, destinationSlug, checkIn, checkOut, guests, travelerTotal, includedTerms, cancellationTerms, room, expiresAt]
+      properties:
+        id: {type: string, format: uuid}
+        draftId: {type: string, format: uuid}
+        revision: {type: integer}
+        status: {type: string}
+        acceptedRevision: {type: integer, nullable: true}
+        expired: {type: boolean}
+        propertyName: {type: string}
+        placeId: {type: string, format: uuid}
+        destinationSlug: {type: string}
+        checkIn: {type: string, format: date}
+        checkOut: {type: string, format: date}
+        guests:
+          $ref: "#/components/schemas/HotelGuests"
+        travelerTotal:
+          $ref: "#/components/schemas/MinorAmount"
+        includedTerms:
+          $ref: "#/components/schemas/StayQuoteTerm"
+        cancellationTerms:
+          $ref: "#/components/schemas/StayQuoteTerm"
+        room:
+          type: object
+          required: [status, note]
+          properties:
+            status: {type: string, enum: [not_promised]}
+            note: {type: string}
+        expiresAt: {type: string, format: date-time}
+    StaffStayQuote:
+      allOf:
+        - $ref: "#/components/schemas/TravelerStayQuote"
+        - type: object
+          required: [travelerUserId, internalCost, internalNotes, issuedBy]
+          properties:
+            travelerUserId: {type: string, format: uuid}
+            internalCost:
+              allOf:
+                - $ref: "#/components/schemas/MinorAmount"
+              nullable: true
+            internalNotes: {type: string, nullable: true}
+            issuedBy: {type: string, format: uuid}
+    TravelerStayQuoteList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TravelerStayQuote"
+    StaffStayQuoteList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StaffStayQuote"
+    IssueStaffStayQuoteRequest:
+      type: object
+      additionalProperties: false
+      required: [placeId, checkIn, checkOut, adults, travelerTotalMinor, currency, includedTermsUnknown, cancellationTermsUnknown, expiresAt]
+      properties:
+        travelerUserId: {type: string, format: uuid}
+        travelerEmail: {type: string, format: email}
+        placeId: {type: string, format: uuid}
+        checkIn: {type: string, format: date}
+        checkOut: {type: string, format: date}
+        adults: {type: integer, minimum: 1, maximum: 20}
+        children: {type: integer, minimum: 0, maximum: 20}
+        travelerTotalMinor: {type: integer, minimum: 1}
+        currency: {type: string, enum: [EGP]}
+        includedTerms: {type: string, nullable: true}
+        includedTermsUnknown: {type: boolean}
+        cancellationTerms: {type: string, nullable: true}
+        cancellationTermsUnknown: {type: boolean}
+        expiresAt: {type: string, format: date-time}
+        internalCostMinor: {type: integer, nullable: true}
+        internalCostCurrency: {type: string, nullable: true}
+        internalNotes: {type: string, nullable: true}
+    ReviseStaffStayQuoteRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision, checkIn, checkOut, adults, travelerTotalMinor, currency, includedTermsUnknown, cancellationTermsUnknown, expiresAt]
+      properties:
+        expectedRevision: {type: integer, minimum: 1}
+        checkIn: {type: string, format: date}
+        checkOut: {type: string, format: date}
+        adults: {type: integer, minimum: 1, maximum: 20}
+        children: {type: integer, minimum: 0, maximum: 20}
+        travelerTotalMinor: {type: integer, minimum: 1}
+        currency: {type: string, enum: [EGP]}
+        includedTerms: {type: string, nullable: true}
+        includedTermsUnknown: {type: boolean}
+        cancellationTerms: {type: string, nullable: true}
+        cancellationTermsUnknown: {type: boolean}
+        expiresAt: {type: string, format: date-time}
+        internalCostMinor: {type: integer, nullable: true}
+        internalCostCurrency: {type: string, nullable: true}
+        internalNotes: {type: string, nullable: true}
+    AcceptStaffStayQuoteRequest:
+      type: object
+      additionalProperties: false
+      required: [revision]
+      properties:
+        revision: {type: integer, minimum: 1}
     MinorAmount:
       type: object
       required: [currency, totalMinor]

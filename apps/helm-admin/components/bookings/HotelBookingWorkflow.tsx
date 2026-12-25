@@ -29,6 +29,19 @@ function NotConfirmed({ note }: { note: string }) {
   );
 }
 
+function StayTerm({ term }: { term: { status: string; note: string } }) {
+  if (term.status === "recorded") return <span>{term.note}</span>;
+  if (term.status === "unknown") {
+    return (
+      <>
+        <span className={`${styles.badge} ${styles.badgePending}`}>Unknown</span>{" "}
+        <span className={styles.muted}>{term.note}</span>
+      </>
+    );
+  }
+  return <NotConfirmed note={term.note} />;
+}
+
 function AcceptedTerms({ detail }: { detail: HotelBookingDetail }) {
   const terms = detail.acceptedTerms;
   return (
@@ -59,11 +72,11 @@ function AcceptedTerms({ detail }: { detail: HotelBookingDetail }) {
         </li>
         <li>
           <strong>Meals</strong>
-          <span><NotConfirmed note={terms.meals.note} /></span>
+          <span><StayTerm term={terms.meals} /></span>
         </li>
         <li>
           <strong>Cancellation terms</strong>
-          <span><NotConfirmed note={terms.cancellation.note} /></span>
+          <span><StayTerm term={terms.cancellation} /></span>
         </li>
         <li>
           <strong>Accepted total</strong>

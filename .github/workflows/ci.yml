@@ -783,6 +783,33 @@ jobs:
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
 
+      - name: Staff-issued hotel quote and hotel queue (must not skip)
+        timeout-minutes: 10
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          SUPABASE_JWT_SECRET: test-only-helm-jwt-secret-min-32-chars!!
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          pnpm --filter @helm/helm-backend exec node --import tsx --test \
+            --test-reporter=tap --test-concurrency=1 --test-force-exit \
+            --test-timeout=600000 \
+            test/staff-stay-quote-domain.test.ts \
+            test/staff-stay-quote.integration.test.ts | tee "$out"
+          grep -E '^ok [0-9]+ - staff stay quote domain: research amount is rejected and unknown terms stay marked$' "$out"
+          grep -E '^ok [0-9]+ - Staff-issued hotel quote: unpublished Theanna quote reaches the hotel queue once$' "$out"
+          grep -E '^    ok [0-9]+ - issue: staff quote an unpublished draft with a labeled MOCK total; public search stays empty$' "$out"
+          grep -E '^    ok [0-9]+ - accept: only the assigned traveler can accept the current unexpired revision$' "$out"
+          grep -E '^    ok [0-9]+ - revise: an edit needs fresh acceptance and a stale checkout offer cannot be paid$' "$out"
+          grep -E '^    ok [0-9]+ - pay: mock payment creates one booking and one hotel-queue stay$' "$out"
+          grep -E '^    ok [0-9]+ - confirm: fake reservation, voucher, and traveler view; repeats stay one confirmation$' "$out"
+          grep -E '^    ok [0-9]+ - expired quote, price-increase block, and mock gate stay closed for public checkout$' "$out"
+          if grep -E '# (SKIP|TODO)' "$out"; then exit 1; fi
+          grep -E '^# tests 8$' "$out"
+          grep -E '^# pass 8$' "$out"
+          grep -E '^# fail 0$' "$out"
+          grep -E '^# skipped 0$' "$out"
+
       - name: Bangkok–Krabi–Phuket checkout and Trip Mode walkthroughs
         timeout-minutes: 5
         env:

@@ -10,6 +10,8 @@ import { DemoTripBookingsController, DemoTripBookingStaffController } from './de
 import { DemoTripBookingsService } from './demo-trip-bookings.service';
 import { ManualHotelBookingsAdminController, ManualHotelChangeController } from './manual-hotel-bookings.controller';
 import { ManualHotelBookingsService } from './manual-hotel-bookings.service';
+import { StaffStayQuotesAdminController, StaffStayQuotesTravelerController } from './staff-stay-quotes.controller';
+import { StaffStayQuotesService } from './staff-stay-quotes.service';
 import { PhuketCheckoutController } from './phuket-checkout.controller';
 import { PaymentRefundsAdminController } from './payment-refunds-admin.controller';
 import { PaymentRefundsService } from './payment-refunds.service';
@@ -30,10 +32,13 @@ import { SupplierBookingsService } from './supplier-bookings.service';
     PaymentRefundsAdminController,
     ManualHotelBookingsAdminController,
     ManualHotelChangeController,
+    StaffStayQuotesAdminController,
+    StaffStayQuotesTravelerController,
   ],
   providers: [
     DemoTripBookingsService, BookingSupportService, PhuketCheckoutService, SupplierBookingsService, PaymentRefundsService,
     ManualHotelBookingsService,
+    StaffStayQuotesService,
   ],
   exports: [DemoTripBookingsService, PhuketCheckoutService],
 })

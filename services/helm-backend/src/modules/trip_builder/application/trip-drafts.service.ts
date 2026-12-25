@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppException } from '../../../common/errors/app.exception';
 import type { AuthPrincipal } from '../../../infrastructure/ports/auth.port';
+import { STAFF_ISSUED_STAY_QUOTE_KIND } from '../../bookings/domain/staff-stay-quote';
 import {
   TripDraftsRepository,
   type TripDraftItinerary,
@@ -28,6 +29,7 @@ export class TripDraftsService {
   ) {}
 
   create(principal: AuthPrincipal, body: CreateTripDraftBody): Promise<TripDraftRow> {
+    this.rejectStaffIssuedQuote(body.constraints);
     return this.drafts.create({
       userId: principal.userId,
       destinationId: body.destinationId,
@@ -90,6 +92,9 @@ export class TripDraftsService {
         'Planner-managed drafts must be updated through planner draft APIs, not legacy draft edit',
       );
     }
+    const current = await this.drafts.getForOwner(principal.userId, id);
+    this.rejectStaffIssuedQuote(current?.constraints);
+    this.rejectStaffIssuedQuote(body.constraints);
     const row = await this.drafts.updateForOwner({
       userId: principal.userId,
       id,
@@ -105,6 +110,8 @@ export class TripDraftsService {
   }
 
   async remove(principal: AuthPrincipal, id: string): Promise<void> {
+    const current = await this.drafts.getForOwner(principal.userId, id);
+    this.rejectStaffIssuedQuote(current?.constraints);
     const result = await this.drafts.softDeleteForOwner(principal.userId, id);
     if (result === 'not_found') {
       throw AppException.notFound('Trip draft not found');
@@ -115,5 +122,11 @@ export class TripDraftsService {
       );
     }
     // `deleted` and `already_deleted` both succeed (idempotent owner retry).
+  }
+
+  private rejectStaffIssuedQuote(constraints: Record<string, unknown> | undefined) {
+    if (constraints && constraints.kind === STAFF_ISSUED_STAY_QUOTE_KIND) {
+      throw AppException.conflict('Staff-issued stay quotes cannot be edited from trip drafts');
+    }
   }
 }
