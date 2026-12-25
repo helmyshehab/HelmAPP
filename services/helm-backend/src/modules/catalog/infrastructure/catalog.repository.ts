@@ -3,7 +3,15 @@ import { sql } from 'drizzle-orm';
 import { DRIZZLE, type DrizzleClient } from '../../../infrastructure/adapters/drizzle/drizzle.client';
 import { AppException } from '../../../common/errors/app.exception';
 import type { LifecycleStatus } from '../domain/lifecycle';
+import { LIFECYCLE_STATUSES } from '../domain/lifecycle';
 import type { PlaceCategory } from '../domain/categories';
+import {
+  BALI_DESTINATION_SLUGS,
+  BALI_IDENTITY_EXPORT_SCOPE,
+  hostnameOf,
+  uniqueSorted,
+  type BaliCatalogIdentityExport,
+} from '../domain/bali-catalog-identity-export';
 import { CATALOG_MEDIA_BUCKET, PLACE_COVER_BUCKET } from '../../../infrastructure/ports/storage.port';
 import {
   activateContentWriteHelper,
@@ -2812,6 +2820,257 @@ export class CatalogRepository {
         storagePath: string;
       }[])[0];
       return asset ?? null;
+    });
+  }
+
+  async exportBaliCatalogIdentity(): Promise<BaliCatalogIdentityExport> {
+    const db = this.requireDb();
+    return db.transaction(async (tx) => {
+      await tx.execute(sql`set transaction read only`);
+
+      const destinationRows = await tx.execute(sql`
+        with recursive bali_roots as (
+          select d.id
+          from catalog.destinations d
+          where d.country_code = 'ID'
+            and (
+              d.slug in (${sql.join(BALI_DESTINATION_SLUGS.map((slug) => sql`${slug}`), sql`, `)})
+              or d.slug like 'bali-%'
+            )
+        ),
+        bali_tree as (
+          select id from bali_roots
+          union
+          select child.id
+          from catalog.destinations child
+          join bali_tree parent on child.parent_id = parent.id
+          where child.country_code = 'ID'
+        ),
+        bali_related as (
+          select id from bali_tree
+          union
+          select parent.id
+          from catalog.destinations dest
+          join bali_related related on dest.id = related.id
+          join catalog.destinations parent on parent.id = dest.parent_id
+          where parent.country_code = 'ID'
+        )
+        select
+          d.id::text as id,
+          d.external_key as "externalKey",
+          d.slug,
+          d.name_en as "nameEn",
+          d.name_ar as "nameAr",
+          d.lifecycle_status as "lifecycleStatus",
+          d.parent_id::text as "parentId",
+          d.country_code as "countryCode",
+          d.address_text as "addressText",
+          d.latitude::float8 as latitude,
+          d.longitude::float8 as longitude,
+          d.website_url as "websiteUrl"
+        from catalog.destinations d
+        join bali_related related on related.id = d.id
+        order by d.slug, d.id
+      `);
+
+      const destinations = (destinationRows as unknown as Array<{
+        id: string;
+        externalKey: string | null;
+        slug: string;
+        nameEn: string;
+        nameAr: string;
+        lifecycleStatus: LifecycleStatus;
+        parentId: string | null;
+        countryCode: string;
+        addressText: string | null;
+        latitude: number | null;
+        longitude: number | null;
+        websiteUrl: string | null;
+      }>);
+      const destinationIds = destinations.map((row) => row.id);
+
+      const placeRows = destinationIds.length === 0
+        ? []
+        : await tx.execute(sql`
+            with recursive bali_roots as (
+              select d.id
+              from catalog.destinations d
+              where d.country_code = 'ID'
+                and (
+                  d.slug in (${sql.join(BALI_DESTINATION_SLUGS.map((slug) => sql`${slug}`), sql`, `)})
+                  or d.slug like 'bali-%'
+                )
+            ),
+            bali_tree as (
+              select id from bali_roots
+              union
+              select child.id
+              from catalog.destinations child
+              join bali_tree parent on child.parent_id = parent.id
+              where child.country_code = 'ID'
+            )
+            select
+              p.id::text as id,
+              p.external_key as "externalKey",
+              p.slug,
+              p.name_en as "nameEn",
+              p.name_ar as "nameAr",
+              p.lifecycle_status as "lifecycleStatus",
+              p.destination_id::text as "destinationId",
+              d.slug as "destinationSlug",
+              p.address_text as "addressText",
+              p.latitude::float8 as latitude,
+              p.longitude::float8 as longitude,
+              p.website_url as "websiteUrl",
+              coalesce((
+                select json_agg(
+                  json_build_object('type', s.source_type, 'url', s.url)
+                  order by s.source_type, s.url
+                )
+                from catalog.entity_sources es
+                join catalog.sources s on s.id = es.source_id
+                where es.entity_type = 'place'
+                  and es.entity_id = p.id
+                  and s.url is not null
+                  and s.source_type in ('booking_platform', 'hotel_website', 'official_website')
+              ), '[]'::json) as "sourceLinks"
+            from catalog.places p
+            join catalog.destinations d on d.id = p.destination_id
+            join bali_tree tree on tree.id = p.destination_id
+            order by d.slug, p.slug, p.id
+          `);
+
+      const places = placeRows as unknown as Array<{
+        id: string;
+        externalKey: string | null;
+        slug: string;
+        nameEn: string;
+        nameAr: string;
+        lifecycleStatus: LifecycleStatus;
+        destinationId: string;
+        destinationSlug: string;
+        addressText: string | null;
+        latitude: number | null;
+        longitude: number | null;
+        websiteUrl: string | null;
+        sourceLinks: Array<{ type: string; url: string }> | string;
+      }>;
+      const placeIds = places.map((row) => row.id);
+
+      const mappingRows = destinationIds.length === 0 && placeIds.length === 0
+        ? []
+        : await tx.execute(sql`
+            select
+              m.mapping_key as "mappingKey",
+              m.place_id::text as "placeId",
+              m.destination_id::text as "destinationId",
+              m.supplier_code as "supplierCode",
+              m.approved
+            from catalog.intake_identity_mappings m
+            where
+              (${placeIds.length === 0 ? sql`false` : sql`m.place_id in (${sql.join(placeIds.map((id) => sql`${id}::uuid`), sql`, `)})`})
+              or (${destinationIds.length === 0 ? sql`false` : sql`m.destination_id in (${sql.join(destinationIds.map((id) => sql`${id}::uuid`), sql`, `)})`})
+            order by m.mapping_key, m.id
+          `);
+
+      const identityMappings = (mappingRows as unknown as Array<{
+        mappingKey: string;
+        placeId: string | null;
+        destinationId: string | null;
+        supplierCode: string | null;
+        approved: boolean;
+      }>).map((row) => ({
+        mappingKey: row.mappingKey,
+        placeId: row.placeId,
+        destinationId: row.destinationId,
+        supplierCode: row.supplierCode,
+        approved: Boolean(row.approved),
+      }));
+
+      const mappingKeysByPlace = new Map<string, string[]>();
+      const mappingKeysByDestination = new Map<string, string[]>();
+      for (const mapping of identityMappings) {
+        if (mapping.placeId) {
+          mappingKeysByPlace.set(
+            mapping.placeId,
+            uniqueSorted([...(mappingKeysByPlace.get(mapping.placeId) ?? []), mapping.mappingKey]),
+          );
+        }
+        if (mapping.destinationId) {
+          mappingKeysByDestination.set(
+            mapping.destinationId,
+            uniqueSorted([
+              ...(mappingKeysByDestination.get(mapping.destinationId) ?? []),
+              mapping.mappingKey,
+            ]),
+          );
+        }
+      }
+
+      return {
+        scope: BALI_IDENTITY_EXPORT_SCOPE,
+        exportedAt: new Date().toISOString(),
+        statusesVisible: LIFECYCLE_STATUSES,
+        destinations: destinations.map((row) => {
+          const mappingKeys = mappingKeysByDestination.get(row.id) ?? [];
+          return {
+            id: row.id,
+            externalKey: row.externalKey,
+            slug: row.slug,
+            nameEn: row.nameEn,
+            nameAr: row.nameAr,
+            aliases: mappingKeys.filter((key) => key !== row.externalKey && key !== row.slug),
+            lifecycleStatus: row.lifecycleStatus,
+            parentId: row.parentId,
+            countryCode: row.countryCode,
+            addressText: row.addressText,
+            latitude: row.latitude,
+            longitude: row.longitude,
+            websiteUrl: row.websiteUrl,
+            websiteDomain: hostnameOf(row.websiteUrl),
+            mappingKeys,
+          };
+        }),
+        places: places.map((row) => {
+          const sourceLinks = Array.isArray(row.sourceLinks)
+            ? row.sourceLinks
+            : typeof row.sourceLinks === 'string'
+              ? (JSON.parse(row.sourceLinks) as Array<{ type: string; url: string }>)
+              : [];
+          const officialUrls = uniqueSorted(
+            sourceLinks
+              .filter((link) => link.type === 'official_website' || link.type === 'hotel_website')
+              .map((link) => link.url),
+          );
+          const websiteUrl = row.websiteUrl ?? officialUrls[0] ?? null;
+          const bookingUrls = uniqueSorted(
+            sourceLinks
+              .filter((link) => link.type === 'booking_platform')
+              .map((link) => link.url),
+          );
+          const mappingKeys = mappingKeysByPlace.get(row.id) ?? [];
+          return {
+            id: row.id,
+            externalKey: row.externalKey,
+            slug: row.slug,
+            nameEn: row.nameEn,
+            nameAr: row.nameAr,
+            aliases: mappingKeys.filter((key) => key !== row.externalKey && key !== row.slug),
+            lifecycleStatus: row.lifecycleStatus,
+            destinationId: row.destinationId,
+            destinationSlug: row.destinationSlug,
+            addressText: row.addressText,
+            latitude: row.latitude,
+            longitude: row.longitude,
+            websiteUrl,
+            websiteDomain: hostnameOf(websiteUrl),
+            bookingUrls,
+            bookingDomains: uniqueSorted(bookingUrls.map((url) => hostnameOf(url))),
+            mappingKeys,
+          };
+        }),
+        identityMappings,
+      };
     });
   }
 }

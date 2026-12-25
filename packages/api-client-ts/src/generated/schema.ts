@@ -1589,6 +1589,29 @@ export interface paths {
         patch: operations["adminUpdateCountryMediaMetadata"];
         trace?: never;
     };
+    "/v1/admin/catalog/exports/bali-identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff read-only Bali catalog identity export
+         * @description Returns Bali destinations, places, and intake identity mappings in every
+         *     lifecycle status. The query is scoped on the server and runs in a
+         *     read-only transaction. The payload excludes credentials, traveler data,
+         *     pricing, contact details, and staff notes.
+         */
+        get: operations["adminExportBaliCatalogIdentity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/catalog/places": {
         parameters: {
             query?: never;
@@ -3510,6 +3533,65 @@ export interface components {
             id: string;
             slug: string;
             lifecycleStatus: components["schemas"]["LifecycleStatus"];
+        };
+        BaliCatalogIdentityExport: {
+            /** @enum {string} */
+            scope: "bali";
+            /** Format: date-time */
+            exportedAt: string;
+            statusesVisible: components["schemas"]["LifecycleStatus"][];
+            destinations: components["schemas"]["BaliCatalogIdentityDestination"][];
+            places: components["schemas"]["BaliCatalogIdentityPlace"][];
+            identityMappings: components["schemas"]["BaliCatalogIdentityMapping"][];
+        };
+        BaliCatalogIdentityDestination: {
+            /** Format: uuid */
+            id: string;
+            externalKey?: string | null;
+            slug: string;
+            nameEn: string;
+            nameAr: string;
+            aliases: string[];
+            lifecycleStatus: components["schemas"]["LifecycleStatus"];
+            /** Format: uuid */
+            parentId?: string | null;
+            countryCode: string;
+            addressText?: string | null;
+            latitude?: number | null;
+            longitude?: number | null;
+            websiteUrl?: string | null;
+            websiteDomain?: string | null;
+            mappingKeys: string[];
+        };
+        BaliCatalogIdentityPlace: {
+            /** Format: uuid */
+            id: string;
+            externalKey?: string | null;
+            slug: string;
+            nameEn: string;
+            nameAr: string;
+            aliases: string[];
+            lifecycleStatus: components["schemas"]["LifecycleStatus"];
+            /** Format: uuid */
+            destinationId: string;
+            destinationSlug: string;
+            addressText?: string | null;
+            latitude?: number | null;
+            longitude?: number | null;
+            websiteUrl?: string | null;
+            websiteDomain?: string | null;
+            bookingUrls?: string[];
+            bookingDomains?: string[];
+            mappingKeys: string[];
+        };
+        BaliCatalogIdentityMapping: {
+            mappingKey: string;
+            /** Format: uuid */
+            placeId?: string | null;
+            /** Format: uuid */
+            destinationId?: string | null;
+            supplierCode?: string | null;
+            approved: boolean;
         };
         PlaceAdmin: {
             /** Format: uuid */
@@ -7200,6 +7282,28 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    adminExportBaliCatalogIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bali identity export */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaliCatalogIdentityExport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     adminListCatalogPlaces: {

@@ -227,6 +227,10 @@ export class CatalogAdminService {
     });
   }
 
+  async exportBaliCatalogIdentity() {
+    return this.repo.exportBaliCatalogIdentity();
+  }
+
   async listStaffDestinations(query: {
     q?: string;
     country?: string;

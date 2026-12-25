@@ -67,6 +67,8 @@ export type CategoryListResponse = components["schemas"]["CategoryListResponse"]
 export type TagListResponse = components["schemas"]["TagListResponse"];
 export type PlaceAdminSummary = components["schemas"]["PlaceAdminSummary"];
 export type PlaceAdmin = components["schemas"]["PlaceAdmin"];
+export type BaliCatalogIdentityExport =
+  components["schemas"]["BaliCatalogIdentityExport"];
 export type CatalogImportResult = components["schemas"]["CatalogImportResult"];
 export type CatalogImportRunStatus = components["schemas"]["CatalogImportRunStatus"];
 export type CatalogImportRunListItem = components["schemas"]["CatalogImportRunListItem"];
@@ -1090,6 +1092,11 @@ export function createHelmClient(options: HelmClientOptions) {
           limit: params.limit,
           offset: params.offset,
         })}`,
+      );
+    },
+    async adminExportBaliCatalogIdentity(): Promise<BaliCatalogIdentityExport> {
+      return getJson<BaliCatalogIdentityExport>(
+        "/v1/admin/catalog/exports/bali-identity",
       );
     },
     async adminListCatalogPlaces(params?: {
