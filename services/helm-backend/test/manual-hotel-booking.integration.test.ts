@@ -597,6 +597,152 @@ test('Manual hotel booking: queue, record, confirm once, and traveler view for a
       assert.equal(stay.details.room, 'MOCK Garden room');
       travelerLeaks(travelerBooking.json, 'changed booking');
     });
+
+    await t.test('rebooking: a cancelled stay keeps its history, and the replacement follows the same review rules', async () => {
+      const stay = await paidBooking('rebook');
+      const route = `${queueRoute}/${stay.stayId}`;
+      const changeRoute = `/trips/demo-bookings/${stay.bookingId}/services/${stay.stayId}/hotel-change`;
+      const documentRoute = `/trips/demo-bookings/${stay.bookingId}/services/${stay.stayId}/document`;
+      const before = await snapshot(stay.bookingId);
+      const stayIntents = await intents(stay.bookingId);
+      const [departure] = await db<{ id: string }[]>`
+        select id::text from bookings.demo_booking_services
+        where booking_id = ${stay.bookingId}::uuid and service_key like '%hotel_to_airport'
+      `;
+      const departurePickup = `${CHECK_OUT}T08:00:00+08:00`;
+      assert.equal((await call(`/admin/trips/demo-bookings/${stay.bookingId}/services/${departure!.id}`, operator, {
+        status: 'confirmed',
+        details: {
+          pickup: 'MOCK Garden Hotel', dropoff: 'Ngurah Rai International Airport (DPS)', pickupAt: departurePickup,
+          providerContact: '+62 361 000 000', confirmationReference: 'MOCK-TRF-0200',
+        },
+      }, 'PATCH')).status, 200);
+
+      assert.equal((await call(`${route}/reservation`, operator, reservationBody({
+        confirmationReference: 'MOCK-HTL-0200',
+      }), 'PUT')).status, 200);
+      assert.equal((await upload(`${route}/voucher`, operator, PDF, 'application/pdf', 'MOCK-original.pdf')).status, 200);
+      assert.equal((await call(`${route}/confirm`, operator, {})).status, 200);
+      assert.equal((await call(documentRoute, customer)).status, 200);
+
+      const cancelled = await call(`${route}/cancel`, operator, { reason: 'MOCK hotel cancelled the reservation' });
+      assert.equal(cancelled.status, 200, JSON.stringify(cancelled.json));
+      assert.equal(cancelled.json.reservation, null);
+      assert.equal(cancelled.json.canCancel, false);
+      assert.equal(cancelled.json.cancelledReservations.length, 1);
+      assert.equal(cancelled.json.cancelledReservations[0].status, 'cancelled');
+      assert.equal(cancelled.json.cancelledReservations[0].confirmationReference, 'MOCK-HTL-0200');
+      assert.equal(cancelled.json.cancelledReservations[0].cancellationReason, 'MOCK hotel cancelled the reservation');
+      assert.equal(cancelled.json.cancelledReservations[0].cancelledVoucherFileName, 'MOCK-original.pdf');
+      assert.equal(cancelled.json.voucher.available, false);
+      assert.equal((await call(`${route}/cancel`, operator, { reason: 'again' })).status, 409);
+      await assert.rejects(
+        db`update bookings.manual_stay_reservations set cancellation_reason = 'changed'
+           where service_id = ${stay.stayId}::uuid and status = 'cancelled'`,
+        rejectsWith('25006', /never changed/),
+      );
+
+      const afterCancel = await call(`/trips/demo-bookings/${stay.bookingId}`, customer);
+      const cancelledStay = (afterCancel.json.services as Json[]).find(({ id }) => id === stay.stayId)!;
+      assert.deepEqual(
+        [cancelledStay.status, cancelledStay.cancelled, cancelledStay.document.available, cancelledStay.details],
+        ['needs_attention', true, false, {}],
+      );
+      assert.equal(cancelledStay.attentionNote, 'Your hotel stay was cancelled. HELM is arranging a replacement stay.');
+      assert.equal((await call(documentRoute, customer)).status, 404);
+      assert.equal((await call(documentRoute, otherTraveler)).status, 404);
+      assert.equal((await call(documentRoute, null)).status, 401);
+      travelerLeaks(afterCancel.json, 'cancelled booking');
+      assert.ok(!JSON.stringify(afterCancel.json).includes('MOCK hotel cancelled'), 'the staff reason stays private');
+      const queue = await call(queueRoute, operator);
+      assert.ok((queue.json.items as Json[]).some((item) => item.serviceId === stay.stayId));
+
+      const replacement = await call(`${route}/reservation`, operator, reservationBody({
+        propertyMatches: false, bookedPropertyName: 'MOCK Replacement Villa',
+        confirmationReference: 'MOCK-HTL-0201', checkOutAt: '2027-03-16T11:00:00+08:00',
+        supplierCostMinor: 1_250_000,
+      }), 'PUT');
+      assert.equal(replacement.status, 200, JSON.stringify(replacement.json));
+      assert.equal(replacement.json.reservation.replacesReservationId, cancelled.json.cancelledReservations[0].id);
+      assert.deepEqual(replacement.json.reservation.materialChanges.map(({ term }: Json) => term), ['property', 'checkOut']);
+      assert.equal(replacement.json.reservation.materialChanges[0].booked, 'MOCK Replacement Villa');
+      assert.equal(replacement.json.queueStatus, 'awaiting_traveler_acceptance');
+      assert.deepEqual(replacement.json.scheduleConflicts, [
+        `The departure transfer is booked for ${CHECK_OUT} 08:00 Bali time, but the hotel checkout is 2027-03-16.`,
+      ]);
+      assert.equal((await upload(`${route}/voucher`, operator, PDF, 'application/pdf', 'MOCK-replacement.pdf')).status, 200);
+      assert.equal((await call(documentRoute, customer)).status, 404, 'the new voucher stays locked until confirmation');
+
+      const pending = await call(changeRoute, customer);
+      assert.equal(pending.json.status, 'awaiting_acceptance');
+      assert.equal(pending.json.changes.find(({ term }: Json) => term === 'property').booked, 'MOCK Replacement Villa');
+      travelerLeaks(pending.json, 'replacement review');
+      const edited = await call(`${route}/reservation`, operator, reservationBody({
+        propertyMatches: false, bookedPropertyName: 'MOCK Replacement Villa',
+        confirmationReference: 'MOCK-HTL-0201', checkOutAt: '2027-03-16T11:00:00+08:00',
+        meals: 'Breakfast for two', supplierCostMinor: 1_250_000,
+      }), 'PUT');
+      assert.equal(edited.status, 200, JSON.stringify(edited.json));
+      assert.equal((await call(`${changeRoute}/accept`, customer, { version: pending.json.version })).status, 409);
+      const latest = await call(changeRoute, customer);
+      assert.equal((await call(`${changeRoute}/accept`, customer, { version: latest.json.version })).json.status, 'accepted');
+      const acceptedStay = ((await call(`/trips/demo-bookings/${stay.bookingId}`, customer)).json.services as Json[])
+        .find(({ id }) => id === stay.stayId)!;
+      assert.deepEqual([acceptedStay.status, acceptedStay.document.available], ['needs_attention', false]);
+
+      const confirmed = await call(`${route}/confirm`, operator, {});
+      assert.equal(confirmed.status, 200, JSON.stringify(confirmed.json));
+      const replay = await call(`${route}/confirm`, operator, {});
+      assert.deepEqual([replay.status, replay.json.replayed], [200, true]);
+      const traveler = await call(`/trips/demo-bookings/${stay.bookingId}`, customer);
+      const confirmedStay = (traveler.json.services as Json[]).find(({ id }) => id === stay.stayId)!;
+      assert.equal(confirmedStay.status, 'confirmed');
+      assert.equal(confirmedStay.cancelled, false);
+      assert.equal(confirmedStay.details.property, 'MOCK Replacement Villa');
+      assert.equal(confirmedStay.details.checkOutAt, '2027-03-16T11:00:00+08:00');
+      assert.equal(confirmedStay.details.reservationReference, 'MOCK-HTL-0201');
+      assert.equal(confirmedStay.document.available, true);
+      assert.equal(confirmedStay.document.fileName, 'MOCK-replacement.pdf');
+      assert.equal((await call(documentRoute, customer)).status, 200);
+      assert.equal((await call(documentRoute, otherTraveler)).status, 404);
+      travelerLeaks(traveler.json, 'rebooked booking');
+      const transfer = (traveler.json.services as Json[]).find(({ id }) => id === departure!.id)!;
+      assert.equal(transfer.details.pickupAt, departurePickup);
+
+      const history = await db<{ status: string; reference: string }[]>`
+        select status, confirmation_reference as reference from bookings.manual_stay_reservations
+        where service_id = ${stay.stayId}::uuid order by created_at
+      `;
+      assert.deepEqual(history.map((row) => [row.status, row.reference]), [
+        ['cancelled', 'MOCK-HTL-0200'], ['confirmed', 'MOCK-HTL-0201'],
+      ]);
+      assert.deepEqual(await snapshot(stay.bookingId), before);
+      assert.equal(await intents(stay.bookingId), stayIntents);
+      assert.equal(traveler.json.totalMinor, 1_380_000);
+    });
+
+    await t.test('rebooking price increase: a higher traveler price stays blocked on the replacement', async () => {
+      const stay = await paidBooking('rebook-price');
+      const route = `${queueRoute}/${stay.stayId}`;
+      assert.equal((await call(`${route}/reservation`, operator, reservationBody({
+        confirmationReference: 'MOCK-HTL-0300',
+      }), 'PUT')).status, 200);
+      assert.equal((await upload(`${route}/voucher`, operator, PDF, 'application/pdf', 'MOCK-price.pdf')).status, 200);
+      assert.equal((await call(`${route}/confirm`, operator, {})).status, 200);
+      assert.equal((await call(`${route}/cancel`, operator, { reason: 'MOCK cancelled for price test' })).status, 200);
+      const recorded = await call(`${route}/reservation`, operator, reservationBody({
+        confirmationReference: 'MOCK-HTL-0301', travelerPriceIncreaseMinor: 50_000,
+      }), 'PUT');
+      assert.equal(recorded.json.queueStatus, 'blocked_price_increase');
+      const changeRoute = `/trips/demo-bookings/${stay.bookingId}/services/${stay.stayId}/hotel-change`;
+      const change = await call(changeRoute, customer);
+      assert.equal((await call(`${changeRoute}/accept`, customer, { version: change.json.version })).status, 200);
+      assert.equal((await upload(`${route}/voucher`, operator, PDF, 'application/pdf', 'MOCK-price-2.pdf')).status, 200);
+      const blocked = await call(`${route}/confirm`, operator, {});
+      assert.equal(blocked.status, 409, JSON.stringify(blocked.json));
+      assert.match(JSON.stringify(blocked.json), /raise the traveler price/);
+      assert.equal(await intents(stay.bookingId), 1);
+    });
   } catch (error) {
     primaryError = error;
     throw error;

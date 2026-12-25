@@ -365,6 +365,22 @@ export function createHelmClient(options: HelmClientOptions) {
       if (!res.ok) throw new Error(`confirmHotelBooking failed: ${res.status}`);
       return (await res.json()) as HotelBookingDetail & { replayed: boolean };
     },
+    async cancelHotelBooking(
+      serviceId: string,
+      body: { reason: string },
+      accessToken?: string,
+    ): Promise<HotelBookingDetail> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("cancelHotelBooking requires an access token");
+      const path = `/v1/admin/hotel-bookings/${encodeURIComponent(serviceId)}/cancel`;
+      const res = await fetchImpl(`${base}${path}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`cancelHotelBooking failed: ${res.status}`);
+      return (await res.json()) as HotelBookingDetail;
+    },
     async listDemoTripBookings(accessToken?: string): Promise<DemoTripBookingList> {
       const token = accessToken ?? options.accessToken;
       if (!token) throw new Error("listDemoTripBookings requires an access token");

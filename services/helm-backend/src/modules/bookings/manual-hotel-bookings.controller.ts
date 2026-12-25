@@ -18,7 +18,12 @@ import { TravelerTripPricingInterceptor } from '../../common/http/traveler-trip-
 import { ZodValidationPipe } from '../../common/http/zod-validation.pipe';
 import type { AuthPrincipal } from '../../infrastructure/ports/auth.port';
 import { BookingDocumentUploadInterceptor } from './booking-document-upload.interceptor';
-import { recordManualReservationBody, type RecordManualReservation } from './domain/manual-stay-reservation';
+import {
+  cancelManualStayBody,
+  recordManualReservationBody,
+  type CancelManualStay,
+  type RecordManualReservation,
+} from './domain/manual-stay-reservation';
 import { ManualHotelBookingsService } from './manual-hotel-bookings.service';
 
 const uuidParam = new ZodValidationPipe(z.string().uuid());
@@ -69,6 +74,17 @@ export class ManualHotelBookingsAdminController {
   @Roles('operator', 'administrator', 'super-administrator')
   confirm(@CurrentUser() actor: AuthPrincipal, @Param('serviceId', uuidParam) serviceId: string) {
     return this.bookings.confirm(actor, serviceId);
+  }
+
+  @Post(':serviceId/cancel')
+  @HttpCode(200)
+  @Roles('operator', 'administrator', 'super-administrator')
+  cancel(
+    @CurrentUser() actor: AuthPrincipal,
+    @Param('serviceId', uuidParam) serviceId: string,
+    @Body(new ZodValidationPipe(cancelManualStayBody)) body: CancelManualStay,
+  ) {
+    return this.bookings.cancel(actor, serviceId, body);
   }
 }
 

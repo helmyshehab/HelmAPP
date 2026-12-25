@@ -329,6 +329,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/hotel-bookings/{serviceId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a confirmed hotel stay so staff can book a replacement
+         * @description Marks the confirmed reservation cancelled and keeps it, its voucher, and its history. The stay returns to the hotel queue with a traveler-facing note. The traveler can no longer open the cancelled voucher. No charge, refund, or supplier call is made. The staff reason is never shown to the traveler.
+         */
+        post: operations["cancelHotelBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/hotel-bookings/{serviceId}/confirm": {
         parameters: {
             query?: never;
@@ -2549,6 +2569,8 @@ export interface components {
             internalNotes?: string | null;
             /** @description False when the booked property is not the accepted one. */
             propertyMatches: boolean;
+            /** @description Required when propertyMatches is false. The traveler sees this name in the changed-terms review. */
+            bookedPropertyName?: string | null;
             /** Format: date-time */
             checkInAt: string;
             /** Format: date-time */
@@ -2575,6 +2597,13 @@ export interface components {
             confirmationReference: string | null;
             internalNotes: string | null;
             propertyMatches: boolean;
+            /** @description The booked property when it is not the accepted one. */
+            propertyName: string | null;
+            /**
+             * Format: uuid
+             * @description The cancelled reservation this replacement follows.
+             */
+            replacesReservationId: string | null;
             /** Format: date-time */
             checkInAt: string;
             /** Format: date-time */
@@ -2591,10 +2620,16 @@ export interface components {
             travelerAcceptedVersion: string | null;
             travelerAcceptedAt: string | null;
             /** @enum {string} */
-            status: "open" | "confirmed";
+            status: "open" | "confirmed" | "cancelled";
             confirmedAt: string | null;
             /** Format: uuid */
             confirmedBy: string | null;
+            cancelledAt: string | null;
+            /** Format: uuid */
+            cancelledBy: string | null;
+            /** @description Staff-only. */
+            cancellationReason: string | null;
+            cancelledVoucherFileName: string | null;
             /** Format: uuid */
             recordedBy: string;
             /** Format: uuid */
@@ -2621,7 +2656,10 @@ export interface components {
             acceptedTerms: components["schemas"]["AcceptedStayTerms"];
             /** @description The accepted stay cost line from the frozen quote. Staff-only. */
             acceptedStayCost: components["schemas"]["MinorAmount"] | null;
+            /** @description The live reservation. Null after cancellation until staff record a replacement. */
             reservation: components["schemas"]["HotelReservation"] | null;
+            /** @description Cancelled reservations kept as history, oldest first. Staff-only. */
+            cancelledReservations: components["schemas"]["HotelReservation"][];
             voucher: {
                 available: boolean;
                 fileName: string | null;
@@ -2630,6 +2668,7 @@ export interface components {
             };
             queueStatus: components["schemas"]["HotelBookingQueueStatus"] | null;
             canConfirm: boolean;
+            canCancel: boolean;
             blockers: string[];
             /** @description Confirmed flights, transfers, or activities whose booked times no longer fit the booked hotel dates, in Bali time. They are never moved automatically; staff review them. Staff-only. */
             scheduleConflicts: string[];
@@ -4925,6 +4964,46 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             /** @description No hotel reservation has been recorded yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancelHotelBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Staff-only. */
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Hotel booking detail after cancellation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HotelBookingDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The stay is not confirmed */
             409: {
                 headers: {
                     [name: string]: unknown;

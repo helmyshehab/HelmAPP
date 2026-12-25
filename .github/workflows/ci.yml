@@ -760,10 +760,12 @@ jobs:
           grep -E '^    ok [0-9]+ - traveler: sees the confirmed stay, reference, and voucher, never the supplier cost$' "$out"
           grep -E '^    ok [0-9]+ - price increase: a higher traveler price blocks confirmation even after acceptance; supplier cost alone does not$' "$out"
           grep -E '^    ok [0-9]+ - changed terms: other material changes wait for acceptance, and editing them voids the earlier acceptance$' "$out"
+          grep -E '^    ok [0-9]+ - rebooking: a cancelled stay keeps its history, and the replacement follows the same review rules$' "$out"
+          grep -E '^    ok [0-9]+ - rebooking price increase: a higher traveler price stays blocked on the replacement$' "$out"
           grep -E '^ok [0-9]+ - schedule conflicts: confirmed services keep their times and mismatches against the booked hotel dates are listed$' "$out"
           if grep -E '# (SKIP|TODO)' "$out"; then exit 1; fi
-          grep -E '^# tests 13$' "$out"
-          grep -E '^# pass 13$' "$out"
+          grep -E '^# tests 15$' "$out"
+          grep -E '^# pass 15$' "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
 

@@ -575,6 +575,49 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           description: No hotel reservation has been recorded yet
+  /v1/admin/hotel-bookings/{serviceId}/cancel:
+    post:
+      operationId: cancelHotelBooking
+      summary: Cancel a confirmed hotel stay so staff can book a replacement
+      description: >
+        Marks the confirmed reservation cancelled and keeps it, its voucher, and its history. The stay returns to the
+        hotel queue with a traveler-facing note. The traveler can no longer open the cancelled voucher. No charge,
+        refund, or supplier call is made. The staff reason is never shown to the traveler.
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: serviceId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 1000, description: Staff-only.}
+      responses:
+        "200":
+          description: Hotel booking detail after cancellation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HotelBookingDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The stay is not confirmed
   /v1/admin/hotel-bookings/{serviceId}/confirm:
     post:
       operationId: confirmHotelBooking
@@ -4671,6 +4714,11 @@ components:
         confirmationReference: {type: string, maxLength: 120, nullable: true}
         internalNotes: {type: string, maxLength: 4000, nullable: true, description: Staff-only.}
         propertyMatches: {type: boolean, description: False when the booked property is not the accepted one.}
+        bookedPropertyName:
+          type: string
+          maxLength: 200
+          nullable: true
+          description: Required when propertyMatches is false. The traveler sees this name in the changed-terms review.
         checkInAt: {type: string, format: date-time}
         checkOutAt: {type: string, format: date-time}
         adults: {type: integer, minimum: 1, maximum: 20}
@@ -4686,7 +4734,7 @@ components:
         otherMaterialChange: {type: string, maxLength: 1000, nullable: true}
     HotelReservation:
       type: object
-      required: [id, bookingChannel, supplierCostMinor, supplierCurrency, confirmationReference, internalNotes, propertyMatches, checkInAt, checkOutAt, adults, children, room, meals, cancellationTerms, travelerPriceIncreaseMinor, otherMaterialChange, materialChanges, termsVersion, travelerAcceptedVersion, travelerAcceptedAt, status, confirmedAt, confirmedBy, recordedBy, updatedBy, createdAt, updatedAt, internalCostDifferenceMinor]
+      required: [id, bookingChannel, supplierCostMinor, supplierCurrency, confirmationReference, internalNotes, propertyMatches, propertyName, replacesReservationId, checkInAt, checkOutAt, adults, children, room, meals, cancellationTerms, travelerPriceIncreaseMinor, otherMaterialChange, materialChanges, termsVersion, travelerAcceptedVersion, travelerAcceptedAt, status, confirmedAt, confirmedBy, cancelledAt, cancelledBy, cancellationReason, cancelledVoucherFileName, recordedBy, updatedBy, createdAt, updatedAt, internalCostDifferenceMinor]
       properties:
         id: {type: string, format: uuid}
         bookingChannel:
@@ -4696,6 +4744,15 @@ components:
         confirmationReference: {type: string, nullable: true}
         internalNotes: {type: string, nullable: true}
         propertyMatches: {type: boolean}
+        propertyName:
+          type: string
+          nullable: true
+          description: The booked property when it is not the accepted one.
+        replacesReservationId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The cancelled reservation this replacement follows.
         checkInAt: {type: string, format: date-time}
         checkOutAt: {type: string, format: date-time}
         adults: {type: integer}
@@ -4712,9 +4769,13 @@ components:
         termsVersion: {type: string}
         travelerAcceptedVersion: {type: string, nullable: true}
         travelerAcceptedAt: {type: string, nullable: true}
-        status: {type: string, enum: [open, confirmed]}
+        status: {type: string, enum: [open, confirmed, cancelled]}
         confirmedAt: {type: string, nullable: true}
         confirmedBy: {type: string, format: uuid, nullable: true}
+        cancelledAt: {type: string, nullable: true}
+        cancelledBy: {type: string, format: uuid, nullable: true}
+        cancellationReason: {type: string, nullable: true, description: Staff-only.}
+        cancelledVoucherFileName: {type: string, nullable: true}
         recordedBy: {type: string, format: uuid}
         updatedBy: {type: string, format: uuid}
         createdAt: {type: string}
@@ -4725,7 +4786,7 @@ components:
           description: Supplier cost minus the accepted stay cost line, when both use the same currency. Staff-only.
     HotelBookingDetail:
       type: object
-      required: [serviceId, bookingId, title, bookingKind, paymentStatus, serviceStatus, bookedAt, acceptedTerms, acceptedStayCost, reservation, voucher, queueStatus, canConfirm, blockers, scheduleConflicts]
+      required: [serviceId, bookingId, title, bookingKind, paymentStatus, serviceStatus, bookedAt, acceptedTerms, acceptedStayCost, reservation, cancelledReservations, voucher, queueStatus, canConfirm, canCancel, blockers, scheduleConflicts]
       properties:
         serviceId: {type: string, format: uuid}
         bookingId: {type: string, format: uuid}
@@ -4745,6 +4806,12 @@ components:
           allOf:
             - $ref: "#/components/schemas/HotelReservation"
           nullable: true
+          description: The live reservation. Null after cancellation until staff record a replacement.
+        cancelledReservations:
+          type: array
+          items:
+            $ref: "#/components/schemas/HotelReservation"
+          description: Cancelled reservations kept as history, oldest first. Staff-only.
         voucher:
           type: object
           required: [available, fileName, contentType, byteSize]
@@ -4758,6 +4825,7 @@ components:
             - $ref: "#/components/schemas/HotelBookingQueueStatus"
           nullable: true
         canConfirm: {type: boolean}
+        canCancel: {type: boolean}
         blockers:
           type: array
           items: {type: string}

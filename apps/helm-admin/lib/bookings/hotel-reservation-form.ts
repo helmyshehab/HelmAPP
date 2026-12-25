@@ -84,6 +84,11 @@ export function parseReservationForm(form: FormData): ParsedReservation {
     return { ok: false, error: "Enter the traveler price increase as an amount, or leave it blank." };
   }
   const optional = (key: string) => text(form, key) || null;
+  const propertyMatches = form.get("propertyMatches") === "on";
+  const bookedPropertyName = optional("bookedPropertyName");
+  if (!propertyMatches && !bookedPropertyName) {
+    return { ok: false, error: "Name the booked property when it is not the accepted one." };
+  }
   return {
     ok: true,
     body: {
@@ -92,7 +97,8 @@ export function parseReservationForm(form: FormData): ParsedReservation {
       supplierCurrency,
       confirmationReference: optional("confirmationReference"),
       internalNotes: optional("internalNotes"),
-      propertyMatches: form.get("propertyMatches") === "on",
+      propertyMatches,
+      bookedPropertyName: propertyMatches ? null : bookedPropertyName,
       checkInAt,
       checkOutAt,
       adults,

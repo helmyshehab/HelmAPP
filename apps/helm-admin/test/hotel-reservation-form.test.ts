@@ -41,6 +41,7 @@ describe("hotel reservation form", () => {
       confirmationReference: "MOCK-HTL-1",
       internalNotes: null,
       propertyMatches: true,
+      bookedPropertyName: null,
       checkInAt: "2027-03-12T15:00:00+08:00",
       checkOutAt: "2027-03-15T11:00:00+08:00",
       adults: 2,
@@ -55,9 +56,11 @@ describe("hotel reservation form", () => {
 
   it("treats an unchecked property box as a different property", () => {
     const { propertyMatches: _omit, ...rest } = valid;
-    const parsed = parseReservationForm(form(rest));
+    assert.equal(parseReservationForm(form(rest)).ok, false);
+    const parsed = parseReservationForm(form({ ...rest, bookedPropertyName: "MOCK Replacement Villa" }));
     assert.ok(parsed.ok);
     assert.equal(parsed.body.propertyMatches, false);
+    assert.equal(parsed.body.bookedPropertyName, "MOCK Replacement Villa");
   });
 
   it("rejects missing cost, dates without an offset, and reversed dates", () => {

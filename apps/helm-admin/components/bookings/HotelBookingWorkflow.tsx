@@ -84,6 +84,9 @@ function ReservationSummary({ reservation }: { reservation: HotelReservation }) 
   return (
     <ul className={styles.metaList}>
       <li><strong>Channel</strong><span>{bookingChannelLabels[reservation.bookingChannel]}</span></li>
+      {reservation.propertyName ? (
+        <li><strong>Booked property</strong><span>{reservation.propertyName}</span></li>
+      ) : null}
       <li>
         <strong>Actual supplier cost (staff only)</strong>
         <span>
@@ -110,6 +113,18 @@ function ReservationSummary({ reservation }: { reservation: HotelReservation }) 
             <code>{reservation.confirmedBy}</code>
           </span>
         </li>
+      ) : null}
+      {reservation.cancelledAt ? (
+        <li>
+          <strong>Cancelled</strong>
+          <span>
+            <time dateTime={reservation.cancelledAt}>{reservation.cancelledAt}</time>
+            {reservation.cancellationReason ? ` · ${reservation.cancellationReason}` : ""}
+          </span>
+        </li>
+      ) : null}
+      {reservation.cancelledVoucherFileName ? (
+        <li><strong>Cancelled voucher (staff only)</strong><span>{reservation.cancelledVoucherFileName}</span></li>
       ) : null}
     </ul>
   );
@@ -195,6 +210,11 @@ function ReservationForm({
         <span>Booked the accepted property: {terms.propertyName}</span>
       </label>
       <label className={styles.field}>
+        <span>Booked property name (when it is not the accepted property)</span>
+        <input className={styles.input} name="bookedPropertyName" maxLength={200}
+          defaultValue={saved?.propertyName ?? ""} />
+      </label>
+      <label className={styles.field}>
         <span>Traveler price increase (optional, {terms.acceptedTotal.currency})</span>
         <input className={styles.input} name="travelerPriceIncrease" inputMode="decimal" placeholder="0.00"
           defaultValue={saved?.travelerPriceIncreaseMinor ? major(saved.travelerPriceIncreaseMinor) : ""} />
@@ -232,6 +252,7 @@ export function HotelBookingWorkflow({
   const current = state.detail;
   const reservation = current.reservation;
   const confirmed = reservation?.status === "confirmed";
+  const cancelled = current.cancelledReservations;
 
   return (
     <div className={styles.stack}>
@@ -249,15 +270,55 @@ export function HotelBookingWorkflow({
 
       <AcceptedTerms detail={current} />
 
+      {cancelled.length > 0 ? (
+        <section className={styles.panel} aria-labelledby="cancelled-heading">
+          <header className={styles.panelHeader}>
+            <h2 id="cancelled-heading" className={styles.panelTitle}>Cancelled reservations</h2>
+          </header>
+          <p className={styles.muted}>
+            Kept as history. The traveler cannot open a cancelled voucher. Record a replacement stay below.
+          </p>
+          {cancelled.map((item) => (
+            <ReservationSummary key={item.id} reservation={item} />
+          ))}
+        </section>
+      ) : null}
+
       <section className={styles.panel} aria-labelledby="reservation-heading">
         <header className={styles.panelHeader}>
           <h2 id="reservation-heading" className={styles.panelTitle}>Hotel reservation</h2>
         </header>
         {reservation ? <ReservationSummary reservation={reservation} /> : (
-          <p className={styles.muted}>Book the stay with the hotel outside HELM, then record it here.</p>
+          <p className={styles.muted}>
+            {cancelled.length > 0
+              ? "Book the replacement stay with the hotel outside HELM, then record it here."
+              : "Book the stay with the hotel outside HELM, then record it here."}
+          </p>
         )}
         {confirmed ? null : <ReservationForm detail={current} busy={busy} submit={submit} />}
       </section>
+
+      {current.canCancel ? (
+        <section className={styles.panel} aria-labelledby="cancel-heading">
+          <header className={styles.panelHeader}>
+            <h2 id="cancel-heading" className={styles.panelTitle}>Cancel stay</h2>
+          </header>
+          <p className={styles.muted}>
+            The confirmed reservation stays as history. The traveler sees that the stay was cancelled and cannot open
+            its voucher. No charge or refund is made.
+          </p>
+          <form action={submit} className={styles.formStack}>
+            <input type="hidden" name="operation" value="cancel" />
+            <label className={styles.field}>
+              <span>Cancellation reason (staff only)</span>
+              <textarea className={styles.textarea} name="reason" maxLength={1000} required />
+            </label>
+            <div className={styles.actionsRow}>
+              <button className={styles.secondaryButton} type="submit" disabled={busy}>Cancel stay</button>
+            </div>
+          </form>
+        </section>
+      ) : null}
 
       {reservation && reservation.materialChanges.length > 0 ? (
         <section className={styles.panel} aria-labelledby="changes-heading">

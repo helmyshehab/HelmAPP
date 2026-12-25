@@ -18,8 +18,10 @@ import {
   materialChanges,
   scheduleConflicts,
   termsVersion,
+  STAY_CANCELLED_NOTE,
   voucherProblem,
   type AcceptedStayTerms,
+  type CancelManualStay,
   type MaterialChange,
   type RecordManualReservation,
   type ScheduledService,
@@ -86,9 +88,15 @@ type ReservationRow = {
   termsVersion: string;
   travelerAcceptedVersion: string | null;
   travelerAcceptedAt: string | null;
-  status: 'open' | 'confirmed';
+  propertyName: string | null;
+  replacesReservationId: string | null;
+  status: 'open' | 'confirmed' | 'cancelled';
   confirmedAt: string | null;
   confirmedBy: string | null;
+  cancelledAt: string | null;
+  cancelledBy: string | null;
+  cancellationReason: string | null;
+  cancelledVoucherFileName: string | null;
   recordedBy: string;
   updatedBy: string;
   createdAt: string;
@@ -109,7 +117,8 @@ const stayColumns = sql`
 const reservationColumns = sql`
   r.id::text, r.booking_channel as "bookingChannel", r.supplier_cost_minor::float8 as "supplierCostMinor",
   r.supplier_currency::text as "supplierCurrency", r.confirmation_reference as "confirmationReference",
-  r.internal_notes as "internalNotes", r.booked_property_matches as "propertyMatches",
+  r.internal_notes as "internalNotes",   r.booked_property_matches as "propertyMatches", r.booked_property_name as "propertyName",
+  r.replaces_reservation_id::text as "replacesReservationId",
   r.booked_check_in_at as "checkInAt", r.booked_check_out_at as "checkOutAt", r.booked_adults as adults,
   r.booked_children as children, r.booked_room as room, r.booked_meals as meals,
   r.booked_cancellation_terms as "cancellationTerms",
@@ -117,9 +126,13 @@ const reservationColumns = sql`
   r.other_material_change as "otherMaterialChange", r.material_changes as "materialChanges",
   r.terms_version as "termsVersion", r.traveler_accepted_version as "travelerAcceptedVersion",
   r.traveler_accepted_at::text as "travelerAcceptedAt", r.status, r.confirmed_at::text as "confirmedAt",
-  r.confirmed_by::text as "confirmedBy", r.recorded_by::text as "recordedBy", r.updated_by::text as "updatedBy",
+  r.confirmed_by::text as "confirmedBy", r.cancelled_at::text as "cancelledAt", r.cancelled_by::text as "cancelledBy",
+  r.cancellation_reason as "cancellationReason", r.cancelled_document_file_name as "cancelledVoucherFileName",
+  r.recorded_by::text as "recordedBy", r.updated_by::text as "updatedBy",
   r.created_at::text as "createdAt", r.updated_at::text as "updatedAt"
 `;
+
+const liveReservation = sql`r.status in ('open', 'confirmed')`;
 
 const manualKinds = JSON.stringify(MANUAL_HOTEL_BOOKING_KINDS);
 const isManualStay = sql`
@@ -150,13 +163,15 @@ export class ManualHotelBookingsService {
     const rows = await this.db.execute<StayRow & { reservation: ReservationRow | null }>(sql`
       select ${stayColumns},
         (select to_jsonb(x) from (select ${reservationColumns}
-           from bookings.manual_stay_reservations r where r.service_id = s.id) x) as reservation
+           from bookings.manual_stay_reservations r
+           where r.service_id = s.id and ${liveReservation}) x) as reservation
       from bookings.demo_booking_services s
       join bookings.demo_trip_bookings b on b.id = s.booking_id
       where ${isManualStay}
         and s.status <> 'confirmed'
         and not exists (
-          select 1 from bookings.manual_stay_reservations r where r.service_id = s.id and r.status = 'confirmed'
+          select 1 from bookings.manual_stay_reservations r
+          where r.service_id = s.id and r.status = 'confirmed'
         )
       order by b.created_at, s.id
       limit 100
@@ -197,12 +212,14 @@ export class ManualHotelBookingsService {
       const before = await this.loadReservation(tx, serviceId, true);
       if (before?.status === 'confirmed') throw AppException.conflict('This hotel reservation is already confirmed');
       if (stay.serviceStatus === 'confirmed') throw AppException.conflict('This stay is already confirmed');
+      const replaced = before ? null : await this.latestCancelled(tx, serviceId);
       const terms = this.terms(stay);
       const changes = materialChanges(terms, input);
       const version = termsVersion(input, changes);
       const values = sql`
         ${input.bookingChannel}, ${input.supplierCostMinor}, ${input.supplierCurrency},
         ${input.confirmationReference ?? null}, ${input.internalNotes ?? null}, ${input.propertyMatches},
+        ${input.propertyMatches ? null : input.bookedPropertyName ?? null},
         ${input.checkInAt}, ${input.checkOutAt}, ${input.adults}, ${input.children}, ${input.room ?? null},
         ${input.meals ?? null}, ${input.cancellationTerms ?? null}, ${input.travelerPriceIncreaseMinor},
         ${input.otherMaterialChange ?? null}, ${JSON.stringify(changes)}::jsonb, ${version}
@@ -211,22 +228,24 @@ export class ManualHotelBookingsService {
         ? tx.execute(sql`
             update bookings.manual_stay_reservations set
               (booking_channel, supplier_cost_minor, supplier_currency, confirmation_reference, internal_notes,
-               booked_property_matches, booked_check_in_at, booked_check_out_at, booked_adults, booked_children,
-               booked_room, booked_meals, booked_cancellation_terms, traveler_price_increase_minor,
+               booked_property_matches, booked_property_name, booked_check_in_at, booked_check_out_at, booked_adults,
+               booked_children, booked_room, booked_meals, booked_cancellation_terms, traveler_price_increase_minor,
                other_material_change, material_changes, terms_version) = (${values}),
               traveler_accepted_version = case when terms_version = ${version} then traveler_accepted_version end,
               traveler_accepted_at = case when terms_version = ${version} then traveler_accepted_at end,
               traveler_accepted_by = case when terms_version = ${version} then traveler_accepted_by end,
               updated_by = ${actor.userId}::uuid, updated_at = clock_timestamp()
-            where service_id = ${serviceId}::uuid`)
+            where id = ${before.id}::uuid and status = 'open'`)
         : tx.execute(sql`
             insert into bookings.manual_stay_reservations (
               booking_id, service_id, booking_channel, supplier_cost_minor, supplier_currency, confirmation_reference,
-              internal_notes, booked_property_matches, booked_check_in_at, booked_check_out_at, booked_adults,
-              booked_children, booked_room, booked_meals, booked_cancellation_terms, traveler_price_increase_minor,
-              other_material_change, material_changes, terms_version, recorded_by, updated_by
+              internal_notes, booked_property_matches, booked_property_name, booked_check_in_at, booked_check_out_at,
+              booked_adults, booked_children, booked_room, booked_meals, booked_cancellation_terms,
+              traveler_price_increase_minor, other_material_change, material_changes, terms_version,
+              replaces_reservation_id, recorded_by, updated_by
             ) values (
-              ${stay.bookingId}::uuid, ${serviceId}::uuid, ${values}, ${actor.userId}::uuid, ${actor.userId}::uuid
+              ${stay.bookingId}::uuid, ${serviceId}::uuid, ${values}, ${replaced?.id ?? null}::uuid,
+              ${actor.userId}::uuid, ${actor.userId}::uuid
             )`));
       const after = (await this.loadReservation(tx, serviceId))!;
       await this.audit.record({
@@ -308,10 +327,11 @@ export class ManualHotelBookingsService {
           update bookings.manual_stay_reservations
           set status = 'confirmed', confirmed_at = clock_timestamp(), confirmed_by = ${actor.userId}::uuid,
               updated_by = ${actor.userId}::uuid, updated_at = clock_timestamp()
-          where service_id = ${serviceId}::uuid
+          where id = ${reservation.id}::uuid and status = 'open'
         `);
         const details = {
-          property: terms.propertyName.slice(0, 200),
+          property: (reservation.propertyMatches ? terms.propertyName : reservation.propertyName ?? terms.propertyName)
+            .slice(0, 200),
           room: reservation.room ?? ROOM_ASSIGNED_BY_HOTEL,
           checkInAt: reservation.checkInAt,
           checkOutAt: reservation.checkOutAt,
@@ -334,6 +354,53 @@ export class ManualHotelBookingsService {
         after,
       }, tx);
       return { ...(await this.view(tx, await this.loadStay(tx, serviceId), after)), replayed: false };
+    });
+  }
+
+  /**
+   * Cancels a confirmed stay so staff can book a replacement. The confirmed reservation, its voucher, and its history
+   * stay intact; the stay returns to the queue and the traveler can no longer open the cancelled voucher.
+   */
+  async cancel(actor: AuthPrincipal, serviceId: string, input: CancelManualStay) {
+    assertRole(actor, STAFF);
+    return this.db.transaction(async (tx) => {
+      await assertCurrentRole(tx, actor, STAFF);
+      const stay = await this.lockStay(tx, serviceId);
+      const reservation = await this.loadReservation(tx, serviceId, true);
+      if (reservation?.status !== 'confirmed' || stay.serviceStatus !== 'confirmed') {
+        throw AppException.conflict('Only a confirmed hotel stay can be cancelled');
+      }
+      await mapWriteErrors(async () => {
+        await tx.execute(sql`
+          update bookings.manual_stay_reservations
+          set status = 'cancelled', cancelled_at = clock_timestamp(), cancelled_by = ${actor.userId}::uuid,
+              cancellation_reason = ${input.reason},
+              cancelled_document_bucket = ${stay.documentBucket}, cancelled_document_path = ${stay.documentPath},
+              cancelled_document_file_name = ${stay.documentFileName},
+              cancelled_document_content_type = ${stay.documentContentType},
+              cancelled_document_byte_size = ${stay.documentByteSize},
+              updated_by = ${actor.userId}::uuid, updated_at = clock_timestamp()
+          where id = ${reservation.id}::uuid and status = 'confirmed'
+        `);
+        await tx.execute(sql`
+          update bookings.demo_booking_services
+          set status = 'needs_attention', details = '{}'::jsonb, attention_note = ${STAY_CANCELLED_NOTE},
+              confirmed_at = null, confirmed_by = null,
+              document_bucket = null, document_path = null, document_file_name = null,
+              document_content_type = null, document_byte_size = null, updated_at = clock_timestamp()
+          where id = ${serviceId}::uuid
+        `);
+      });
+      const after = (await this.loadCancelled(tx, reservation.id))!;
+      await this.audit.record({
+        actorUserId: actor.userId,
+        action: 'bookings.manual_stay_reservation.cancelled',
+        entityType: 'manual_stay_reservation',
+        entityId: reservation.id,
+        before: reservation,
+        after,
+      }, tx);
+      return this.view(tx, await this.loadStay(tx, serviceId), null);
     });
   }
 
@@ -363,7 +430,7 @@ export class ManualHotelBookingsService {
           update bookings.manual_stay_reservations
           set traveler_accepted_version = ${version}, traveler_accepted_at = clock_timestamp(),
               traveler_accepted_by = ${userId}::uuid, updated_at = clock_timestamp()
-          where service_id = ${serviceId}::uuid
+          where id = ${reservation.id}::uuid and status = 'open'
         `);
         await this.audit.record({
           actorUserId: userId,
@@ -415,14 +482,10 @@ export class ManualHotelBookingsService {
       bookedAt: stay.bookedAt,
       acceptedTerms: terms,
       acceptedStayCost,
-      reservation: reservation
-        ? {
-            ...reservation,
-            internalCostDifferenceMinor: acceptedStayCost && acceptedStayCost.currency === reservation.supplierCurrency
-              ? reservation.supplierCostMinor - acceptedStayCost.totalMinor
-              : null,
-          }
-        : null,
+      reservation: reservation ? this.reservationView(reservation, acceptedStayCost) : null,
+      cancelledReservations: (await this.loadCancelledHistory(tx, stay.serviceId))
+        .map((row) => this.reservationView(row, acceptedStayCost)),
+      canCancel: stay.serviceStatus === 'confirmed' && reservation?.status === 'confirmed',
       voucher: {
         available: Boolean(stay.documentPath),
         fileName: stay.documentFileName,
@@ -471,14 +534,54 @@ export class ManualHotelBookingsService {
     return rows[0];
   }
 
+  private reservationView(
+    reservation: ReservationRow,
+    acceptedStayCost: { currency: string; totalMinor: number } | null,
+  ) {
+    return {
+      ...reservation,
+      internalCostDifferenceMinor: acceptedStayCost && acceptedStayCost.currency === reservation.supplierCurrency
+        ? reservation.supplierCostMinor - acceptedStayCost.totalMinor
+        : null,
+    };
+  }
+
   private async loadReservation(tx: Tx, serviceId: string, lock = false): Promise<ReservationRow | null> {
     const rows = await tx.execute<ReservationRow>(sql`
       select ${reservationColumns}
       from bookings.manual_stay_reservations r
-      where r.service_id = ${serviceId}::uuid
+      where r.service_id = ${serviceId}::uuid and ${liveReservation}
       ${lock ? sql`for update` : sql``}
     `);
     return rows[0] ?? null;
+  }
+
+  private async latestCancelled(tx: Tx, serviceId: string): Promise<{ id: string } | null> {
+    const rows = await tx.execute<{ id: string }>(sql`
+      select id::text as id from bookings.manual_stay_reservations
+      where service_id = ${serviceId}::uuid and status = 'cancelled'
+      order by cancelled_at desc, id desc
+      limit 1
+    `);
+    return rows[0] ?? null;
+  }
+
+  private async loadCancelled(tx: Tx, id: string): Promise<ReservationRow | null> {
+    const rows = await tx.execute<ReservationRow>(sql`
+      select ${reservationColumns}
+      from bookings.manual_stay_reservations r
+      where r.id = ${id}::uuid
+    `);
+    return rows[0] ?? null;
+  }
+
+  private async loadCancelledHistory(tx: Tx, serviceId: string): Promise<ReservationRow[]> {
+    return tx.execute<ReservationRow>(sql`
+      select ${reservationColumns}
+      from bookings.manual_stay_reservations r
+      where r.service_id = ${serviceId}::uuid and r.status = 'cancelled'
+      order by r.cancelled_at, r.id
+    `);
   }
 }
 
