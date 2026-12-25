@@ -271,6 +271,12 @@ export class CatalogAdminController {
     return this.admin.deleteDestinationCover(user, id);
   }
 
+  @Get('exports/bali-identity')
+  @Roles('operator', 'administrator', 'super-administrator')
+  exportBaliIdentity() {
+    return this.admin.exportBaliCatalogIdentity();
+  }
+
   @Get('places')
   @Roles('operator', 'administrator', 'super-administrator')
   listPlaces(

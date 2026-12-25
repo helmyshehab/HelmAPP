@@ -50,6 +50,9 @@ export default async function PlacesPage({ searchParams }: PageProps) {
             same staff rules as destinations.
           </p>
         </div>
+        <a className={styles.secondaryButton} href="/places/bali-identity-export">
+          Download Bali identity export
+        </a>
       </header>
 
       <section className={styles.panel}>
