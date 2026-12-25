@@ -1,0 +1,333 @@
+{
+  "schemaVersion": "bali-remaining-leads-identity-2027-03-1",
+  "status": "research",
+  "applyAuthorized": false,
+  "publicationAllowed": false,
+  "exactRoomStays": false,
+  "clearedForImport": 0,
+  "gitHead": "a3841c3b90ba595a0503d617557a04d9330e7fa3",
+  "checkpoint": "data/research/bali-import-preview-2027-03/preview.json",
+  "excludedFromThisPass": {
+    "alilaVillasUluwatu": {
+      "seedId": "uluwatu--alila-villas-uluwatu",
+      "catalogId": "3c4fd516-6f0e-452d-a40c-c523ca0a0e58",
+      "reason": "Already linked. Not re-reviewed."
+    },
+    "firstEightBatch": [
+      "uluwatu--hideaway-villas-bali-uluwatu",
+      "uluwatu--mahi-mahi-villa-suites",
+      "canggu--ametis-villa",
+      "canggu--theanna-villa-and-spa-canggu",
+      "ubud--komaneka-at-tanggayuda",
+      "ubud--adiwana-dara-ayu-villas",
+      "seminyak--the-samaya-seminyak",
+      "seminyak--impiana-private-villas-seminyak"
+    ],
+    "firstEightNote": "Already reviewed in data/research/bali-draft-batch-2027-03/. Not redone."
+  },
+  "export": {
+    "keptOutsideGit": true,
+    "exportedAt": "2026-12-25T20:45:31.568Z",
+    "scope": "bali",
+    "destinationCount": 4,
+    "placeCount": 120,
+    "mappingCount": 0,
+    "placesWithAddress": 0,
+    "placesWithCoordinates": 0,
+    "placesWithAliases": 0,
+    "placesWithBookingUrls": 0,
+    "statusesVisible": [
+      "draft",
+      "pending_verification",
+      "quality_hold",
+      "verified",
+      "approved",
+      "published",
+      "rejected",
+      "archived"
+    ],
+    "limits": [
+      "Place addresses were empty.",
+      "Place coordinates were empty.",
+      "Place aliases were empty.",
+      "Place booking URLs were empty.",
+      "The export had zero identity mappings."
+    ],
+    "scopeNote": "Findings apply only to the 2026-12-25T20:45:31.568Z snapshot. Empty address, coordinate, alias, and booking-URL fields cannot corroborate a hidden duplicate under a different name."
+  },
+  "counts": {
+    "checkpointLeads": 28,
+    "excludedAlila": 1,
+    "excludedFirstEight": 8,
+    "remainingReviewed": 19,
+    "unheldReviewed": 16,
+    "unheldConfirmedMatch": 2,
+    "unheldNoMatch": 14,
+    "unheldAmbiguous": 0,
+    "heldReviewed": 3,
+    "heldCatalogCandidateRecorded": 1,
+    "heldNoMatch": 2,
+    "heldCleared": 0,
+    "allLeadsConfirmedOrLinkedOrHeldCandidate": 5,
+    "allLeadsNoMatch": 23,
+    "allLeadsAmbiguous": 0,
+    "clearedForImport": 0
+  },
+  "unheldLeads": [
+    {
+      "seedId": "uluwatu--karma-kandara",
+      "name": "Karma Kandara",
+      "destination": "uluwatu",
+      "outcome": "no_match_in_this_export",
+      "catalogId": null,
+      "externalKey": null,
+      "lifecycleStatus": null,
+      "needles": ["Karma Kandara", "karmagroup.com", "guestline"],
+      "siblingsKeptSeparate": ["Karma Bavaria", "Karma St. Martin's"],
+      "clearedForImport": false
+    },
+    {
+      "seedId": "uluwatu--radisson-blu-bali-uluwatu",
+      "name": "Radisson Blu Bali Uluwatu",
+      "destination": "uluwatu",
+      "outcome": "confirmed_match",
+      "catalogId": "fd147c88-363d-409b-863c-2cd219fecec6",
+      "externalKey": "id:uluwatu:radisson-blu",
+      "lifecycleStatus": "draft",
+      "catalogName": "Radisson Blu Resort & Villas Bali Uluwatu",
+      "catalogWebsite": "https://www.radissonhotels.com/en-us/hotels/radisson-blu-bali-uluwatu",
+      "evidence": [
+        "Catalog name Radisson Blu Resort & Villas Bali Uluwatu matches this property.",
+        "Catalog destination is Uluwatu.",
+        "Catalog website is the official property page https://www.radissonhotels.com/en-us/hotels/radisson-blu-bali-uluwatu."
+      ],
+      "catalogIdentityLinkCreated": false,
+      "clearedForImport": false
+    },
+    {
+      "seedId": "uluwatu--pinkcoco-uluwatu",
+      "name": "PinkCoco Uluwatu",
+      "destination": "uluwatu",
+      "outcome": "no_match_in_this_export",
+      "catalogId": null,
+      "externalKey": null,
+      "lifecycleStatus": null,
+      "needles": ["PinkCoco", "PinkCoco Uluwatu", "pinkhotels.com"],
+      "siblingsKeptSeparate": ["PinkHotels head office", "PinkPrivate Sanur"],
+      "clearedForImport": false
+    },
+    {
+      "seedId": "canggu--the-bali-dream-villa-resort-echo-beach-canggu",
+      "name": "The Bali Dream Villa Resort Echo Beach Canggu",
+      "destination": "canggu",
+      "outcome": "no_match_in_this_export",
+      "catalogId": null,
+      "externalKey": null,
+      "lifecycleStatus": null,
+      "needles": ["Bali Dream", "thebalidreamvillaresort.com"],
+      "siblingsKeptSeparate": ["The Bali Dream Suite Villa Seminyak", "Echo Beach", "The Slow"],
+      "clearedForImport": false
+    },
+    {
+      "seedId": "canggu--frii-bali-echo-beach",
+      "name": "FRii Bali Echo Beach",
+      "destination": "canggu",
+      "outcome": "no_match_in_this_export",
+      "catalogId": null,
+      "externalKey": null,
+      "lifecycleStatus": null,
+      "needles": ["FRii", "FRII", "booking.book101.com"],
+      "siblingsKeptSeparate": ["Echo Beach"],
+      "clearedForImport": false
+    },
+    {
+      "seedId": "canggu--eastin-ashta-resort-canggu",
+      "name": "Eastin Ashta Resort Canggu",
+      "destination": "canggu",
+      "outcome": "no_match_in_this_export",
+      "catalogId": null,
+      "externalKey": null,
+      "lifecycleStatus": null,
+      "needles": ["Eastin", "Ashta", "eastinhotelsresidences.com"],
+      "siblingsKeptSeparate": [],
+      "clearedForImport": false
+    },
+    {
+      "seedId": "ubud--hanging-gardens-of-bali",
+      "name": "Hanging Gardens of Bali",
+      "destination": "ubud",
+      "outcome": "no_match_in_this_export",
+      "catalogId": null,
+      "externalKey": null,
+      "lifecycleStatus": null,
+      "needles": ["Hanging Gardens", "hanginggardensofbali.com"],
+      "siblingsKeptSeparate": ["The Hidden Palace by Hanging Gardens"],
+      "clearedForImport": false
+    },
+    {
+      "seedId": "ubud--the-samaya-ubud",
+      "name": "The Samaya Ubud Bali",
+      "destination": "ubud",
+      "outcome": "no_match_in_this_export",
+      "catalogId": null,
+      "externalKey": null,
+      "lifecycleStatus": null,
+      "needles": ["The Samaya Ubud", "thesamaya.com/ubud"],
+      "siblingsKeptSeparate": ["The Samaya Seminyak"],
+      "siblingCatalogIdKeptSeparate": "4d72525f-6567-4cd2-a4d5-2f3bb7a2ee1f",
+      "clearedForImport": false
+    },
+    {
+      "seedId": "ubud--ubud-padi-villas",
+      "name": "Ubud Padi Villas",
+      "destination": "ubud",
+      "outcome": "no_match_in_this_export",
+      "catalogId": null,
+      "externalKey": null,
+      "lifecycleStatus": null,
+      "needles": ["Ubud Padi Villas", "ubudpadivillas.com"],
+      "siblingsKeptSeparate": [],
+      "clearedForImport": false
+    },
+    {
+      "seedId": "ubud--alaya-resort-ubud",
+      "name": "Alaya Resort Ubud",
+      "destination": "ubud",
+      "outcome": "no_match_in_this_export",
+      "catalogId": null,
+      "externalKey": null,
+      "lifecycleStatus": null,
+      "needles": ["Alaya Resort Ubud", "alayahotels.com"],
+      "siblingsKeptSeparate": ["Alaya Suites Ubud", "Alaya Private Estate"],
+      "clearedForImport": false
+    },
+    {
+      "seedId": "ubud--adiwana-bisma",
+      "name": "Adiwana Bisma",
+      "destination": "ubud",
+      "outcome": "no_match_in_this_export",
+      "catalogId": null,
+      "externalKey": null,
+      "lifecycleStatus": null,
+      "needles": ["Adiwana Bisma", "adiwanahotels.com/bisma-resort-ubud-bali/"],
+      "siblingsKeptSeparate": ["Adiwana Dara Ayu Villas", "Adiwana Resort Jembawan", "Bisma Eight", "Komaneka at Bisma"],
+      "clearedForImport": false
+    },
+    {
+      "seedId": "seminyak--disini-luxury-spa-villas",
+      "name": "DISINI Luxury Spa Villas",
+      "destination": "seminyak",
+      "outcome": "no_match_in_this_export",
+      "catalogId": null,
+      "externalKey": null,
+      "lifecycleStatus": null,
+      "needles": ["DISINI Luxury Spa Villas", "DISINI Villas", "DISINI Villas and Spa", "disinivillas.com"],
+      "siblingsKeptSeparate": [],
+      "clearedForImport": false
+    },
+    {
+      "seedId": "seminyak--the-wolas-villas",
+      "name": "The Wolas Villas",
+      "destination": "seminyak",
+      "outcome": "no_match_in_this_export",
+      "catalogId": null,
+      "externalKey": null,
+      "lifecycleStatus": null,
+      "needles": ["The Wolas Villas", "thewolasvillas.com"],
+      "siblingsKeptSeparate": [],
+      "clearedForImport": false
+    },
+    {
+      "seedId": "seminyak--pradha-villas-seminyak",
+      "name": "Pradha Villas Seminyak",
+      "destination": "seminyak",
+      "outcome": "no_match_in_this_export",
+      "catalogId": null,
+      "externalKey": null,
+      "lifecycleStatus": null,
+      "needles": ["Pradha Villas Seminyak", "pradhavillas.com"],
+      "siblingsKeptSeparate": [],
+      "clearedForImport": false
+    },
+    {
+      "seedId": "seminyak--alila-seminyak",
+      "name": "Alila Seminyak",
+      "destination": "seminyak",
+      "outcome": "confirmed_match",
+      "catalogId": "ce17b982-f11c-4f66-b433-09cfd4531965",
+      "externalKey": "id:seminyak:alila-seminyak",
+      "lifecycleStatus": "draft",
+      "catalogName": "Alila Seminyak",
+      "catalogWebsite": "https://www.alilahotels.com/seminyak",
+      "evidence": [
+        "Catalog name Alila Seminyak matches this property.",
+        "Catalog destination is Seminyak.",
+        "Catalog website is the Alila Seminyak property page https://www.alilahotels.com/seminyak."
+      ],
+      "siblingsKeptSeparate": ["Alila Villas Uluwatu", "Alila Ubud", "The Warung at Alila Villas Uluwatu"],
+      "catalogIdentityLinkCreated": false,
+      "clearedForImport": false
+    },
+    {
+      "seedId": "seminyak--ize-seminyak",
+      "name": "IZE Seminyak",
+      "destination": "seminyak",
+      "outcome": "no_match_in_this_export",
+      "catalogId": null,
+      "externalKey": null,
+      "lifecycleStatus": null,
+      "needles": ["IZE Seminyak", "IZE Canggu", "lifestyleretreats.com"],
+      "siblingsKeptSeparate": ["IZE Canggu"],
+      "clearedForImport": false
+    }
+  ],
+  "heldLeads": [
+    {
+      "seedId": "canggu--villa-berawa",
+      "name": "Villa Berawa",
+      "destination": "canggu",
+      "holdKept": true,
+      "holdReason": "The seed still points to two possible properties.",
+      "outcome": "no_match_in_this_export",
+      "catalogId": null,
+      "candidates": [],
+      "needles": ["Villa Berawa", "villaberawabali.com", "Nova Oasis", "Joglo"],
+      "siblingsKeptSeparate": ["Berawa Beach", "Milk & Madu Berawa", "Candidate (a): 14-room Joglo villa resort", "Candidate (b): Nova Oasis 2BR villa"],
+      "clearedForImport": false
+    },
+    {
+      "seedId": "canggu--villa-m-bali-umalas",
+      "name": "Villa M Bali",
+      "destination": "canggu",
+      "holdKept": true,
+      "holdReason": "The browse-region decision is still pending.",
+      "outcome": "no_match_in_this_export",
+      "catalogId": null,
+      "candidates": [],
+      "needles": ["Villa M", "villambali.com", "Umalas"],
+      "siblingsKeptSeparate": [],
+      "clearedForImport": false
+    },
+    {
+      "seedId": "uluwatu--uluwatu-surf-villas",
+      "name": "Uluwatu Surf Villas",
+      "destination": "uluwatu",
+      "holdKept": true,
+      "holdReason": "The unit count remains disputed.",
+      "outcome": "held_catalog_candidate_recorded",
+      "catalogId": "d070e39e-f774-41d5-bb6f-e7d77795d85b",
+      "externalKey": "id:uluwatu:surf-villas",
+      "lifecycleStatus": "draft",
+      "catalogName": "Uluwatu Surf Villas",
+      "catalogWebsite": "https://uluwatusurfvillas.com/",
+      "evidence": [
+        "Catalog name Uluwatu Surf Villas matches this property.",
+        "Catalog destination is Uluwatu.",
+        "Catalog website is the official property page https://uluwatusurfvillas.com/."
+      ],
+      "siblingsKeptSeparate": ["Mana", "Morning Light Yoga"],
+      "catalogIdentityLinkCreated": false,
+      "clearedForImport": false
+    }
+  ]
+}
