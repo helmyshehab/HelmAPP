@@ -2524,6 +2524,20 @@ class HelmApiClient {
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> getTravelerStayQuote({
+    required String accessToken,
+    required String id,
+  }) async {
+    final response = await _http.get(
+      _u('/v1/trips/hotel-quotes/${Uri.encodeComponent(id)}'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (response.statusCode != 200) {
+      throw Exception('getTravelerStayQuote failed: ${response.statusCode}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
   Future<Map<String, dynamic>> acceptTravelerStayQuote({
     required String accessToken,
     required String id,
