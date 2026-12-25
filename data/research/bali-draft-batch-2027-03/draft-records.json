@@ -1,0 +1,1616 @@
+{
+  "schemaVersion": "bali-draft-batch-2027-03-1",
+  "applyAuthorized": false,
+  "publicationAllowed": false,
+  "exactRoomStays": false,
+  "generatedFrom": {
+    "gitHead": "3784d3b45b50382968e6df1e7caa046e7ba222b7",
+    "enrichmentPreview": "data/research/bali-enrichment-2027-03/preview/preview.json",
+    "enrichmentFile": "data/research/bali-enrichment-2027-03/enrichment.json",
+    "enrichmentSha256": "b6acbf553a2a961b1f436527891adf3ba062ee96fb503125a52237e0aa92569f",
+    "importContract": "helm.catalog.import.v1"
+  },
+  "stay": {
+    "checkIn": "2027-03-12",
+    "checkOut": "2027-03-15",
+    "adults": 2,
+    "children": 0,
+    "rooms": 1
+  },
+  "counts": {
+    "draftsPrepared": 8,
+    "clearedForImport": 0
+  },
+  "drafts": [
+    {
+      "seedId": "uluwatu--hideaway-villas-bali-uluwatu",
+      "destination": "uluwatu",
+      "nameEn": "Hideaway Villas Bali Uluwatu",
+      "outcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "unpublishedMatch": "pending_no_authorized_export",
+      "clearedForImport": false,
+      "applyAuthorized": false,
+      "nameAr": {
+        "required": true,
+        "status": "editorial_draft",
+        "value": "هايدواي فيلاز بالي أولواتو",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Hideaway Villas Bali Uluwatu",
+        "officialArabicName": null,
+        "pronunciationReview": true,
+        "referenceRenderings": []
+      },
+      "carriedFields": {
+        "destinationSlug": {
+          "required": true,
+          "status": "in_seed",
+          "value": "uluwatu"
+        },
+        "addressText": {
+          "required": false,
+          "status": "in_ledger",
+          "value": "Jl. Bangbang Bendot, Pecatu, South Kuta, Badung",
+          "provenance": {
+            "claimIds": [
+              "H-L01"
+            ],
+            "sourceIds": [
+              "S-HIDE-OFF-CONTACT",
+              "S-HIDE-LIVE-ENGINE"
+            ]
+          }
+        },
+        "coordinates": {
+          "status": "in_ledger",
+          "value": {
+            "latitude": -8.8249694,
+            "longitude": 115.1364808
+          },
+          "provenance": {
+            "claimIds": [
+              "H-L01"
+            ],
+            "sourceIds": [
+              "S-HIDE-OFF-CONTACT",
+              "S-HIDE-LIVE-ENGINE"
+            ],
+            "basis": "as recorded by the cited sources, not surveyed"
+          }
+        },
+        "sources": {
+          "status": "in_ledger",
+          "count": 12
+        }
+      },
+      "openFields": [
+        {
+          "field": "websiteUrl",
+          "status": "not_inferred",
+          "note": "Not inferred from brand or booking pages."
+        },
+        {
+          "field": "helmGeoCheck",
+          "status": "missing",
+          "note": "HELM research gate, not an import field."
+        }
+      ],
+      "remainingEvidence": {
+        "identity": [
+          "Read-only catalog match",
+          "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+        ],
+        "importFieldsToCollect": [
+          "helmGeoCheck (missing)"
+        ],
+        "importFieldsToReview": [
+          "nameAr (editorial_draft)"
+        ]
+      },
+      "booking": {
+        "officialBookingUrl": "https://booking.uluwatu.hideawayvillasbali.com/en/offers?hotel=HWVU&checkin=2027-03-12&checkout=2027-03-15&adult=2&child=0&room=1&currency=IDR",
+        "officialSite": "https://hideawayvillasbali.com/uluwatu/",
+        "reservationsContact": "WhatsApp +62 878-0016-1000 (official page). Reservations email was shown on that page; the address was not transcribed in the saved evidence.",
+        "route": "official_engine"
+      },
+      "priceEvidence": {
+        "usage": "Staff research evidence only; never a bookable offer, rate version or traveler total. Not carried into import fields.",
+        "claimIds": [
+          "H-06",
+          "H-07",
+          "H-08",
+          "H-09",
+          "H-10",
+          "H-11",
+          "H-19",
+          "H-L03",
+          "H-L04",
+          "H-L05"
+        ]
+      },
+      "candidateImportRow": {
+        "externalKey": "uluwatu--hideaway-villas-bali-uluwatu",
+        "destinationSlug": "uluwatu",
+        "category": "accommodation",
+        "slug": "hideaway-villas-bali-uluwatu",
+        "nameEn": "Hideaway Villas Bali Uluwatu",
+        "nameAr": "هايدواي فيلاز بالي أولواتو",
+        "addressText": "Jl. Bangbang Bendot, Pecatu, South Kuta, Badung",
+        "latitude": -8.8249694,
+        "longitude": 115.1364808,
+        "sources": [
+          {
+            "sourceType": "official_website",
+            "name": "Hideaway: One Bedroom Garden Pool Villa",
+            "url": "https://hideawayvillasbali.com/uluwatu/one-bedroom-garden-pool-villa-uluwatu/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "booking_platform",
+            "name": "Balisama: Hideaway Villas Bali Uluwatu",
+            "url": "https://www.balisama.com/resorts/hideaway_villas_bali_uluwatu",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "official_website",
+            "name": "Hideaway: One Bedroom Panoramic Pool Villa",
+            "url": "https://hideawayvillasbali.com/uluwatu/one-bedroom-panoramic-pool-villa-uluwatu/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "Booking.com: Hideaway Villas Bali (dated 2027-03-12 to 2027-03-15, 2 adults)",
+            "url": "https://www.booking.com/hotel/id/hideaway-villas-bali.html",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "official_website",
+            "name": "Hideaway Villas Bali: Uluwatu FAQ and rates",
+            "url": "https://hideawayvillasbali.com/uluwatu/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "Trip.com: Hideaway Villas Bali (dated 2027-03-12 to 2027-03-15)",
+            "url": "https://www.trip.com/hotels/bali-hotel-detail-4600992/hideaway-villas-bali/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Agoda: Hideaway Villas Bali reviews",
+            "url": "https://www.agoda.com/hideaway-villas-bali-uluwatu-by-kanaan-hospitality/reviews/bali-id.html",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Skyscanner: Hideaway Villas Bali reviews",
+            "url": "https://www.skyscanner.com.my/hotels/indonesia/pecatu-hotels/hideaway-villas-bali-%e2%80%93-uluwatu-by-kanaan-hospitality/ht-136268143",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Trip.com: Hideaway Villas Bali reviews (id)",
+            "url": "https://id.trip.com/hotels/bali-hotel-detail-4600992/hideaway-villas-bali/review.html",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Brek: Hideaway Villas Bali (saved prices)",
+            "url": "https://www.brek.com/stay/647504f07b65e30fba379e1e",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "official_website",
+            "name": "Hideaway Villas Bali - Uluwatu official page: contact block",
+            "url": "https://hideawayvillasbali.com/uluwatu/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "Hideaway Villas Bali - Uluwatu official booking engine (hotel HWVU): live search 2027-03-12 to 2027-03-15, 2 adults, 0 children",
+            "url": "https://booking.uluwatu.hideawayvillasbali.com/en/offers?hotel=HWVU&checkin=2027-03-12&checkout=2027-03-15&adult=2&child=0&room=1&currency=IDR",
+            "collectedAt": "2026-12-18"
+          }
+        ]
+      },
+      "contractCheck": {
+        "contract": "helm.catalog.import.v1",
+        "valid": true,
+        "issues": [],
+        "note": "Schema check of a candidate draft row only; slug is derived from the seed ID and the row is not submitted anywhere."
+      }
+    },
+    {
+      "seedId": "uluwatu--mahi-mahi-villa-suites",
+      "destination": "uluwatu",
+      "nameEn": "Mahi Mahi Villa Suites",
+      "outcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "unpublishedMatch": "pending_no_authorized_export",
+      "clearedForImport": false,
+      "applyAuthorized": false,
+      "nameAr": {
+        "required": true,
+        "status": "editorial_draft",
+        "value": "ماهي ماهي فيلا سويتس",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Mahi Mahi Villa Suites",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "carriedFields": {
+        "destinationSlug": {
+          "required": true,
+          "status": "in_seed",
+          "value": "uluwatu"
+        },
+        "addressText": {
+          "required": false,
+          "status": "in_ledger",
+          "value": "Jalan Pantai Bingin, 80361 Uluwatu (Booking.com header; the official site gives no street address)",
+          "provenance": {
+            "claimIds": [
+              "M-L02"
+            ],
+            "sourceIds": [
+              "S-MAHI-LIVE-BKG",
+              "S-MAHI-OFF"
+            ]
+          }
+        },
+        "coordinates": {
+          "status": "verified_corroborated",
+          "value": {
+            "latitude": -8.80619139124647,
+            "longitude": 115.11376277583568
+          },
+          "provenance": {
+            "status": "verified_corroborated",
+            "value": {
+              "latitude": -8.80619139124647,
+              "longitude": 115.11376277583568
+            },
+            "official": {
+              "basis": "labelled_map_embed_centre",
+              "lat": "-8.80619139124647",
+              "lng": "115.11376277583568",
+              "spanMetres": 1971,
+              "label": "Mahi Mahi Bingin",
+              "sources": [
+                {
+                  "url": "https://www.mahimahibingin.com/contact/",
+                  "finalUrl": "https://www.mahimahibingin.com/contact/",
+                  "httpStatus": 200,
+                  "checkedAt": "2026-12-24T12:26:16.486Z",
+                  "sha256": "6dd6989b83a664ca41e911eab48bb70cc2ff0db1270010c6467706aade0b4f11",
+                  "title": "Contact - Mahi Mahi"
+                }
+              ]
+            },
+            "corroboration": {
+              "source": "OpenStreetMap Nominatim (public geocoder)",
+              "query": "Mahi Mahi Bingin",
+              "checkedAt": "2026-12-24T12:29:36.888Z",
+              "url": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=id&viewbox=114.9,-8.3,115.4,-8.95&bounded=1&q=Mahi%20Mahi%20Bingin",
+              "match": {
+                "name": "Mahi Mahi Bingin",
+                "osm": "way/1276775522",
+                "category": "tourism/hotel",
+                "displayName": "Mahi Mahi Bingin, Jalan Suara Ombak, Pecatu, Kuta Selatan, Badung, Bali, 80362, Indonesia",
+                "lat": -8.8061979,
+                "lng": 115.1162746
+              },
+              "otherResults": [],
+              "distanceMetres": 276
+            },
+            "precision": "map-embed centre, 276 m from the independent match"
+          }
+        },
+        "sources": {
+          "status": "in_ledger",
+          "count": 8
+        }
+      },
+      "openFields": [
+        {
+          "field": "websiteUrl",
+          "status": "not_inferred",
+          "note": "Not inferred from brand or booking pages."
+        },
+        {
+          "field": "helmGeoCheck",
+          "status": "missing",
+          "note": "HELM research gate, not an import field."
+        },
+        {
+          "field": "operatorStreetAddress",
+          "status": "missing",
+          "note": "Official site gives no street address. Booking.com header is carried as research evidence only."
+        }
+      ],
+      "remainingEvidence": {
+        "identity": [
+          "Operator address and coordinates",
+          "Read-only catalog match",
+          "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+        ],
+        "importFieldsToCollect": [
+          "helmGeoCheck (missing)"
+        ],
+        "importFieldsToReview": [
+          "nameAr (editorial_draft)"
+        ]
+      },
+      "booking": {
+        "officialBookingUrl": null,
+        "officialSite": "https://www.mahimahibingin.com/reservation/",
+        "reservationsContact": null,
+        "route": "no_official_engine; public route is Booking.com",
+        "publicBookingUrl": "https://www.booking.com/hotel/id/villa-mahi-mahi-bingin.html?checkin=2027-03-12&checkout=2027-03-15&group_adults=2&group_children=0&no_rooms=1&selected_currency=IDR&lang=en-gb"
+      },
+      "priceEvidence": {
+        "usage": "Staff research evidence only; never a bookable offer, rate version or traveler total. Not carried into import fields.",
+        "claimIds": [
+          "M-09",
+          "M-10",
+          "M-13",
+          "M-14",
+          "M-L03",
+          "M-L05"
+        ]
+      },
+      "candidateImportRow": {
+        "externalKey": "uluwatu--mahi-mahi-villa-suites",
+        "destinationSlug": "uluwatu",
+        "category": "accommodation",
+        "slug": "mahi-mahi-villa-suites",
+        "nameEn": "Mahi Mahi Villa Suites",
+        "nameAr": "ماهي ماهي فيلا سويتس",
+        "addressText": "Jalan Pantai Bingin, 80361 Uluwatu (Booking.com header; the official site gives no street address)",
+        "latitude": -8.80619139124647,
+        "longitude": 115.11376277583568,
+        "sources": [
+          {
+            "sourceType": "hotel_website",
+            "name": "Trip.com: Mahi Mahi Villa & Suites",
+            "url": "https://www.trip.com/hotels/bali-hotel-detail-8501259/mahi-mahi-villa-suites/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "FlyerTrip: Mahi Mahi Villa & Suites",
+            "url": "https://www.flyertrip.com/en/hotels/H-4BEHXGN-A",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Planet of Hotels: Mahi Mahi Villa & Suites",
+            "url": "https://en.planetofhotels.com/indonesia/uluwatu/villa-mahi-mahi",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Hotels21: Mahi Mahi Villa & Suites",
+            "url": "https://www.hotels21.com/indonesia/pecatu/mahi-mahi-villa-suites",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "Booking.com: Mahi Mahi Villa & Suites (dated 2027-03-12 to 2027-03-15, 2 adults)",
+            "url": "https://www.booking.com/hotel/id/villa-mahi-mahi-bingin.html",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Super.com: Mahi Mahi Villa & Suites monthly lowest prices",
+            "url": "https://www.super.com/travel/hotels/lVRexNVl",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "official_website",
+            "name": "Mahi Mahi Bingin official site: home, Rates & Booking, and Contact pages",
+            "url": "https://www.mahimahibingin.com/reservation/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Booking.com Mahi Mahi Villa & Suites: live search 2027-03-12 to 2027-03-15, 2 adults, 0 children, 1 room",
+            "url": "https://www.booking.com/hotel/id/villa-mahi-mahi-bingin.html?checkin=2027-03-12&checkout=2027-03-15&group_adults=2&group_children=0&no_rooms=1&selected_currency=IDR&lang=en-gb",
+            "collectedAt": "2026-12-18"
+          }
+        ]
+      },
+      "contractCheck": {
+        "contract": "helm.catalog.import.v1",
+        "valid": true,
+        "issues": [],
+        "note": "Schema check of a candidate draft row only; slug is derived from the seed ID and the row is not submitted anywhere."
+      }
+    },
+    {
+      "seedId": "canggu--ametis-villa",
+      "destination": "canggu",
+      "nameEn": "Ametis Villa",
+      "outcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "unpublishedMatch": "pending_no_authorized_export",
+      "clearedForImport": false,
+      "applyAuthorized": false,
+      "nameAr": {
+        "required": true,
+        "status": "editorial_draft",
+        "value": "أميتيس فيلا",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Ametis Villa",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "carriedFields": {
+        "destinationSlug": {
+          "required": true,
+          "status": "in_seed",
+          "value": "canggu"
+        },
+        "addressText": {
+          "required": false,
+          "status": "in_ledger",
+          "value": "Jalan Pantai Batu Bolong, Canggu, Kuta Utara 80361",
+          "provenance": {
+            "claimIds": [
+              "A-01"
+            ],
+            "sourceIds": [
+              "S-AMETIS-OFF",
+              "S-AMETIS-PLACE"
+            ]
+          }
+        },
+        "coordinates": {
+          "status": "in_ledger",
+          "value": {
+            "latitude": -8.65697,
+            "longitude": 115.131521
+          },
+          "provenance": {
+            "claimIds": [
+              "A-01"
+            ],
+            "sourceIds": [
+              "S-AMETIS-OFF",
+              "S-AMETIS-PLACE"
+            ],
+            "basis": "as recorded by the cited sources, not surveyed"
+          }
+        },
+        "sources": {
+          "status": "in_ledger",
+          "count": 7
+        }
+      },
+      "openFields": [
+        {
+          "field": "websiteUrl",
+          "status": "not_inferred",
+          "note": "Not inferred from brand or booking pages."
+        },
+        {
+          "field": "helmGeoCheck",
+          "status": "missing",
+          "note": "HELM research gate, not an import field."
+        }
+      ],
+      "remainingEvidence": {
+        "identity": [
+          "Read-only catalog match",
+          "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+        ],
+        "importFieldsToCollect": [
+          "helmGeoCheck (missing)"
+        ],
+        "importFieldsToReview": [
+          "nameAr (editorial_draft)"
+        ]
+      },
+      "booking": {
+        "officialBookingUrl": "https://be.synxis.com/?adult=2&arrive=2027-03-12&chain=10237&child=0&currency=IDR&depart=2027-03-15&hotel=98451&level=hotel&locale=en-US&rooms=1",
+        "officialSite": "https://www.ametisvilla.com/",
+        "reservationsContact": null,
+        "route": "official_engine"
+      },
+      "priceEvidence": {
+        "usage": "Staff research evidence only; never a bookable offer, rate version or traveler total. Not carried into import fields.",
+        "claimIds": [
+          "A-06",
+          "A-07",
+          "A-08",
+          "A-09",
+          "A-10",
+          "A-14"
+        ]
+      },
+      "candidateImportRow": {
+        "externalKey": "canggu--ametis-villa",
+        "destinationSlug": "canggu",
+        "category": "accommodation",
+        "slug": "ametis-villa",
+        "nameEn": "Ametis Villa",
+        "nameAr": "أميتيس فيلا",
+        "addressText": "Jalan Pantai Batu Bolong, Canggu, Kuta Utara 80361",
+        "latitude": -8.65697,
+        "longitude": 115.131521,
+        "sources": [
+          {
+            "sourceType": "official_website",
+            "name": "Ametis Villa Bali official homepage",
+            "url": "https://www.ametisvilla.com/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Exa place record: Ametis Villa",
+            "url": "https://exa.ai/library/place/10b484glhgp",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "official_website",
+            "name": "Ametis Villa: Bali private villas page",
+            "url": "https://www.ametisvilla.com/uniqueprivatevilla.html",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "Ametis SynXis booking engine: live browser check for 2027-03-12 to 2027-03-15, 2 adults, 0 children",
+            "url": "https://be.synxis.com/?adult=2&arrive=2027-03-12&chain=10237&child=0&currency=IDR&depart=2027-03-15&hotel=98451&level=hotel&locale=en-US&rooms=1",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "VacationRenter: Ametis Villa Bali verified reviews",
+            "url": "https://www.vacationrenter.com/p/33045513",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Balisama: Ametis Villa guest-review themes",
+            "url": "https://www.balisama.com/resorts/ametis_villa",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "TripAdvisor: Ametis Villa Bali reviews (IE)",
+            "url": "https://www.tripadvisor.ie/Hotel_Review-g311298-d1955427-Reviews-Ametis_Villa_Bali-Canggu_North_Kuta_Badung_Regency_Bali.html",
+            "collectedAt": "2026-12-18"
+          }
+        ]
+      },
+      "contractCheck": {
+        "contract": "helm.catalog.import.v1",
+        "valid": true,
+        "issues": [],
+        "note": "Schema check of a candidate draft row only; slug is derived from the seed ID and the row is not submitted anywhere."
+      }
+    },
+    {
+      "seedId": "canggu--theanna-villa-and-spa-canggu",
+      "destination": "canggu",
+      "nameEn": "Theanna Villa and Spa",
+      "outcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "unpublishedMatch": "pending_no_authorized_export",
+      "clearedForImport": false,
+      "applyAuthorized": false,
+      "nameAr": {
+        "required": true,
+        "status": "editorial_draft",
+        "value": "ثيانا فيلا آند سبا",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Theanna Villa and Spa",
+        "officialArabicName": null,
+        "pronunciationReview": true,
+        "referenceRenderings": []
+      },
+      "carriedFields": {
+        "destinationSlug": {
+          "required": true,
+          "status": "in_seed",
+          "value": "canggu"
+        },
+        "addressText": {
+          "required": false,
+          "status": "in_ledger",
+          "value": "Jl. Pantai Batu Bolong No. 25A, Canggu 80361",
+          "provenance": {
+            "claimIds": [
+              "T-01"
+            ],
+            "sourceIds": [
+              "S-THEANNA-CONTACT",
+              "S-THEANNA-PLACE",
+              "S-THEANNA-BKG"
+            ]
+          }
+        },
+        "coordinates": {
+          "status": "in_ledger",
+          "value": {
+            "latitude": -8.64673,
+            "longitude": 115.140323
+          },
+          "provenance": {
+            "claimIds": [
+              "T-01"
+            ],
+            "sourceIds": [
+              "S-THEANNA-CONTACT",
+              "S-THEANNA-PLACE",
+              "S-THEANNA-BKG"
+            ],
+            "basis": "as recorded by the cited sources, not surveyed"
+          }
+        },
+        "sources": {
+          "status": "in_ledger",
+          "count": 10
+        }
+      },
+      "openFields": [
+        {
+          "field": "websiteUrl",
+          "status": "not_inferred",
+          "note": "Not inferred from brand or booking pages."
+        },
+        {
+          "field": "helmGeoCheck",
+          "status": "missing",
+          "note": "HELM research gate, not an import field."
+        },
+        {
+          "field": "villaCount",
+          "status": "conflicted",
+          "note": "Operator and editorial sources say 29; Booking.com says 35."
+        },
+        {
+          "field": "aineArea",
+          "status": "conflicted",
+          "note": "Unit page 100 m2 vs accommodation page and engine 116 sqm."
+        }
+      ],
+      "remainingEvidence": {
+        "identity": [
+          "Read-only catalog match",
+          "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+        ],
+        "importFieldsToCollect": [
+          "helmGeoCheck (missing)"
+        ],
+        "importFieldsToReview": [
+          "nameAr (editorial_draft)"
+        ]
+      },
+      "booking": {
+        "officialBookingUrl": "https://theannavillaeco.reserve-online.net/?lang=en&checkin=2027-03-12&nights=3&rooms=1&adults=2&children=0",
+        "officialSite": "https://www.theannavilla.com/canggu-accommodation/",
+        "reservationsContact": null,
+        "route": "official_engine"
+      },
+      "priceEvidence": {
+        "usage": "Staff research evidence only; never a bookable offer, rate version or traveler total. Not carried into import fields.",
+        "claimIds": [
+          "T-07",
+          "T-08",
+          "T-09",
+          "T-15"
+        ]
+      },
+      "candidateImportRow": {
+        "externalKey": "canggu--theanna-villa-and-spa-canggu",
+        "destinationSlug": "canggu",
+        "category": "accommodation",
+        "slug": "theanna-villa-and-spa-canggu",
+        "nameEn": "Theanna Villa and Spa",
+        "nameAr": "ثيانا فيلا آند سبا",
+        "addressText": "Jl. Pantai Batu Bolong No. 25A, Canggu 80361",
+        "latitude": -8.64673,
+        "longitude": 115.140323,
+        "sources": [
+          {
+            "sourceType": "official_website",
+            "name": "Theanna: contact page",
+            "url": "https://www.theannavilla.com/contact/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Exa place record: Theanna Villa & Spa, Canggu",
+            "url": "https://exa.ai/library/place/wn310trxrfs",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "Booking.com: Theanna Villa and Spa Canggu (undated)",
+            "url": "https://www.booking.com/hotel/id/theanna-eco-villa-and-spa.html",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "official_website",
+            "name": "Theanna: AINE One Bedroom Pool Villa page",
+            "url": "https://www.theannavilla.com/room/aine/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "Theanna WebHotelier: Aine Room Only rate details for check-in 2027-03-12, 3 nights",
+            "url": "https://theannavillaeco.reserve-online.net/rate/138049?status=AVL&pay=3&cancel=2&free=-1&checkin=2027-03-12&nights=3",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "TripAdvisor: Theanna Villa and Spa, Canggu reviews (IE)",
+            "url": "https://www.tripadvisor.ie/Hotel_Review-g311298-d10311877-Reviews-Theanna_Villa_and_Spa_Canggu-Canggu_North_Kuta_Badung_Regency_Bali.html",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "Theanna WebHotelier booking engine: live browser check, check-in 2027-03-12, 3 nights, 2 guests",
+            "url": "https://theannavillaeco.reserve-online.net/?lang=en&checkin=2027-03-12&nights=3&rooms=1&adults=2&children=0",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Vio: Theanna Villa and Spa Canggu reviews",
+            "url": "https://www.vio.com/Hotel/3021582/en",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "The Avid Ambler: Theanna Villa and Spa Canggu review",
+            "url": "https://theavidambler.com/theanna-villa-and-spa-canggu-review/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Best Resorts Bali: Theanna Villa & Spa Canggu review",
+            "url": "https://bestresortsbali.com/reviews/theanna-villa-spa-canggu-review/",
+            "collectedAt": "2026-12-18"
+          }
+        ]
+      },
+      "contractCheck": {
+        "contract": "helm.catalog.import.v1",
+        "valid": true,
+        "issues": [],
+        "note": "Schema check of a candidate draft row only; slug is derived from the seed ID and the row is not submitted anywhere."
+      }
+    },
+    {
+      "seedId": "ubud--komaneka-at-tanggayuda",
+      "destination": "ubud",
+      "nameEn": "Komaneka at Tanggayuda",
+      "outcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "unpublishedMatch": "pending_no_authorized_export",
+      "clearedForImport": false,
+      "applyAuthorized": false,
+      "nameAr": {
+        "required": true,
+        "status": "editorial_draft",
+        "value": "كومانيكا آت تانغايودا",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Komaneka at Tanggayuda",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "carriedFields": {
+        "destinationSlug": {
+          "required": true,
+          "status": "in_seed",
+          "value": "ubud"
+        },
+        "addressText": {
+          "required": false,
+          "status": "in_ledger",
+          "value": "Br. Tanggayuda, Kedewatan, Ubud, Gianyar 80571",
+          "provenance": {
+            "claimIds": [
+              "KT-01"
+            ],
+            "sourceIds": [
+              "S-KT-CONTACT",
+              "S-KT-PLACE",
+              "S-KT-BKG",
+              "S-KT-TA",
+              "S-KT-KAYAK"
+            ]
+          }
+        },
+        "coordinates": {
+          "status": "in_ledger",
+          "value": {
+            "latitude": -8.461382,
+            "longitude": 115.24845
+          },
+          "provenance": {
+            "claimIds": [
+              "KT-01"
+            ],
+            "sourceIds": [
+              "S-KT-CONTACT",
+              "S-KT-PLACE",
+              "S-KT-BKG",
+              "S-KT-TA",
+              "S-KT-KAYAK"
+            ],
+            "basis": "as recorded by the cited sources, not surveyed"
+          }
+        },
+        "sources": {
+          "status": "in_ledger",
+          "count": 13
+        }
+      },
+      "openFields": [
+        {
+          "field": "websiteUrl",
+          "status": "not_inferred",
+          "note": "Not inferred from brand or booking pages."
+        },
+        {
+          "field": "helmGeoCheck",
+          "status": "missing",
+          "note": "HELM research gate, not an import field."
+        }
+      ],
+      "remainingEvidence": {
+        "identity": [
+          "Read-only catalog match excluding other Komaneka resorts",
+          "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+        ],
+        "importFieldsToCollect": [
+          "helmGeoCheck (missing)"
+        ],
+        "importFieldsToReview": [
+          "nameAr (editorial_draft)"
+        ]
+      },
+      "booking": {
+        "officialBookingUrl": "https://www.book-secure.com/index.php?s=results&group=ASIAIDKOMANEKA&property=idbal31638&arrival=2027-03-12&departure=2027-03-15&adults1=2&children1=0&locale=en_GB&currency=IDR",
+        "officialSite": "https://komaneka.com/resort/tanggayuda/special-offer/",
+        "reservationsContact": null,
+        "route": "official_engine"
+      },
+      "priceEvidence": {
+        "usage": "Staff research evidence only; never a bookable offer, rate version or traveler total. Not carried into import fields.",
+        "claimIds": [
+          "KT-14",
+          "KT-15",
+          "KT-16",
+          "KT-L02",
+          "KT-L04",
+          "KT-L06"
+        ]
+      },
+      "candidateImportRow": {
+        "externalKey": "ubud--komaneka-at-tanggayuda",
+        "destinationSlug": "ubud",
+        "category": "accommodation",
+        "slug": "komaneka-at-tanggayuda",
+        "nameEn": "Komaneka at Tanggayuda",
+        "nameAr": "كومانيكا آت تانغايودا",
+        "addressText": "Br. Tanggayuda, Kedewatan, Ubud, Gianyar 80571",
+        "latitude": -8.461382,
+        "longitude": 115.24845,
+        "sources": [
+          {
+            "sourceType": "official_website",
+            "name": "Komaneka: Contact us",
+            "url": "https://komaneka.com/contact-us/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Exa place record: Komaneka at Tanggayuda",
+            "url": "https://exa.ai/library/place/sh2fg3flgnl",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "Booking.com: Komaneka at Tanggayuda Ubud (undated)",
+            "url": "https://www.booking.com/hotel/id/komaneka-at-tanggayuda.html",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "TripAdvisor: Komaneka at Tanggayuda reviews (Kedewatan)",
+            "url": "https://www.tripadvisor.com/Hotel_Review-g1933359-d626311-Reviews-Komaneka_at_Tanggayuda-Kedewatan_Ubud_Gianyar_Regency_Bali.html",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "KAYAK: Komaneka at Tanggayuda",
+            "url": "https://www.kayak.com/Ubud-Hotels-Komaneka-at-Tanggayuda.133246.ksp",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "official_website",
+            "name": "Komaneka: Tanggayuda room listing",
+            "url": "https://komaneka.com/destinations/tanggayuda/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "official_website",
+            "name": "Komaneka at Tanggayuda: resort page",
+            "url": "https://komaneka.com/resort/tanggayuda/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "TravelDeals: Komaneka at Tanggayuda Ubud price history",
+            "url": "https://traveldeals.com/stays/bali/komaneka-at-tanggayuda-ubud",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "TripAdvisor: Komaneka at Tanggayuda reviews, page 3",
+            "url": "https://www.tripadvisor.com/Hotel_Review-g1933359-d626311-Reviews-or20-Komaneka_at_Tanggayuda-Kedewatan_Ubud_Gianyar_Regency_Bali.html",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Booking.com: Komaneka at Tanggayuda guest reviews",
+            "url": "https://www.booking.com/reviews/id/hotel/komaneka-at-tanggayuda.en-gb.html",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "VacationRenter: Komaneka at Tanggayuda Ubud (listed under Abiansemal)",
+            "url": "https://www.vacationrenter.com/p/23667933",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Balisama: Komaneka at Tanggayuda guest-review themes",
+            "url": "https://www.balisama.com/resorts/komaneka_at_tanggayuda",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "Komaneka at Tanggayuda official D-EDGE engine (group ASIAIDKOMANEKA, property idbal31638): live search 2027-03-12 to 2027-03-15, 2 adults",
+            "url": "https://www.book-secure.com/index.php?s=results&group=ASIAIDKOMANEKA&property=idbal31638&arrival=2027-03-12&departure=2027-03-15&adults1=2&children1=0&locale=en_GB&currency=IDR",
+            "collectedAt": "2026-12-18"
+          }
+        ]
+      },
+      "contractCheck": {
+        "contract": "helm.catalog.import.v1",
+        "valid": true,
+        "issues": [],
+        "note": "Schema check of a candidate draft row only; slug is derived from the seed ID and the row is not submitted anywhere."
+      }
+    },
+    {
+      "seedId": "ubud--adiwana-dara-ayu-villas",
+      "destination": "ubud",
+      "nameEn": "Adiwana Dara Ayu Villas",
+      "outcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "unpublishedMatch": "pending_no_authorized_export",
+      "clearedForImport": false,
+      "applyAuthorized": false,
+      "nameAr": {
+        "required": true,
+        "status": "editorial_draft",
+        "value": "أديوانا دارا أيو فيلاز",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Adiwana Dara Ayu Villas",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "carriedFields": {
+        "destinationSlug": {
+          "required": true,
+          "status": "in_seed",
+          "value": "ubud"
+        },
+        "addressText": {
+          "required": false,
+          "status": "in_ledger",
+          "value": "Jl. Raya Buahan No. 88X, Majangan, Buahan Kaja, Payangan, Gianyar 80572",
+          "provenance": {
+            "claimIds": [
+              "DA-01"
+            ],
+            "sourceIds": [
+              "S-DA-1BR",
+              "S-DA-PLACE",
+              "S-DA-TA",
+              "S-DA-OFF"
+            ]
+          }
+        },
+        "coordinates": {
+          "status": "in_ledger",
+          "value": {
+            "latitude": -8.36147,
+            "longitude": 115.24372
+          },
+          "provenance": {
+            "claimIds": [
+              "DA-01"
+            ],
+            "sourceIds": [
+              "S-DA-1BR",
+              "S-DA-PLACE",
+              "S-DA-TA",
+              "S-DA-OFF"
+            ],
+            "basis": "as recorded by the cited sources, not surveyed"
+          }
+        },
+        "sources": {
+          "status": "in_ledger",
+          "count": 11
+        }
+      },
+      "openFields": [
+        {
+          "field": "websiteUrl",
+          "status": "not_inferred",
+          "note": "Not inferred from brand or booking pages."
+        },
+        {
+          "field": "helmGeoCheck",
+          "status": "missing",
+          "note": "HELM research gate, not an import field."
+        }
+      ],
+      "remainingEvidence": {
+        "identity": [
+          "Read-only catalog match excluding Adiwana Bisma and other Adiwana properties",
+          "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+        ],
+        "importFieldsToCollect": [
+          "helmGeoCheck (missing)"
+        ],
+        "importFieldsToReview": [
+          "nameAr (editorial_draft)"
+        ]
+      },
+      "booking": {
+        "officialBookingUrl": "https://adiwanadaraayu.reserveonline.id/book/694?checkin=2027-03-12&checkout=2027-03-15&adult=2&child=0&room=1",
+        "officialSite": null,
+        "reservationsContact": null,
+        "route": "official_engine"
+      },
+      "priceEvidence": {
+        "usage": "Staff research evidence only; never a bookable offer, rate version or traveler total. Not carried into import fields.",
+        "claimIds": [
+          "DA-08",
+          "DA-09",
+          "DA-11",
+          "DA-12",
+          "DA-13",
+          "DA-17",
+          "DA-L02",
+          "DA-L03",
+          "DA-L05"
+        ]
+      },
+      "candidateImportRow": {
+        "externalKey": "ubud--adiwana-dara-ayu-villas",
+        "destinationSlug": "ubud",
+        "category": "accommodation",
+        "slug": "adiwana-dara-ayu-villas",
+        "nameEn": "Adiwana Dara Ayu Villas",
+        "nameAr": "أديوانا دارا أيو فيلاز",
+        "addressText": "Jl. Raya Buahan No. 88X, Majangan, Buahan Kaja, Payangan, Gianyar 80572",
+        "latitude": -8.36147,
+        "longitude": 115.24372,
+        "sources": [
+          {
+            "sourceType": "official_website",
+            "name": "Adiwana Dara Ayu: One Bedroom Pool Villa page",
+            "url": "https://adiwanahotels.com/dara-ayu-resort-ubud-bali/one-bedroom-pool-villa/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Exa place search: Adiwana Dara Ayu",
+            "url": "https://exa.ai/library/places?ids=dltrmfqdg7k%2Cpqphf7mwwyy%2Csyclck33kgs%2C0nsc1nvbt5n%2C5tzvzg768sl%2C318l4khvg8h%2Cpqsjpc08cbq%2C1vwq6r0p68f%2Cvcdx4fpp97x%2Cvr47ql3r8g8",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "TripAdvisor (SG): Adiwana Dara Ayu reviews (Payangan)",
+            "url": "https://www.tripadvisor.com.sg/Hotel_Review-g608492-d1964993-Reviews-Adiwana_Dara_Ayu-Payangan_Gianyar_Regency_Bali.html",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "official_website",
+            "name": "Adiwana Dara Ayu official homepage",
+            "url": "https://adiwanahotels.com/dara-ayu-resort-ubud-bali/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "official_website",
+            "name": "Adiwana Dara Ayu: One Bedroom Duplex Pool Villa page",
+            "url": "https://adiwanahotels.com/dara-ayu-resort-ubud-bali/one-bedroom-duplex-pool-villa/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "Adiwana Dara Ayu Omni Hotelier engine: request 2027-03-12 to 2027-03-15, adult=2, child=0",
+            "url": "https://adiwanadaraayu.reserveonline.id/book/694?checkin=2027-03-12&checkout=2027-03-15&adult=2&child=0&room=1",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "official_website",
+            "name": "Adiwana Dara Ayu: Two Bedroom Pool Villa page",
+            "url": "https://adiwanahotels.com/dara-ayu-resort-ubud-bali/two-bedroom-pool-villa/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "Adiwana Dara Ayu engine: 2027-07-12 to 2027-07-14, adult=2 (date-parameter control, off-date)",
+            "url": "https://adiwanadaraayu.reserveonline.id/book/694?checkin=2027-07-12&checkout=2027-07-14&adult=2&child=0&room=1",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "Adiwana Dara Ayu engine: same dates, adult=4 (party-parameter control)",
+            "url": "https://adiwanadaraayu.reserveonline.id/book/694?checkin=2027-03-12&checkout=2027-03-15&adult=4&child=0&room=1",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Skyscanner (MY): Adiwana Dara Ayu Villas",
+            "url": "https://www.skyscanner.com.my/hotels/indonesia/payangan-hotels/adiwana-dara-ayu-villas/ht-116840399",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "Adiwana Dara Ayu Omni Hotelier engine: live session 2027-03-12 to 2027-03-15, Adult 2, Child 0",
+            "url": "https://adiwanadaraayu.reserveonline.id/book/694?checkin=2027-03-12&checkout=2027-03-15&adult=2&child=0&room=1",
+            "collectedAt": "2026-12-18"
+          }
+        ]
+      },
+      "contractCheck": {
+        "contract": "helm.catalog.import.v1",
+        "valid": true,
+        "issues": [],
+        "note": "Schema check of a candidate draft row only; slug is derived from the seed ID and the row is not submitted anywhere."
+      }
+    },
+    {
+      "seedId": "seminyak--the-samaya-seminyak",
+      "destination": "seminyak",
+      "nameEn": "The Samaya Seminyak Bali",
+      "outcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "unpublishedMatch": "pending_no_authorized_export",
+      "clearedForImport": false,
+      "applyAuthorized": false,
+      "nameAr": {
+        "required": true,
+        "status": "editorial_draft",
+        "value": "ذا سامايا سيمينياك بالي",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "The Samaya Seminyak Bali",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "carriedFields": {
+        "destinationSlug": {
+          "required": true,
+          "status": "in_seed",
+          "value": "seminyak"
+        },
+        "addressText": {
+          "required": false,
+          "status": "in_ledger",
+          "value": "Jl. Laksmana, Seminyak Beach 80361",
+          "provenance": {
+            "claimIds": [
+              "SS-01"
+            ],
+            "sourceIds": [
+              "S-SS-OFF",
+              "S-SS-FACT",
+              "S-SS-EXP"
+            ]
+          }
+        },
+        "coordinates": {
+          "status": "in_ledger",
+          "value": {
+            "latitude": -8.683137,
+            "longitude": 115.153049
+          },
+          "provenance": {
+            "claimIds": [
+              "SS-01"
+            ],
+            "sourceIds": [
+              "S-SS-OFF",
+              "S-SS-FACT",
+              "S-SS-EXP"
+            ],
+            "basis": "as recorded by the cited sources, not surveyed"
+          }
+        },
+        "sources": {
+          "status": "in_ledger",
+          "count": 10
+        }
+      },
+      "openFields": [
+        {
+          "field": "websiteUrl",
+          "status": "not_inferred",
+          "note": "Not inferred from brand or booking pages."
+        },
+        {
+          "field": "helmGeoCheck",
+          "status": "missing",
+          "note": "HELM research gate, not an import field."
+        }
+      ],
+      "remainingEvidence": {
+        "identity": [
+          "Read-only catalog match excluding The Samaya Ubud; both sections under one identity",
+          "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+        ],
+        "importFieldsToCollect": [
+          "helmGeoCheck (missing)"
+        ],
+        "importFieldsToReview": [
+          "nameAr (editorial_draft)"
+        ]
+      },
+      "booking": {
+        "officialBookingUrl": "https://www.book-secure.com/index.php?s=results&property=idbal27608&arrival=2027-03-12&departure=2027-03-15&adults1=2&children1=0&locale=en_GB&currency=IDR",
+        "officialSite": "https://thesamaya.com/seminyak",
+        "reservationsContact": null,
+        "route": "official_engine; engine code idbal27608, distinct from Samaya Ubud idbal27609"
+      },
+      "priceEvidence": {
+        "usage": "Staff research evidence only; never a bookable offer, rate version or traveler total. Not carried into import fields.",
+        "claimIds": [
+          "SS-15",
+          "SS-L02",
+          "SS-L05"
+        ]
+      },
+      "candidateImportRow": {
+        "externalKey": "seminyak--the-samaya-seminyak",
+        "destinationSlug": "seminyak",
+        "category": "accommodation",
+        "slug": "the-samaya-seminyak",
+        "nameEn": "The Samaya Seminyak Bali",
+        "nameAr": "ذا سامايا سيمينياك بالي",
+        "addressText": "Jl. Laksmana, Seminyak Beach 80361",
+        "latitude": -8.683137,
+        "longitude": 115.153049,
+        "sources": [
+          {
+            "sourceType": "official_website",
+            "name": "The Samaya Bali official site: destinations page",
+            "url": "https://www.thesamayabali.com/seminyak",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "official_website",
+            "name": "The Samaya Seminyak factsheet (trade fair exhibitor PDF)",
+            "url": "https://www2.t-expo.jp/exhibitors/downloadPdf/44540/Factsheet%20The%20Samaya%20Seminyak%20-%20Resized.pdf",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "Expedia (SG): The Samaya Seminyak",
+            "url": "https://www.expedia.com.sg/Seminyak-Hotels-The-Samaya-Seminyak.h1425384.Hotel-Information",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "booking_platform",
+            "name": "Go Asia Bali: The Samaya Seminyak",
+            "url": "https://goasiabali.com/product/the-samaya-seminyak/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "official_website",
+            "name": "The Samaya Seminyak: One Bedroom Pool Villas page",
+            "url": "https://thesamaya.com/seminyak/accommodation/one-bedroom-pool-villas.html",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "TripAdvisor: The Samaya Seminyak Bali reviews",
+            "url": "https://www.tripadvisor.com/Hotel_Review-g469404-d603376-Reviews-The_Samaya_Seminyak_Bali-Seminyak_Kuta_District_Badung_Regency_Bali.html",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Trip.com: The Samaya Seminyak Bali reviews",
+            "url": "https://www.trip.com/hotels/bali-hotel-detail-685516/the-samaya-seminyak-bali/review.html",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Balisama: The Samaya Seminyak guest-review themes",
+            "url": "https://www.balisama.com/resorts/the_samaya_seminyak",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "The Samaya Seminyak direct booking form (fastbooking redirect to book-secure.com)",
+            "url": "https://redirect.fastbooking.com/DIRECTORY/dispoprice.phtml?showPromotions=1&Clusternames=ASIAIDSANTSamay&Hotelnames=ASIAIDSANTSamay&arrival=2027-03-12&departure=2027-03-15&adulteresa=2&destination=seminyak",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "The Samaya Seminyak Bali official D-EDGE engine (property idbal27608): live search 2027-03-12 to 2027-03-15, 2 adults",
+            "url": "https://www.book-secure.com/index.php?s=results&property=idbal27608&arrival=2027-03-12&departure=2027-03-15&adults1=2&children1=0&locale=en_GB&currency=IDR",
+            "collectedAt": "2026-12-18"
+          }
+        ]
+      },
+      "contractCheck": {
+        "contract": "helm.catalog.import.v1",
+        "valid": true,
+        "issues": [],
+        "note": "Schema check of a candidate draft row only; slug is derived from the seed ID and the row is not submitted anywhere."
+      }
+    },
+    {
+      "seedId": "seminyak--impiana-private-villas-seminyak",
+      "destination": "seminyak",
+      "nameEn": "Impiana Private Villas Seminyak",
+      "outcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "unpublishedMatch": "pending_no_authorized_export",
+      "clearedForImport": false,
+      "applyAuthorized": false,
+      "nameAr": {
+        "required": true,
+        "status": "editorial_draft",
+        "value": "إمبيانا برايفت فيلاز سيمينياك",
+        "label": "editorial_draft",
+        "basis": "consistent_transliteration",
+        "sourceName": "Impiana Private Villas Seminyak",
+        "officialArabicName": null,
+        "pronunciationReview": false,
+        "referenceRenderings": []
+      },
+      "carriedFields": {
+        "destinationSlug": {
+          "required": true,
+          "status": "in_seed",
+          "value": "seminyak"
+        },
+        "addressText": {
+          "required": false,
+          "status": "in_ledger",
+          "value": "Jl. Kunti I No. 118X, Seminyak 80361 (main section; other villa sections elsewhere)",
+          "provenance": {
+            "claimIds": [
+              "IP-01",
+              "IP-02"
+            ],
+            "sourceIds": [
+              "S-IP-OFF",
+              "S-IP-TRIP",
+              "S-IP-VILLAS",
+              "S-IP-TA",
+              "S-IP-BKG-REV"
+            ]
+          }
+        },
+        "coordinates": {
+          "status": "conflicted",
+          "value": null,
+          "provenance": {
+            "status": "conflicted",
+            "value": null,
+            "official": {
+              "basis": "operator_explicit_coordinates",
+              "lat": "-8.688736411036475",
+              "lng": "115.17006670253335",
+              "label": "Impiana Private Villas Seminyak (location-page map marker)",
+              "sources": [
+                {
+                  "url": "https://www.impianaseminyak.com/location/",
+                  "finalUrl": "https://www.impianaseminyak.com/location/",
+                  "httpStatus": 200,
+                  "checkedAt": "2026-12-24T12:27:19.163Z",
+                  "sha256": "0004d0cd42075d6ca0944843eb5964772d125535f75e6534a051a96608fc6ee1",
+                  "title": "Location - Impiana Private Villas Seminyak"
+                }
+              ]
+            },
+            "corroboration": {
+              "source": "OpenStreetMap Nominatim (public geocoder)",
+              "query": "Impiana Private Villas Seminyak",
+              "checkedAt": "2026-12-24T12:29:54.908Z",
+              "url": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=id&viewbox=114.9,-8.3,115.4,-8.95&bounded=1&q=Impiana%20Private%20Villas%20Seminyak",
+              "match": {
+                "name": "Impiana Private Villas",
+                "osm": "node/9789663075",
+                "category": "tourism/hotel",
+                "displayName": "Impiana Private Villas, Gang Ratna, Seminyak, Kuta, Badung, Bali, 80361, Indonesia",
+                "lat": -8.6940263,
+                "lng": 115.1681819
+              },
+              "otherResults": [],
+              "distanceMetres": 624
+            },
+            "conflict": "Official pin is 624 m from the independent match (limit 500 m)."
+          }
+        },
+        "sources": {
+          "status": "in_ledger",
+          "count": 13
+        }
+      },
+      "openFields": [
+        {
+          "field": "coordinates",
+          "status": "conflicted",
+          "note": null
+        },
+        {
+          "field": "websiteUrl",
+          "status": "not_inferred",
+          "note": "Not inferred from brand or booking pages."
+        },
+        {
+          "field": "helmGeoCheck",
+          "status": "missing",
+          "note": "HELM research gate, not an import field."
+        },
+        {
+          "field": "coordinates",
+          "status": "conflicted",
+          "note": "Official pin disagrees with an independent match by more than 500 m. Coordinates stay blank."
+        }
+      ],
+      "remainingEvidence": {
+        "identity": [
+          "Operator confirmation of any former name",
+          "Coordinates of the main and sunset sections",
+          "Read-only catalog match, checking for a duplicate under the former name",
+          "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+        ],
+        "importFieldsToCollect": [
+          "coordinates (conflicted)",
+          "helmGeoCheck (missing)"
+        ],
+        "importFieldsToReview": [
+          "nameAr (editorial_draft)"
+        ]
+      },
+      "booking": {
+        "officialBookingUrl": "https://www.book-secure.com/index.php?s=results&property=idbal28406&arrival=2027-03-12&departure=2027-03-15&adults1=2&children1=0&locale=en_GB&currency=IDR",
+        "officialSite": null,
+        "reservationsContact": null,
+        "route": "official_engine"
+      },
+      "priceEvidence": {
+        "usage": "Staff research evidence only; never a bookable offer, rate version or traveler total. Not carried into import fields.",
+        "claimIds": [
+          "IP-13",
+          "IP-L02",
+          "IP-L04",
+          "IP-L06",
+          "IP-L07"
+        ]
+      },
+      "candidateImportRow": {
+        "externalKey": "seminyak--impiana-private-villas-seminyak",
+        "destinationSlug": "seminyak",
+        "category": "accommodation",
+        "slug": "impiana-private-villas-seminyak",
+        "nameEn": "Impiana Private Villas Seminyak",
+        "nameAr": "إمبيانا برايفت فيلاز سيمينياك",
+        "addressText": "Jl. Kunti I No. 118X, Seminyak 80361 (main section; other villa sections elsewhere)",
+        "sources": [
+          {
+            "sourceType": "official_website",
+            "name": "Impiana Private Villas Seminyak official homepage",
+            "url": "https://www.impianaseminyak.com/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Trip.com: Impiana Private Villas Seminyak reviews",
+            "url": "https://www.trip.com/hotels/bali-hotel-detail-685514/impiana-private-villas-seminyak/review.html",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "official_website",
+            "name": "Impiana Private Villas Seminyak: Our Villas page",
+            "url": "https://www.impianaseminyak.com/villas/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "TripAdvisor: Impiana Private Villas Seminyak reviews",
+            "url": "https://www.tripadvisor.com/Hotel_Review-g469404-d309355-Reviews-Impiana_Private_Villas_Seminyak-Seminyak_Kuta_District_Badung_Regency_Bali.html",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Booking.com: Impiana Private Villas Seminyak verified reviews",
+            "url": "https://www.booking.com/reviews/id/hotel/the-villas-bali-spa.html",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "official_website",
+            "name": "Impiana Private Villas Seminyak: One-Bedroom Villa page",
+            "url": "https://www.impianaseminyak.com/villas/one-bedroom-villa/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "booking_platform",
+            "name": "My Holiday Centre: Impiana Private Villas Seminyak",
+            "url": "https://myholidaycentre.com.au/hotel-resorts/impiana-private-villas-seminyak/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "official_website",
+            "name": "Impiana Private Villas Seminyak: Two Bedrooms Villa page",
+            "url": "https://www.impianaseminyak.com/villas/two-bedroom-villa/",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Expedia (UK): Impiana Private Villas Seminyak reviews",
+            "url": "https://www.expedia.co.uk/Seminyak-Hotels-Impiana-Private-Villas-Seminyak.h5502661.Hotel-Information",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "other",
+            "name": "Balisama: Impiana Private Villas Seminyak guest-review themes",
+            "url": "https://www.balisama.com/resorts/impiana_private_villas_seminyak",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "Impiana D-EDGE engine URL for 2027-03-12 to 2027-03-15, 2 adults (constructed from official offer links)",
+            "url": "https://www.book-secure.com/index.php?s=results&property=idbal28406&arrival=2027-03-12&departure=2027-03-15&adults1=2&children1=0&locale=en_GB&currency=IDR",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "Impiana Private Villas Seminyak official D-EDGE engine (property idbal28406): live search 2027-03-12 to 2027-03-15, 2 adults",
+            "url": "https://www.book-secure.com/index.php?s=results&property=idbal28406&arrival=2027-03-12&departure=2027-03-15&adults1=2&children1=0&locale=en_GB&currency=IDR",
+            "collectedAt": "2026-12-18"
+          },
+          {
+            "sourceType": "hotel_website",
+            "name": "Impiana Private Villas Seminyak official D-EDGE engine, extras step (cart summary before guest details) and One Bedroom Villa room details",
+            "url": "https://www.book-secure.com/index.php?s=extras&property=idbal28406&arrival=2027-03-12&departure=2027-03-15&adults1=2&children1=0&locale=en_GB&currency=IDR",
+            "collectedAt": "2026-12-18"
+          }
+        ]
+      },
+      "contractCheck": {
+        "contract": "helm.catalog.import.v1",
+        "valid": true,
+        "issues": [],
+        "note": "Schema check of a candidate draft row only; slug is derived from the seed ID and the row is not submitted anywhere."
+      }
+    }
+  ]
+}
