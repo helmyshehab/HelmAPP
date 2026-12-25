@@ -1,0 +1,111 @@
+{
+  "status": "pilot_research_only",
+  "bookable_rate": false,
+  "traveler_total": false,
+  "property": "Theanna Villa and Spa, Canggu",
+  "seed_id": "canggu--theanna-villa-and-spa-canggu",
+  "pilot_role": "first_manual_booking_pilot_candidate",
+  "checked_on": "2026-12-25",
+  "checked_at_utc": {
+    "listing": "2026-12-25T19:47:36Z",
+    "rate_details": "2026-12-25T19:47:46Z",
+    "checkout": "2026-12-25T19:48:06Z",
+    "tax_breakdown": "2026-12-25T19:48:20Z",
+    "booking_terms": "2026-12-25T19:48:30Z",
+    "retrieval": "2026-12-25T19:48:50Z"
+  },
+  "signed_out": true,
+  "stay": {
+    "checkin": "2027-03-12",
+    "checkout": "2027-03-15",
+    "nights": 3,
+    "adults": 2,
+    "children": 0,
+    "villas": 1
+  },
+  "unit": "Aine - One Bedroom Private Pool Villa",
+  "rate_plan": "Room Only",
+  "rate_id": "138049",
+  "constraints": {
+    "reservation_made": false,
+    "payment_made": false,
+    "hold_placed": false,
+    "guest_or_card_details_entered": false,
+    "hotel_contacted": false,
+    "shared_catalog_changed": false,
+    "bali_published": false,
+    "exact_room_stays": false,
+    "bookable_rate": false,
+    "traveler_total": false
+  },
+  "sources": [
+    {
+      "id": "S-THEANNA-ENGINE-SEARCH",
+      "url": "https://theannavillaeco.reserve-online.net/?lang=en&checkin=2027-03-12&nights=3&rooms=1&adults=2&children=0",
+      "checked_at_utc": "2026-12-25T19:47:36Z"
+    },
+    {
+      "id": "S-THEANNA-RATE-138049",
+      "url": "https://theannavillaeco.reserve-online.net/rate/138049?status=AVL&pay=3&cancel=2&free=-1&checkin=2027-03-12&nights=3",
+      "checked_at_utc": "2026-12-25T19:47:46Z"
+    },
+    {
+      "id": "S-THEANNA-CHECKOUT-SUMMARY",
+      "url": "https://theannavillaeco.reserve-online.net/?checkin=2027-03-12&nights=3&rooms=1&adults=2&rate=138049&direct=1",
+      "checked_at_utc": "2026-12-25T19:48:06Z"
+    },
+    {
+      "id": "S-THEANNA-PRIVACY",
+      "url": "https://theannavillaeco.reserve-online.net/privacy-policy",
+      "checked_at_utc": "2026-12-25T19:47:00Z"
+    },
+    {
+      "id": "S-THEANNA-OFFICIAL-HOME",
+      "url": "https://www.theannavilla.com/",
+      "checked_at_utc": "2026-12-25T19:47:00Z"
+    }
+  ],
+  "listing": {
+    "listing_stay_total_idr": 5436936,
+    "listing_label": "includes all taxes & fees",
+    "nightly_idr": 1812312,
+    "availability": "Book Now shown; rate URL status=AVL",
+    "search_party_display": "Guests 2",
+    "hidden_adults": 2,
+    "hidden_children": 0
+  },
+  "checkout": {
+    "verified": true,
+    "summary_party_display": "2 adults",
+    "checkin_display": "Friday, 12 March 2027",
+    "checkout_display": "Monday, 15 March 2027 (3 nights)",
+    "base_stay_total_idr": 4493334,
+    "government_tax_11_pct_idr": 494268,
+    "service_charge_10_pct_idr": 449334,
+    "tax_subtotal_idr": 943602,
+    "tax_subtotal_note": "Display subtotal only. Equal to government tax plus service charge. Not added again to the booking total.",
+    "extras_selected_idr": 0,
+    "booking_total_idr": 5436936,
+    "pay_now_idr": 5436936,
+    "amount_due_at_property_idr": null,
+    "listing_total_equals_checkout_booking_total": true,
+    "arithmetic": "4493334 + 494268 + 449334 = 5436936",
+    "tax_subtotal_arithmetic": "494268 + 449334 = 943602"
+  },
+  "terms": {
+    "checkout_payment_label": "Pay now: IDR 5,436,936",
+    "payment_policy": "100 percent of the total amount may be charged anytime after booking. Please bring and present the same credit card which used to booked.",
+    "actual_charge_timing": "unverified",
+    "cancellation": "Free cancellation is not available for this rate. If cancelled, modified or in case of no-show, the total price of the reservation will be charged.",
+    "cancellation_penalty": "full_price",
+    "modification_penalty": "full_price",
+    "no_show_penalty": "full_price"
+  },
+  "confirmation": {
+    "retrieval": "A booking can be retrieved with the booking email and confirmation number.",
+    "engine_text": "Please type the email address you used during booking and the confirmation number you received from us.",
+    "confirmation_timing": "unverified",
+    "email_delivery": "unverified",
+    "pdf_voucher_issuance": "unverified"
+  }
+}
