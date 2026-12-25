@@ -1,0 +1,75 @@
+{
+  "formatVersion": "helm.catalog.import.v1",
+  "sourceLabel": "theanna-draft-preparation-2027-03",
+  "destinations": [],
+  "places": [
+    {
+      "externalKey": "canggu--theanna-villa-and-spa-canggu",
+      "destinationSlug": "canggu",
+      "category": "accommodation",
+      "subcategory": "villa",
+      "slug": "theanna-villa-and-spa-canggu",
+      "nameEn": "Theanna Villa and Spa",
+      "nameAr": "ثيانا فيلا آند سبا",
+      "addressText": "Jl. Pantai Batu Bolong No. 25A, Canggu 80361",
+      "latitude": -8.64673,
+      "longitude": 115.140323,
+      "websiteUrl": "https://www.theannavilla.com/",
+      "updateIfExists": false,
+      "accommodation": {
+        "accommodationType": "villa"
+      },
+      "sources": [
+        {
+          "sourceType": "official_website",
+          "name": "Theanna official site",
+          "url": "https://www.theannavilla.com/",
+          "collectedAt": "2026-12-25",
+          "notes": "Official identity source. Not a rate."
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Theanna: contact page",
+          "url": "https://www.theannavilla.com/contact/",
+          "collectedAt": "2026-12-18",
+          "notes": "Operator address: Jl. Pantai Batu Bolong no. 25A, Canggu 80361"
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Theanna: Canggu accommodation page",
+          "url": "https://www.theannavilla.com/canggu-accommodation/",
+          "collectedAt": "2026-12-18",
+          "notes": "Operator describes private pool villas. Villa count 29 on this page conflicts with Booking.com 35 and is not imported."
+        },
+        {
+          "sourceType": "official_website",
+          "name": "Theanna: AINE One Bedroom Pool Villa page",
+          "url": "https://www.theannavilla.com/room/aine/",
+          "collectedAt": "2026-12-18",
+          "notes": "Unit-level research only. Aine private pool is supported; Aine area 100 m2 vs 116 sqm stays conflicted. Exact-room stays remain off."
+        },
+        {
+          "sourceType": "hotel_website",
+          "name": "Theanna WebHotelier booking engine",
+          "url": "https://theannavillaeco.reserve-online.net/",
+          "collectedAt": "2026-12-25",
+          "notes": "Official booking domain for identity. Checkout observation IDR 5,436,936 stays in research and is not a bookable rate."
+        },
+        {
+          "sourceType": "booking_platform",
+          "name": "Booking.com: Theanna Villa and Spa Canggu",
+          "url": "https://www.booking.com/hotel/id/theanna-eco-villa-and-spa.html",
+          "collectedAt": "2026-12-18",
+          "notes": "Identity corroboration. Villa count 35 on this page is conflicted and not imported."
+        },
+        {
+          "sourceType": "other",
+          "name": "Exa place record: Theanna Villa and Spa, Canggu",
+          "url": "https://exa.ai/library/place/wn310trxrfs",
+          "collectedAt": "2026-12-18",
+          "notes": "Coordinates -8.64673, 115.140323 as recorded, not surveyed."
+        }
+      ]
+    }
+  ]
+}

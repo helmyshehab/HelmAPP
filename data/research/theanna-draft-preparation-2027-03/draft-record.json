@@ -1,0 +1,96 @@
+{
+  "schemaVersion": "theanna-draft-preparation-2027-03-1",
+  "applyAuthorizedSharedCatalog": false,
+  "publicationAllowed": false,
+  "exactRoomStays": false,
+  "bookableRate": false,
+  "travelerTotal": false,
+  "seedId": "canggu--theanna-villa-and-spa-canggu",
+  "externalKey": "canggu--theanna-villa-and-spa-canggu",
+  "destination": {
+    "slug": "canggu",
+    "reuseId": "314581a8-4cf1-4c86-ba4b-c7186112d634",
+    "createDestination": false
+  },
+  "nameEn": "Theanna Villa and Spa",
+  "nameAr": {
+    "value": "ثيانا فيلا آند سبا",
+    "label": "editorial_draft",
+    "basis": "consistent_transliteration",
+    "sourceName": "Theanna Villa and Spa",
+    "officialArabicName": null,
+    "pronunciationReview": true,
+    "referenceRenderings": []
+  },
+  "identity": {
+    "matchStatus": "no_reusable_place_id",
+    "reviewFile": "identity-review.json",
+    "duplicateCheckLimit": "Name, website, booking domain, and mapping found no match. Address and coordinates were present as export keys and empty on all 120 place records, so they could not be used."
+  },
+  "location": {
+    "addressText": "Jl. Pantai Batu Bolong No. 25A, Canggu 80361",
+    "latitude": -8.64673,
+    "longitude": 115.140323,
+    "basis": "as recorded by the cited sources, not surveyed",
+    "claimId": "T-01",
+    "sourceIds": ["S-THEANNA-CONTACT", "S-THEANNA-PLACE", "S-THEANNA-BKG"],
+    "helmGeoCheck": "missing"
+  },
+  "websiteUrl": "https://www.theannavilla.com/",
+  "bookingUrl": "https://theannavillaeco.reserve-online.net/",
+  "claims": {
+    "propertyAccommodationType": {
+      "value": "villa",
+      "status": "supported",
+      "note": "Operator describes private pool villas. This is the property type, not an exact-room claim."
+    },
+    "villaCount": {
+      "status": "conflict",
+      "values": [29, 35],
+      "note": "Operator and editorial sources say 29; Booking.com says 35. Not imported."
+    },
+    "aineUnitIdentity": {
+      "value": "Aine - One Bedroom Private Pool Villa",
+      "status": "supported",
+      "claimId": "T-03",
+      "note": "Research only. Exact-room stays stay off. No accommodation unit row is created."
+    },
+    "ainePrivatePool": {
+      "status": "supported",
+      "claimId": "T-04",
+      "note": "Aine private pool is supported at room-type research level. Not imported as a verified catalog amenity while exact-room stays stay off."
+    },
+    "aineArea": {
+      "status": "conflict",
+      "values": ["100 m2", "116 sqm"],
+      "claimId": "T-05",
+      "note": "Unit page 100 m2 vs accommodation page and engine 116 sqm. Not imported."
+    },
+    "aineOccupancy": {
+      "status": "supported",
+      "claimId": "T-06",
+      "value": "Up to 2 guests; not available for children",
+      "note": "Research only."
+    }
+  },
+  "checkoutObservation": {
+    "source": "data/research/bali-draft-batch-2027-03/theanna-prebooking-handoff.json",
+    "stay": {
+      "checkin": "2027-03-12",
+      "checkout": "2027-03-15",
+      "nights": 3,
+      "adults": 2,
+      "children": 0,
+      "villas": 1
+    },
+    "unit": "Aine - One Bedroom Private Pool Villa",
+    "ratePlan": "Room Only",
+    "rateId": "138049",
+    "checkoutBookingTotalIdr": 5436936,
+    "payNowIdr": 5436936,
+    "cancellation": "Free cancellation is not available for this rate. If cancelled, modified or in case of no-show, the total price of the reservation will be charged.",
+    "usage": "Staff research evidence only. Not a bookable rate, rate version, offer, or traveler total. Not carried into import fields."
+  },
+  "importFile": "import.json",
+  "lifecycleOnImport": "draft"
+}
