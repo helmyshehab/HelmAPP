@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   isBuildPath,
   isLoginPath,
+  isTravelerStayPath,
   loginRedirectUrl,
   safeNextPath,
 } from "../lib/auth/paths";
@@ -14,6 +15,10 @@ describe("traveler auth paths", () => {
     assert.equal(isBuildPath("/"), false);
     assert.equal(isLoginPath("/login"), true);
     assert.equal(isLoginPath("/login/"), true);
+    assert.equal(isTravelerStayPath("/quotes"), true);
+    assert.equal(isTravelerStayPath("/quotes/abc"), true);
+    assert.equal(isTravelerStayPath("/trips/abc"), true);
+    assert.equal(isTravelerStayPath("/build"), false);
   });
 
   it("defaults next to /build and rejects open redirects", () => {

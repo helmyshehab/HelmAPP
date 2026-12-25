@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { PlaceAdmin } from "@helm/api-client-ts";
+import type { PlaceAdmin, StaffStayQuote } from "@helm/api-client-ts";
 import { PlaceCoverPanel } from "../../../../components/places/PlaceCoverPanel";
 import { PlaceLifecycleActions } from "../../../../components/places/PlaceLifecycleActions";
+import { StaffStayQuotePanel } from "../../../../components/places/StaffStayQuotePanel";
 import { LifecycleBadge } from "../../../../components/destinations/LifecycleBadge";
 import styles from "../../../../components/destinations/destinations.module.css";
 import { createAuthedHelmClient } from "../../../../lib/api/helm-client";
@@ -35,11 +36,19 @@ export default async function PlaceDetailPage({ params }: PageProps) {
   let loadError: string | null = null;
   let place: StaffPlaceListItem | null = null;
   let hydrated: PlaceAdmin | null = null;
+  let quotes: StaffStayQuote[] = [];
 
   try {
     place = await resolveStaffPlaceBySlug(client, slug);
     if (place) {
       hydrated = await client.adminGetCatalogPlace(place.id);
+      if (place.category === "accommodation") {
+        try {
+          ({ items: quotes } = await client.listStaffStayQuotes(place.id));
+        } catch {
+          quotes = [];
+        }
+      }
     }
   } catch (error) {
     loadError = parsePlaceApiError(error).message;
@@ -131,6 +140,15 @@ export default async function PlaceDetailPage({ params }: PageProps) {
               isAdmin={isAdmin}
             />
           </section>
+
+          {place.category === "accommodation" ? (
+            <StaffStayQuotePanel
+              placeId={place.id}
+              slug={place.slug}
+              placeName={place.nameEn}
+              quotes={quotes}
+            />
+          ) : null}
         </>
       ) : null}
     </div>

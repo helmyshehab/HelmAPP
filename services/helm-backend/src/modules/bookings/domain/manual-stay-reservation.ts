@@ -10,7 +10,10 @@ export const manualBookingChannels = [
 
 type Json = Record<string, unknown>;
 
-export type UnconfirmedTerm = { status: 'never_confirmed'; note: string };
+export type UnconfirmedTerm = {
+  status: 'never_confirmed' | 'unknown' | 'recorded';
+  note: string;
+};
 
 /** What the traveler accepted for one stay, read only from the frozen checkout snapshot. */
 export type AcceptedStayTerms = {
@@ -52,6 +55,7 @@ export function acceptedStayTerms(input: {
     throw new Error('The accepted booking snapshot is missing the stay, dates, or guests');
   }
   const childrenAges = Array.isArray(answers.childrenAges) ? answers.childrenAges : [];
+  const children = typeof answers.children === 'number' ? answers.children : childrenAges.length;
   return {
     propertyName,
     placeId: asString(stay.placeId),
@@ -59,13 +63,30 @@ export function acceptedStayTerms(input: {
     checkIn,
     checkOut,
     nights: typeof itinerary.nights === 'number' ? itinerary.nights : nightsBetween(checkIn, checkOut),
-    guests: { adults, children: childrenAges.length },
+    guests: { adults, children },
     room: { status: 'not_promised', note: 'Property-level stay: no specific room or villa was promised.' },
-    meals: { status: 'never_confirmed', note: 'The accepted quote did not confirm any meals.' },
-    cancellation: { status: 'never_confirmed', note: 'The accepted quote did not confirm cancellation terms.' },
+    meals: stayTermFromSnapshot(itinerary, 'included', 'The accepted quote did not confirm any meals.',
+      'Included meals and extras were not confirmed on this quote.'),
+    cancellation: stayTermFromSnapshot(itinerary, 'cancellation',
+      'The accepted quote did not confirm cancellation terms.',
+      'Cancellation terms were not confirmed on this quote.'),
     acceptedTotal: { currency: input.currency, totalMinor: input.totalMinor },
     frozenAt: asString(input.constraints.frozenAt),
   };
+}
+
+function stayTermFromSnapshot(
+  itinerary: Json,
+  kind: 'included' | 'cancellation',
+  neverConfirmed: string,
+  unknownNote: string,
+): UnconfirmedTerm {
+  const unknownKey = kind === 'included' ? 'includedTermsUnknown' : 'cancellationTermsUnknown';
+  const termsKey = kind === 'included' ? 'includedTerms' : 'cancellationTerms';
+  if (itinerary[unknownKey] === true) return { status: 'unknown', note: unknownNote };
+  const recorded = asString(itinerary[termsKey]);
+  if (recorded) return { status: 'recorded', note: recorded };
+  return { status: 'never_confirmed', note: neverConfirmed };
 }
 
 function nightsBetween(checkIn: string, checkOut: string): number {

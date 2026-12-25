@@ -2187,6 +2187,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/hotel-quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List staff-issued hotel quotes
+         * @description Requires a database-backed operator or administrator role. Includes staff-only internal cost and notes. Does not publish the quoted place.
+         */
+        get: operations["listStaffStayQuotes"];
+        put?: never;
+        /**
+         * Issue a property-level stay quote for one traveler
+         * @description Quotes an accommodation place, including an unpublished draft, for one traveler and stay. Records traveler-facing total and currency, included terms, cancellation terms, and expiry. Unknown terms must be marked. Internal cost and notes stay staff-only. Does not publish the place, require a supplier mapping, or enable exact-room sales.
+         */
+        post: operations["issueStaffStayQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/hotel-quotes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a staff-issued stay quote */
+        get: operations["getStaffStayQuote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Revise a staff-issued stay quote
+         * @description An edit raises the revision and clears the traveler's earlier acceptance.
+         */
+        patch: operations["reviseStaffStayQuote"];
+        trace?: never;
+    };
+    "/v1/trips/hotel-quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List stay quotes issued to the signed-in traveler */
+        get: operations["listTravelerStayQuotes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trips/hotel-quotes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Review a stay quote issued to the signed-in traveler
+         * @description Internal cost and staff notes are omitted.
+         */
+        get: operations["getTravelerStayQuote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trips/hotel-quotes/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept the current unexpired stay quote
+         * @description Only the assigned traveler may accept the current revision. An edit requires a fresh acceptance.
+         */
+        post: operations["acceptTravelerStayQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2567,8 +2669,104 @@ export interface components {
         };
         UnconfirmedStayTerm: {
             /** @enum {string} */
-            status: "never_confirmed";
+            status: "never_confirmed" | "unknown" | "recorded";
             note: string;
+        };
+        StayQuoteTerm: {
+            /** @enum {string} */
+            status: "unknown" | "recorded";
+            note: string | null;
+        };
+        TravelerStayQuote: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            draftId: string;
+            revision: number;
+            status: string;
+            acceptedRevision: number | null;
+            expired: boolean;
+            propertyName: string;
+            /** Format: uuid */
+            placeId: string;
+            destinationSlug: string;
+            /** Format: date */
+            checkIn: string;
+            /** Format: date */
+            checkOut: string;
+            guests: components["schemas"]["HotelGuests"];
+            travelerTotal: components["schemas"]["MinorAmount"];
+            includedTerms: components["schemas"]["StayQuoteTerm"];
+            cancellationTerms: components["schemas"]["StayQuoteTerm"];
+            room: {
+                /** @enum {string} */
+                status: "not_promised";
+                note: string;
+            };
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        StaffStayQuote: components["schemas"]["TravelerStayQuote"] & {
+            /** Format: uuid */
+            travelerUserId: string;
+            internalCost: components["schemas"]["MinorAmount"] | null;
+            internalNotes: string | null;
+            /** Format: uuid */
+            issuedBy: string;
+        };
+        TravelerStayQuoteList: {
+            items: components["schemas"]["TravelerStayQuote"][];
+        };
+        StaffStayQuoteList: {
+            items: components["schemas"]["StaffStayQuote"][];
+        };
+        IssueStaffStayQuoteRequest: {
+            /** Format: uuid */
+            travelerUserId?: string;
+            /** Format: email */
+            travelerEmail?: string;
+            /** Format: uuid */
+            placeId: string;
+            /** Format: date */
+            checkIn: string;
+            /** Format: date */
+            checkOut: string;
+            adults: number;
+            children?: number;
+            travelerTotalMinor: number;
+            currency: string;
+            includedTerms?: string | null;
+            includedTermsUnknown: boolean;
+            cancellationTerms?: string | null;
+            cancellationTermsUnknown: boolean;
+            /** Format: date-time */
+            expiresAt: string;
+            internalCostMinor?: number | null;
+            internalCostCurrency?: string | null;
+            internalNotes?: string | null;
+        };
+        ReviseStaffStayQuoteRequest: {
+            expectedRevision: number;
+            /** Format: date */
+            checkIn: string;
+            /** Format: date */
+            checkOut: string;
+            adults: number;
+            children?: number;
+            travelerTotalMinor: number;
+            currency: string;
+            includedTerms?: string | null;
+            includedTermsUnknown: boolean;
+            cancellationTerms?: string | null;
+            cancellationTermsUnknown: boolean;
+            /** Format: date-time */
+            expiresAt: string;
+            internalCostMinor?: number | null;
+            internalCostCurrency?: string | null;
+            internalNotes?: string | null;
+        };
+        AcceptStaffStayQuoteRequest: {
+            revision: number;
         };
         MinorAmount: {
             currency: string;
@@ -8311,6 +8509,191 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listStaffStayQuotes: {
+        parameters: {
+            query?: {
+                placeId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Staff stay quotes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffStayQuoteList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    issueStaffStayQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueStaffStayQuoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Issued staff stay quote */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffStayQuote"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getStaffStayQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Staff stay quote */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffStayQuote"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    reviseStaffStayQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviseStaffStayQuoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Revised staff stay quote */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffStayQuote"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listTravelerStayQuotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Traveler stay quotes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TravelerStayQuoteList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getTravelerStayQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Traveler stay quote */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TravelerStayQuote"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    acceptTravelerStayQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptStaffStayQuoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted traveler stay quote */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TravelerStayQuote"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
         };

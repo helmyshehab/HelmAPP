@@ -2480,6 +2480,62 @@ class HelmApiClient {
         body: const {},
       );
 
+  Future<Map<String, dynamic>> listStaffStayQuotes({
+    required String accessToken,
+    String? placeId,
+  }) async {
+    final query = placeId == null ? '' : '?placeId=${Uri.encodeQueryComponent(placeId)}';
+    final response = await _http.get(
+      _u('/v1/admin/hotel-quotes$query'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (response.statusCode != 200) {
+      throw Exception('listStaffStayQuotes failed: ${response.statusCode}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> issueStaffStayQuote({
+    required String accessToken,
+    required Map<String, dynamic> body,
+  }) =>
+      _sendJson('/v1/admin/hotel-quotes', method: 'POST', accessToken: accessToken, body: body);
+
+  Future<Map<String, dynamic>> reviseStaffStayQuote({
+    required String accessToken,
+    required String id,
+    required Map<String, dynamic> body,
+  }) =>
+      _sendJson(
+        '/v1/admin/hotel-quotes/${Uri.encodeComponent(id)}',
+        method: 'PATCH',
+        accessToken: accessToken,
+        body: body,
+      );
+
+  Future<Map<String, dynamic>> listTravelerStayQuotes({required String accessToken}) async {
+    final response = await _http.get(
+      _u('/v1/trips/hotel-quotes'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (response.statusCode != 200) {
+      throw Exception('listTravelerStayQuotes failed: ${response.statusCode}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> acceptTravelerStayQuote({
+    required String accessToken,
+    required String id,
+    required int revision,
+  }) =>
+      _sendJson(
+        '/v1/trips/hotel-quotes/${Uri.encodeComponent(id)}/accept',
+        method: 'POST',
+        accessToken: accessToken,
+        body: {'revision': revision},
+      );
+
   Future<Map<String, dynamic>> _sendJson(
     String path, {
     required String method,

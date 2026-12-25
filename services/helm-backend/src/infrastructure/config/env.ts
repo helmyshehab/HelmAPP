@@ -93,6 +93,8 @@ const envSchema = z.object({
   PLANNER_THAILAND_EXACT_UNIT_STAYS_ENABLED: z.enum(['true', 'false']).default('false'),
   /** Bali stay quote and checkout from mock supplier rates; honored only with NODE_ENV=test and PAYMENT_PROVIDER=mock. */
   PLANNER_BALI_STAY_MOCK_ENABLED: z.enum(['true', 'false']).default('false'),
+  /** Staff-issued property-level stay quotes; honored only with NODE_ENV=test and PAYMENT_PROVIDER=mock. */
+  PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED: z.enum(['true', 'false']).default('false'),
   PLANNER_AIR_ARABIA_VERIFIED_FARES_JSON: z.string().max(32768).optional(),
   PLANNER_AIR_ARABIA_VERIFIED_ONE_WAY_FARES_JSON: z.string().max(32768).optional(),
   PLANNER_AIR_ARABIA_PILOT_FARE_JSON: z.string().max(1024).optional(),

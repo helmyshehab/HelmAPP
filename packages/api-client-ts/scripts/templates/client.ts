@@ -31,6 +31,13 @@ export type HotelReservation = components["schemas"]["HotelReservation"];
 export type HotelMaterialChange = components["schemas"]["HotelMaterialChange"];
 export type RecordHotelReservationRequest = components["schemas"]["RecordHotelReservationRequest"];
 export type AcceptedStayTerms = components["schemas"]["AcceptedStayTerms"];
+export type TravelerStayQuote = components["schemas"]["TravelerStayQuote"];
+export type StaffStayQuote = components["schemas"]["StaffStayQuote"];
+export type TravelerStayQuoteList = components["schemas"]["TravelerStayQuoteList"];
+export type StaffStayQuoteList = components["schemas"]["StaffStayQuoteList"];
+export type IssueStaffStayQuoteRequest = components["schemas"]["IssueStaffStayQuoteRequest"];
+export type ReviseStaffStayQuoteRequest = components["schemas"]["ReviseStaffStayQuoteRequest"];
+export type AcceptStaffStayQuoteRequest = components["schemas"]["AcceptStaffStayQuoteRequest"];
 export type HotelChange = components["schemas"]["HotelChange"];
 export type SupportMessage = components["schemas"]["SupportMessage"];
 export type SupportThreadSummary = components["schemas"]["SupportThreadSummary"];
@@ -297,6 +304,127 @@ export function createHelmClient(options: HelmClientOptions) {
       });
       if (!res.ok) throw new Error(`getStaffDemoBookingServiceDocument failed: ${res.status}`);
       return (await res.json()) as BookingDocumentDownload;
+    },
+    async listStaffStayQuotes(placeId?: string, accessToken?: string): Promise<StaffStayQuoteList> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("listStaffStayQuotes requires an access token");
+      const query = placeId ? `?placeId=${encodeURIComponent(placeId)}` : "";
+      const res = await fetchImpl(`${base}/v1/admin/hotel-quotes${query}`, {
+        cache: "no-store",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`listStaffStayQuotes failed: ${res.status}`);
+      return (await res.json()) as StaffStayQuoteList;
+    },
+    async issueStaffStayQuote(
+      body: IssueStaffStayQuoteRequest,
+      accessToken?: string,
+    ): Promise<StaffStayQuote> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("issueStaffStayQuote requires an access token");
+      const res = await fetchImpl(`${base}/v1/admin/hotel-quotes`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`issueStaffStayQuote failed: ${res.status}`);
+      return (await res.json()) as StaffStayQuote;
+    },
+    async getStaffStayQuote(id: string, accessToken?: string): Promise<StaffStayQuote> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("getStaffStayQuote requires an access token");
+      const res = await fetchImpl(`${base}/v1/admin/hotel-quotes/${encodeURIComponent(id)}`, {
+        cache: "no-store",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`getStaffStayQuote failed: ${res.status}`);
+      return (await res.json()) as StaffStayQuote;
+    },
+    async reviseStaffStayQuote(
+      id: string,
+      body: ReviseStaffStayQuoteRequest,
+      accessToken?: string,
+    ): Promise<StaffStayQuote> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("reviseStaffStayQuote requires an access token");
+      const res = await fetchImpl(`${base}/v1/admin/hotel-quotes/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`reviseStaffStayQuote failed: ${res.status}`);
+      return (await res.json()) as StaffStayQuote;
+    },
+    async listTravelerStayQuotes(accessToken?: string): Promise<TravelerStayQuoteList> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("listTravelerStayQuotes requires an access token");
+      const res = await fetchImpl(`${base}/v1/trips/hotel-quotes`, {
+        cache: "no-store",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`listTravelerStayQuotes failed: ${res.status}`);
+      return (await res.json()) as TravelerStayQuoteList;
+    },
+    async getTravelerStayQuote(id: string, accessToken?: string): Promise<TravelerStayQuote> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("getTravelerStayQuote requires an access token");
+      const res = await fetchImpl(`${base}/v1/trips/hotel-quotes/${encodeURIComponent(id)}`, {
+        cache: "no-store",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`getTravelerStayQuote failed: ${res.status}`);
+      return (await res.json()) as TravelerStayQuote;
+    },
+    async acceptTravelerStayQuote(
+      id: string,
+      body: AcceptStaffStayQuoteRequest,
+      accessToken?: string,
+    ): Promise<TravelerStayQuote> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("acceptTravelerStayQuote requires an access token");
+      const res = await fetchImpl(`${base}/v1/trips/hotel-quotes/${encodeURIComponent(id)}/accept`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`acceptTravelerStayQuote failed: ${res.status}`);
+      return (await res.json()) as TravelerStayQuote;
+    },
+    async prepareCheckoutOffer(
+      body: { draftId: string; clientRequestKey: string },
+      accessToken?: string,
+    ): Promise<{
+      offerToken: string;
+      offerFingerprint: string;
+      payment: { currency: string; totalMinor: number; dueNowMinor: number };
+    }> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("prepareCheckoutOffer requires an access token");
+      const res = await fetchImpl(`${base}/v1/planner/checkout/prepare`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`prepareCheckoutOffer failed: ${res.status}`);
+      return (await res.json()) as {
+        offerToken: string;
+        offerFingerprint: string;
+        payment: { currency: string; totalMinor: number; dueNowMinor: number };
+      };
+    },
+    async payCheckoutOffer(
+      body: { offerToken: string; offerFingerprint: string; clientRequestKey: string },
+      accessToken?: string,
+    ): Promise<{ bookingId: string; paymentStatus: string }> {
+      const token = accessToken ?? options.accessToken;
+      if (!token) throw new Error("payCheckoutOffer requires an access token");
+      const res = await fetchImpl(`${base}/v1/planner/checkout/pay`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`payCheckoutOffer failed: ${res.status}`);
+      return (await res.json()) as { bookingId: string; paymentStatus: string };
     },
     async listHotelBookingQueue(accessToken?: string): Promise<HotelBookingQueue> {
       const token = accessToken ?? options.accessToken;

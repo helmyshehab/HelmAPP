@@ -325,7 +325,9 @@ export class DemoTripBookingsService {
       Object.assign(quote, {
         draftId: header.draftId,
         source: 'demo',
-        travelerCount: itinerary.answers.adults + (itinerary.answers.childrenAges?.length ?? 0),
+        travelerCount: itinerary.answers.adults + (itinerary.answers.childrenAges?.length ??
+          (typeof (itinerary.answers as { children?: number }).children === 'number'
+            ? (itinerary.answers as { children?: number }).children! : 0)),
         nights: itinerary.nights,
         flightTotalEgp: 0,
         lodgingTotalEgp: 0,
