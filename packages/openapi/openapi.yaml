@@ -4140,7 +4140,7 @@ paths:
       summary: Issue a property-level stay quote for one traveler
       description: >
         Quotes an accommodation place, including an unpublished draft, for one traveler and stay.
-        Records traveler-facing total and currency, included terms, cancellation terms, and expiry.
+        Records traveler-facing total in EGP, included terms, cancellation terms, and expiry.
         Unknown terms must be marked. Internal cost and notes stay staff-only. Does not publish
         the place, require a supplier mapping, or enable exact-room sales.
       tags: [trips]
@@ -4983,7 +4983,7 @@ components:
         adults: {type: integer, minimum: 1, maximum: 20}
         children: {type: integer, minimum: 0, maximum: 20}
         travelerTotalMinor: {type: integer, minimum: 1}
-        currency: {type: string, pattern: "^[A-Z]{3}$"}
+        currency: {type: string, enum: [EGP]}
         includedTerms: {type: string, nullable: true}
         includedTermsUnknown: {type: boolean}
         cancellationTerms: {type: string, nullable: true}
@@ -5003,7 +5003,7 @@ components:
         adults: {type: integer, minimum: 1, maximum: 20}
         children: {type: integer, minimum: 0, maximum: 20}
         travelerTotalMinor: {type: integer, minimum: 1}
-        currency: {type: string, pattern: "^[A-Z]{3}$"}
+        currency: {type: string, enum: [EGP]}
         includedTerms: {type: string, nullable: true}
         includedTermsUnknown: {type: boolean}
         cancellationTerms: {type: string, nullable: true}

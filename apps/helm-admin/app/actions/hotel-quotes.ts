@@ -45,8 +45,8 @@ export async function issueStaffStayQuoteAction(
   const internalCostMinor = moneyMinor(form, "internalCostMinor");
   const internalCostCurrency = String(form.get("internalCostCurrency") ?? "").trim().toUpperCase();
   const internalNotes = String(form.get("internalNotes") ?? "").trim();
-  if (!travelerEmail || !checkIn || !checkOut || !travelerTotalMinor || !/^[A-Z]{3}$/.test(currency) || !expiresAtLocal) {
-    return { quote: null, error: "Enter the traveler, stay, MOCK total, currency, and expiry.", notice: null };
+  if (!travelerEmail || !checkIn || !checkOut || !travelerTotalMinor || currency !== "EGP" || !expiresAtLocal) {
+    return { quote: null, error: "Enter the traveler, stay, MOCK total, EGP currency, and expiry.", notice: null };
   }
   const body: IssueStaffStayQuoteRequest = {
     travelerEmail,
@@ -56,7 +56,7 @@ export async function issueStaffStayQuoteAction(
     adults,
     children,
     travelerTotalMinor,
-    currency,
+    currency: "EGP",
     includedTermsUnknown,
     cancellationTermsUnknown,
     includedTerms: includedTermsUnknown ? null : includedTerms,

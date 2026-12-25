@@ -527,11 +527,7 @@ export class PhuketCheckoutService {
       );
     }
     const quoteCurrency = String(estimateSummary.currency);
-    if (staffIssuedStayQuote) {
-      if (!/^[A-Z]{3}$/.test(quoteCurrency)) {
-        throw AppException.conflict('The staff-issued quote needs a three-letter currency');
-      }
-    } else if (quoteCurrency !== 'EGP') {
+    if (quoteCurrency !== 'EGP') {
       throw AppException.conflict('Phuket checkout requires a complete quote in EGP');
     }
 
@@ -549,7 +545,7 @@ export class PhuketCheckoutService {
       estimateSummary.syntheticPricing === true || (thailandCombo && !liveThailandCombo && !expansionLive);
     const payment: OfferPayment = {
       mode: split.collectFullUpfront ? 'full' : 'deposit',
-      currency: staffIssuedStayQuote ? quoteCurrency : 'EGP',
+      currency: 'EGP',
       totalMinor: split.totalMinor,
       dueNowMinor: split.depositMinor,
       balanceMinor: split.balanceMinor,

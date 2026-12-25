@@ -23,6 +23,7 @@ const validIssue = {
 
 test('staff stay quote domain: research amount is rejected and unknown terms stay marked', () => {
   assert.equal(issueStaffStayQuoteBody.safeParse(validIssue).success, true);
+  assert.equal(issueStaffStayQuoteBody.safeParse({ ...validIssue, currency: 'USD' }).success, false);
   const research = issueStaffStayQuoteBody.safeParse({
     ...validIssue, currency: 'IDR', travelerTotalMinor: STAFF_STAY_QUOTE_RESEARCH_OBSERVATION_IDR,
   });

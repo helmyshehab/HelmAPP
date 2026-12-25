@@ -120,7 +120,11 @@ test('Staff-issued hotel quote: unpublished Theanna quote reaches the hotel queu
     let checkoutNow = new Date(CHECKOUT_NOW);
     (nestApp.get(CLOCK_PORT) as { now(): Date }).now = () => checkoutNow;
     nestClient = (nestApp.get(DRIZZLE) as { $client?: { end: (opts?: object) => Promise<void> } }).$client;
-    const env = nestApp.get(APP_ENV) as { PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED: string };
+    const env = nestApp.get(APP_ENV) as {
+      NODE_ENV: string;
+      PAYMENT_PROVIDER: string;
+      PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED: string;
+    };
     const baseUrl = await nestApp.getUrl();
     const auth = nestApp.get(MockAuthAdapter);
     const customer = await auth.issueAccessToken({ userId: CUSTOMER_ID, email: 'demo.customer@helm.local' });
@@ -199,6 +203,8 @@ test('Staff-issued hotel quote: unpublished Theanna quote reaches the hotel queu
         travelerTotalMinor: RESEARCH_IDR, currency: 'IDR',
       }));
       assert.equal(research.status, 400, JSON.stringify(research.json));
+      const usd = await call('/admin/hotel-quotes', operator, issueBody({ currency: 'USD' }));
+      assert.equal(usd.status, 400, JSON.stringify(usd.json));
       const issued = await call('/admin/hotel-quotes', operator, issueBody());
       assert.equal(issued.status, 201, JSON.stringify(issued.json));
       quoteId = issued.json.id;
@@ -309,6 +315,12 @@ test('Staff-issued hotel quote: unpublished Theanna quote reaches the hotel queu
       assert.equal(recorded.status, 200, JSON.stringify(recorded.json));
       const voucher = await upload(`/admin/hotel-bookings/${stayId}/voucher`, operator, PDF, 'application/pdf', 'MOCK-theanna.pdf');
       assert.equal(voucher.status, 200, JSON.stringify(voucher.json));
+      const beforeConfirm = await call(`/trips/demo-bookings/${bookingId}`, customer);
+      assert.equal(beforeConfirm.status, 200, JSON.stringify(beforeConfirm.json));
+      const pendingStay = (beforeConfirm.json.services as Json[]).find(({ kind }) => kind === 'stay')!;
+      assert.equal(pendingStay.document.available, false);
+      assert.equal((await call(`/trips/demo-bookings/${bookingId}/services/${pendingStay.id}/document`, customer)).status, 404);
+      travelerLeaks(beforeConfirm.json, 'unconfirmed traveler booking');
       const confirmed = await call(`/admin/hotel-bookings/${stayId}/confirm`, operator, {});
       assert.equal(confirmed.status, 200, JSON.stringify(confirmed.json));
       const again = await call(`/admin/hotel-bookings/${stayId}/confirm`, operator, {});
@@ -366,6 +378,18 @@ test('Staff-issued hotel quote: unpublished Theanna quote reaches the hotel queu
         assert.equal((await call(`/trips/hotel-quotes/${quoteId}`, customer)).status, 404);
       } finally {
         env.PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED = 'true';
+      }
+      env.NODE_ENV = 'development';
+      try {
+        assert.equal((await call('/admin/hotel-quotes', operator, issueBody())).status, 404);
+      } finally {
+        env.NODE_ENV = 'test';
+      }
+      env.PAYMENT_PROVIDER = 'live';
+      try {
+        assert.equal((await call('/admin/hotel-quotes', operator, issueBody())).status, 404);
+      } finally {
+        env.PAYMENT_PROVIDER = 'mock';
       }
       const search = await call(`/catalog/places?q=${encodeURIComponent(THEANNA_SLUG)}`, null);
       const items = (search.json.items ?? []) as Json[];

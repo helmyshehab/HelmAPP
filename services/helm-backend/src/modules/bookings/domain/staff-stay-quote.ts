@@ -5,6 +5,8 @@ export const STAFF_ISSUED_STAY_QUOTE_KIND = 'staff_issued_stay_quote_v1';
 export const STAFF_STAY_QUOTE_RESEARCH_OBSERVATION_IDR = 5_436_936;
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** Mock checkout and the payment port charge EGP only. */
+const travelerCurrency = z.literal('EGP');
 const currency = z.string().regex(/^[A-Z]{3}$/);
 const optionalText = (max: number) =>
   z.string().trim().max(max).transform((value) => value || null).nullable().optional();
@@ -15,7 +17,7 @@ const stayQuoteFields = {
   adults: z.number().int().min(1).max(20),
   children: z.number().int().min(0).max(20).default(0),
   travelerTotalMinor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-  currency,
+  currency: travelerCurrency,
   includedTerms: optionalText(1000),
   includedTermsUnknown: z.boolean(),
   cancellationTerms: optionalText(1000),

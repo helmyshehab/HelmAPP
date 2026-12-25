@@ -2202,7 +2202,7 @@ export interface paths {
         put?: never;
         /**
          * Issue a property-level stay quote for one traveler
-         * @description Quotes an accommodation place, including an unpublished draft, for one traveler and stay. Records traveler-facing total and currency, included terms, cancellation terms, and expiry. Unknown terms must be marked. Internal cost and notes stay staff-only. Does not publish the place, require a supplier mapping, or enable exact-room sales.
+         * @description Quotes an accommodation place, including an unpublished draft, for one traveler and stay. Records traveler-facing total in EGP, included terms, cancellation terms, and expiry. Unknown terms must be marked. Internal cost and notes stay staff-only. Does not publish the place, require a supplier mapping, or enable exact-room sales.
          */
         post: operations["issueStaffStayQuote"];
         delete?: never;
@@ -2734,7 +2734,8 @@ export interface components {
             adults: number;
             children?: number;
             travelerTotalMinor: number;
-            currency: string;
+            /** @enum {string} */
+            currency: "EGP";
             includedTerms?: string | null;
             includedTermsUnknown: boolean;
             cancellationTerms?: string | null;
@@ -2754,7 +2755,8 @@ export interface components {
             adults: number;
             children?: number;
             travelerTotalMinor: number;
-            currency: string;
+            /** @enum {string} */
+            currency: "EGP";
             includedTerms?: string | null;
             includedTermsUnknown: boolean;
             cancellationTerms?: string | null;

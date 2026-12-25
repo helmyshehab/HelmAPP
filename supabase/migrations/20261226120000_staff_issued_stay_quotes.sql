@@ -40,7 +40,7 @@ create table if not exists bookings.staff_stay_quotes (
   ),
   constraint staff_stay_quotes_money check (
     traveler_total_minor > 0
-    and currency ~ '^[A-Z]{3}$'
+    and currency = 'EGP'
     and (
       (internal_cost_minor is null and internal_cost_currency is null)
       or (internal_cost_minor > 0 and internal_cost_currency ~ '^[A-Z]{3}$')
