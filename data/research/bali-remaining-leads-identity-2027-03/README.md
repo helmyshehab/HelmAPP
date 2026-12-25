@@ -24,12 +24,18 @@ Remaining 19 leads:
 - Held leads with no catalog candidate: 2 (Villa Berawa, Villa M Bali). The holds stay.
 - Cleared for import: 0
 
-All 28 leads:
+All 28 leads, identity outcomes:
 
-- Linked existing property already recorded: 1 (Alila Villas Uluwatu)
-- First-batch existing draft match already recorded: 1 (The Samaya Seminyak)
-- Remaining-lead confirmed matches: 2
-- Held catalog candidate recorded, hold not cleared: 1
+- Confirmed catalog identities: 4 (Alila Villas Uluwatu, The Samaya Seminyak, Radisson Blu Bali Uluwatu, Alila Seminyak)
+- Catalog candidate on hold: 1 (Uluwatu Surf Villas)
 - No match in the reviewed export: 23
 - Ambiguous: 0
+- Outcome sum: 28
 - Cleared for import: 0
+
+Research holds, tracked separately from identity outcomes:
+
+- Holds kept: 3
+- Villa Berawa: hold kept. Already included in the 23 no-match results.
+- Villa M Bali: hold kept. Already included in the 23 no-match results.
+- Uluwatu Surf Villas: hold kept. The catalog candidate does not clear the hold.

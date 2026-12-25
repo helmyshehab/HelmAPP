@@ -24,14 +24,21 @@ Matching used names, verified aliases, official property websites, destinations,
 
 ### All 28
 
-- Checkpoint leads: 28
-- Alila Villas Uluwatu, already linked: 1
-- First eight already reviewed: 8, of which 1 existing draft match and 7 no match
-- Remaining 19 reviewed in this pass: 19
-- Confirmed or linked catalog identities recorded: 5 (Alila Villas Uluwatu, The Samaya Seminyak, Radisson Blu Bali Uluwatu, Alila Seminyak, and the held Uluwatu Surf Villas candidate)
+Identity outcomes:
+
+- Confirmed catalog identities: 4 (Alila Villas Uluwatu, The Samaya Seminyak, Radisson Blu Bali Uluwatu, Alila Seminyak)
+- Catalog candidate on hold: 1 (Uluwatu Surf Villas)
 - No match in the reviewed export: 23
 - Ambiguous: 0
+- Outcome sum: 28
 - Cleared for import: 0
+
+Research holds, tracked separately from identity outcomes:
+
+- Holds kept: 3
+- Villa Berawa: hold kept. Already included in the 23 no-match results.
+- Villa M Bali: hold kept. Already included in the 23 no-match results.
+- Uluwatu Surf Villas: hold kept. The catalog candidate does not clear the hold.
 
 ## Unheld leads, reviewed first
 

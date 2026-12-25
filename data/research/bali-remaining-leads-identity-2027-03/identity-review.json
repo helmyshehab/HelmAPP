@@ -68,11 +68,77 @@
     "heldCatalogCandidateRecorded": 1,
     "heldNoMatch": 2,
     "heldCleared": 0,
-    "allLeadsConfirmedOrLinkedOrHeldCandidate": 5,
+    "allLeadsConfirmedCatalogIdentities": 4,
+    "allLeadsCatalogCandidateOnHold": 1,
     "allLeadsNoMatch": 23,
     "allLeadsAmbiguous": 0,
+    "allLeadsOutcomeSum": 28,
+    "researchHoldsKept": 3,
+    "villaBerawaIncludedInNoMatch": true,
+    "villaMBaliIncludedInNoMatch": true,
+    "uluwatuSurfVillasHoldClearedByCandidate": false,
     "clearedForImport": 0
   },
+  "confirmedCatalogIdentities": [
+    {
+      "seedId": "uluwatu--alila-villas-uluwatu",
+      "name": "Alila Villas Uluwatu",
+      "catalogId": "3c4fd516-6f0e-452d-a40c-c523ca0a0e58",
+      "externalKey": "id:uluwatu:alila-villas",
+      "source": "already_linked"
+    },
+    {
+      "seedId": "seminyak--the-samaya-seminyak",
+      "name": "The Samaya Seminyak",
+      "catalogId": "4d72525f-6567-4cd2-a4d5-2f3bb7a2ee1f",
+      "externalKey": "id:seminyak:the-samaya",
+      "source": "first_eight_existing_draft_match"
+    },
+    {
+      "seedId": "uluwatu--radisson-blu-bali-uluwatu",
+      "name": "Radisson Blu Bali Uluwatu",
+      "catalogId": "fd147c88-363d-409b-863c-2cd219fecec6",
+      "externalKey": "id:uluwatu:radisson-blu",
+      "source": "remaining_unheld_confirmed_match"
+    },
+    {
+      "seedId": "seminyak--alila-seminyak",
+      "name": "Alila Seminyak",
+      "catalogId": "ce17b982-f11c-4f66-b433-09cfd4531965",
+      "externalKey": "id:seminyak:alila-seminyak",
+      "source": "remaining_unheld_confirmed_match"
+    }
+  ],
+  "catalogCandidateOnHold": {
+    "seedId": "uluwatu--uluwatu-surf-villas",
+    "name": "Uluwatu Surf Villas",
+    "catalogId": "d070e39e-f774-41d5-bb6f-e7d77795d85b",
+    "externalKey": "id:uluwatu:surf-villas",
+    "holdKept": true
+  },
+  "researchHolds": [
+    {
+      "seedId": "canggu--villa-berawa",
+      "name": "Villa Berawa",
+      "holdKept": true,
+      "identityOutcome": "no_match_in_this_export",
+      "includedInNoMatchCount": true
+    },
+    {
+      "seedId": "canggu--villa-m-bali-umalas",
+      "name": "Villa M Bali",
+      "holdKept": true,
+      "identityOutcome": "no_match_in_this_export",
+      "includedInNoMatchCount": true
+    },
+    {
+      "seedId": "uluwatu--uluwatu-surf-villas",
+      "name": "Uluwatu Surf Villas",
+      "holdKept": true,
+      "identityOutcome": "catalog_candidate_on_hold",
+      "includedInNoMatchCount": false
+    }
+  ],
   "unheldLeads": [
     {
       "seedId": "uluwatu--karma-kandara",
