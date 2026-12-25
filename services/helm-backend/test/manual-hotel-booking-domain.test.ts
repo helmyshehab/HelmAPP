@@ -52,10 +52,13 @@ test('only material differences need the traveler; supplier cost never does', ()
   assert.deepEqual(materialChanges(accepted, booked({ supplierCostMinor: 2_500_000, supplierCurrency: 'USD' })), []);
   assert.deepEqual(materialChanges(accepted, booked({ room: 'Pool villa', meals: 'Breakfast' })), []);
   const changes = materialChanges(accepted, booked({
-    propertyMatches: false, checkInAt: '2027-03-13T15:00:00+08:00', adults: 1, children: 1,
+    propertyMatches: false, bookedPropertyName: 'MOCK Replacement Villa',
+    checkInAt: '2027-03-13T15:00:00+08:00', adults: 1, children: 1,
     travelerPriceIncreaseMinor: 50_000, otherMaterialChange: 'Non-refundable rate',
   }));
   assert.deepEqual(changes.map(({ term }) => term), ['property', 'checkIn', 'guests', 'travelerPrice', 'other']);
+  assert.equal(changes.find(({ term }) => term === 'property')!.booked, 'MOCK Replacement Villa');
+  assert.throws(() => booked({ propertyMatches: false }), /Name the booked property/);
   const price = changes.find(({ term }) => term === 'travelerPrice')!;
   assert.deepEqual([price.accepted, price.booked], ['EGP 18,000.00', 'EGP 18,500.00']);
   assert.equal(changes.find(({ term }) => term === 'guests')!.booked, '1 adult, 1 child');

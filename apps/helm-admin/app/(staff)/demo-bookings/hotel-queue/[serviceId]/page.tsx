@@ -61,6 +61,12 @@ export default async function HotelBookingPage({ params }: { params: Promise<{ s
         const { replayed, ...detail } = result;
         return { detail, error: null, notice: replayed ? "This stay was already confirmed." : "Stay confirmed." };
       }
+      if (operation === "cancel") {
+        const reason = String(form.get("reason") ?? "").trim();
+        if (!reason) return { ...state, error: "Enter the cancellation reason.", notice: null };
+        const detail = await client.cancelHotelBooking(serviceId, { reason });
+        return { detail, error: null, notice: "Stay cancelled. Record the replacement reservation." };
+      }
       return { ...state, error: "Choose an action.", notice: null };
     } catch (caught) {
       const status = failedStatus(caught);
@@ -75,6 +81,10 @@ export default async function HotelBookingPage({ params }: { params: Promise<{ s
         },
         confirm: {
           409: "This stay cannot be confirmed yet. Check the reasons listed under Confirm stay.",
+        },
+        cancel: {
+          400: "Enter the cancellation reason.",
+          409: "Only a confirmed hotel stay can be cancelled.",
         },
       };
       const message = (status != null && messages[operation]?.[status])

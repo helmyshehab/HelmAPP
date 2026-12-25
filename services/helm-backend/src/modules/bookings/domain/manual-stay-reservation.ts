@@ -82,6 +82,8 @@ export const recordManualReservationBody = z.object({
   confirmationReference: optionalText(120),
   internalNotes: optionalText(4000),
   propertyMatches: z.boolean(),
+  bookedPropertyName: z.string().trim().max(200).nullable().optional()
+    .transform((value) => (value ? value : null)),
   checkInAt: dateTime,
   checkOutAt: dateTime,
   adults: z.number().int().min(1).max(20),
@@ -94,7 +96,19 @@ export const recordManualReservationBody = z.object({
 }).strict().refine((body) => body.checkOutAt.slice(0, 10) > body.checkInAt.slice(0, 10), {
   message: 'checkOutAt must be on a later date than checkInAt',
   path: ['checkOutAt'],
+}).refine((body) => body.propertyMatches || Boolean(body.bookedPropertyName), {
+  message: 'Name the booked property when it is not the accepted one',
+  path: ['bookedPropertyName'],
 });
+
+export const cancelManualStayBody = z.object({
+  reason: z.string().trim().min(1).max(1000),
+}).strict();
+export type CancelManualStay = z.infer<typeof cancelManualStayBody>;
+
+/** Traveler-facing note after a confirmed stay is cancelled. The staff reason stays private. */
+export const STAY_CANCELLED_NOTE =
+  'Your hotel stay was cancelled. HELM is arranging a replacement stay.';
 export type RecordManualReservation = z.infer<typeof recordManualReservationBody>;
 
 export type MaterialChange = {
@@ -113,7 +127,11 @@ function moneyLabel(minor: number, currency: string): string {
 export function materialChanges(accepted: AcceptedStayTerms, booked: RecordManualReservation): MaterialChange[] {
   const changes: MaterialChange[] = [];
   if (!booked.propertyMatches) {
-    changes.push({ term: 'property', accepted: accepted.propertyName, booked: 'A different property' });
+    changes.push({
+      term: 'property',
+      accepted: accepted.propertyName,
+      booked: booked.bookedPropertyName ?? 'A different property',
+    });
   }
   const bookedCheckIn = booked.checkInAt.slice(0, 10);
   const bookedCheckOut = booked.checkOutAt.slice(0, 10);
@@ -145,6 +163,7 @@ function guestLabel(adults: number, children: number): string {
 export function termsVersion(booked: RecordManualReservation, changes: MaterialChange[]): string {
   const terms = {
     propertyMatches: booked.propertyMatches,
+    bookedPropertyName: booked.bookedPropertyName ?? null,
     checkInAt: booked.checkInAt,
     checkOutAt: booked.checkOutAt,
     adults: booked.adults,

@@ -314,14 +314,17 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     _loadHotelChanges();
   }
 
-  /// Hotel changes exist only for pending stays HELM books by hand.
+  /// Hotel changes exist for stays HELM books by hand that are not confirmed.
   Future<void> _loadHotelChanges() async {
     final booking = _booking;
     final generation = _generation;
     if (booking.bookingKind != 'bali_stay_mock') return;
     final changes = <String, HotelChange>{};
     for (final service in booking.services) {
-      if (service.kind != 'stay' || service.status != 'pending') continue;
+      if (service.kind != 'stay' ||
+          (service.status != 'pending' && service.status != 'needs_attention')) {
+        continue;
+      }
       try {
         final change = await widget.api.getHotelChange(
           accessToken: widget.accessToken,

@@ -274,11 +274,21 @@ export class DemoTripBookingsService {
         case when confirmed_at is null then null
           else to_char(confirmed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
         end as confirmed_at,
-        coalesce((
-          select sb.status = 'cancelled' from bookings.supplier_bookings sb
-          where sb.service_id = demo_booking_services.id
-          order by sb.attempt_no desc limit 1
-        ), false) as supplier_cancelled
+        (
+          coalesce((
+            select sb.status = 'cancelled' from bookings.supplier_bookings sb
+            where sb.service_id = demo_booking_services.id
+            order by sb.attempt_no desc limit 1
+          ), false)
+          or exists (
+            select 1 from bookings.manual_stay_reservations r
+            where r.service_id = demo_booking_services.id and r.status = 'cancelled'
+              and not exists (
+                select 1 from bookings.manual_stay_reservations live
+                where live.service_id = demo_booking_services.id and live.status = 'confirmed'
+              )
+          )
+        ) as supplier_cancelled
       from bookings.demo_booking_services
       where booking_id = ${bookingId}::uuid
       order by
@@ -499,25 +509,43 @@ export class DemoTripBookingsService {
         if (!note) {
           throw AppException.validation('Needs attention requires a note visible to the traveler');
         }
-        await tx.execute(sql`
-          update bookings.demo_booking_services
-          set status = 'needs_attention',
-              attention_note = ${note},
-              confirmed_at = null,
-              confirmed_by = null,
-              updated_at = clock_timestamp()
-          where id = ${serviceId}::uuid
-        `);
+        try {
+          await tx.execute(sql`
+            update bookings.demo_booking_services
+            set status = 'needs_attention',
+                attention_note = ${note},
+                confirmed_at = null,
+                confirmed_by = null,
+                updated_at = clock_timestamp()
+            where id = ${serviceId}::uuid
+          `);
+        } catch (err) {
+          const fields = postgresErrorFields(err);
+          if (fields?.pgCode === '23514' &&
+              (fields.pgMessage?.includes('supplier booking') || fields.pgMessage?.includes('hotel reservation'))) {
+            throw AppException.conflict(fields.pgMessage);
+          }
+          throw err;
+        }
       } else {
-        await tx.execute(sql`
-          update bookings.demo_booking_services
-          set status = 'pending',
-              attention_note = null,
-              confirmed_at = null,
-              confirmed_by = null,
-              updated_at = clock_timestamp()
-          where id = ${serviceId}::uuid
-        `);
+        try {
+          await tx.execute(sql`
+            update bookings.demo_booking_services
+            set status = 'pending',
+                attention_note = null,
+                confirmed_at = null,
+                confirmed_by = null,
+                updated_at = clock_timestamp()
+            where id = ${serviceId}::uuid
+          `);
+        } catch (err) {
+          const fields = postgresErrorFields(err);
+          if (fields?.pgCode === '23514' &&
+              (fields.pgMessage?.includes('supplier booking') || fields.pgMessage?.includes('hotel reservation'))) {
+            throw AppException.conflict(fields.pgMessage);
+          }
+          throw err;
+        }
       }
 
       const headers = await tx.execute<Omit<DemoTripBooking, 'services' | 'status'>>(sql`
