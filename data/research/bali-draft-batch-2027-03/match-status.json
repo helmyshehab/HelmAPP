@@ -1,8 +1,21 @@
 {
   "schemaVersion": "bali-draft-batch-match-2027-03-1",
   "catalogExport": {
-    "authorizedReadOnlyExportFound": false,
-    "note": "No authorized read-only export of published and unpublished catalog records is present under data/. Identity clearance for the 27 non-Alila leads stays pending. Absence from the published fixture is not proof a property is new."
+    "authorizedReadOnlyExportFound": true,
+    "exportGeneratedAt": "2026-12-25T20:45:31.568Z",
+    "exportKeptOutsideGit": true,
+    "destinations": 4,
+    "places": 120,
+    "identityMappings": 0,
+    "reviewedDraftBatch": 8,
+    "limitations": [
+      "Place addressText values were empty in the reviewed export.",
+      "Place latitude and longitude values were empty in the reviewed export.",
+      "Place aliases were empty in the reviewed export.",
+      "Place booking URLs were empty in the reviewed export.",
+      "The export had zero identity mappings."
+    ],
+    "note": "The eight first-batch properties were checked against the private 2026-12-25T20:45:31.568Z export. Findings apply only to that snapshot. Empty address, coordinate, alias, and booking-URL fields cannot corroborate a hidden duplicate under a different name. The remaining 16 non-batch proposed drafts stay pending. Villa Berawa, Villa M, and Uluwatu Surf Villas keep their recorded holds. The private export is kept outside Git."
   },
   "alila": {
     "catalogId": "3c4fd516-6f0e-452d-a40c-c523ca0a0e58",
@@ -29,10 +42,14 @@
   "counts": {
     "leads": 28,
     "linked": 1,
-    "pendingIdentity": 24,
+    "pendingIdentity": 16,
     "unresolved": 1,
     "held": 2,
     "draftsPrepared": 8,
+    "draftsReviewed": 8,
+    "existingDraftMatch": 1,
+    "noMatchInReviewedExport": 7,
+    "ambiguous": 0,
     "clearedForImport": 0
   },
   "properties": [
@@ -71,14 +88,14 @@
       "destination": "uluwatu",
       "name": "Hideaway Villas Bali Uluwatu",
       "previewOutcome": "proposed_draft_create_pending_identity_clearance",
-      "matchStatus": "pending_identity_clearance",
+      "matchStatus": "No match in the reviewed export",
       "linkedPropertyId": null,
-      "unpublishedMatch": "pending_no_authorized_export",
+      "unpublishedMatch": "no_match_in_reviewed_export",
       "inFirstDraftBatch": true,
       "clearedForImport": false,
       "remainingBlockers": [
-        "Read-only catalog match",
-        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+        "No match in the reviewed export dated 2026-12-25T20:45:31.568Z. Catalog ID stays blank.",
+        "Findings are scoped to that snapshot. HELM geo check, Arabic review, fee split, and promotion windows remain open."
       ]
     },
     {
@@ -102,15 +119,15 @@
       "destination": "uluwatu",
       "name": "Mahi Mahi Villa Suites",
       "previewOutcome": "proposed_draft_create_pending_identity_clearance",
-      "matchStatus": "pending_identity_clearance",
+      "matchStatus": "No match in the reviewed export",
       "linkedPropertyId": null,
-      "unpublishedMatch": "pending_no_authorized_export",
+      "unpublishedMatch": "no_match_in_reviewed_export",
       "inFirstDraftBatch": true,
       "clearedForImport": false,
       "remainingBlockers": [
         "Operator address and coordinates",
-        "Read-only catalog match",
-        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+        "No match in the reviewed export dated 2026-12-25T20:45:31.568Z. Catalog ID stays blank. No official engine.",
+        "Findings are scoped to that snapshot. Address, coordinates, aliases, and booking URLs were empty, and the export had zero identity mappings."
       ]
     },
     {
@@ -149,14 +166,14 @@
       "destination": "canggu",
       "name": "Ametis Villa",
       "previewOutcome": "proposed_draft_create_pending_identity_clearance",
-      "matchStatus": "pending_identity_clearance",
+      "matchStatus": "No match in the reviewed export",
       "linkedPropertyId": null,
-      "unpublishedMatch": "pending_no_authorized_export",
+      "unpublishedMatch": "no_match_in_reviewed_export",
       "inFirstDraftBatch": true,
       "clearedForImport": false,
       "remainingBlockers": [
-        "Read-only catalog match",
-        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+        "No match in the reviewed export dated 2026-12-25T20:45:31.568Z. Catalog ID stays blank.",
+        "Findings are scoped to that snapshot. Member-rate eligibility remains open."
       ]
     },
     {
@@ -164,14 +181,15 @@
       "destination": "canggu",
       "name": "Theanna Villa and Spa",
       "previewOutcome": "proposed_draft_create_pending_identity_clearance",
-      "matchStatus": "pending_identity_clearance",
+      "matchStatus": "No match in the reviewed export",
       "linkedPropertyId": null,
-      "unpublishedMatch": "pending_no_authorized_export",
+      "unpublishedMatch": "no_match_in_reviewed_export",
       "inFirstDraftBatch": true,
       "clearedForImport": false,
+      "pilotRole": "first_manual_booking_pilot_candidate",
       "remainingBlockers": [
-        "Read-only catalog match",
-        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+        "No match in the reviewed export dated 2026-12-25T20:45:31.568Z. Catalog ID stays blank.",
+        "Findings are scoped to that snapshot. Villa count 29 vs 35 and Aine area conflict remain open. Checkout observation IDR 5,436,936 stays in research."
       ]
     },
     {
@@ -275,14 +293,14 @@
       "destination": "ubud",
       "name": "Komaneka at Tanggayuda",
       "previewOutcome": "proposed_draft_create_pending_identity_clearance",
-      "matchStatus": "pending_identity_clearance",
+      "matchStatus": "No match in the reviewed export",
       "linkedPropertyId": null,
-      "unpublishedMatch": "pending_no_authorized_export",
+      "unpublishedMatch": "no_match_in_reviewed_export",
       "inFirstDraftBatch": true,
       "clearedForImport": false,
       "remainingBlockers": [
-        "Read-only catalog match excluding other Komaneka resorts",
-        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+        "No match in the reviewed export dated 2026-12-25T20:45:31.568Z. Catalog ID stays blank. Komaneka at Bisma stays a separate draft.",
+        "Findings are scoped to that snapshot. Sibling-resort selection on the brand site remains open."
       ]
     },
     {
@@ -306,14 +324,14 @@
       "destination": "ubud",
       "name": "Adiwana Dara Ayu Villas",
       "previewOutcome": "proposed_draft_create_pending_identity_clearance",
-      "matchStatus": "pending_identity_clearance",
+      "matchStatus": "No match in the reviewed export",
       "linkedPropertyId": null,
-      "unpublishedMatch": "pending_no_authorized_export",
+      "unpublishedMatch": "no_match_in_reviewed_export",
       "inFirstDraftBatch": true,
       "clearedForImport": false,
       "remainingBlockers": [
-        "Read-only catalog match excluding Adiwana Bisma and other Adiwana properties",
-        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+        "No match in the reviewed export dated 2026-12-25T20:45:31.568Z. Catalog ID stays blank. Adiwana Resort Jembawan stays a separate draft.",
+        "Findings are scoped to that snapshot. Member price and cancellation wording remain open."
       ]
     },
     {
@@ -369,15 +387,20 @@
       "seedId": "seminyak--the-samaya-seminyak",
       "destination": "seminyak",
       "name": "The Samaya Seminyak Bali",
-      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
-      "matchStatus": "pending_identity_clearance",
+      "previewOutcome": "existing_draft_reuse_after_staff_review",
+      "matchStatus": "existing_draft_reuse_after_staff_review",
       "linkedPropertyId": null,
-      "unpublishedMatch": "pending_no_authorized_export",
+      "reusableCatalogId": "4d72525f-6567-4cd2-a4d5-2f3bb7a2ee1f",
+      "reusableExternalKey": "id:seminyak:the-samaya",
+      "reusableLifecycleStatus": "draft",
+      "unpublishedMatch": "existing_draft_in_reviewed_export",
+      "catalogIdentityLinkCreated": false,
       "inFirstDraftBatch": true,
       "clearedForImport": false,
       "remainingBlockers": [
-        "Read-only catalog match excluding The Samaya Ubud; both sections under one identity",
-        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+        "Existing draft to reuse after staff review. Catalog ID 4d72525f-6567-4cd2-a4d5-2f3bb7a2ee1f, external key id:seminyak:the-samaya, lifecycle status draft.",
+        "Match cites catalog name The Samaya Seminyak, destination Seminyak, and official property page https://thesamaya.com/seminyak. The Samaya Ubud stays separate. No catalog identity link was created.",
+        "Engine code idbal27608; unit section and pool not stated on the rate list. Record stays ineligible for import."
       ]
     },
     {
@@ -417,16 +440,16 @@
       "destination": "seminyak",
       "name": "Impiana Private Villas Seminyak",
       "previewOutcome": "proposed_draft_create_pending_identity_clearance",
-      "matchStatus": "pending_identity_clearance",
+      "matchStatus": "No match in the reviewed export",
       "linkedPropertyId": null,
-      "unpublishedMatch": "pending_no_authorized_export",
+      "unpublishedMatch": "no_match_in_reviewed_export",
       "inFirstDraftBatch": true,
       "clearedForImport": false,
       "remainingBlockers": [
         "Operator confirmation of any former name",
         "Coordinates of the main and sunset sections",
-        "Read-only catalog match, checking for a duplicate under the former name",
-        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+        "No match in the reviewed export dated 2026-12-25T20:45:31.568Z, including an unverified former-name check. Catalog ID stays blank.",
+        "Findings are scoped to that snapshot. Address, coordinates, aliases, and booking URLs were empty, and the export had zero identity mappings."
       ]
     },
     {

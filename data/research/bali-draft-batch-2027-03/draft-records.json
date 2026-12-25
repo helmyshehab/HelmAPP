@@ -19,16 +19,43 @@
   },
   "counts": {
     "draftsPrepared": 8,
+    "draftsReviewed": 8,
+    "existingDraftMatch": 1,
+    "noMatchInReviewedExport": 7,
+    "ambiguous": 0,
     "clearedForImport": 0
+  },
+  "identityReview": {
+    "reviewedOn": "2026-12-26",
+    "exportGeneratedAt": "2026-12-25T20:45:31.568Z",
+    "exportKeptOutsideGit": true,
+    "destinations": 4,
+    "places": 120,
+    "identityMappings": 0,
+    "limitations": [
+      "Place addressText values were empty in the reviewed export.",
+      "Place latitude and longitude values were empty in the reviewed export.",
+      "Place aliases were empty in the reviewed export.",
+      "Place booking URLs were empty in the reviewed export.",
+      "The export had zero identity mappings."
+    ],
+    "scope": "Findings apply only to the 2026-12-25T20:45:31.568Z snapshot. Empty address, coordinate, alias, and booking-URL fields cannot corroborate a hidden duplicate under a different name.",
+    "pilotProperty": "Theanna Villa and Spa, Canggu",
+    "alila": {
+      "catalogId": "3c4fd516-6f0e-452d-a40c-c523ca0a0e58",
+      "externalKey": "id:uluwatu:alila-villas",
+      "action": "preserve_existing_id_approved_fields_and_prices"
+    }
   },
   "drafts": [
     {
       "seedId": "uluwatu--hideaway-villas-bali-uluwatu",
       "destination": "uluwatu",
       "nameEn": "Hideaway Villas Bali Uluwatu",
-      "outcome": "proposed_draft_create_pending_identity_clearance",
-      "matchStatus": "pending_identity_clearance",
-      "unpublishedMatch": "pending_no_authorized_export",
+      "outcome": "proposed_draft_create_after_no_match_in_reviewed_export",
+      "matchStatus": "No match in the reviewed export",
+      "unpublishedMatch": "no_match_in_reviewed_export",
+      "catalogId": null,
       "clearedForImport": false,
       "applyAuthorized": false,
       "nameAr": {
@@ -98,8 +125,8 @@
       ],
       "remainingEvidence": {
         "identity": [
-          "Read-only catalog match",
-          "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+          "No match in the reviewed export dated 2026-12-25T20:45:31.568Z. Catalog ID stays blank.",
+          "Findings are scoped to that snapshot. Address, coordinates, aliases, and booking URLs were empty, and the export had zero identity mappings."
         ],
         "importFieldsToCollect": [
           "helmGeoCheck (missing)"
@@ -225,9 +252,10 @@
       "seedId": "uluwatu--mahi-mahi-villa-suites",
       "destination": "uluwatu",
       "nameEn": "Mahi Mahi Villa Suites",
-      "outcome": "proposed_draft_create_pending_identity_clearance",
-      "matchStatus": "pending_identity_clearance",
-      "unpublishedMatch": "pending_no_authorized_export",
+      "outcome": "proposed_draft_create_after_no_match_in_reviewed_export",
+      "matchStatus": "No match in the reviewed export",
+      "unpublishedMatch": "no_match_in_reviewed_export",
+      "catalogId": null,
       "clearedForImport": false,
       "applyAuthorized": false,
       "nameAr": {
@@ -334,8 +362,8 @@
       "remainingEvidence": {
         "identity": [
           "Operator address and coordinates",
-          "Read-only catalog match",
-          "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+          "No match in the reviewed export dated 2026-12-25T20:45:31.568Z. Catalog ID stays blank.",
+          "Findings are scoped to that snapshot. Address, coordinates, aliases, and booking URLs were empty, and the export had zero identity mappings."
         ],
         "importFieldsToCollect": [
           "helmGeoCheck (missing)"
@@ -434,9 +462,10 @@
       "seedId": "canggu--ametis-villa",
       "destination": "canggu",
       "nameEn": "Ametis Villa",
-      "outcome": "proposed_draft_create_pending_identity_clearance",
-      "matchStatus": "pending_identity_clearance",
-      "unpublishedMatch": "pending_no_authorized_export",
+      "outcome": "proposed_draft_create_after_no_match_in_reviewed_export",
+      "matchStatus": "No match in the reviewed export",
+      "unpublishedMatch": "no_match_in_reviewed_export",
+      "catalogId": null,
       "clearedForImport": false,
       "applyAuthorized": false,
       "nameAr": {
@@ -506,8 +535,8 @@
       ],
       "remainingEvidence": {
         "identity": [
-          "Read-only catalog match",
-          "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+          "No match in the reviewed export dated 2026-12-25T20:45:31.568Z. Catalog ID stays blank.",
+          "Findings are scoped to that snapshot. Address, coordinates, aliases, and booking URLs were empty, and the export had zero identity mappings."
         ],
         "importFieldsToCollect": [
           "helmGeoCheck (missing)"
@@ -599,9 +628,10 @@
       "seedId": "canggu--theanna-villa-and-spa-canggu",
       "destination": "canggu",
       "nameEn": "Theanna Villa and Spa",
-      "outcome": "proposed_draft_create_pending_identity_clearance",
-      "matchStatus": "pending_identity_clearance",
-      "unpublishedMatch": "pending_no_authorized_export",
+      "outcome": "proposed_draft_create_after_no_match_in_reviewed_export",
+      "matchStatus": "No match in the reviewed export",
+      "unpublishedMatch": "no_match_in_reviewed_export",
+      "catalogId": null,
       "clearedForImport": false,
       "applyAuthorized": false,
       "nameAr": {
@@ -683,8 +713,8 @@
       ],
       "remainingEvidence": {
         "identity": [
-          "Read-only catalog match",
-          "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+          "No match in the reviewed export dated 2026-12-25T20:45:31.568Z. Catalog ID stays blank.",
+          "Findings are scoped to that snapshot. Address, coordinates, aliases, and booking URLs were empty, and the export had zero identity mappings."
         ],
         "importFieldsToCollect": [
           "helmGeoCheck (missing)"
@@ -706,7 +736,12 @@
           "T-08",
           "T-09",
           "T-15"
-        ]
+        ],
+        "checkoutObservation": {
+          "source": "data/research/bali-draft-batch-2027-03/theanna-prebooking-handoff.json",
+          "bookingTotalIdr": 5436936,
+          "note": "Checkout observation IDR 5,436,936 stays in research. It is not a bookable rate, rate version, or traveler total."
+        }
       },
       "candidateImportRow": {
         "externalKey": "canggu--theanna-villa-and-spa-canggu",
@@ -792,9 +827,10 @@
       "seedId": "ubud--komaneka-at-tanggayuda",
       "destination": "ubud",
       "nameEn": "Komaneka at Tanggayuda",
-      "outcome": "proposed_draft_create_pending_identity_clearance",
-      "matchStatus": "pending_identity_clearance",
-      "unpublishedMatch": "pending_no_authorized_export",
+      "outcome": "proposed_draft_create_after_no_match_in_reviewed_export",
+      "matchStatus": "No match in the reviewed export",
+      "unpublishedMatch": "no_match_in_reviewed_export",
+      "catalogId": null,
       "clearedForImport": false,
       "applyAuthorized": false,
       "nameAr": {
@@ -870,8 +906,8 @@
       ],
       "remainingEvidence": {
         "identity": [
-          "Read-only catalog match excluding other Komaneka resorts",
-          "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+          "No match in the reviewed export dated 2026-12-25T20:45:31.568Z. Catalog ID stays blank. Komaneka at Bisma stays a separate draft and is not this property.",
+          "Findings are scoped to that snapshot. Address, coordinates, aliases, and booking URLs were empty, and the export had zero identity mappings."
         ],
         "importFieldsToCollect": [
           "helmGeoCheck (missing)"
@@ -999,9 +1035,10 @@
       "seedId": "ubud--adiwana-dara-ayu-villas",
       "destination": "ubud",
       "nameEn": "Adiwana Dara Ayu Villas",
-      "outcome": "proposed_draft_create_pending_identity_clearance",
-      "matchStatus": "pending_identity_clearance",
-      "unpublishedMatch": "pending_no_authorized_export",
+      "outcome": "proposed_draft_create_after_no_match_in_reviewed_export",
+      "matchStatus": "No match in the reviewed export",
+      "unpublishedMatch": "no_match_in_reviewed_export",
+      "catalogId": null,
       "clearedForImport": false,
       "applyAuthorized": false,
       "nameAr": {
@@ -1075,8 +1112,8 @@
       ],
       "remainingEvidence": {
         "identity": [
-          "Read-only catalog match excluding Adiwana Bisma and other Adiwana properties",
-          "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+          "No match in the reviewed export dated 2026-12-25T20:45:31.568Z. Catalog ID stays blank. Adiwana Resort Jembawan stays a separate draft and is not this property.",
+          "Findings are scoped to that snapshot. Address, coordinates, aliases, and booking URLs were empty, and the export had zero identity mappings."
         ],
         "importFieldsToCollect": [
           "helmGeoCheck (missing)"
@@ -1195,9 +1232,22 @@
       "seedId": "seminyak--the-samaya-seminyak",
       "destination": "seminyak",
       "nameEn": "The Samaya Seminyak Bali",
-      "outcome": "proposed_draft_create_pending_identity_clearance",
-      "matchStatus": "pending_identity_clearance",
-      "unpublishedMatch": "pending_no_authorized_export",
+      "outcome": "existing_draft_reuse_after_staff_review",
+      "matchStatus": "existing_draft_reuse_after_staff_review",
+      "unpublishedMatch": "existing_draft_in_reviewed_export",
+      "catalogId": "4d72525f-6567-4cd2-a4d5-2f3bb7a2ee1f",
+      "externalKey": "id:seminyak:the-samaya",
+      "lifecycleStatus": "draft",
+      "catalogIdentityLinkCreated": false,
+      "siblingKeptSeparate": "The Samaya Ubud",
+      "matchEvidence": [
+        "Catalog nameEn The Samaya Seminyak matches this property.",
+        "Catalog destination is Seminyak.",
+        "Catalog website is the official property page https://thesamaya.com/seminyak."
+      ],
+      "catalogSlug": "seminyak-the-samaya",
+      "catalogDestinationId": "2f6a224c-a417-47f8-9297-ea1208894092",
+      "catalogWebsite": "https://thesamaya.com/seminyak",
       "clearedForImport": false,
       "applyAuthorized": false,
       "nameAr": {
@@ -1269,8 +1319,9 @@
       ],
       "remainingEvidence": {
         "identity": [
-          "Read-only catalog match excluding The Samaya Ubud; both sections under one identity",
-          "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+          "Existing draft to reuse after staff review: catalog ID 4d72525f-6567-4cd2-a4d5-2f3bb7a2ee1f, external key id:seminyak:the-samaya, lifecycle status draft.",
+          "Match cites catalog name The Samaya Seminyak, destination Seminyak, and official property page https://thesamaya.com/seminyak.",
+          "The Samaya Ubud stays a separate property. No catalog identity link was created. The candidate import row is not authorized for a new create."
         ],
         "importFieldsToCollect": [
           "helmGeoCheck (missing)"
@@ -1370,16 +1421,17 @@
         "contract": "helm.catalog.import.v1",
         "valid": true,
         "issues": [],
-        "note": "Schema check of a candidate draft row only; slug is derived from the seed ID and the row is not submitted anywhere."
+        "note": "Schema check of a candidate draft row only. This row is not submitted. The matching catalog draft is to be reused after staff review; it is not a new create."
       }
     },
     {
       "seedId": "seminyak--impiana-private-villas-seminyak",
       "destination": "seminyak",
       "nameEn": "Impiana Private Villas Seminyak",
-      "outcome": "proposed_draft_create_pending_identity_clearance",
-      "matchStatus": "pending_identity_clearance",
-      "unpublishedMatch": "pending_no_authorized_export",
+      "outcome": "proposed_draft_create_after_no_match_in_reviewed_export",
+      "matchStatus": "No match in the reviewed export",
+      "unpublishedMatch": "no_match_in_reviewed_export",
+      "catalogId": null,
       "clearedForImport": false,
       "applyAuthorized": false,
       "nameAr": {
@@ -1489,8 +1541,8 @@
         "identity": [
           "Operator confirmation of any former name",
           "Coordinates of the main and sunset sections",
-          "Read-only catalog match, checking for a duplicate under the former name",
-          "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+          "No match in the reviewed export dated 2026-12-25T20:45:31.568Z, including an unverified former-name check. Catalog ID stays blank.",
+          "Findings are scoped to that snapshot. Address, coordinates, aliases, and booking URLs were empty, and the export had zero identity mappings."
         ],
         "importFieldsToCollect": [
           "coordinates (conflicted)",
