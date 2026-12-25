@@ -509,25 +509,43 @@ export class DemoTripBookingsService {
         if (!note) {
           throw AppException.validation('Needs attention requires a note visible to the traveler');
         }
-        await tx.execute(sql`
-          update bookings.demo_booking_services
-          set status = 'needs_attention',
-              attention_note = ${note},
-              confirmed_at = null,
-              confirmed_by = null,
-              updated_at = clock_timestamp()
-          where id = ${serviceId}::uuid
-        `);
+        try {
+          await tx.execute(sql`
+            update bookings.demo_booking_services
+            set status = 'needs_attention',
+                attention_note = ${note},
+                confirmed_at = null,
+                confirmed_by = null,
+                updated_at = clock_timestamp()
+            where id = ${serviceId}::uuid
+          `);
+        } catch (err) {
+          const fields = postgresErrorFields(err);
+          if (fields?.pgCode === '23514' &&
+              (fields.pgMessage?.includes('supplier booking') || fields.pgMessage?.includes('hotel reservation'))) {
+            throw AppException.conflict(fields.pgMessage);
+          }
+          throw err;
+        }
       } else {
-        await tx.execute(sql`
-          update bookings.demo_booking_services
-          set status = 'pending',
-              attention_note = null,
-              confirmed_at = null,
-              confirmed_by = null,
-              updated_at = clock_timestamp()
-          where id = ${serviceId}::uuid
-        `);
+        try {
+          await tx.execute(sql`
+            update bookings.demo_booking_services
+            set status = 'pending',
+                attention_note = null,
+                confirmed_at = null,
+                confirmed_by = null,
+                updated_at = clock_timestamp()
+            where id = ${serviceId}::uuid
+          `);
+        } catch (err) {
+          const fields = postgresErrorFields(err);
+          if (fields?.pgCode === '23514' &&
+              (fields.pgMessage?.includes('supplier booking') || fields.pgMessage?.includes('hotel reservation'))) {
+            throw AppException.conflict(fields.pgMessage);
+          }
+          throw err;
+        }
       }
 
       const headers = await tx.execute<Omit<DemoTripBooking, 'services' | 'status'>>(sql`

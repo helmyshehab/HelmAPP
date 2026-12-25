@@ -839,16 +839,22 @@ test('Bali stay: research stays out of totals; mock quote reaches mock checkout'
       assert.deepEqual(await ledgerFor(refunded.draftId), { bookings: 1, intents: 1, deposits: 1, balances: 0, paid: 690_000 });
       assert.deepEqual(providerCharges(refunded.bookingId), [{ purpose: 'deposit', amountMinor: 690_000 }]);
 
-      // Bali mock stays have no supplier booking, so Operations records the hotel's cancellation on the stay itself.
+      // A confirmed Bali stay is cancelled through its hotel reservation so the cancelled reservation stays as history.
       const cancelled = await depositBooking('Bali cancelled stay', 'bali-cancel');
       const services = await staffServices(cancelled.bookingId);
       await confirmServices(cancelled.bookingId, services);
       assert.equal((await paymentView(cancelled.bookingId)).canPayBalance, true);
       const stay = services.find(({ kind }) => kind === 'stay')!;
-      const cancel = await updateService(cancelled.bookingId, stay.id, {
+      const genericCancel = await updateService(cancelled.bookingId, stay.id, {
         status: 'needs_attention', attentionNote: 'MOCK: the hotel cancelled this stay. HELM will contact you about next steps.',
       });
+      assert.equal(genericCancel.status, 409, JSON.stringify(genericCancel.json));
+      const cancel = await call(`/admin/hotel-bookings/${stay.id}/cancel`, operator, {
+        reason: 'MOCK hotel cancelled the reservation',
+      });
       assert.equal(cancel.status, 200, JSON.stringify(cancel.json));
+      assert.equal(cancel.json.cancelledReservations.length, 1);
+      assert.equal(cancel.json.cancelledReservations[0].status, 'cancelled');
       const cancelledHold = await payBalance(cancelled.bookingId, 'bali-cancel-balance');
       assert.equal(cancelledHold.status, 409, JSON.stringify(cancelledHold.json));
       const cancelledView = await paymentView(cancelled.bookingId);
