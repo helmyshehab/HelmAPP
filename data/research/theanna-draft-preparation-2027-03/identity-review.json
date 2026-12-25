@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "theanna-identity-review-2027-03-1",
+  "property": "Theanna Villa and Spa, Canggu",
+  "seedId": "canggu--theanna-villa-and-spa-canggu",
+  "reusablePlaceId": null,
+  "reusableDestinationId": "314581a8-4cf1-4c86-ba4b-c7186112d634",
+  "reusableDestinationSlug": "canggu",
+  "export": {
+    "keptOutsideGit": true,
+    "scope": "bali",
+    "destinationCount": 4,
+    "placeCount": 120,
+    "mappingCount": 0,
+    "cangguPlaceCount": 30,
+    "statusesVisible": [
+      "draft",
+      "pending_verification",
+      "quality_hold",
+      "verified",
+      "approved",
+      "published",
+      "rejected",
+      "archived"
+    ]
+  },
+  "checks": {
+    "name": { "matched": false, "needles": ["Theanna", "Theanna Villa and Spa"] },
+    "website": { "matched": false, "needles": ["theannavilla.com"] },
+    "bookingDomain": { "matched": false, "needles": ["theannavillaeco.reserve-online.net", "reserve-online.net"] },
+    "bookingSlug": { "matched": false, "needles": ["theanna-eco-villa-and-spa"] },
+    "mapping": { "matched": false, "mappingCount": 0 },
+    "address": { "usable": false, "placesWithAddress": 0 },
+    "coordinates": { "usable": false, "placesWithCoordinates": 0 }
+  },
+  "exportFieldPresence": {
+    "addressText": true,
+    "latitude": true,
+    "longitude": true,
+    "note": "The export includes address and coordinate keys. Staging place records had those values empty."
+  },
+  "duplicateCheckLimit": "No match by name, website, booking domain, or mapping. Address and coordinates could not be used because all 120 exported place records had empty addressText, latitude, and longitude. That absence is on the catalog records, not an export omission.",
+  "sharedCatalogChanged": false
+}
