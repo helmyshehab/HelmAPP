@@ -104,7 +104,9 @@ DemoTripBooking _bali(
         {String stayStatus = 'confirmed',
         String payment = 'paid_in_full',
         String? acceptedHotel = 'Seminyak Mock Hotel',
-        List<Map<String, dynamic>> days = _baliDays}) =>
+        List<Map<String, dynamic>> days = _baliDays,
+        String checkInAt = '2027-03-12T15:00:00+08:00',
+        String checkOutAt = '2027-03-14T11:00:00+08:00'}) =>
     DemoTripBooking(
       id: 'bali-booking',
       draftId: 'draft',
@@ -140,8 +142,8 @@ DemoTripBooking _bali(
                 ? {
                     'property': 'Seminyak Mock Hotel',
                     'room': 'Deluxe Garden',
-                    'checkInAt': '2027-03-12T15:00:00+08:00',
-                    'checkOutAt': '2027-03-14T11:00:00+08:00',
+                    'checkInAt': checkInAt,
+                    'checkOutAt': checkOutAt,
                     'reservationReference': 'MOCK-SMK-0001',
                   }
                 : {},
@@ -298,6 +300,43 @@ void main() {
       expect(find.byTooltip('Open voucher'), findsNothing);
     });
 
+    test(
+        'a confirmed date change rebuilds the stay days on Bali time and leaves booked services where they are',
+        () {
+      final booking = _bali(
+          checkInAt: '2027-03-12T06:00:00Z',
+          checkOutAt: '2027-03-15T12:00:00+08:00');
+      final trip = BreathtakingTrip.fromBooking(booking)!;
+      expect(trip.days.map((day) => day.date),
+          ['2027-03-12', '2027-03-13', '2027-03-14', '2027-03-15']);
+      expect(trip.days.first.original.single,
+          containsPair('startLocal', '14:00'));
+      expect(trip.days.first.original.single, containsPair('endLocal', '16:00'));
+      expect(trip.days[2].original.single['label'], 'Free time near the hotel');
+      expect(trip.days.last.original.single['label'],
+          'Hotel checkout and departure');
+      expect(trip.days.last.original.single, containsPair('startLocal', '10:00'));
+      expect(trip.days.last.original.single, containsPair('endLocal', '12:00'));
+      final frozen = ((booking.constraints['itinerary'] as Map)['tripMode']
+          as Map)['days'] as List;
+      expect(frozen.map((day) => day['date']),
+          ['2027-03-12', '2027-03-13', '2027-03-14'],
+          reason: 'the checkout snapshot is never rewritten');
+      expect(confirmedPickupSummary(trip)['departure'],
+          contains('2027-03-14 09:15'),
+          reason: 'the departure transfer keeps its booked time for staff to review');
+      final lines = OfflineTripCard.fromTrip(trip)
+          .sections
+          .expand((section) => section.lines)
+          .toList();
+      expect(lines, contains('2027-03-12 to 2027-03-15 · Bali time'));
+      expect(lines, contains('Check-in · 2027-03-12 14:00'));
+
+      expect(BreathtakingTrip.fromBooking(_bali())!.days.map((day) => day.original),
+          _baliDays.map((day) => day['stops']),
+          reason: 'unchanged dates keep the frozen days');
+    });
+
     test('ignores Thailand days on a Bali booking', () {
       final mixed = [
         ..._baliDays,
@@ -335,7 +374,8 @@ void main() {
           List<http.Request> requests,
           List<String> opened,
           List<String> nativeCalls
-        })> pumpBali(WidgetTester tester, DateTime now) async {
+        })> pumpBali(WidgetTester tester, DateTime now,
+        {DemoTripBooking? booking}) async {
       SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = const Size(1000, 1800);
       tester.view.devicePixelRatio = 1;
@@ -355,7 +395,7 @@ void main() {
       });
       final api =
           HelmApiClient(baseUrl: 'https://example.test', httpClient: network);
-      final booking = _bali();
+      booking ??= _bali();
       final opened = <String>[];
       await tester.pumpWidget(MaterialApp(
           home: BreathtakingScreen(
@@ -485,6 +525,21 @@ void main() {
           findsOneWidget);
       expect(find.text('Check out by 11:00'), findsOneWidget);
       expect(find.text('Pickup · 09:15'), findsOneWidget);
+    });
+
+    testWidgets(
+        'a later confirmed check-in keeps the earlier arrival transfer on its own day',
+        (tester) async {
+      final booking = _bali(checkInAt: '2027-03-13T15:00:00+08:00');
+      final trip = BreathtakingTrip.fromBooking(booking)!;
+      expect(trip.days.map((day) => day.date),
+          ['2027-03-12', '2027-03-13', '2027-03-14']);
+      expect(trip.days.first.original, isEmpty);
+      expect(trip.days[1].original.single['label'], 'Arrival and hotel check-in');
+
+      await pumpBali(tester, DateTime.utc(2027, 3, 12, 4), booking: booking);
+      expect(find.text('13:30'), findsOneWidget,
+          reason: 'the confirmed arrival pickup stays at its booked time');
     });
   });
 }

@@ -51,6 +51,117 @@ class TripClock {
   }
 }
 
+String _hm(int minutes) =>
+    '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
+
+int _minutes(Object? hm) {
+  final parts = '$hm'.split(':');
+  return (int.tryParse(parts.first) ?? 0) * 60 +
+      (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0);
+}
+
+/// Trip days for a confirmed Bali stay whose hotel confirmed different
+/// check-in or checkout times than the days frozen at checkout. The stay
+/// follows the confirmed times in Bali time; the frozen snapshot is left as
+/// it was. Confirmed flights, transfers, and activities keep their booked
+/// times, so their days remain even when they fall outside the stay. Returns
+/// null when the stay is not confirmed or has no readable times.
+List<TripStop>? confirmedStayDays(
+    DemoTripBooking booking, TripClock clock, List<TripStop> frozen) {
+  final stay = booking.services
+      .where(
+          (service) => service.kind == 'stay' && service.status == 'confirmed')
+      .firstOrNull;
+  final checkIn = clock.parse(stay?.details['checkInAt']);
+  final checkOut = clock.parse(stay?.details['checkOutAt']);
+  if (frozen.isEmpty ||
+      checkIn == null ||
+      checkOut == null ||
+      !checkOut.isAfter(checkIn)) {
+    return null;
+  }
+  final arrival = clock.local(checkIn);
+  final departure = clock.local(checkOut);
+  final first = arrival.substring(0, 10);
+  final last = departure.substring(0, 10);
+  final booked = [
+    for (final service in booking.services)
+      if (service.status == 'confirmed' && service.kind != 'stay')
+        for (final field in const [
+          'time',
+          'pickupAt',
+          'departureAt',
+          'arrivalAt'
+        ])
+          if (clock.parse(service.details[field]) case final time?)
+            clock.local(time).substring(0, 10),
+  ];
+  final dates = [first, last, ...booked]..sort();
+  final start = DateTime.parse('${dates.first}T00:00:00Z');
+  final count =
+      DateTime.parse('${dates.last}T00:00:00Z').difference(start).inDays + 1;
+  if (count > 60) return null;
+
+  bool isFrame(TripStop stop) => stop['prepaid'] != true;
+  final frozenByDate = {for (final day in frozen) day['date']: day};
+  final restFrame = frozen.length > 2
+      ? tripRows(frozen[1]['stops']).where(isFrame).toList()
+      : <TripStop>[
+          {
+            'label': 'Free time near the hotel',
+            'role': 'rest',
+            'startLocal': '10:00',
+            'endLocal': '11:00',
+            'durationMinutes': 60,
+          }
+        ];
+  List<TripStop> retimed(Object? stops, {int? startsAt, int? endsAt}) {
+    final result = <TripStop>[];
+    for (final stop in tripRows(stops).where(isFrame)) {
+      if (stop['role'] != 'transfer') {
+        result.add(stop);
+        continue;
+      }
+      final length = (stop['durationMinutes'] as int?) ??
+          _minutes(stop['endLocal']) - _minutes(stop['startLocal']);
+      final from = startsAt ?? (endsAt! - length).clamp(0, 1439);
+      result.add({
+        ...stop,
+        'startLocal': _hm(from),
+        'endLocal': _hm(endsAt ?? (from + length).clamp(0, 1439)),
+      });
+    }
+    return result;
+  }
+
+  final days = <TripStop>[];
+  for (var index = 0; index < count; index++) {
+    final date =
+        start.add(Duration(days: index)).toIso8601String().substring(0, 10);
+    final frame = date == first
+        ? retimed(frozen.first['stops'],
+            startsAt: _minutes(arrival.substring(11)))
+        : date == last
+            ? retimed(frozen.last['stops'],
+                endsAt: _minutes(departure.substring(11)))
+            : date.compareTo(first) > 0 && date.compareTo(last) < 0
+                ? restFrame
+                : <TripStop>[];
+    days.add({
+      'dayNumber': index + 1,
+      'date': date,
+      'city': frozen.first['city'],
+      'zone': frozen.first['zone'],
+      'stops': [
+        ...frame,
+        ...tripRows(frozenByDate[date]?['stops'])
+            .where((stop) => !isFrame(stop)),
+      ],
+    });
+  }
+  return days;
+}
+
 class BreathtakingTrip {
   BreathtakingTrip._(this.booking, this.days, this.adults, this.clock);
 
@@ -76,8 +187,11 @@ class BreathtakingTrip {
     final tripMode = itinerary['tripMode'];
     if (tripMode is! Map) return null;
     final choices = tripRows(tripMode['flexibleDays']);
+    final frozen = tripRows(tripMode['days']);
     final days = <BreathtakingDay>[];
-    for (final day in tripRows(tripMode['days'])) {
+    for (final day
+        in (bali ? confirmedStayDays(booking, clock, frozen) : null) ??
+            frozen) {
       final date = day['date'];
       final city = day['city'];
       if (date is! String ||

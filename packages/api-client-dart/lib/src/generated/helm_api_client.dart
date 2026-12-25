@@ -570,6 +570,84 @@ class DemoBookingService {
       );
 }
 
+class HotelMaterialChange {
+  const HotelMaterialChange({
+    required this.term,
+    required this.accepted,
+    required this.booked,
+  });
+
+  /// property, checkIn, checkOut, guests, travelerPrice, or other.
+  final String term;
+  final String? accepted;
+  final String booked;
+
+  factory HotelMaterialChange.fromJson(Map<String, dynamic> json) =>
+      HotelMaterialChange(
+        term: json['term'] as String,
+        accepted: json['accepted'] as String?,
+        booked: json['booked'] as String,
+      );
+}
+
+class HotelChangeBookedTerms {
+  const HotelChangeBookedTerms({
+    required this.room,
+    required this.meals,
+    required this.cancellationTerms,
+  });
+
+  final String? room;
+  final String? meals;
+  final String? cancellationTerms;
+
+  factory HotelChangeBookedTerms.fromJson(Map<String, dynamic> json) =>
+      HotelChangeBookedTerms(
+        room: json['room'] as String?,
+        meals: json['meals'] as String?,
+        cancellationTerms: json['cancellationTerms'] as String?,
+      );
+}
+
+/// Traveler view of hotel terms that differ from the accepted stay.
+class HotelChange {
+  const HotelChange({
+    required this.status,
+    required this.version,
+    required this.changes,
+    required this.bookedTerms,
+    required this.newTotalMinor,
+    required this.newTotalCurrency,
+  });
+
+  /// none, awaiting_acceptance, or accepted.
+  final String status;
+  final String? version;
+  final List<HotelMaterialChange> changes;
+  final HotelChangeBookedTerms? bookedTerms;
+
+  /// Set only when the booked terms would raise the traveler's price.
+  final int? newTotalMinor;
+  final String? newTotalCurrency;
+
+  factory HotelChange.fromJson(Map<String, dynamic> json) {
+    final booked = json['bookedTerms'] as Map<String, dynamic>?;
+    final total = json['newTotal'] as Map<String, dynamic>?;
+    return HotelChange(
+      status: json['status'] as String,
+      version: json['version'] as String?,
+      changes: (json['changes'] as List<dynamic>? ?? const [])
+          .map((item) =>
+              HotelMaterialChange.fromJson(item as Map<String, dynamic>))
+          .toList(growable: false),
+      bookedTerms:
+          booked == null ? null : HotelChangeBookedTerms.fromJson(booked),
+      newTotalMinor: (total?['totalMinor'] as num?)?.toInt(),
+      newTotalCurrency: total?['currency'] as String?,
+    );
+  }
+}
+
 class BookingDocumentDownload {
   const BookingDocumentDownload({
     required this.url,
@@ -1645,6 +1723,48 @@ class HelmApiClient {
     return BookingDocumentDownload.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
+  }
+
+  Future<HotelChange> getHotelChange({
+    required String accessToken,
+    required String bookingId,
+    required String serviceId,
+  }) async {
+    final id = Uri.encodeComponent(bookingId);
+    final service = Uri.encodeComponent(serviceId);
+    final res = await _http.get(
+      _u('/v1/trips/demo-bookings/$id/services/$service/hotel-change'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode != 200) {
+      throw Exception('getHotelChange failed: ${res.statusCode}');
+    }
+    return HotelChange.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// Accepts exactly [version]. Returns null when the changes were updated
+  /// since they were shown, or none are waiting (409).
+  Future<HotelChange?> acceptHotelChange({
+    required String accessToken,
+    required String bookingId,
+    required String serviceId,
+    required String version,
+  }) async {
+    final id = Uri.encodeComponent(bookingId);
+    final service = Uri.encodeComponent(serviceId);
+    final res = await _http.post(
+      _u('/v1/trips/demo-bookings/$id/services/$service/hotel-change/accept'),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'version': version}),
+    );
+    if (res.statusCode == 409) return null;
+    if (res.statusCode != 200) {
+      throw Exception('acceptHotelChange failed: ${res.statusCode}');
+    }
+    return HotelChange.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   Future<DemoTripBooking?> createDemoTripBooking({

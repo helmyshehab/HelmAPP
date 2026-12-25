@@ -497,11 +497,26 @@ test('Manual hotel booking: queue, record, confirm once, and traveler view for a
       const changeRoute = `/trips/demo-bookings/${other.bookingId}/services/${other.stayId}/hotel-change`;
       const before = await snapshot(other.bookingId);
       const otherIntents = await intents(other.bookingId);
+      const [departure] = await db<{ id: string }[]>`
+        select id::text from bookings.demo_booking_services
+        where booking_id = ${other.bookingId}::uuid and service_key like '%hotel_to_airport'
+      `;
+      const departurePickup = `${CHECK_OUT}T08:00:00+08:00`;
+      const transferConfirmed = await call(`/admin/trips/demo-bookings/${other.bookingId}/services/${departure!.id}`, operator, {
+        status: 'confirmed',
+        details: {
+          pickup: 'MOCK Garden Hotel', dropoff: 'Ngurah Rai International Airport (DPS)', pickupAt: departurePickup,
+          providerContact: '+62 361 000 000', confirmationReference: 'MOCK-TRF-0100',
+        },
+      }, 'PATCH');
+      assert.equal(transferConfirmed.status, 200, JSON.stringify(transferConfirmed.json));
       const changed = await call(`${route}/reservation`, operator, reservationBody({
         confirmationReference: 'MOCK-HTL-0100', checkOutAt: '2027-03-16T11:00:00+08:00', meals: 'Breakfast for two',
       }), 'PUT');
       assert.equal(changed.status, 200, JSON.stringify(changed.json));
       assert.deepEqual(changed.json.reservation.materialChanges.map(({ term }: Json) => term), ['checkOut']);
+      const conflict = `The departure transfer is booked for ${CHECK_OUT} 08:00 Bali time, but the hotel checkout is 2027-03-16.`;
+      assert.deepEqual(changed.json.scheduleConflicts, [conflict]);
       assert.equal(changed.json.queueStatus, 'awaiting_traveler_acceptance');
       assert.equal(changed.json.canConfirm, false);
       const held = await call(`${route}/confirm`, operator, {});
@@ -521,8 +536,32 @@ test('Manual hotel booking: queue, record, confirm once, and traveler view for a
       travelerLeaks(pending.json, 'hotel-change');
       const stale = await call(`${changeRoute}/accept`, customer, { version: 'b'.repeat(64) });
       assert.equal(stale.status, 409, JSON.stringify(stale.json));
+      assert.equal((await call(changeRoute, otherTraveler)).status, 404);
+      assert.equal((await call(`${changeRoute}/accept`, otherTraveler, { version: pending.json.version })).status, 404);
       const acceptedFirst = await call(`${changeRoute}/accept`, customer, { version: pending.json.version });
       assert.deepEqual([acceptedFirst.status, acceptedFirst.json.status], [200, 'accepted']);
+
+      // A retry after a lost response returns the same acceptance and records nothing new.
+      const acceptance = async () => {
+        const [row] = await db`select traveler_accepted_at::text as at, traveler_accepted_by::text as by
+                                 from bookings.manual_stay_reservations where service_id = ${other.stayId}::uuid`;
+        const [audit] = await db`select count(*)::int as n from ops.audit_events
+                                  where action = 'bookings.manual_stay_reservation.traveler_accepted'
+                                    and after_json->>'termsVersion' = ${pending.json.version}`;
+        return { ...row, audits: audit.n };
+      };
+      const firstAcceptance = await acceptance();
+      assert.equal(firstAcceptance.audits, 1);
+      const retried = await call(`${changeRoute}/accept`, customer, { version: pending.json.version });
+      assert.deepEqual([retried.status, retried.json.status, retried.json.version], [200, 'accepted', pending.json.version]);
+      assert.deepEqual(await acceptance(), firstAcceptance);
+
+      // Accepting does not confirm the stay or unlock its voucher.
+      const afterAccept = await call(`/trips/demo-bookings/${other.bookingId}`, customer);
+      const pendingStay = (afterAccept.json.services as Json[]).find(({ id }) => id === other.stayId)!;
+      assert.deepEqual([pendingStay.status, pendingStay.document.available], ['pending', false]);
+      assert.equal((await call(`/trips/demo-bookings/${other.bookingId}/services/${other.stayId}/document`, customer)).status, 404);
+      assert.equal(await intents(other.bookingId), otherIntents, 'accepting takes no payment');
 
       // Editing the booked terms needs a fresh acceptance; the earlier one does not carry over.
       const edited = await call(`${route}/reservation`, operator, reservationBody({
@@ -543,6 +582,11 @@ test('Manual hotel booking: queue, record, confirm once, and traveler view for a
       const ok = await call(`${route}/confirm`, operator, {});
       assert.equal(ok.status, 200, JSON.stringify(ok.json));
       assert.equal(ok.json.serviceStatus, 'confirmed');
+      assert.deepEqual(ok.json.scheduleConflicts, [conflict], 'confirming the stay does not move the transfer');
+      const [kept] = await db<{ pickupAt: string }[]>`
+        select details->>'pickupAt' as "pickupAt" from bookings.demo_booking_services where id = ${departure!.id}::uuid
+      `;
+      assert.equal(kept!.pickupAt, departurePickup);
 
       assert.deepEqual(await snapshot(other.bookingId), before, 'the quote total stays unchanged');
       assert.equal(await intents(other.bookingId), otherIntents, 'no payment is taken for the accepted change');

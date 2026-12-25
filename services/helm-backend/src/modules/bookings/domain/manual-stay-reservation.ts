@@ -159,6 +159,59 @@ export function termsVersion(booked: RecordManualReservation, changes: MaterialC
   return createHash('sha256').update(JSON.stringify(terms)).digest('hex');
 }
 
+/** A confirmed flight, transfer, or activity on the same booking as a manually booked stay. */
+export type ScheduledService = { kind: string; serviceKey: string | null; details: Json };
+
+function zoned(iso: string, timeZone: string): { date: string; time: string } | null {
+  const at = Date.parse(iso);
+  if (Number.isNaN(at)) return null;
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(at).map(({ type, value }) => [type, value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
+
+/**
+ * Confirmed services whose booked times no longer fit the booked hotel dates, for staff to review. The arrival
+ * transfer belongs on the check-in date, the departure transfer on the checkout date, and everything else within
+ * the stay. Nothing is moved.
+ */
+export function scheduleConflicts(
+  stay: { checkInAt: string; checkOutAt: string },
+  services: ScheduledService[],
+  zone: { timeZone: string; label: string },
+): string[] {
+  const checkIn = zoned(stay.checkInAt, zone.timeZone)?.date;
+  const checkOut = zoned(stay.checkOutAt, zone.timeZone)?.date;
+  if (!checkIn || !checkOut) return [];
+  const conflicts: string[] = [];
+  for (const service of services) {
+    const key = service.serviceKey ?? '';
+    const [label, fields]: [string, string[]] = service.kind === 'transfers'
+      ? [key.endsWith('airport_to_hotel') ? 'The arrival transfer' : key.endsWith('hotel_to_airport')
+        ? 'The departure transfer' : 'A transfer', ['pickupAt']]
+      : service.kind === 'activity'
+        ? [typeof service.details.activityName === 'string' ? service.details.activityName : 'An activity', ['time']]
+        : service.kind === 'flights' || service.kind === 'domestic_flights'
+          ? ['A flight', ['departureAt', 'arrivalAt']]
+          : ['A service', []];
+    for (const field of fields) {
+      const raw = service.details[field];
+      const at = typeof raw === 'string' ? zoned(raw, zone.timeZone) : null;
+      if (!at) continue;
+      const when = `${at.date} ${at.time} ${zone.label}`;
+      if (key.endsWith('airport_to_hotel') && at.date !== checkIn) {
+        conflicts.push(`${label} is booked for ${when}, but the hotel check-in is ${checkIn}.`);
+      } else if (key.endsWith('hotel_to_airport') && at.date !== checkOut) {
+        conflicts.push(`${label} is booked for ${when}, but the hotel checkout is ${checkOut}.`);
+      } else if (at.date < checkIn || at.date > checkOut) {
+        conflicts.push(`${label} is booked for ${when}, outside the hotel stay from ${checkIn} to ${checkOut}.`);
+      }
+    }
+  }
+  return conflicts;
+}
+
 /** The file's leading bytes match its declared booking-document type. */
 export function documentContentMatches(buffer: Buffer, mimetype: string): boolean {
   const head = buffer.subarray(0, 12);

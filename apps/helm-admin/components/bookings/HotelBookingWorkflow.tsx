@@ -280,6 +280,20 @@ export function HotelBookingWorkflow({
         </section>
       ) : null}
 
+      {current.scheduleConflicts.length > 0 ? (
+        <section className={styles.panel} aria-labelledby="schedule-heading">
+          <header className={styles.panelHeader}>
+            <h2 id="schedule-heading" className={styles.panelTitle}>Schedule to review</h2>
+          </header>
+          <ul>
+            {current.scheduleConflicts.map((conflict) => <li key={conflict}>{conflict}</li>)}
+          </ul>
+          <p className={styles.infoBox}>
+            These services keep their booked times. Update them in booking confirmations if the traveler&apos;s plans change.
+          </p>
+        </section>
+      ) : null}
+
       <section className={styles.panel} aria-labelledby="voucher-heading">
         <header className={styles.panelHeader}>
           <h2 id="voucher-heading" className={styles.panelTitle}>Voucher</h2>

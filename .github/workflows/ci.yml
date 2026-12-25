@@ -120,7 +120,19 @@ jobs:
           grep -E 'Bali Breathtaking Trip Mode Trips opens Breathtaking Trip Mode for a confirmed Bali stay$' "$out"
           grep -E 'Bali Breathtaking Trip Mode a pending stay is named from the accepted booking, stays pending, and has no voucher$' "$out"
           grep -E 'Bali Breathtaking Trip Mode the voucher action says Open voucher only when it opens the dialog$' "$out"
-          grep -E '\+9: All tests passed!$' "$out"
+          grep -E 'Bali Breathtaking Trip Mode a confirmed date change rebuilds the stay days on Bali time and leaves booked services where they are$' "$out"
+          grep -E 'Bali Breathtaking Trip Mode a later confirmed check-in keeps the earlier arrival transfer on its own day$' "$out"
+          grep -E '\+11: All tests passed!$' "$out"
+      - name: Review hotel changes (must not skip)
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          flutter test --no-pub --reporter expanded test/hotel_change_review_test.dart | tee "$out"
+          grep -E 'Review hotel changes accepts exactly the version shown and leaves the stay pending$' "$out"
+          grep -E 'Review hotel changes a stale version refreshes and asks for a new review$' "$out"
+          grep -E 'Review hotel changes a price increase explains HELM review and offers no Accept$' "$out"
+          grep -E 'Review hotel changes a lost accept response recovers without a second acceptance$' "$out"
+          grep -E '\+8: All tests passed!$' "$out"
       # Flutter 3.27.4 LocalFileComparator writes diffs beside the test file,
       # not under goldens/<os>/. Verified path: apps/helm_mobile/test/failures/.
       - name: Upload feel-step golden failure images
@@ -748,9 +760,10 @@ jobs:
           grep -E '^    ok [0-9]+ - traveler: sees the confirmed stay, reference, and voucher, never the supplier cost$' "$out"
           grep -E '^    ok [0-9]+ - price increase: a higher traveler price blocks confirmation even after acceptance; supplier cost alone does not$' "$out"
           grep -E '^    ok [0-9]+ - changed terms: other material changes wait for acceptance, and editing them voids the earlier acceptance$' "$out"
+          grep -E '^ok [0-9]+ - schedule conflicts: confirmed services keep their times and mismatches against the booked hotel dates are listed$' "$out"
           if grep -E '# (SKIP|TODO)' "$out"; then exit 1; fi
-          grep -E '^# tests 12$' "$out"
-          grep -E '^# pass 12$' "$out"
+          grep -E '^# tests 13$' "$out"
+          grep -E '^# pass 13$' "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
 

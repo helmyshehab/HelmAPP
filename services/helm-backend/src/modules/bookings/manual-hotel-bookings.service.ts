@@ -16,17 +16,22 @@ import {
   MANUAL_HOTEL_BOOKING_KINDS,
   acceptedStayTerms,
   materialChanges,
+  scheduleConflicts,
   termsVersion,
   voucherProblem,
   type AcceptedStayTerms,
   type MaterialChange,
   type RecordManualReservation,
+  type ScheduledService,
 } from './domain/manual-stay-reservation';
 
 const STAFF = ['operator', 'administrator', 'super-administrator'] as const;
 const ROOM_ASSIGNED_BY_HOTEL = 'Assigned by the hotel';
 const PRICE_INCREASE_BLOCKER =
   'This booking would raise the traveler price. It cannot be confirmed until HELM can collect and reconcile the difference';
+
+/** Every manually booked stay kind is in Bali. */
+const BALI_TIME = { timeZone: 'Asia/Makassar', label: 'Bali time' };
 
 type Tx = Pick<DrizzleClient, 'execute'>;
 type Json = Record<string, unknown>;
@@ -180,7 +185,7 @@ export class ManualHotelBookingsService {
     assertRole(actor, STAFF);
     const stay = await this.loadStay(this.db, serviceId);
     const reservation = await this.loadReservation(this.db, serviceId);
-    return this.view(stay, reservation);
+    return this.view(this.db, stay, reservation);
   }
 
   /** Records or updates the reservation staff made outside HELM. A confirmed reservation is never changed. */
@@ -232,7 +237,7 @@ export class ManualHotelBookingsService {
         before: before ?? undefined,
         after,
       }, tx);
-      return this.view(stay, after);
+      return this.view(tx, stay, after);
     });
   }
 
@@ -276,7 +281,7 @@ export class ManualHotelBookingsService {
         await storage.removeObject(stay.documentBucket, stay.documentPath).catch(() => undefined);
       }
       const updated = await this.loadStay(tx, serviceId);
-      return this.view(updated, reservation);
+      return this.view(tx, updated, reservation);
     });
   }
 
@@ -292,7 +297,7 @@ export class ManualHotelBookingsService {
         if (stay.serviceStatus !== 'confirmed') {
           throw AppException.conflict('This hotel reservation was confirmed and the stay changed afterwards');
         }
-        return { ...this.view(stay, reservation), replayed: true };
+        return { ...(await this.view(tx, stay, reservation)), replayed: true };
       }
       if (stay.serviceStatus === 'confirmed') throw AppException.conflict('This stay is already confirmed');
       const blockers = confirmBlockers(reservation);
@@ -328,7 +333,7 @@ export class ManualHotelBookingsService {
         before: reservation,
         after,
       }, tx);
-      return { ...this.view(await this.loadStay(tx, serviceId), after), replayed: false };
+      return { ...(await this.view(tx, await this.loadStay(tx, serviceId), after)), replayed: false };
     });
   }
 
@@ -382,8 +387,16 @@ export class ManualHotelBookingsService {
     });
   }
 
-  private view(stay: StayRow, reservation: ReservationRow | null) {
+  private async view(tx: Tx, stay: StayRow, reservation: ReservationRow | null) {
     const terms = this.terms(stay);
+    const scheduled = reservation
+      ? await tx.execute<ScheduledService>(sql`
+          select kind, service_key as "serviceKey", details
+          from bookings.demo_booking_services
+          where booking_id = ${stay.bookingId}::uuid and kind <> 'stay' and status = 'confirmed'
+          order by created_at, id
+        `)
+      : [];
     const unitId = stay.serviceKey?.startsWith('bali-stay-') ? stay.serviceKey.slice('bali-stay-'.length) : null;
     const lines = Array.isArray(stay.quote?.lineItems) ? stay.quote.lineItems as Json[] : [];
     const stayLine = lines.find((line) => unitId && line.key === `stay:${unitId}`)
@@ -421,6 +434,7 @@ export class ManualHotelBookingsService {
         && confirmBlockers(reservation).length === 0,
       blockers: reservation ? (reservation.status === 'open' ? confirmBlockers(reservation) : [])
         : ['Record the hotel reservation before confirming this stay'],
+      scheduleConflicts: reservation ? scheduleConflicts(reservation, [...scheduled], BALI_TIME) : [],
     };
   }
 

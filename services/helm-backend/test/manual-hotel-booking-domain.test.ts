@@ -5,6 +5,7 @@ import {
   documentContentMatches,
   materialChanges,
   recordManualReservationBody,
+  scheduleConflicts,
   termsVersion,
   voucherProblem,
 } from '../src/modules/bookings/domain/manual-stay-reservation.ts';
@@ -93,4 +94,28 @@ test('vouchers must be complete PDFs; other documents must match their declared 
   assert.equal(documentContentMatches(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), 'image/png'), true);
   assert.equal(documentContentMatches(Buffer.from('RIFF\0\0\0\0WEBP', 'latin1'), 'image/webp'), true);
   assert.equal(documentContentMatches(pdf, 'image/png'), false);
+});
+
+test('schedule conflicts: confirmed services keep their times and mismatches against the booked hotel dates are listed', () => {
+  const stay = { checkInAt: '2027-03-12T15:00:00+08:00', checkOutAt: '2027-03-16T11:00:00+08:00' };
+  const bali = { timeZone: 'Asia/Makassar', label: 'Bali time' };
+  const transfer = (direction: string, pickupAt: string) => ({
+    kind: 'transfers', serviceKey: `bali-transfer-DPS-${direction}`, details: { pickupAt },
+  });
+  assert.deepEqual(scheduleConflicts(stay, [
+    transfer('airport_to_hotel', '2027-03-12T05:30:00Z'),
+    transfer('hotel_to_airport', '2027-03-16T01:00:00Z'),
+    { kind: 'activity', serviceKey: 'bali-activity-1', details: { activityName: 'Ubud rice terraces', time: '2027-03-14T09:00:00+08:00' } },
+  ], bali), []);
+  assert.deepEqual(scheduleConflicts(stay, [
+    transfer('airport_to_hotel', '2027-03-11T17:30:00Z'),
+    transfer('airport_to_hotel', '2027-03-11T09:00:00Z'),
+    transfer('hotel_to_airport', '2027-03-15T02:00:00Z'),
+    { kind: 'activity', serviceKey: 'bali-activity-1', details: { activityName: 'Ubud rice terraces', time: '2027-03-17T09:00:00+08:00' } },
+    { kind: 'flights', serviceKey: 'flight-out', details: { departureAt: '2027-03-16T13:00:00+08:00', arrivalAt: 'unknown' } },
+  ], bali), [
+    'The arrival transfer is booked for 2027-03-11 17:00 Bali time, but the hotel check-in is 2027-03-12.',
+    'The departure transfer is booked for 2027-03-15 10:00 Bali time, but the hotel checkout is 2027-03-16.',
+    'Ubud rice terraces is booked for 2027-03-17 09:00 Bali time, outside the hotel stay from 2027-03-12 to 2027-03-16.',
+  ]);
 });

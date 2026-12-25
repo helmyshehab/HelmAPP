@@ -13,6 +13,7 @@ import '../support/support_conversation_page.dart';
 import '../theme/helm_tokens.dart';
 import 'booking_document.dart';
 import 'booking_timeline.dart';
+import 'hotel_change_review.dart';
 import 'trip_brief.dart';
 import 'trip_mode_companion_card.dart';
 
@@ -302,6 +303,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
   bool _payingBalance = false;
   late int _generation;
   DialogRoute<void>? _documentRoute;
+  Map<String, HotelChange> _hotelChanges = const {};
 
   @override
   void initState() {
@@ -309,6 +311,54 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     _booking = widget.booking;
     _generation = widget.auth.authGeneration;
     widget.auth.sessionListenable.addListener(_onAuthChanged);
+    _loadHotelChanges();
+  }
+
+  /// Hotel changes exist only for pending stays HELM books by hand.
+  Future<void> _loadHotelChanges() async {
+    final booking = _booking;
+    final generation = _generation;
+    if (booking.bookingKind != 'bali_stay_mock') return;
+    final changes = <String, HotelChange>{};
+    for (final service in booking.services) {
+      if (service.kind != 'stay' || service.status != 'pending') continue;
+      try {
+        final change = await widget.api.getHotelChange(
+          accessToken: widget.accessToken,
+          bookingId: booking.id,
+          serviceId: service.id,
+        );
+        if (change.status != 'none') changes[service.id] = change;
+      } catch (_) {
+        // The stay still shows as pending; Refresh tries again.
+      }
+    }
+    if (!mounted || generation != _generation || booking.id != _booking.id) {
+      return;
+    }
+    setState(() => _hotelChanges = changes);
+  }
+
+  Future<void> _reviewHotelChange(
+      DemoBookingService service, HotelChange change) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => HotelChangeReviewScreen(
+          api: widget.api,
+          accessToken: widget.accessToken,
+          booking: _booking,
+          service: service,
+          change: change,
+          onContactHelm: () => _contactHelm(service: service),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    try {
+      await _refresh();
+    } catch (_) {
+      await _loadHotelChanges();
+    }
   }
 
   void _onAuthChanged() {
@@ -336,6 +386,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     );
     if (!mounted) return;
     setState(() => _booking = booking);
+    await _loadHotelChanges();
   }
 
   Future<void> _payBalance() async {
@@ -588,6 +639,9 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           for (final item in brief.services) ...[
             _ServiceBriefTile(
               item: item,
+              hotelChange: _hotelChanges[item.service.id],
+              onReviewHotelChange: () => _reviewHotelChange(
+                  item.service, _hotelChanges[item.service.id]!),
               openingDoc: _openingDoc,
               onOpenDocument: () => _openDocument(item.service),
               onContactHelm: () => _contactHelm(service: item.service),
@@ -664,12 +718,16 @@ class _UpcomingCard extends StatelessWidget {
 class _ServiceBriefTile extends StatelessWidget {
   const _ServiceBriefTile({
     required this.item,
+    required this.hotelChange,
+    required this.onReviewHotelChange,
     required this.openingDoc,
     required this.onOpenDocument,
     required this.onContactHelm,
   });
 
   final TripBriefService item;
+  final HotelChange? hotelChange;
+  final VoidCallback onReviewHotelChange;
   final bool openingDoc;
   final VoidCallback onOpenDocument;
   final VoidCallback onContactHelm;
@@ -678,6 +736,8 @@ class _ServiceBriefTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final service = item.service;
+    final change = hotelChange;
+    final changeLine = change == null ? null : hotelChangeStatusLine(change);
     final statusStyle = theme.textTheme.labelLarge?.copyWith(
       color: theme.colorScheme.onSurface,
     );
@@ -725,6 +785,20 @@ class _ServiceBriefTile extends StatelessWidget {
             item.attentionAction!,
             key: Key('trips-attention-action-${service.id}'),
             style: theme.textTheme.bodyMedium,
+          ),
+        ],
+        if (changeLine != null) ...[
+          const SizedBox(height: HelmSpacing.xs),
+          Text(
+            changeLine,
+            key: Key('trips-hotel-change-status-${service.id}'),
+            style: theme.textTheme.bodyMedium,
+          ),
+          const SizedBox(height: HelmSpacing.sm),
+          OutlinedButton(
+            key: Key('trips-review-hotel-changes-${service.id}'),
+            onPressed: onReviewHotelChange,
+            child: const Text('Review hotel changes'),
           ),
         ],
         if (item.detailLines.isNotEmpty) ...[
