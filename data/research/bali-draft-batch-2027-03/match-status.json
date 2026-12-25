@@ -1,0 +1,480 @@
+{
+  "schemaVersion": "bali-draft-batch-match-2027-03-1",
+  "catalogExport": {
+    "authorizedReadOnlyExportFound": false,
+    "note": "No authorized read-only export of published and unpublished catalog records is present under data/. Identity clearance for the 27 non-Alila leads stays pending. Absence from the published fixture is not proof a property is new."
+  },
+  "alila": {
+    "catalogId": "3c4fd516-6f0e-452d-a40c-c523ca0a0e58",
+    "externalKey": "id:uluwatu:alila-villas",
+    "action": "preserve_existing_id_approved_fields_and_prices"
+  },
+  "holds": [
+    {
+      "seedId": "canggu--villa-berawa",
+      "status": "unresolved",
+      "reason": "Seed name matches two different properties. Candidates stay separate."
+    },
+    {
+      "seedId": "canggu--villa-m-bali-umalas",
+      "status": "held",
+      "reason": "Browse-region decision pending. Physical locality is Umalas, Kerobokan."
+    },
+    {
+      "seedId": "uluwatu--uluwatu-surf-villas",
+      "status": "held",
+      "reason": "Unit-count conflict 37 vs 36 and named units must nest under one property. Official-only location evidence does not lift the hold."
+    }
+  ],
+  "counts": {
+    "leads": 28,
+    "linked": 1,
+    "pendingIdentity": 24,
+    "unresolved": 1,
+    "held": 2,
+    "draftsPrepared": 8,
+    "clearedForImport": 0
+  },
+  "properties": [
+    {
+      "seedId": "uluwatu--alila-villas-uluwatu",
+      "destination": "uluwatu",
+      "name": "Alila Villas Uluwatu",
+      "previewOutcome": "link_existing_property",
+      "matchStatus": "linked_existing_property",
+      "linkedPropertyId": "3c4fd516-6f0e-452d-a40c-c523ca0a0e58",
+      "unpublishedMatch": "not_applicable_already_linked",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Coordinates",
+        "Unit-level ledger items still pending: Unit identity and private pool are supported, but occupancy and area conflict across sources. Hyatt printed 12-15 Mar 2027 and 1 room, 2 guests, but only Avg/Night prices (2BR Cliff Edge IDR 55,506,150 Avg/Night, Save 10% + Breakfast); no stay total. Official address recorded. Tile complaint is about the shared pool, not the private villa pool."
+      ]
+    },
+    {
+      "seedId": "uluwatu--karma-kandara",
+      "destination": "uluwatu",
+      "name": "Karma Kandara",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Read-only catalog match excluding other Karma resorts",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "uluwatu--hideaway-villas-bali-uluwatu",
+      "destination": "uluwatu",
+      "name": "Hideaway Villas Bali Uluwatu",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": true,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Read-only catalog match",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "uluwatu--uluwatu-surf-villas",
+      "destination": "uluwatu",
+      "name": "Uluwatu Surf Villas",
+      "previewOutcome": "blocked",
+      "matchStatus": "held_unresolved_or_placement",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Operator unit count",
+        "Read-only catalog match at property level, with units nested under it",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "uluwatu--mahi-mahi-villa-suites",
+      "destination": "uluwatu",
+      "name": "Mahi Mahi Villa Suites",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": true,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Operator address and coordinates",
+        "Read-only catalog match",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "uluwatu--radisson-blu-bali-uluwatu",
+      "destination": "uluwatu",
+      "name": "Radisson Blu Bali Uluwatu",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Read-only catalog match",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "uluwatu--pinkcoco-uluwatu",
+      "destination": "uluwatu",
+      "name": "PinkCoco Uluwatu",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Coordinates from the operator or a place listing",
+        "Read-only catalog match excluding the Sanur properties",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "canggu--ametis-villa",
+      "destination": "canggu",
+      "name": "Ametis Villa",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": true,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Read-only catalog match",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "canggu--theanna-villa-and-spa-canggu",
+      "destination": "canggu",
+      "name": "Theanna Villa and Spa",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": true,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Read-only catalog match",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "canggu--the-bali-dream-villa-resort-echo-beach-canggu",
+      "destination": "canggu",
+      "name": "The Bali Dream Villa Resort Echo Beach Canggu",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Coordinates",
+        "Read-only catalog match excluding the Seminyak sister property",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "canggu--villa-berawa",
+      "destination": "canggu",
+      "name": "Villa Berawa (unresolved: two candidates)",
+      "previewOutcome": "blocked",
+      "matchStatus": "unresolved_two_candidates",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "The seed's provenance, or a source tying the seed entry to one candidate",
+        "For the chosen candidate: operator page, address and coordinates",
+        "Read-only catalog match for that candidate only; the other stays a separate identity",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "canggu--villa-m-bali-umalas",
+      "destination": "canggu",
+      "name": "Villa M Bali (Umalas)",
+      "previewOutcome": "blocked",
+      "matchStatus": "held_unresolved_or_placement",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Browse-region decision (Canggu or another region)",
+        "Read-only catalog match",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "canggu--frii-bali-echo-beach",
+      "destination": "canggu",
+      "name": "FRii Bali Echo Beach",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Read-only catalog match",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "canggu--eastin-ashta-resort-canggu",
+      "destination": "canggu",
+      "name": "Eastin Ashta Resort Canggu",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Coordinates",
+        "Read-only catalog match",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "ubud--hanging-gardens-of-bali",
+      "destination": "ubud",
+      "name": "Hanging Gardens of Bali",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Full street address and coordinates",
+        "Read-only catalog match excluding The Hidden Palace",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "ubud--komaneka-at-tanggayuda",
+      "destination": "ubud",
+      "name": "Komaneka at Tanggayuda",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": true,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Read-only catalog match excluding other Komaneka resorts",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "ubud--the-samaya-ubud",
+      "destination": "ubud",
+      "name": "The Samaya Ubud Bali",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Coordinates",
+        "Read-only catalog match excluding The Samaya Seminyak; record the engine code with the identity",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "ubud--adiwana-dara-ayu-villas",
+      "destination": "ubud",
+      "name": "Adiwana Dara Ayu Villas",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": true,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Read-only catalog match excluding Adiwana Bisma and other Adiwana properties",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "ubud--ubud-padi-villas",
+      "destination": "ubud",
+      "name": "Ubud Padi Villas",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Operator confirmation of the street address",
+        "Coordinates",
+        "Read-only catalog match",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "ubud--alaya-resort-ubud",
+      "destination": "ubud",
+      "name": "Alaya Resort Ubud",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Coordinates",
+        "Read-only catalog match excluding the two sister properties",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "ubud--adiwana-bisma",
+      "destination": "ubud",
+      "name": "Adiwana Bisma",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Street number and coordinates",
+        "Read-only catalog match excluding Adiwana Dara Ayu",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "seminyak--the-samaya-seminyak",
+      "destination": "seminyak",
+      "name": "The Samaya Seminyak Bali",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": true,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Read-only catalog match excluding The Samaya Ubud; both sections under one identity",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "seminyak--disini-luxury-spa-villas",
+      "destination": "seminyak",
+      "name": "DISINI Luxury Spa Villas",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Coordinates",
+        "Read-only catalog match treating all three names as one property",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "seminyak--the-wolas-villas",
+      "destination": "seminyak",
+      "name": "The Wolas Villas",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Coordinates",
+        "Read-only catalog match",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "seminyak--impiana-private-villas-seminyak",
+      "destination": "seminyak",
+      "name": "Impiana Private Villas Seminyak",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": true,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Operator confirmation of any former name",
+        "Coordinates of the main and sunset sections",
+        "Read-only catalog match, checking for a duplicate under the former name",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "seminyak--pradha-villas-seminyak",
+      "destination": "seminyak",
+      "name": "Pradha Villas Seminyak",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Coordinates",
+        "Read-only catalog match",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "seminyak--alila-seminyak",
+      "destination": "seminyak",
+      "name": "Alila Seminyak",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Coordinates",
+        "Read-only catalog match excluding Alila Villas Uluwatu",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    },
+    {
+      "seedId": "seminyak--ize-seminyak",
+      "destination": "seminyak",
+      "name": "IZE Seminyak",
+      "previewOutcome": "proposed_draft_create_pending_identity_clearance",
+      "matchStatus": "pending_identity_clearance",
+      "linkedPropertyId": null,
+      "unpublishedMatch": "pending_no_authorized_export",
+      "inFirstDraftBatch": false,
+      "clearedForImport": false,
+      "remainingBlockers": [
+        "Read-only catalog match excluding IZE Canggu",
+        "Unpublished-record match: pending until an authorized read-only export is available. Absence from the published catalog is not proof the property is new."
+      ]
+    }
+  ]
+}
