@@ -14,6 +14,7 @@ import '../theme/helm_tokens.dart';
 import 'booking_document.dart';
 import 'booking_timeline.dart';
 import 'hotel_change_review.dart';
+import 'stay_quote.dart';
 import 'trip_brief.dart';
 import 'trip_mode_companion_card.dart';
 
@@ -39,6 +40,7 @@ class _TripsTabState extends State<TripsTab> {
   http.Client? _ownedClient;
   late final HelmApiClient _api;
   List<DemoTripBooking> _bookings = const [];
+  List<TravelerStayQuote> _quotes = const [];
   Future<List<Map<String, dynamic>>>? _offlineVouchers;
   Future<List<OfflineTripCard>>? _offlineCards;
   bool _loading = false;
@@ -69,6 +71,7 @@ class _TripsTabState extends State<TripsTab> {
     final generation = _generation;
     setState(() {
       _bookings = const [];
+      _quotes = const [];
       _loading = session != null;
       _failed = false;
       _offlineVouchers = session == null
@@ -87,6 +90,7 @@ class _TripsTabState extends State<TripsTab> {
         _bookings = bookings;
         _loading = false;
       });
+      await _loadQuotes(session.accessToken, generation);
       await _forgetWithdrawnVouchers(session.userId, bookings, generation);
     } catch (_) {
       if (!mounted || generation != _generation) return;
@@ -94,6 +98,20 @@ class _TripsTabState extends State<TripsTab> {
         _failed = true;
         _loading = false;
       });
+    }
+  }
+
+  /// Feature-off and other quote-list failures leave the existing Trips list.
+  Future<void> _loadQuotes(String accessToken, int generation) async {
+    try {
+      final body = await _api
+          .listTravelerStayQuotes(accessToken: accessToken)
+          .timeout(const Duration(seconds: 10));
+      if (!mounted || generation != _generation) return;
+      setState(() => _quotes = parseTravelerStayQuotes(body));
+    } catch (_) {
+      if (!mounted || generation != _generation) return;
+      setState(() => _quotes = const []);
     }
   }
 
@@ -152,6 +170,13 @@ class _TripsTabState extends State<TripsTab> {
                 icon: const Icon(Icons.refresh),
                 label: const Text('Refresh trips')),
           ),
+        if (_quotes.isNotEmpty) ...[
+          const ListTile(
+            key: Key('trips-stay-quotes'),
+            title: Text('Stay quotes'),
+          ),
+          for (final quote in _quotes) _quoteCard(quote, session.accessToken),
+        ],
         for (final booking in _bookings) _bookingCard(booking),
         FutureBuilder<List<OfflineTripCard>>(
           key: ValueKey('trip-cards.${session.userId}'),
@@ -211,6 +236,40 @@ class _TripsTabState extends State<TripsTab> {
     );
   }
 
+  Widget _quoteCard(TravelerStayQuote quote, String accessToken) {
+    return Card(
+      key: Key('trips-stay-quote-${quote.id}'),
+      child: ListTile(
+        leading: const Icon(Icons.request_quote_outlined),
+        title: Text(quote.propertyName),
+        subtitle: Text(
+          '${stayQuoteDates(quote)} · ${stayQuoteMoney(quote)}'
+          '${quote.expired ? ' · expired' : ''}',
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _openQuote(quote.id, accessToken),
+      ),
+    );
+  }
+
+  Future<void> _openQuote(String quoteId, String accessToken) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StayQuoteScreen(
+          api: _api,
+          auth: widget.auth,
+          accessToken: accessToken,
+          quoteId: quoteId,
+          onOpenTrip: widget.onOpenTrip,
+        ),
+      ),
+    );
+    final session = widget.auth.session;
+    if (mounted && session != null) {
+      await _reloadBookings(session.userId, session.accessToken);
+    }
+  }
+
   Widget _bookingCard(DemoTripBooking booking) {
     final tripReady = booking.status == 'confirmed';
     final confirmedCount = booking.services
@@ -268,6 +327,7 @@ class _TripsTabState extends State<TripsTab> {
           .timeout(const Duration(seconds: 10));
       if (!mounted || generation != _generation) return;
       setState(() => _bookings = bookings);
+      await _loadQuotes(accessToken, generation);
       await _forgetWithdrawnVouchers(account, bookings, generation);
     } catch (_) {
       // Keep the current list; Refresh trips reloads it.
@@ -322,7 +382,8 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     final changes = <String, HotelChange>{};
     for (final service in booking.services) {
       if (service.kind != 'stay' ||
-          (service.status != 'pending' && service.status != 'needs_attention')) {
+          (service.status != 'pending' &&
+              service.status != 'needs_attention')) {
         continue;
       }
       try {

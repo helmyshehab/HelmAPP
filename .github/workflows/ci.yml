@@ -133,6 +133,17 @@ jobs:
           grep -E 'Review hotel changes a price increase explains HELM review and offers no Accept$' "$out"
           grep -E 'Review hotel changes a lost accept response recovers without a second acceptance$' "$out"
           grep -E '\+8: All tests passed!$' "$out"
+      - name: Staff-issued stay quote (must not skip)
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          flutter test --no-pub --reporter expanded test/staff_stay_quote_test.dart | tee "$out"
+          grep -E 'Staff-issued stay quote accepts exactly the revision shown and does not charge$' "$out"
+          grep -E 'Staff-issued stay quote a stale revision refreshes and asks for a new review$' "$out"
+          grep -E 'Staff-issued stay quote an expired quote has no Accept or Pay action$' "$out"
+          grep -E 'Staff-issued stay quote a lost accept response recovers without a second acceptance$' "$out"
+          grep -E 'Staff-issued stay quote a pending stay has no voucher and a confirmed stay opens the PDF$' "$out"
+          grep -E '\+8: All tests passed!$' "$out"
       # Flutter 3.27.4 LocalFileComparator writes diffs beside the test file,
       # not under goldens/<os>/. Verified path: apps/helm_mobile/test/failures/.
       - name: Upload feel-step golden failure images
