@@ -37,7 +37,10 @@ type RefundChild = {
 export type PaymobFixture = {
   baseUrl: string;
   checkoutUrl: string;
+  intentionCalls: number;
   refundCalls: number;
+  loseNextIntentionResponse(): void;
+  pauseNextRefund(): { received: Promise<void>; release(): void };
   close(): Promise<void>;
   complete(merchantReference: string, outcome: 'success' | 'decline', deliverCallback: boolean): Promise<Transaction>;
   callbackBody(transaction: Transaction): Record<string, unknown>;
@@ -90,10 +93,20 @@ export async function startPaymobFixture(): Promise<PaymobFixture> {
   let nextOrder = 900000;
   let nextTransaction = 800000;
   let loseRefund = false;
+  let loseIntention = false;
+  let pauseRefund: (() => Promise<void>) | undefined;
   const fixture: PaymobFixture = {
     baseUrl: '',
     checkoutUrl: '',
+    intentionCalls: 0,
     refundCalls: 0,
+    loseNextIntentionResponse: () => { loseIntention = true; },
+    pauseNextRefund: () => {
+      const received = Promise.withResolvers<void>();
+      const resume = Promise.withResolvers<void>();
+      pauseRefund = () => { received.resolve(); return resume.promise; };
+      return { received: received.promise, release: resume.resolve };
+    },
     close: async () => undefined,
     complete: async () => { throw new Error('fixture not started'); },
     callbackBody: (transaction) => ({ type: 'TRANSACTION', obj: transactionObject(transaction) }),
@@ -115,7 +128,13 @@ export async function startPaymobFixture(): Promise<PaymobFixture> {
         amountMinor: Number(body.amount),
         notificationUrl: typeof body.notification_url === 'string' ? body.notification_url : null,
       };
+      fixture.intentionCalls += 1;
       intentions.set(merchantReference, intention);
+      if (loseIntention) {
+        loseIntention = false;
+        res.destroy();
+        return;
+      }
       return json(res, 201, {
         id: `pi_test_${intention.orderId}`,
         intention_order_id: intention.orderId,
@@ -158,6 +177,9 @@ export async function startPaymobFixture(): Promise<PaymobFixture> {
     if (req.method === 'POST' && url.pathname === '/api/acceptance/void_refund/refund') {
       if (req.headers.authorization !== `Token ${PAYMOB_FIXTURE.secretKey}`) return json(res, 401, { detail: 'unauthorized' });
       fixture.refundCalls += 1;
+      const pause = pauseRefund;
+      pauseRefund = undefined;
+      if (pause) await pause();
       const transaction = [...transactions.values()].find((row) => String(row.id) === String(body.transaction_id));
       const amount = Number(body.amount_cents);
       if (!transaction || !transaction.success || transaction.refundedAmountMinor + amount > transaction.amountMinor) {

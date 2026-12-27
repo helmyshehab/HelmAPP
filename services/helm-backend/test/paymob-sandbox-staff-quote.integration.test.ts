@@ -134,7 +134,7 @@ test('Paymob sandbox staff quote: pending checkout settles only after verified P
       return { status: res.status, json: (text ? JSON.parse(text) : {}) as Json };
     };
 
-    const startQuote = async (key: string) => {
+    const prepareQuote = async (key: string) => {
       const issued = await call('/admin/hotel-quotes', operator, {
         travelerEmail: 'demo.customer@helm.local', placeId: THEANNA_ID, checkIn: CHECK_IN, checkOut: CHECK_OUT,
         adults: 2, children: 0, travelerTotalMinor: TOTAL, currency: 'EGP', includedTermsUnknown: true,
@@ -148,11 +148,18 @@ test('Paymob sandbox staff quote: pending checkout settles only after verified P
       assert.equal(offer.json.payment.dueNowMinor, TOTAL);
       assert.equal(offer.json.payment.balanceMinor, 0);
       assert.equal(offer.json.payment.mockPayment, false);
-      const paid = await call('/planner/checkout/pay', customer, {
-        offerToken: offer.json.offerToken, offerFingerprint: offer.json.offerFingerprint, clientRequestKey: `${key}-pay-key`,
-      });
+      return { draftId: issued.json.draftId as string, offer: offer.json };
+    };
+
+    const pay = (offer: Json, key: string) => call('/planner/checkout/pay', customer, {
+      offerToken: offer.offerToken, offerFingerprint: offer.offerFingerprint, clientRequestKey: key,
+    });
+
+    const startQuote = async (key: string) => {
+      const { draftId, offer } = await prepareQuote(key);
+      const paid = await pay(offer, `${key}-pay-key`);
       assert.equal(paid.status, 200, JSON.stringify(paid.json));
-      return { draftId: issued.json.draftId as string, paid: paid.json, offer: offer.json };
+      return { draftId, paid: paid.json, offer };
     };
 
     const queueHas = async (bookingId: string) => {
@@ -188,6 +195,51 @@ test('Paymob sandbox staff quote: pending checkout settles only after verified P
       const traveler = await call(`/trips/demo-bookings/${started.paid.bookingId}`, customer);
       const stay = (traveler.json.services as Json[]).find((service) => service.kind === 'stay');
       assert.equal(stay.document.available, false);
+    });
+
+    await t.test('concurrent checkout keys reuse one hosted session', async () => {
+      const { offer } = await prepareQuote('concurrent-checkout');
+      const before = fixture.intentionCalls;
+      const keys = ['checkout-key-one', 'checkout-key-one', 'checkout-key-two'];
+      const first = await Promise.all(keys.map((key) => pay(offer, key)));
+      assert.ok(first.every((response) => response.status === 200 || response.status === 409));
+      const opened = first.find((response) => response.status === 200);
+      assert.ok(opened);
+      const replayed = await Promise.all(keys.map((key) => pay(offer, key)));
+      for (const replay of replayed) {
+        assert.equal(replay.status, 200);
+        assert.equal(replay.json.bookingId, opened.json.bookingId);
+        assert.equal(replay.json.paymentAttempt.merchantReference, opened.json.paymentAttempt.merchantReference);
+        assert.equal(replay.json.paymentAttempt.checkoutUrl, opened.json.paymentAttempt.checkoutUrl);
+        assert.equal(replay.json.paymentAttempt.reused, true);
+      }
+      assert.equal(fixture.intentionCalls, before + 1);
+      const [row] = await db!`select count(*)::int as count from bookings.payment_intents
+        where booking_id = ${opened.json.bookingId}::uuid`;
+      assert.equal(row!.count, 1);
+    });
+
+    await t.test('lost hosted checkout response never creates a second intention', async () => {
+      const { draftId, offer } = await prepareQuote('lost-intention');
+      const before = fixture.intentionCalls;
+      fixture.loseNextIntentionResponse();
+      assert.equal((await pay(offer, 'lost-intention-key')).status, 409);
+      assert.equal((await pay(offer, 'lost-intention-key')).status, 409);
+      assert.equal((await pay(offer, 'lost-intention-other-key')).status, 409);
+      assert.equal(fixture.intentionCalls, before + 1);
+      const [intent] = await db!`select i.merchant_reference as reference, b.id::text as booking_id
+        from bookings.payment_intents i join bookings.demo_trip_bookings b on b.id = i.booking_id
+        where b.draft_id = ${draftId}::uuid`;
+      assert.ok(intent?.reference);
+      assert.equal(await queueHas(intent.booking_id), false);
+      await fixture.complete(intent.reference, 'success', false);
+      const settled = await pay(offer, 'lost-intention-other-key');
+      assert.equal(settled.status, 200);
+      assert.equal(settled.json.bookingId, intent.booking_id);
+      assert.equal(settled.json.paymentStatus, 'paid_in_full');
+      assert.equal(settled.json.paymentAttempt.status, 'succeeded');
+      assert.equal(await queueHas(intent.booking_id), true);
+      assert.equal(fixture.intentionCalls, before + 1);
     });
 
     await t.test('decline: a verified failure does not admit the stay', async () => {
@@ -259,6 +311,45 @@ test('Paymob sandbox staff quote: pending checkout settles only after verified P
       assert.equal(rest.json.refund.status, 'succeeded');
       const ledger = await call(`/admin/refunds?bookingId=${started.paid.bookingId}`, administrator);
       assert.equal(ledger.json.amountRefundedMinor, TOTAL);
+    });
+
+    await t.test('refund dispatch is serialized and requires the original charge', async () => {
+      const started = await startQuote('refund-concurrent');
+      const charge = await fixture.complete(started.paid.paymentAttempt.merchantReference, 'success', true);
+      const bookingId = started.paid.bookingId;
+      const ledger = await call(`/admin/refunds?bookingId=${bookingId}`, administrator);
+      const input = { bookingId, paymentIntentId: ledger.json.charges[0].id, amountMinor: 250_000,
+        reason: 'Verify refund dispatch', clientRequestKey: 'refund-concurrent-first' };
+      const before = fixture.refundCalls;
+
+      const originalId = charge.id;
+      charge.id += 999;
+      try {
+        assert.equal((await call('/admin/refunds', administrator, input)).status, 503);
+        assert.equal(fixture.refundCalls, before);
+      } finally {
+        charge.id = originalId;
+      }
+
+      const gate = fixture.pauseNextRefund();
+      const first = call('/admin/refunds', administrator, input);
+      try {
+        await Promise.race([gate.received, first.then(() => { throw Error('refund did not reach provider'); })]);
+        const [same, other] = await Promise.all([
+          call('/admin/refunds', administrator, input),
+          call('/admin/refunds', administrator, { ...input, clientRequestKey: 'refund-concurrent-second' }),
+        ]);
+        assert.equal(same.status, 503);
+        assert.equal(other.status, 409);
+        assert.equal(fixture.refundCalls, before + 1);
+      } finally {
+        gate.release();
+      }
+      const settled = await first;
+      assert.equal(settled.json.refund.status, 'succeeded');
+      const replay = await call('/admin/refunds', administrator, input);
+      assert.equal(replay.json.refund.id, settled.json.refund.id);
+      assert.equal(fixture.refundCalls, before + 1);
     });
 
     await t.test('unknown refund outcome is reconciled before another Paymob refund call', async () => {

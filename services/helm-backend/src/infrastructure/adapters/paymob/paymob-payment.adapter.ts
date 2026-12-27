@@ -127,7 +127,7 @@ export class PaymobPaymentAdapter implements PaymentPort {
       });
       if (!parent.ok) throw new Error('Paymob status lookup failed');
       const parentBody = asRecord(parent.body);
-      return parentBody ? this.snapshot(parentBody) : null;
+      return parentBody && text(parentBody.id) === parentId ? this.snapshot(parentBody) : null;
     }
     return this.snapshot(body);
   }
@@ -140,9 +140,7 @@ export class PaymobPaymentAdapter implements PaymentPort {
       amount_cents: String(request.amountMinor),
     }, { Authorization: `Token ${this.env.PAYMOB_SECRET_KEY}` });
     if (!response.ok) {
-      if (response.status >= 400 && response.status < 500) {
-        return { status: 'failed', reason: 'Paymob declined the refund' };
-      }
+      // An HTTP error alone does not establish that Paymob did not process the refund.
       throw new Error('Paymob refund outcome is unknown');
     }
     const body = asRecord(response.body);
