@@ -103,7 +103,15 @@ export class StaffStayQuotesService {
       select q.id from bookings.staff_stay_quotes q
       join bookings.demo_trip_bookings b on b.draft_id = q.draft_id and b.user_id = q.traveler_user_id
       join bookings.payment_intents i on i.booking_id = b.id
-      where i.merchant_reference = ${merchantReference} and ${this.theannaScope()}
+      where i.merchant_reference = ${merchantReference} and i.provider = 'paymob_sandbox' and not i.mock
+        and ${this.theannaScope()}
+        and q.status in ('accepted', 'paid') and q.accepted_revision = q.revision
+        and b.constraints_json->>'staffIssuedStayQuote' = 'true'
+        and b.constraints_json->'sampleRequest'->>'quoteId' = q.id::text
+        and b.constraints_json->'sampleRequest'->>'revision' = q.revision::text
+        and b.constraints_json->'sampleRequest'->>'placeId' = q.place_id::text
+        and b.total_minor = q.traveler_total_minor and i.amount_minor = q.traveler_total_minor
+        and b.currency = q.currency and i.currency = q.currency
       for update of q`);
     return quote != null;
   }
@@ -380,9 +388,10 @@ export class StaffStayQuotesService {
   }
 
   private async loadOwnedQuote(userId: string, quoteId: string): Promise<StaffStayQuoteRow> {
+    const scope = this.travelerScope(userId);
     const [row] = await this.requireDb().execute<StaffStayQuoteRow>(sql`
       select ${quoteColumns} from bookings.staff_stay_quotes q
-      where q.id = ${quoteId}::uuid and ${this.travelerScope(userId)}
+      where q.id = ${quoteId}::uuid and ${scope}
     `);
     if (!row) throw AppException.notFound('Staff stay quote not found');
     return row;

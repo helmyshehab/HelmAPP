@@ -390,6 +390,13 @@ test('Paymob sandbox staff quote: pending checkout settles only after verified P
       const otherOffer = (await prepare(other.draftId, 'pilot-other')).json;
       const outsideBooking = await pay(otherOffer, 'pilot-outside-key');
       assert.equal(outsideBooking.status, 200);
+      const revised = await call(`/admin/hotel-quotes/${other.id}`, operator, {
+        expectedRevision: 1, checkIn: CHECK_IN, checkOut: CHECK_OUT, adults: 2, children: 0,
+        travelerTotalMinor: TOTAL, currency: 'EGP', includedTerms: 'New terms for revision two',
+        includedTermsUnknown: false, cancellationTermsUnknown: true, expiresAt: '2027-03-01T00:00:00.000Z',
+      }, 'PATCH');
+      assert.equal(revised.status, 200);
+      assert.equal(revised.json.revision, 2);
 
       const [otherPlace] = await db!`
         insert into catalog.places (destination_id, city_id, category, slug, name_en, name_ar, lifecycle_status)
@@ -400,6 +407,14 @@ test('Paymob sandbox staff quote: pending checkout settles only after verified P
       env.PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED = 'false';
       try {
         assert.equal((await call('/trips/hotel-quotes', customer)).status, 404);
+        env.PLANNER_THEANNA_SANDBOX_APPROVAL = { ...approval, quoteId: other.id, revision: 2 };
+        assert.equal((await acceptQuote(other.id, 2)).status, 200);
+        // A signature and matching price cannot settle an intention for the previous revision.
+        const older = await fixture.complete(outsideBooking.json.paymentAttempt.merchantReference, 'success', true);
+        const oldBookingPath = `/planner/checkout/bookings/${outsideBooking.json.bookingId}`;
+        assert.equal((await call(oldBookingPath, customer)).json.paymentStatus, 'awaiting_payment');
+        assert.equal((await call(oldBookingPath + '/payment-status', customer, {})).json.paymentStatus, 'awaiting_payment');
+        assert.equal(await queueHas(outsideBooking.json.bookingId), false);
         env.PLANNER_THEANNA_SANDBOX_APPROVAL = { ...approval, quoteId: unrelated.id };
         assert.equal((await call(`/trips/hotel-quotes/${unrelated.id}`, customer)).status, 404);
         env.PLANNER_THEANNA_SANDBOX_APPROVAL = { ...approval, revision: 2 };
@@ -422,7 +437,11 @@ test('Paymob sandbox staff quote: pending checkout settles only after verified P
         assert.equal((await prepare(approved.draftId, 'pilot-before-accept')).status, 409);
         assert.equal((await prepare(other.draftId, 'pilot-other-new')).status, 404);
         assert.equal((await pay(otherOffer, 'pilot-other-pay')).status, 404);
-        await fixture.complete(outsideBooking.json.paymentAttempt.merchantReference, 'success', true);
+        const outsideCallback = await fetch(`${env.PAYMOB_NOTIFICATION_URL}?hmac=${fixture.sign(older)}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(fixture.callbackBody(older)),
+        });
+        assert.deepEqual(await outsideCallback.json(), { settled: false });
         assert.equal(await queueHas(outsideBooking.json.bookingId), false);
         assert.equal(fixture.intentionCalls, before);
 

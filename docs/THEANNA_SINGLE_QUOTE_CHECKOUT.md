@@ -12,7 +12,7 @@ Set `PLANNER_THEANNA_SANDBOX_APPROVAL` to one JSON object containing the approve
 
 Provision the quote in disposable data before starting the scoped backend. The Admin quote issuance and revision API is disabled in scoped mode. The quote must belong to the assigned traveler and reference the draft Theanna place with external key `canggu--theanna-villa-and-spa-canggu`. Use only [Paymob Test credentials and integration IDs](https://developers.paymob.com/paymob-docs/need-help/faq/test-credentials).
 
-The traveler accepts the current approved revision before preparing checkout. The backend checks the scope again inside the payment transaction, compares the full EGP amount to the accepted quote, and rejects checkout once the unpaid quote expires. Rows outside the approval are unavailable to the traveler, and their Paymob events cannot settle on the scoped backend. Replays of the paid quote reuse the booking. Remove the approval to stop new pilot checkouts. Reconcile any already-issued hosted session before tearing down the sandbox.
+The traveler accepts the current approved revision before preparing checkout. The backend checks the scope again inside the payment transaction, compares the full EGP amount to the accepted quote, and rejects checkout once the unpaid quote expires. Rows outside the approval are unavailable to the traveler. Settlement also checks the quote ID, revision, property, and amount frozen at checkout. An intention created for an earlier revision cannot settle under the new approval, even at the same price. Replays of the paid quote reuse the booking. Remove the approval to stop new pilot checkouts. Reconcile any already-issued hosted session before tearing down the sandbox.
 
 ## Verification recorded on 27 December 2026
 
