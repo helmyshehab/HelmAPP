@@ -17,6 +17,7 @@ import {
   type StaffStayQuoteRow,
 } from './domain/staff-stay-quote';
 
+const THEANNA_EXTERNAL_KEY = 'canggu--theanna-villa-and-spa-canggu';
 const STAFF = ['operator', 'administrator', 'super-administrator'] as const;
 const QUOTABLE_PLACE_STATUSES = ['draft', 'pending_verification', 'quality_hold', 'verified', 'approved', 'published'];
 
@@ -72,6 +73,47 @@ export class StaffStayQuotesService {
         this.env.PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED !== 'true') {
       throw AppException.notFound('Staff-issued stay quotes are disabled');
     }
+  }
+
+  isTheannaSandboxScoped(): boolean {
+    return this.env.PLANNER_THEANNA_SANDBOX_APPROVAL != null;
+  }
+
+  /** Injected by the operator of the isolated backend, never by the traveler or quote issuer. */
+  private theannaScope() {
+    const approval = this.env.PLANNER_THEANNA_SANDBOX_APPROVAL;
+    if (!approval) throw AppException.notFound('Theanna sandbox pilot is disabled');
+    return sql`q.id = ${approval.quoteId}::uuid and q.traveler_user_id = ${approval.travelerId}::uuid
+      and q.revision = ${approval.revision} and q.status in ('issued', 'accepted', 'paid')
+      and exists (select 1 from catalog.places p where p.id = q.place_id
+        and p.external_key = ${THEANNA_EXTERNAL_KEY} and p.lifecycle_status = 'draft')`;
+  }
+
+  private travelerScope(userId: string) {
+    if (this.isTheannaSandboxScoped()) {
+      return sql`q.traveler_user_id = ${userId}::uuid and ${this.theannaScope()}`;
+    }
+    this.requireEnabled();
+    return sql`q.traveler_user_id = ${userId}::uuid`;
+  }
+
+  /** Take the quote lock before settlement locks the booking, in the same order as scoped checkout. */
+  async lockTheannaSettlement(tx: Tx, merchantReference: string): Promise<boolean> {
+    const [quote] = await tx.execute(sql`
+      select q.id from bookings.staff_stay_quotes q
+      join bookings.demo_trip_bookings b on b.draft_id = q.draft_id and b.user_id = q.traveler_user_id
+      join bookings.payment_intents i on i.booking_id = b.id
+      where i.merchant_reference = ${merchantReference} and i.provider = 'paymob_sandbox' and not i.mock
+        and ${this.theannaScope()}
+        and q.status in ('accepted', 'paid') and q.accepted_revision = q.revision
+        and b.constraints_json->>'staffIssuedStayQuote' = 'true'
+        and b.constraints_json->'sampleRequest'->>'quoteId' = q.id::text
+        and b.constraints_json->'sampleRequest'->>'revision' = q.revision::text
+        and b.constraints_json->'sampleRequest'->>'placeId' = q.place_id::text
+        and b.total_minor = q.traveler_total_minor and i.amount_minor = q.traveler_total_minor
+        and b.currency = q.currency and i.currency = q.currency
+      for update of q`);
+    return quote != null;
   }
 
   private now(): Date {
@@ -243,29 +285,28 @@ export class StaffStayQuotesService {
   }
 
   async listForTraveler(userId: string) {
-    this.requireEnabled();
+    const scope = this.travelerScope(userId);
     const now = this.now();
     const rows = await this.requireDb().execute<StaffStayQuoteRow>(sql`
       select ${quoteColumns} from bookings.staff_stay_quotes q
-      where q.traveler_user_id = ${userId}::uuid
+      where ${scope}
       order by q.created_at desc
     `);
     return { items: rows.map((row) => travelerQuoteView(row, now)) };
   }
 
   async getForTraveler(userId: string, quoteId: string) {
-    this.requireEnabled();
     const row = await this.loadOwnedQuote(userId, quoteId);
     return travelerQuoteView(row, this.now());
   }
 
   async accept(userId: string, quoteId: string, revision: number) {
-    this.requireEnabled();
+    const scope = this.travelerScope(userId);
     const now = this.now();
     const accepted = await this.requireDb().transaction(async (tx) => {
       const [current] = await tx.execute<StaffStayQuoteRow>(sql`
         select ${quoteColumns} from bookings.staff_stay_quotes q
-        where q.id = ${quoteId}::uuid and q.traveler_user_id = ${userId}::uuid
+        where q.id = ${quoteId}::uuid and ${scope}
         for update
       `);
       if (!current) throw AppException.notFound('Staff stay quote not found');
@@ -311,11 +352,12 @@ export class StaffStayQuotesService {
   }
 
   /** Current accepted, unexpired quote for checkout. Internal cost is never returned. */
-  async requireAcceptedQuoteForCheckout(userId: string, draftId: string): Promise<StaffStayQuoteRow> {
-    this.requireEnabled();
-    const [row] = await this.requireDb().execute<StaffStayQuoteRow>(sql`
+  async requireAcceptedQuoteForCheckout(userId: string, draftId: string, tx?: Tx): Promise<StaffStayQuoteRow> {
+    const scope = this.travelerScope(userId);
+    const [row] = await (tx ?? this.requireDb()).execute<StaffStayQuoteRow>(sql`
       select ${quoteColumns} from bookings.staff_stay_quotes q
-      where q.draft_id = ${draftId}::uuid and q.traveler_user_id = ${userId}::uuid
+      where q.draft_id = ${draftId}::uuid and ${scope}
+      ${tx ? sql`for update of q` : sql``}
     `);
     if (!row) throw AppException.notFound('Staff stay quote not found');
     if (row.status === 'paid') {
@@ -346,9 +388,10 @@ export class StaffStayQuotesService {
   }
 
   private async loadOwnedQuote(userId: string, quoteId: string): Promise<StaffStayQuoteRow> {
+    const scope = this.travelerScope(userId);
     const [row] = await this.requireDb().execute<StaffStayQuoteRow>(sql`
       select ${quoteColumns} from bookings.staff_stay_quotes q
-      where q.id = ${quoteId}::uuid and q.traveler_user_id = ${userId}::uuid
+      where q.id = ${quoteId}::uuid and ${scope}
     `);
     if (!row) throw AppException.notFound('Staff stay quote not found');
     return row;

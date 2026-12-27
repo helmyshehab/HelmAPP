@@ -832,13 +832,15 @@ jobs:
           pnpm --filter @helm/helm-backend exec node --import tsx --test \
             --test-reporter=tap --test-concurrency=1 --test-force-exit \
             --test-timeout=600000 \
+            test/paymob-env.test.ts \
             test/paymob-hmac.test.ts \
             test/paymob-sandbox-staff-quote.integration.test.ts | tee "$out"
           grep -E '^ok [0-9]+ - Paymob processed callback HMAC concatenates the documented field order$' "$out"
           grep -E '^ok [0-9]+ - Paymob sandbox staff quote: pending checkout settles only after verified Paymob results$' "$out"
+          grep -E '^ +ok [0-9]+ - Theanna pilot admits only the approved quote revision and assigned traveler$' "$out"
           if grep -E '# (SKIP|TODO)' "$out"; then exit 1; fi
-          grep -E '^# tests 13$' "$out"
-          grep -E '^# pass 13$' "$out"
+          grep -E '^# tests 17$' "$out"
+          grep -E '^# pass 17$' "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
 

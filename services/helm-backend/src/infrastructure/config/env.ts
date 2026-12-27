@@ -1,5 +1,15 @@
 import { z } from 'zod';
 
+const theannaSandboxApproval = z.preprocess((value) => {
+  if (value === '') return undefined;
+  if (typeof value !== 'string') return value;
+  try { return JSON.parse(value) as unknown; } catch { return value; }
+}, z.object({
+  quoteId: z.string().uuid(),
+  travelerId: z.string().uuid(),
+  revision: z.number().int().positive().max(2_147_483_647),
+}).strict().optional());
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(8080),
@@ -104,6 +114,8 @@ const envSchema = z.object({
   PLANNER_BALI_STAY_MOCK_ENABLED: z.enum(['true', 'false']).default('false'),
   /** Staff-issued property-level stay quotes; honored only with NODE_ENV=test and mock or Paymob sandbox payments. */
   PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED: z.enum(['true', 'false']).default('false'),
+  /** Approves exactly one quote revision for one traveler in the isolated Paymob sandbox. */
+  PLANNER_THEANNA_SANDBOX_APPROVAL: theannaSandboxApproval,
   PLANNER_AIR_ARABIA_VERIFIED_FARES_JSON: z.string().max(32768).optional(),
   PLANNER_AIR_ARABIA_VERIFIED_ONE_WAY_FARES_JSON: z.string().max(32768).optional(),
   PLANNER_AIR_ARABIA_PILOT_FARE_JSON: z.string().max(1024).optional(),
@@ -218,6 +230,14 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
         'STORAGE_PROVIDER=supabase requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (backend-only)',
       );
     }
+  }
+
+  if (env.PLANNER_THEANNA_SANDBOX_APPROVAL && (
+    env.NODE_ENV !== 'test' || env.PAYMENT_PROVIDER !== 'paymob_sandbox' ||
+    env.PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED !== 'false' ||
+    env.PLANNER_THAILAND_EXACT_UNIT_STAYS_ENABLED !== 'false' || env.PLANNER_BALI_STAY_MOCK_ENABLED !== 'false'
+  )) {
+    throw new Error('Theanna approval requires Paymob sandbox test mode with the general stay flags off');
   }
 
   if (env.PAYMENT_PROVIDER === 'paymob_sandbox') {

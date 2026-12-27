@@ -40,3 +40,24 @@ test('Paymob sandbox refuses live keys and non-test mode', () => {
     PAYMOB_PUBLIC_KEY: 'egy_pk_test_fixture',
   }), /NODE_ENV=test/);
 });
+
+test('Theanna pilot accepts only one approval in test mode with shared stay flags off', () => {
+  const keys = { ...base, PAYMOB_SECRET_KEY: 'egy_sk_test_fixture', PAYMOB_PUBLIC_KEY: 'egy_pk_test_fixture' };
+  const approval = {
+    quoteId: 'b72b1b88-0368-4623-901d-2fa83a398602',
+    travelerId: '55555555-5555-5555-5555-555555555555',
+    revision: 1,
+  };
+  const enabled = { ...keys, PLANNER_THEANNA_SANDBOX_APPROVAL: JSON.stringify(approval) };
+  assert.equal(loadEnv(keys).PLANNER_THEANNA_SANDBOX_APPROVAL, undefined);
+  assert.deepEqual(loadEnv(enabled).PLANNER_THEANNA_SANDBOX_APPROVAL, approval);
+  for (const flag of ['PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED', 'PLANNER_THAILAND_EXACT_UNIT_STAYS_ENABLED',
+    'PLANNER_BALI_STAY_MOCK_ENABLED']) {
+    assert.throws(() => loadEnv({ ...enabled, [flag]: 'true' }), /Theanna approval requires/);
+  }
+  for (const change of [{ NODE_ENV: 'development' }, { PAYMENT_PROVIDER: 'mock' }]) {
+    assert.throws(() => loadEnv({ ...enabled, ...change }), /Theanna approval requires/);
+  }
+  assert.throws(() => loadEnv({ ...enabled, PLANNER_THEANNA_SANDBOX_APPROVAL: JSON.stringify([approval, approval]) }));
+  assert.throws(() => loadEnv({ ...enabled, PLANNER_THEANNA_SANDBOX_APPROVAL: JSON.stringify({ ...approval, revision: 0 }) }));
+});

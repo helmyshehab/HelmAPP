@@ -181,7 +181,6 @@ export class PhuketCheckoutService {
 
   private requireStaffIssuedQuote(): StaffStayQuotesService {
     if (!this.staffQuotes) throw AppException.notFound('Staff-issued stay quotes are disabled');
-    this.staffQuotes.requireEnabled();
     return this.staffQuotes;
   }
 
@@ -740,7 +739,11 @@ export class PhuketCheckoutService {
       const baliStayMock = frozenPreview.baliStayMock === true;
       const staffIssuedStayQuote = frozenPreview.staffIssuedStayQuote === true;
       if (baliStayMock) this.requireBaliStayMock();
-      if (staffIssuedStayQuote) this.requireStaffIssuedQuote();
+      const staffQuotes = staffIssuedStayQuote ? this.requireStaffIssuedQuote() : null;
+      const scopedQuote = staffQuotes?.isTheannaSandboxScoped()
+        ? await staffQuotes.requireAcceptedQuoteForCheckout(principal.userId, offer.draftId, tx)
+        : null;
+      if (!scopedQuote) staffQuotes?.requireEnabled();
       if (this.env.PAYMENT_PROVIDER === 'paymob_sandbox' && !staffIssuedStayQuote) {
         throw AppException.notFound('Paymob sandbox checkout is limited to staff-issued stay quotes');
       }
@@ -777,12 +780,17 @@ export class PhuketCheckoutService {
            !isDeepStrictEqual(currentDraft[0].constraints.request, frozenPreview.sampleRequest)))) {
         throw AppException.conflict('Draft changed; prepare a fresh offer');
       }
-      if (staffIssuedStayQuote) {
-        await this.requireStaffIssuedQuote().requireAcceptedQuoteForCheckout(principal.userId, offer.draftId);
+      if (staffQuotes && !scopedQuote) {
+        await staffQuotes.requireAcceptedQuoteForCheckout(principal.userId, offer.draftId);
       }
 
       const payload = offer.payload;
       const payment = payload.payment as OfferPayment;
+      if (scopedQuote && (payment.mode !== 'full' || payment.currency !== scopedQuote.currency ||
+          payment.dueNowMinor !== scopedQuote.travelerTotalMinor || payment.totalMinor !== scopedQuote.travelerTotalMinor ||
+          payment.balanceMinor !== 0)) {
+        throw AppException.conflict('The accepted Theanna total changed; prepare a fresh checkout offer');
+      }
       const tripStart = (frozenPreview.itinerary as PhuketPlannerDraftContent).selectedCheckIn;
       const checkoutDate = this.checkoutToday(baliStayMock || staffIssuedStayQuote ? BALI_TIME_ZONE : PHUKET_TIME_ZONE);
       if (tripStart < checkoutDate ||
@@ -939,7 +947,7 @@ export class PhuketCheckoutService {
         throw AppException.notFound('Paymob sandbox checkout does not collect a balance');
       }
       if (owned[0].expansion) this.requireExpansionMockCheckout();
-      if (owned[0].staffIssued) this.requireStaffIssuedQuote();
+      if (owned[0].staffIssued) this.requireStaffIssuedQuote().requireEnabled();
       else if (owned[0].bookingKind === 'bali_stay_mock') this.requireBaliStayMock();
       const [paid] = await tx.execute<{ amount: number }>(sql`
         select amount_minor::int as amount from bookings.payment_intents
@@ -1135,9 +1143,13 @@ export class PhuketCheckoutService {
     isLive: boolean;
     isRefund: boolean;
   }) {
-    if (!snapshot.merchantReference) return { settled: false };
+    const reference = snapshot.merchantReference;
+    if (!reference) return { settled: false };
     const db = this.requireDb();
     return db.transaction(async (tx) => {
+      if (this.staffQuotes?.isTheannaSandboxScoped() && !await this.staffQuotes.lockTheannaSettlement(tx, reference)) {
+        return { settled: false };
+      }
       const [intent] = await tx.execute<{
         id: string; bookingId: string; status: string; amountMinor: number; currency: string;
         merchantReference: string | null; draftId: string | null; fingerprint: string | null;
