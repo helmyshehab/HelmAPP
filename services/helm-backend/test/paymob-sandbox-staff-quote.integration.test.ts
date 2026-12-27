@@ -69,9 +69,9 @@ test('Paymob sandbox staff quote: pending checkout settles only after verified P
       values (${destId}::uuid, 'canggu', 'Canggu', 'تشانغو', 'ID', 'draft')
     `;
     await db`
-      insert into catalog.places (id, destination_id, city_id, category, slug, name_en, name_ar, lifecycle_status)
+      insert into catalog.places (id, destination_id, city_id, category, slug, name_en, name_ar, lifecycle_status, external_key)
       values (${THEANNA_ID}::uuid, ${destId}::uuid, ${cityId}::uuid, 'accommodation',
-        'canggu--theanna-villa-and-spa-canggu', 'Theanna Villa and Spa Canggu', 'ذيعانا', 'draft')
+        'canggu--theanna-villa-and-spa-canggu', 'Theanna Villa and Spa Canggu', 'ذيعانا', 'draft', 'canggu--theanna-villa-and-spa-canggu')
     `;
     await db`
       update identity.customer_profiles
@@ -113,7 +113,7 @@ test('Paymob sandbox staff quote: pending checkout settles only after verified P
     app = nestApp;
     (nestApp.get(CLOCK_PORT) as { now(): Date }).now = () => new Date('2026-12-20T02:00:00.000Z');
     nestClient = (nestApp.get(DRIZZLE) as { $client?: { end: (opts?: object) => Promise<void> } }).$client;
-    const env = nestApp.get(APP_ENV) as { PAYMOB_NOTIFICATION_URL?: string; PAYMOB_REDIRECTION_URL?: string };
+    const env = nestApp.get<import('../src/infrastructure/config/env.ts').AppEnv>(APP_ENV);
     const baseUrl = await nestApp.getUrl();
     env.PAYMOB_NOTIFICATION_URL = `${baseUrl}/v1/planner/checkout/paymob/callback`;
     env.PAYMOB_REDIRECTION_URL = `${baseUrl}/v1/planner/checkout/paymob/return`;
@@ -134,21 +134,31 @@ test('Paymob sandbox staff quote: pending checkout settles only after verified P
       return { status: res.status, json: (text ? JSON.parse(text) : {}) as Json };
     };
 
-    const prepareQuote = async (key: string) => {
+    const issueQuote = async (placeId = THEANNA_ID) => {
       const issued = await call('/admin/hotel-quotes', operator, {
-        travelerEmail: 'demo.customer@helm.local', placeId: THEANNA_ID, checkIn: CHECK_IN, checkOut: CHECK_OUT,
+        travelerEmail: 'demo.customer@helm.local', placeId, checkIn: CHECK_IN, checkOut: CHECK_OUT,
         adults: 2, children: 0, travelerTotalMinor: TOTAL, currency: 'EGP', includedTermsUnknown: true,
         cancellationTermsUnknown: false, cancellationTerms: 'Free until 7 days before arrival',
         expiresAt: '2027-03-01T00:00:00.000Z', internalCostMinor: 900_000, internalCostCurrency: 'EGP',
       });
       assert.equal(issued.status, 201, JSON.stringify(issued.json));
-      assert.equal((await call(`/trips/hotel-quotes/${issued.json.id}/accept`, customer, { revision: 1 })).status, 200);
-      const offer = await call('/planner/checkout/prepare', customer, { draftId: issued.json.draftId, clientRequestKey: `${key}-offer-key` });
+      return issued.json;
+    };
+
+    const acceptQuote = (id: string, revision = 1, token = customer) =>
+      call(`/trips/hotel-quotes/${id}/accept`, token, { revision });
+    const prepare = (draftId: string, key: string, token = customer) =>
+      call('/planner/checkout/prepare', token, { draftId, clientRequestKey: `${key}-offer-key` });
+
+    const prepareQuote = async (key: string) => {
+      const issued = await issueQuote();
+      assert.equal((await acceptQuote(issued.id)).status, 200);
+      const offer = await prepare(issued.draftId, key);
       assert.equal(offer.status, 200, JSON.stringify(offer.json));
       assert.equal(offer.json.payment.dueNowMinor, TOTAL);
       assert.equal(offer.json.payment.balanceMinor, 0);
       assert.equal(offer.json.payment.mockPayment, false);
-      return { draftId: issued.json.draftId as string, offer: offer.json };
+      return { draftId: issued.draftId as string, offer: offer.json };
     };
 
     const pay = (offer: Json, key: string) => call('/planner/checkout/pay', customer, {
@@ -372,6 +382,88 @@ test('Paymob sandbox staff quote: pending checkout settles only after verified P
       assert.equal(retried.status, 200, JSON.stringify(retried.json));
       assert.equal(retried.json.status, 'succeeded');
       assert.equal(fixture.refundCalls, before + 1);
+    });
+    await t.test('Theanna pilot admits only the approved quote revision and assigned traveler', async () => {
+      const approved = await issueQuote();
+      const other = await issueQuote();
+      assert.equal((await acceptQuote(other.id)).status, 200);
+      const otherOffer = (await prepare(other.draftId, 'pilot-other')).json;
+      const outsideBooking = await pay(otherOffer, 'pilot-outside-key');
+      assert.equal(outsideBooking.status, 200);
+
+      const [otherPlace] = await db!`
+        insert into catalog.places (destination_id, city_id, category, slug, name_en, name_ar, lifecycle_status)
+        values (${destId}::uuid, ${cityId}::uuid, 'accommodation', 'other-villa', 'Other Villa', 'فيلا', 'draft')
+        returning id::text`;
+      const unrelated = await issueQuote(otherPlace!.id);
+      const approval = { quoteId: approved.id, travelerId: CUSTOMER_ID, revision: 1 };
+      env.PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED = 'false';
+      try {
+        assert.equal((await call('/trips/hotel-quotes', customer)).status, 404);
+        env.PLANNER_THEANNA_SANDBOX_APPROVAL = { ...approval, quoteId: unrelated.id };
+        assert.equal((await call(`/trips/hotel-quotes/${unrelated.id}`, customer)).status, 404);
+        env.PLANNER_THEANNA_SANDBOX_APPROVAL = { ...approval, revision: 2 };
+        assert.equal((await acceptQuote(approved.id)).status, 404);
+        env.PLANNER_THEANNA_SANDBOX_APPROVAL = approval;
+
+        const before = fixture.intentionCalls;
+        const list = await call('/trips/hotel-quotes', customer);
+        assert.deepEqual(list.json.items.map((item: Json) => item.id), [approved.id]);
+        assert.deepEqual((await call('/trips/hotel-quotes', operator)).json.items, []);
+        assert.equal((await call(`/trips/hotel-quotes/${approved.id}`, operator)).status, 404);
+        assert.equal((await acceptQuote(approved.id, 1, operator)).status, 404);
+        assert.equal((await acceptQuote(other.id)).status, 404);
+        assert.equal((await call('/admin/hotel-quotes', operator, {
+          travelerEmail: 'demo.customer@helm.local', placeId: THEANNA_ID, checkIn: CHECK_IN, checkOut: CHECK_OUT,
+          adults: 2, children: 0, travelerTotalMinor: TOTAL, currency: 'EGP',
+          includedTermsUnknown: true, cancellationTermsUnknown: true, expiresAt: '2027-03-01T00:00:00.000Z',
+        })).status, 404);
+        assert.equal((await call('/admin/hotel-quotes', operator)).status, 404);
+        assert.equal((await prepare(approved.draftId, 'pilot-before-accept')).status, 409);
+        assert.equal((await prepare(other.draftId, 'pilot-other-new')).status, 404);
+        assert.equal((await pay(otherOffer, 'pilot-other-pay')).status, 404);
+        await fixture.complete(outsideBooking.json.paymentAttempt.merchantReference, 'success', true);
+        assert.equal(await queueHas(outsideBooking.json.bookingId), false);
+        assert.equal(fixture.intentionCalls, before);
+
+        assert.equal((await acceptQuote(approved.id, 2)).status, 409);
+        assert.equal((await acceptQuote(approved.id)).status, 200);
+        assert.equal((await prepare(approved.draftId, 'pilot-wrong-traveler', operator)).status, 404);
+        const offer = await prepare(approved.draftId, 'pilot-approved');
+        assert.equal(offer.status, 200);
+        assert.equal(offer.json.payment.dueNowMinor, TOTAL);
+        assert.equal(offer.json.payment.balanceMinor, 0);
+        const pending = await pay(offer.json, 'pilot-approved-key');
+        assert.equal(pending.status, 200);
+        assert.equal(pending.json.paymentStatus, 'awaiting_payment');
+        assert.equal(await queueHas(pending.json.bookingId), false);
+        const reference = pending.json.paymentAttempt.merchantReference;
+        const completed = await fixture.complete(reference, 'success', true);
+        const repeat = await fetch(`${env.PAYMOB_NOTIFICATION_URL}?hmac=${fixture.sign(completed)}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(fixture.callbackBody(completed)),
+        });
+        assert.deepEqual(await repeat.json(), { settled: true, reused: true });
+        const replay = await pay(offer.json, 'pilot-approved-replay');
+        assert.equal(replay.json.bookingId, pending.json.bookingId);
+        assert.equal(replay.json.paymentStatus, 'paid_in_full');
+        assert.equal(replay.json.paymentAttempt.reused, true);
+        assert.equal(fixture.intentionCalls, before + 1);
+        const [counts] = await db!`select
+          (select count(*)::int from bookings.demo_trip_bookings where draft_id = ${approved.draftId}::uuid) as bookings,
+          (select count(*)::int from bookings.payment_intents where booking_id = ${pending.json.bookingId}::uuid
+            and status = 'succeeded') as payments,
+          (select amount_paid_minor::int from bookings.demo_trip_bookings where id = ${pending.json.bookingId}::uuid) as charged,
+          (select lifecycle_status::text from catalog.places where id = ${THEANNA_ID}::uuid) as lifecycle`;
+        assert.deepEqual(counts, { bookings: 1, payments: 1, charged: TOTAL, lifecycle: 'draft' });
+        const queue = await call('/admin/hotel-bookings', operator);
+        assert.equal(queue.json.items.filter((row: Json) => row.bookingId === pending.json.bookingId).length, 1);
+        delete env.PLANNER_THEANNA_SANDBOX_APPROVAL;
+        assert.equal((await pay(offer.json, 'pilot-disabled-replay')).status, 404);
+      } finally {
+        delete env.PLANNER_THEANNA_SANDBOX_APPROVAL;
+        env.PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED = 'true';
+      }
     });
   } finally {
     globalThis.fetch = originalFetch;
