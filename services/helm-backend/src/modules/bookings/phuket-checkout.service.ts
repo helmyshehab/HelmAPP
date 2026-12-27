@@ -536,11 +536,19 @@ export class PhuketCheckoutService {
     if (tripStart < checkoutDate) {
       throw AppException.conflict('The selected trip start has passed. Choose new dates before checkout');
     }
-    const split = splitDepositBalance({
-      totalMinor,
-      tripStartYmd: tripStart,
-      checkoutYmd: checkoutDate,
-    });
+    const split = staffIssuedStayQuote
+      ? {
+          totalMinor,
+          depositMinor: totalMinor,
+          balanceMinor: 0,
+          collectFullUpfront: true,
+          balanceDueDate: null,
+        }
+      : splitDepositBalance({
+          totalMinor,
+          tripStartYmd: tripStart,
+          checkoutYmd: checkoutDate,
+        });
     const syntheticPricing =
       estimateSummary.syntheticPricing === true || (thailandCombo && !liveThailandCombo && !expansionLive);
     const payment: OfferPayment = {

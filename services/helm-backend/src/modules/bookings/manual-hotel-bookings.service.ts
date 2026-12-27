@@ -12,6 +12,7 @@ import {
   type StoragePort,
 } from '../../infrastructure/ports/storage.port';
 import { AuditService } from '../audit/audit.service';
+import { STAFF_ISSUED_STAY_QUOTE_KIND } from './domain/staff-stay-quote';
 import {
   MANUAL_HOTEL_BOOKING_KINDS,
   acceptedStayTerms,
@@ -464,14 +465,7 @@ export class ManualHotelBookingsService {
           order by created_at, id
         `)
       : [];
-    const unitId = stay.serviceKey?.startsWith('bali-stay-') ? stay.serviceKey.slice('bali-stay-'.length) : null;
-    const lines = Array.isArray(stay.quote?.lineItems) ? stay.quote.lineItems as Json[] : [];
-    const stayLine = lines.find((line) => unitId && line.key === `stay:${unitId}`)
-      ?? lines.find((line) => typeof line.key === 'string' && line.key.startsWith('stay:'));
-    const quoteCurrency = typeof stay.quote?.currency === 'string' ? stay.quote.currency : stay.currency;
-    const acceptedStayCost = typeof stayLine?.totalMinor === 'number'
-      ? { currency: quoteCurrency, totalMinor: stayLine.totalMinor }
-      : null;
+    const acceptedStayCost = await this.acceptedStayCost(tx, stay);
     return {
       serviceId: stay.serviceId,
       bookingId: stay.bookingId,
@@ -532,6 +526,37 @@ export class ManualHotelBookingsService {
     `);
     if (!rows[0]) throw AppException.notFound('Hotel booking not found');
     return rows[0];
+  }
+
+  private async acceptedStayCost(
+    tx: Tx,
+    stay: StayRow,
+  ): Promise<{ currency: string; totalMinor: number } | null> {
+    const staffIssued = stay.constraints?.staffIssuedStayQuote === true
+      || stay.constraints?.kind === STAFF_ISSUED_STAY_QUOTE_KIND;
+    if (staffIssued) {
+      const draftId = typeof stay.constraints.draftId === 'string' ? stay.constraints.draftId : null;
+      if (!draftId) return null;
+      const rows = await tx.execute<{ totalMinor: number | null; currency: string | null }>(sql`
+        select internal_cost_minor::float8 as "totalMinor",
+          internal_cost_currency::text as currency
+        from bookings.staff_stay_quotes
+        where draft_id = ${draftId}::uuid
+        order by revision desc
+        limit 1
+      `);
+      return typeof rows[0]?.totalMinor === 'number' && typeof rows[0].currency === 'string'
+        ? { currency: rows[0].currency, totalMinor: rows[0].totalMinor }
+        : null;
+    }
+    const unitId = stay.serviceKey?.startsWith('bali-stay-') ? stay.serviceKey.slice('bali-stay-'.length) : null;
+    const lines = Array.isArray(stay.quote?.lineItems) ? stay.quote.lineItems as Json[] : [];
+    const stayLine = lines.find((line) => unitId && line.key === `stay:${unitId}`)
+      ?? lines.find((line) => typeof line.key === 'string' && line.key.startsWith('stay:'));
+    const quoteCurrency = typeof stay.quote?.currency === 'string' ? stay.quote.currency : stay.currency;
+    return typeof stayLine?.totalMinor === 'number'
+      ? { currency: quoteCurrency, totalMinor: stayLine.totalMinor }
+      : null;
   }
 
   private reservationView(

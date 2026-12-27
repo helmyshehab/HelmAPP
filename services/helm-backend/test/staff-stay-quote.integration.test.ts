@@ -282,10 +282,15 @@ test('Staff-issued hotel quote: unpublished Theanna quote reaches the hotel queu
       });
       assert.equal(offer.status, 200, JSON.stringify(offer.json));
       assert.match(JSON.stringify(offer.json.limitations ?? offer.json.frozenPreview?.limitations ?? []), /MOCK/);
+      assert.equal(offer.json.payment.totalMinor, MOCK_TOTAL);
+      assert.equal(offer.json.payment.dueNowMinor, MOCK_TOTAL);
+      assert.equal(offer.json.payment.balanceMinor, 0);
       const paid = await call('/planner/checkout/pay', customer, {
         offerToken: offer.json.offerToken, offerFingerprint: offer.json.offerFingerprint, clientRequestKey: 'staff-quote-pay',
       });
       assert.equal(paid.status, 200, JSON.stringify(paid.json));
+      assert.equal(paid.json.paymentStatus, 'paid_in_full');
+      assert.equal(paid.json.amountPaidMinor, MOCK_TOTAL);
       bookingId = paid.json.bookingId;
       const replay = await call('/planner/checkout/pay', customer, {
         offerToken: offer.json.offerToken, offerFingerprint: offer.json.offerFingerprint, clientRequestKey: 'staff-quote-pay',
@@ -308,6 +313,8 @@ test('Staff-issued hotel quote: unpublished Theanna quote reaches the hotel queu
       const detail = await call(`/admin/hotel-bookings/${stayId}`, operator);
       assert.equal(detail.json.acceptedTerms.meals.status, 'unknown');
       assert.equal(detail.json.acceptedTerms.cancellation.status, 'recorded');
+      assert.deepEqual(detail.json.acceptedStayCost, { currency: 'EGP', totalMinor: 900_000 });
+      assert.equal(detail.json.acceptedTerms.acceptedTotal.totalMinor, MOCK_TOTAL);
     });
 
     await t.test('confirm: fake reservation, voucher, and traveler view; repeats stay one confirmation', async () => {
