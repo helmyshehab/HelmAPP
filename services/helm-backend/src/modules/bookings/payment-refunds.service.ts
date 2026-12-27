@@ -75,17 +75,23 @@ export class PaymentRefundsService {
         }
         return { row: existing, created: false };
       }
-      if (!booking.mockPayment || this.env.PAYMENT_PROVIDER !== 'mock' || !this.payments.refund) {
+      const sandbox = this.sandboxRefunds();
+      if ((!sandbox && (!booking.mockPayment || this.env.PAYMENT_PROVIDER !== 'mock')) || !this.payments.refund) {
         throw AppException.conflict('Refunds run only on mock-payment bookings with the mock payment provider');
       }
-      const [charge] = await tx.execute<{ amountMinor: number; currency: string; reservedMinor: number; mock: boolean }>(sql`
-        select pi.amount_minor::float8 as "amountMinor", pi.currency, pi.mock,
+      if (sandbox && booking.mockPayment) {
+        throw AppException.conflict('Paymob sandbox refunds run only on sandbox charges');
+      }
+      const [charge] = await tx.execute<{ amountMinor: number; currency: string; reservedMinor: number; mock: boolean; provider: string }>(sql`
+        select pi.amount_minor::float8 as "amountMinor", pi.currency, pi.mock, pi.provider,
           (select coalesce(sum(r.amount_minor), 0) from bookings.payment_refunds r
             where r.payment_intent_id = pi.id and r.status <> 'failed')::float8 as "reservedMinor"
         from bookings.payment_intents pi
         where pi.id = ${input.paymentIntentId}::uuid and pi.booking_id = ${input.bookingId}::uuid
           and pi.status = 'succeeded'`);
-      if (!charge || !charge.mock) throw AppException.conflict('A refund must return a succeeded mock charge of this booking');
+      if (!charge || (sandbox ? charge.mock || charge.provider !== 'paymob_sandbox' : !charge.mock)) {
+        throw AppException.conflict('A refund must return a succeeded mock charge of this booking');
+      }
       const available = Math.min(booking.amountPaidMinor - booking.reservedMinor, charge.amountMinor - charge.reservedMinor);
       if (input.amountMinor > available) {
         throw AppException.conflict(available > 0
@@ -97,7 +103,7 @@ export class PaymentRefundsService {
           booking_id, payment_intent_id, amount_minor, currency, client_request_key, provider, mock, reason, requested_by
         ) values (
           ${input.bookingId}::uuid, ${input.paymentIntentId}::uuid, ${input.amountMinor}, ${charge.currency},
-          ${input.clientRequestKey}, ${this.payments.provider ?? 'mock'}, true, ${input.reason}, ${actor.userId}::uuid
+          ${input.clientRequestKey}, ${this.payments.provider ?? 'mock'}, ${!this.sandboxRefunds()}, ${input.reason}, ${actor.userId}::uuid
         )
         returning id::text`));
       const row = (await this.load(tx, inserted!.id))!;
@@ -142,22 +148,87 @@ export class PaymentRefundsService {
     return { ...booking, charges: [...charges], refunds: [...refunds] };
   }
 
+  private sandboxRefunds(): boolean {
+    return this.env.NODE_ENV === 'test' && this.env.PAYMENT_PROVIDER === 'paymob_sandbox';
+  }
+
   private async send(actor: AuthPrincipal, open: PaymentRefund): Promise<PaymentRefund> {
-    const [charge] = await this.db.execute<{ sessionId: string | null }>(sql`
-      select provider_session_id as "sessionId" from bookings.payment_intents where id = ${open.paymentIntentId}::uuid`);
+    const [charge] = await this.db.execute<{
+      sessionId: string | null; transactionId: string | null; merchantReference: string | null;
+    }>(sql`
+      select provider_session_id as "sessionId", provider_transaction_id as "transactionId",
+             merchant_reference as "merchantReference"
+      from bookings.payment_intents where id = ${open.paymentIntentId}::uuid`);
+    if (this.sandboxRefunds()) {
+      const reconciled = await this.reconcileSandboxRefund(open, charge);
+      if (reconciled) return this.finishRefund(actor, open, reconciled);
+    }
     let outcome: RefundResult;
     try {
       outcome = await this.payments.refund!({
         idempotencyKey: providerKey(open.id), bookingId: open.bookingId, providerSessionId: charge?.sessionId ?? null,
+        providerTransactionId: charge?.transactionId ?? null, merchantReference: charge?.merchantReference ?? null,
         amountMinor: open.amountMinor, currency: open.currency,
       });
     } catch {
       throw new AppException({
         status: HttpStatus.SERVICE_UNAVAILABLE, code: 'NOT_READY', title: 'Payment provider unavailable',
-        detail: 'The payment provider did not answer. The refund stays open and counts against the amount paid; '
-          + 'retry it to reach the same provider refund.',
+        detail: this.sandboxRefunds()
+          ? 'The payment provider did not answer. The refund stays open; reconcile it with Paymob before retrying.'
+          : 'The payment provider did not answer. The refund stays open and counts against the amount paid; '
+            + 'retry it to reach the same provider refund.',
       });
     }
+    return this.finishRefund(actor, open, outcome);
+  }
+
+  /** Paymob does not document refund retries as idempotent, so an unknown outcome is inquired before another refund call. */
+  private async reconcileSandboxRefund(
+    open: PaymentRefund,
+    charge: { transactionId: string | null; merchantReference: string | null; sessionId: string | null } | undefined,
+  ): Promise<RefundResult | null> {
+    if (!this.payments.lookupPayment || !charge?.merchantReference) {
+      throw new AppException({
+        status: HttpStatus.SERVICE_UNAVAILABLE, code: 'NOT_READY', title: 'Payment provider unavailable',
+        detail: 'The Paymob refund cannot be reconciled yet. The refund stays open.',
+      });
+    }
+    let snapshot;
+    try {
+      snapshot = await this.payments.lookupPayment({
+        merchantReference: charge.merchantReference,
+        providerOrderId: charge.sessionId,
+      });
+    } catch {
+      throw new AppException({
+        status: HttpStatus.SERVICE_UNAVAILABLE, code: 'NOT_READY', title: 'Payment provider unavailable',
+        detail: 'The Paymob refund outcome is unknown. Reconcile it before retrying.',
+      });
+    }
+    if (!snapshot || snapshot.currency !== open.currency) {
+      throw new AppException({
+        status: HttpStatus.SERVICE_UNAVAILABLE, code: 'NOT_READY', title: 'Payment provider unavailable',
+        detail: 'The Paymob refund outcome is unknown. Reconcile it before retrying.',
+      });
+    }
+    const [prior] = await this.db.execute<{ succeededMinor: number }>(sql`
+      select coalesce(sum(amount_minor), 0)::float8 as "succeededMinor"
+      from bookings.payment_refunds
+      where payment_intent_id = ${open.paymentIntentId}::uuid and status = 'succeeded' and id <> ${open.id}::uuid`);
+    const expected = (prior?.succeededMinor ?? 0) + open.amountMinor;
+    if (snapshot.refundedAmountMinor >= expected) {
+      return { status: 'succeeded', providerRefundRef: `inquiry-${snapshot.transactionId ?? charge.transactionId}-${snapshot.refundedAmountMinor}` };
+    }
+    if (snapshot.refundedAmountMinor !== (prior?.succeededMinor ?? 0)) {
+      throw new AppException({
+        status: HttpStatus.SERVICE_UNAVAILABLE, code: 'NOT_READY', title: 'Payment provider unavailable',
+        detail: 'The Paymob refunded amount does not match the ledger. Reconcile it before retrying.',
+      });
+    }
+    return null;
+  }
+
+  private async finishRefund(actor: AuthPrincipal, open: PaymentRefund, outcome: RefundResult): Promise<PaymentRefund> {
     return this.db.transaction(async (tx) => {
       await assertCurrentRole(tx, actor, ADMINS);
       await this.lockBooking(tx, open.bookingId);

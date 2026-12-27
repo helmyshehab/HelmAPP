@@ -1,6 +1,7 @@
 import { TravelerTripPricingInterceptor } from '../../common/http/traveler-trip-pricing.interceptor';
 import { UseInterceptors } from '@nestjs/common';
-import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Post, Query } from '@nestjs/common';
+import { Public } from '../../common/auth/public.decorator';
 import { z } from 'zod';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AppException } from '../../common/errors/app.exception';
@@ -83,5 +84,32 @@ export class PhuketCheckoutController {
     @Param('id') id: string,
   ) {
     return this.checkout.getBookingPaymentView(requireUser(user).userId, id);
+  }
+
+  @Post('bookings/:id/payment-status')
+  @HttpCode(HttpStatus.OK)
+  paymentStatus(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('id') id: string,
+  ) {
+    return this.checkout.getBookingPaymentView(requireUser(user).userId, id);
+  }
+
+  /** Paymob processed callback. HMAC is required. This is the settlement path. */
+  @Public()
+  @Post('paymob/callback')
+  @HttpCode(HttpStatus.OK)
+  paymobCallback(
+    @Query('hmac') hmac: string | undefined,
+    @Body() body: unknown,
+  ) {
+    return this.checkout.applyProcessedCallback(body, hmac ?? '');
+  }
+
+  /** Browser return is informational only and never marks a payment successful. */
+  @Public()
+  @Get('paymob/return')
+  paymobReturn() {
+    return { status: 'pending', paymentUpdated: false };
   }
 }

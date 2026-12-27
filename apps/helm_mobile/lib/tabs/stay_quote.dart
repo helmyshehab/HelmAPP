@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../auth/traveler_session.dart';
 import '../theme/helm_tokens.dart';
@@ -361,6 +362,21 @@ class _StayQuoteScreenState extends State<StayQuoteScreen> {
     final bookingId = paid['bookingId'] as String?;
     if (bookingId == null || bookingId.isEmpty) {
       throw Exception('Mock payment did not return a booking');
+    }
+    if (attempt?['status'] == 'pending') {
+      final checkoutUrl = attempt?['checkoutUrl'] as String?;
+      if (checkoutUrl != null && checkoutUrl.isNotEmpty) {
+        await launchUrl(Uri.parse(checkoutUrl), mode: LaunchMode.externalApplication);
+      }
+      for (var i = 0; i < 6; i++) {
+        await Future<void>.delayed(const Duration(seconds: 2));
+        final view = await widget.api.getPhuketBookingPayment(
+          accessToken: widget.accessToken,
+          bookingId: bookingId,
+        );
+        if (view['paymentStatus'] == 'paid_in_full') return bookingId;
+      }
+      throw Exception('Payment is still pending');
     }
     return bookingId;
   }

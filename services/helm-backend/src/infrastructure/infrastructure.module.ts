@@ -9,6 +9,7 @@ import { MockAuthAdapter } from './adapters/mock/mock-auth.adapter';
 import { MockFlightAdapter } from './adapters/mock/mock-flight.adapter';
 import { MockNotifyAdapter } from './adapters/mock/mock-notify.adapter';
 import { MockPaymentAdapter } from './adapters/mock/mock-payment.adapter';
+import { PaymobPaymentAdapter } from './adapters/paymob/paymob-payment.adapter';
 import { MockStorageAdapter } from './adapters/mock/mock-storage.adapter';
 import { MockSupplierBookingAdapter } from './adapters/mock/mock-supplier-booking.adapter';
 import { SupabaseJwtAuthAdapter } from './adapters/supabase/supabase-jwt-auth.adapter';
@@ -40,6 +41,7 @@ export class InfrastructureModule {
     const useMockAuth = env.AUTH_PROVIDER === 'mock';
     const useDbRoles = Boolean(env.DATABASE_URL);
     const useSupabaseStorage = env.STORAGE_PROVIDER === 'supabase';
+    const usePaymobSandbox = env.PAYMENT_PROVIDER === 'paymob_sandbox';
 
     const authProviders = useMockAuth
       ? [
@@ -88,13 +90,14 @@ export class InfrastructureModule {
         ...rolesProviders,
         ...storageProviders,
         SystemClockAdapter,
-        MockPaymentAdapter,
+        ...(usePaymobSandbox
+          ? [PaymobPaymentAdapter, { provide: PAYMENT_PORT, useExisting: PaymobPaymentAdapter }]
+          : [MockPaymentAdapter, { provide: PAYMENT_PORT, useExisting: MockPaymentAdapter }]),
         MockAiAdapter,
         MockFlightAdapter,
         MockNotifyAdapter,
         MockSupplierBookingAdapter,
         { provide: CLOCK_PORT, useExisting: SystemClockAdapter },
-        { provide: PAYMENT_PORT, useExisting: MockPaymentAdapter },
         { provide: AI_PORT, useExisting: MockAiAdapter },
         { provide: FLIGHT_PORT, useExisting: MockFlightAdapter },
         { provide: NOTIFY_PORT, useExisting: MockNotifyAdapter },

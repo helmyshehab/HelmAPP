@@ -21,7 +21,16 @@ const envSchema = z.object({
   SUPABASE_JWT_ISSUER: z.string().url().optional().or(z.literal('').transform(() => undefined)),
 
   AI_PROVIDER: z.enum(['mock']).default('mock'),
-  PAYMENT_PROVIDER: z.enum(['mock']).default('mock'),
+  PAYMENT_PROVIDER: z.enum(['mock', 'paymob_sandbox']).default('mock'),
+  PAYMOB_SECRET_KEY: z.string().min(1).optional(),
+  PAYMOB_PUBLIC_KEY: z.string().min(1).optional(),
+  PAYMOB_API_KEY: z.string().min(1).optional(),
+  PAYMOB_HMAC_SECRET: z.string().min(1).optional(),
+  PAYMOB_INTEGRATION_ID: z.string().regex(/^\d+$/).optional(),
+  PAYMOB_BASE_URL: z.string().url().optional(),
+  PAYMOB_CHECKOUT_URL: z.string().url().optional(),
+  PAYMOB_NOTIFICATION_URL: z.string().url().optional(),
+  PAYMOB_REDIRECTION_URL: z.string().url().optional(),
   FLIGHT_PROVIDER: z.enum(['mock']).default('mock'),
   NOTIFY_PROVIDER: z.enum(['console', 'mock']).default('console'),
 
@@ -93,7 +102,7 @@ const envSchema = z.object({
   PLANNER_THAILAND_EXACT_UNIT_STAYS_ENABLED: z.enum(['true', 'false']).default('false'),
   /** Bali stay quote and checkout from mock supplier rates; honored only with NODE_ENV=test and PAYMENT_PROVIDER=mock. */
   PLANNER_BALI_STAY_MOCK_ENABLED: z.enum(['true', 'false']).default('false'),
-  /** Staff-issued property-level stay quotes; honored only with NODE_ENV=test and PAYMENT_PROVIDER=mock. */
+  /** Staff-issued property-level stay quotes; honored only with NODE_ENV=test and mock or Paymob sandbox payments. */
   PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED: z.enum(['true', 'false']).default('false'),
   PLANNER_AIR_ARABIA_VERIFIED_FARES_JSON: z.string().max(32768).optional(),
   PLANNER_AIR_ARABIA_VERIFIED_ONE_WAY_FARES_JSON: z.string().max(32768).optional(),
@@ -194,6 +203,35 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
       throw new Error(
         'STORAGE_PROVIDER=supabase requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (backend-only)',
       );
+    }
+  }
+
+  if (env.PAYMENT_PROVIDER === 'paymob_sandbox') {
+    if (env.NODE_ENV !== 'test') {
+      throw new Error('PAYMENT_PROVIDER=paymob_sandbox is allowed only when NODE_ENV=test');
+    }
+    const secret = env.PAYMOB_SECRET_KEY ?? '';
+    const publicKey = env.PAYMOB_PUBLIC_KEY ?? '';
+    if (!secret.startsWith('sk_test_') || !publicKey.startsWith('pk_test_')) {
+      throw new Error('Paymob sandbox requires sk_test_ and pk_test_ keys');
+    }
+    if (secret.startsWith('sk_live') || publicKey.startsWith('pk_live')) {
+      throw new Error('Live Paymob keys are refused');
+    }
+    if (!env.PAYMOB_API_KEY || !env.PAYMOB_HMAC_SECRET || !env.PAYMOB_INTEGRATION_ID) {
+      throw new Error('Paymob sandbox requires API key, HMAC secret, and test integration id');
+    }
+    const base = env.PAYMOB_BASE_URL ?? 'https://accept.paymob.com';
+    const checkout = env.PAYMOB_CHECKOUT_URL ?? 'https://eg.checkout.paymob.com/';
+    const localFixture = (value: string) => {
+      const url = new URL(value);
+      return url.protocol === 'http:' && (url.hostname === '127.0.0.1' || url.hostname === 'localhost');
+    };
+    if (base !== 'https://accept.paymob.com' && !localFixture(base)) {
+      throw new Error('Paymob sandbox base URL must be accept.paymob.com or a local fixture');
+    }
+    if (!checkout.startsWith('https://eg.checkout.paymob.com') && !localFixture(checkout)) {
+      throw new Error('Paymob sandbox checkout URL must be the Egypt hosted checkout or a local fixture');
     }
   }
 
