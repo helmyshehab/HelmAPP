@@ -67,7 +67,8 @@ export class StaffStayQuotesService {
   ) {}
 
   requireEnabled() {
-    if (this.env.NODE_ENV !== 'test' || this.env.PAYMENT_PROVIDER !== 'mock' ||
+    const sandboxPayments = this.env.PAYMENT_PROVIDER === 'mock' || this.env.PAYMENT_PROVIDER === 'paymob_sandbox';
+    if (this.env.NODE_ENV !== 'test' || !sandboxPayments ||
         this.env.PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED !== 'true') {
       throw AppException.notFound('Staff-issued stay quotes are disabled');
     }

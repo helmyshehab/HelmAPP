@@ -2550,8 +2550,7 @@ export interface components {
             /** Format: date */
             balanceDueDate?: string | null;
             canPayBalance?: boolean;
-            /** @constant */
-            mockPayment: true;
+            mockPayment: boolean;
             syntheticPricing?: boolean;
         } & {
             [key: string]: unknown;

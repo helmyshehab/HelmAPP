@@ -4761,7 +4761,7 @@ components:
         remainingMinor: {type: integer}
         balanceDueDate: {type: string, format: date, nullable: true}
         canPayBalance: {type: boolean}
-        mockPayment: {type: boolean, const: true}
+        mockPayment: {type: boolean}
         syntheticPricing: {type: boolean}
     StaffDemoTripBookingList:
       type: object
