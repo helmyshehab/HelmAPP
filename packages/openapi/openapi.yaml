@@ -1350,7 +1350,7 @@ paths:
     post:
       operationId: payPhuketCheckoutOffer
       tags: [planner]
-      summary: Accept offer and collect deposit or full payment (mock)
+      summary: Accept offer and collect mock payment or open hosted Paymob checkout
       security:
         - bearerAuth: []
       requestBody:
@@ -1366,9 +1366,12 @@ paths:
                 offerFingerprint: { type: string }
                 clientRequestKey: { type: string, minLength: 8, maxLength: 128 }
                 simulateFailure: { type: boolean }
+                acknowledgeLivePayment:
+                  type: boolean
+                  description: Required to open Paymob Live checkout after the traveler reviews the payment terms.
       responses:
         "200":
-          description: Booking payment ledger after mock charge attempt
+          description: Booking payment ledger and the outcome of opening checkout
           content:
             application/json:
               schema:
@@ -4921,6 +4924,9 @@ components:
         status: {type: string}
         acceptedRevision: {type: integer, nullable: true}
         expired: {type: boolean}
+        livePayment:
+          type: boolean
+          description: The approved stay uses real Paymob checkout when true.
         propertyName: {type: string}
         placeId: {type: string, format: uuid}
         destinationSlug: {type: string}

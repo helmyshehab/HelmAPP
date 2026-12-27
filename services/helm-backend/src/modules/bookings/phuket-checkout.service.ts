@@ -8,9 +8,9 @@ import { sql } from 'drizzle-orm';
 import { AppException } from '../../common/errors/app.exception';
 import type { AuthPrincipal } from '../../infrastructure/ports/auth.port';
 import { DRIZZLE, type DrizzleClient } from '../../infrastructure/adapters/drizzle/drizzle.client';
-import { APP_ENV, type AppEnv } from '../../infrastructure/config/env';
+import { APP_ENV, isPaymobProvider, type AppEnv } from '../../infrastructure/config/env';
 import { CLOCK_PORT, type ClockPort } from '../../infrastructure/ports/clock.port';
-import { PAYMENT_PORT, type PaymentIntent, type PaymentPort } from '../../infrastructure/ports/payment.port';
+import { PAYMENT_PORT, type PaymentIntent, type PaymentPort, type ProviderPaymentSnapshot } from '../../infrastructure/ports/payment.port';
 import {
   extractPhuketPlannerDraftContent,
   PHUKET_PLANNER_REQUEST_KIND,
@@ -283,6 +283,9 @@ export class PhuketCheckoutService {
     const expansionDemo = row.constraints.kind === THAILAND_EXPANSION_DEMO_KIND;
     const baliStayMock = row.constraints.kind === BALI_STAY_MOCK_KIND;
     const staffIssuedStayQuote = row.constraints.kind === STAFF_ISSUED_STAY_QUOTE_KIND;
+    if (this.env.PAYMENT_PROVIDER === 'paymob_live' && !staffIssuedStayQuote) {
+      throw AppException.notFound('Paymob live checkout is limited to the approved Theanna quote');
+    }
     if (!plannerDraft && !expansionDemo && !baliStayMock && !staffIssuedStayQuote) {
       throw AppException.validation('Draft is not a Phuket planner draft');
     }
@@ -307,10 +310,11 @@ export class PhuketCheckoutService {
       const quotes = this.requireStaffIssuedQuote();
       const quote = await quotes.requireAcceptedQuoteForCheckout(principal.userId, draftId);
       const nights = Math.round((Date.parse(quote.checkOut) - Date.parse(quote.checkIn)) / 86_400_000);
+      const live = this.env.PAYMENT_PROVIDER === 'paymob_live';
       const summary: CheckoutItinerary['estimateSummary'] = {
         currency: quote.currency, groupTotalMinor: quote.travelerTotalMinor, groupSubtotalMinor: quote.travelerTotalMinor,
         isComplete: true, hardBudgetEligible: false, hardBudgetFit: null, supplierConfirmationRequired: true,
-        syntheticPricing: true, missingCodes: [], inclusionNotes: [],
+        syntheticPricing: !live, missingCodes: [], inclusionNotes: [],
       };
       itinerary = {
         selectedCheckIn: quote.checkIn,
@@ -329,7 +333,7 @@ export class PhuketCheckoutService {
         includedTermsUnknown: quote.includedTermsUnknown,
         cancellationTerms: quote.cancellationTermsUnknown ? null : quote.cancellationTerms,
         cancellationTermsUnknown: quote.cancellationTermsUnknown,
-        limitations: [{
+        limitations: live ? [] : [{
           code: 'synthetic_test_pricing',
           message: this.env.PAYMENT_PROVIDER === 'paymob_sandbox'
             ? 'Staff-issued stay quote for sandbox testing. Payment stays pending until Paymob confirms it.'
@@ -338,7 +342,7 @@ export class PhuketCheckoutService {
       };
       estimateSummary = summary;
       priceLines = [{
-        key: 'stay:staff-issued', kind: 'accommodation_night', label: 'MOCK staff-issued stay total',
+        key: 'stay:staff-issued', kind: 'accommodation_night', label: live ? 'Accepted Theanna stay total' : 'MOCK staff-issued stay total',
         totalMinor: quote.travelerTotalMinor, currency: quote.currency,
       }];
       quoteExpiresAt = quote.expiresAt;
@@ -699,9 +703,14 @@ export class PhuketCheckoutService {
       offerFingerprint: string;
       clientRequestKey: string;
       simulateFailure?: boolean;
+      acknowledgeLivePayment?: boolean;
     },
   ) {
     this.requireEnabled();
+    if (this.env.PAYMENT_PROVIDER === 'paymob_live' &&
+        (input.acknowledgeLivePayment !== true || input.simulateFailure === true)) {
+      throw AppException.conflict('Review the live payment terms before opening Paymob checkout');
+    }
     const db = this.requireDb();
     await this.rejectStaleOffer(principal, input);
 
@@ -740,17 +749,30 @@ export class PhuketCheckoutService {
       const staffIssuedStayQuote = frozenPreview.staffIssuedStayQuote === true;
       if (baliStayMock) this.requireBaliStayMock();
       const staffQuotes = staffIssuedStayQuote ? this.requireStaffIssuedQuote() : null;
-      const scopedQuote = staffQuotes?.isTheannaSandboxScoped()
+      const scopedQuote = staffQuotes?.isTheannaScoped()
         ? await staffQuotes.requireAcceptedQuoteForCheckout(principal.userId, offer.draftId, tx)
         : null;
       if (!scopedQuote) staffQuotes?.requireEnabled();
-      if (this.env.PAYMENT_PROVIDER === 'paymob_sandbox' && !staffIssuedStayQuote) {
-        throw AppException.notFound('Paymob sandbox checkout is limited to staff-issued stay quotes');
+      if (this.hostedPaymob() && !staffIssuedStayQuote) {
+        throw AppException.notFound('Paymob checkout is limited to approved stay quotes');
       }
       if (offer.offerFingerprint !== input.offerFingerprint) {
         throw AppException.conflict('Offer changed; review and accept the updated totals before payment');
       }
+      const payment = (offer.payload.payment as OfferPayment);
+      if (scopedQuote && (payment.mode !== 'full' || payment.currency !== scopedQuote.currency ||
+          payment.dueNowMinor !== scopedQuote.travelerTotalMinor || payment.totalMinor !== scopedQuote.travelerTotalMinor ||
+          payment.balanceMinor !== 0 || (this.env.PAYMENT_PROVIDER === 'paymob_live' && payment.syntheticPricing !== false))) {
+        throw AppException.conflict('The accepted Theanna total changed; prepare a fresh checkout offer');
+      }
       if (offer.status === 'accepted' && offer.acceptedBookingId) {
+        if (this.env.PAYMENT_PROVIDER === 'paymob_live') {
+          const [settled] = await tx.execute(sql`
+            select 1 from bookings.payment_intents where booking_id = ${offer.acceptedBookingId}::uuid
+              and provider = 'paymob_live' and status = 'succeeded' and not mock
+          `);
+          if (!settled) throw AppException.conflict('This checkout was settled in a different payment mode');
+        }
         return {
           bookingId: offer.acceptedBookingId,
           paymentAttempt: {
@@ -785,12 +807,6 @@ export class PhuketCheckoutService {
       }
 
       const payload = offer.payload;
-      const payment = payload.payment as OfferPayment;
-      if (scopedQuote && (payment.mode !== 'full' || payment.currency !== scopedQuote.currency ||
-          payment.dueNowMinor !== scopedQuote.travelerTotalMinor || payment.totalMinor !== scopedQuote.travelerTotalMinor ||
-          payment.balanceMinor !== 0)) {
-        throw AppException.conflict('The accepted Theanna total changed; prepare a fresh checkout offer');
-      }
       const tripStart = (frozenPreview.itinerary as PhuketPlannerDraftContent).selectedCheckIn;
       const checkoutDate = this.checkoutToday(baliStayMock || staffIssuedStayQuote ? BALI_TIME_ZONE : PHUKET_TIME_ZONE);
       if (tripStart < checkoutDate ||
@@ -870,12 +886,12 @@ export class PhuketCheckoutService {
         await this.seedPhuketServices(tx, bookingId, frozenPreview);
       }
 
-      if (this.hostedSandbox()) {
+      if (this.hostedPaymob()) {
         if (payment.mode !== 'full' || payment.currency !== 'EGP') {
-          throw AppException.conflict('Paymob sandbox collects the full accepted total only');
+          throw AppException.conflict('Paymob collects the full accepted total only');
         }
-        const hosted = await this.reserveSandboxCheckout(tx, bookingId, principal.userId,
-          payment.dueNowMinor, input.clientRequestKey);
+        const hosted = await this.reservePaymobCheckout(tx, bookingId, principal.userId,
+          payment.dueNowMinor, input.clientRequestKey, offer.expiresAt);
         if (hosted.kind === 'existing' && hosted.attempt.status === 'succeeded') {
           await tx.execute(sql`update bookings.checkout_offers
             set status = 'accepted', accepted_booking_id = ${bookingId}::uuid, accepted_at = clock_timestamp()
@@ -910,10 +926,10 @@ export class PhuketCheckoutService {
       return { bookingId, paymentAttempt: payResult };
     });
     const paymentAttempt = result.hosted
-      ? (result.hosted.kind === 'new' ? await this.openSandboxCheckout(db, result.hosted.session) : result.hosted.attempt)
+      ? (result.hosted.kind === 'new' ? await this.openPaymobCheckout(db, result.hosted.session) : result.hosted.attempt)
       : result.paymentAttempt;
     const retryingHostedCheckout = result.hosted?.kind === 'existing' && paymentAttempt.status === 'pending';
-    if (retryingHostedCheckout) await this.refreshPendingSandboxPayment(principal.userId, result.bookingId);
+    if (retryingHostedCheckout) await this.refreshPendingPaymobPayment(principal.userId, result.bookingId);
     const view = await this.getBookingPaymentView(principal.userId, result.bookingId);
     if (retryingHostedCheckout) {
       if (view.paymentStatus === 'paid_in_full') {
@@ -943,8 +959,8 @@ export class PhuketCheckoutService {
         for update
       `);
       if (!owned[0]) throw AppException.notFound('Booking not found');
-      if (this.env.PAYMENT_PROVIDER === 'paymob_sandbox') {
-        throw AppException.notFound('Paymob sandbox checkout does not collect a balance');
+      if (this.hostedPaymob()) {
+        throw AppException.notFound('Paymob checkout does not collect a balance');
       }
       if (owned[0].expansion) this.requireExpansionMockCheckout();
       if (owned[0].staffIssued) this.requireStaffIssuedQuote().requireEnabled();
@@ -982,7 +998,7 @@ export class PhuketCheckoutService {
   }
 
   async getBookingPaymentView(userId: string, bookingId: string) {
-    await this.refreshPendingSandboxPayment(userId, bookingId);
+    await this.refreshPendingPaymobPayment(userId, bookingId);
     const ledger = await this.loadPaymentLedger(userId, bookingId);
     const booking = await this.demoBookings.getForOwner(userId, bookingId);
     return { ...ledger, booking };
@@ -1062,8 +1078,8 @@ export class PhuketCheckoutService {
     };
   }
 
-  private hostedSandbox(): boolean {
-    return this.env.PAYMENT_PROVIDER === 'paymob_sandbox';
+  private hostedPaymob(): boolean {
+    return isPaymobProvider(this.env.PAYMENT_PROVIDER);
   }
 
   private async loadPaymobBilling(tx: Pick<DrizzleClient, 'execute'>, userId: string) {
@@ -1084,8 +1100,8 @@ export class PhuketCheckoutService {
     return { email: row.email, phoneNumber: row.phone, firstName: row.firstName, lastName: row.lastName };
   }
 
-  async refreshPendingSandboxPayment(userId: string, bookingId: string) {
-    if (!this.hostedSandbox() || !this.payments.lookupPayment) return;
+  async refreshPendingPaymobPayment(userId: string, bookingId: string) {
+    if (!this.hostedPaymob() || !this.payments.lookupPayment) return;
     const db = this.requireDb();
     const [owned] = await db.execute<{ id: string }>(sql`
       select id::text as id from bookings.demo_trip_bookings
@@ -1097,7 +1113,8 @@ export class PhuketCheckoutService {
     }>(sql`
       select merchant_reference as "merchantReference", nullif(provider_session_id, merchant_reference) as "providerOrderId", status
       from bookings.payment_intents
-      where booking_id = ${bookingId}::uuid and status in ('created', 'failed')
+      where booking_id = ${bookingId}::uuid and provider = ${this.env.PAYMENT_PROVIDER}
+        and status in ('created', 'failed')
       order by created_at desc
     `);
     for (const intent of intents) {
@@ -1111,16 +1128,31 @@ export class PhuketCheckoutService {
   }
 
   async applyProcessedCallback(body: unknown, hmac: string) {
-    if (!this.hostedSandbox() || !this.payments.verifyProcessedCallback) {
-      throw AppException.notFound('Paymob sandbox checkout is disabled');
+    if (!this.hostedPaymob() || !this.payments.verifyProcessedCallback) {
+      throw AppException.notFound('Paymob checkout is disabled');
     }
     const snapshot = this.payments.verifyProcessedCallback(body, hmac);
     if (!snapshot) throw AppException.unauthorized('Paymob callback HMAC did not match');
+    if (this.env.PAYMENT_PROVIDER === 'paymob_live') {
+      if (snapshot.isLive !== true || !snapshot.merchantReference || !snapshot.providerOrderId || !snapshot.transactionId ||
+          !this.payments.lookupPayment) return { settled: false };
+      // Inquiry authenticates the merchant reference as well as the signed order and transaction.
+      const confirmed = await this.payments.lookupPayment({
+        merchantReference: snapshot.merchantReference, providerOrderId: snapshot.providerOrderId,
+      });
+      if (!confirmed || confirmed.transactionId !== snapshot.transactionId ||
+          confirmed.providerOrderId !== snapshot.providerOrderId || confirmed.merchantReference !== snapshot.merchantReference ||
+          confirmed.amountMinor !== snapshot.amountMinor || confirmed.currency !== snapshot.currency ||
+          confirmed.success !== snapshot.success || confirmed.pending !== snapshot.pending || snapshot.isRefund) {
+        return { settled: false };
+      }
+      return this.applyVerifiedPayment(confirmed);
+    }
     return this.applyVerifiedPayment(snapshot);
   }
 
   private paymentMatches(
-    snapshot: { merchantReference: string | null; amountMinor: number; currency: string; success: boolean; pending: boolean; isLive: boolean; isRefund: boolean },
+    snapshot: ProviderPaymentSnapshot,
     intent: { merchantReference: string | null; amountMinor: number; currency: string },
   ): boolean {
     return snapshot.merchantReference === intent.merchantReference
@@ -1128,47 +1160,44 @@ export class PhuketCheckoutService {
       && snapshot.currency === intent.currency
       && snapshot.success
       && !snapshot.pending
-      && !snapshot.isLive
+      && snapshot.isLive === (this.env.PAYMENT_PROVIDER === 'paymob_live')
       && !snapshot.isRefund;
   }
 
-  private async applyVerifiedPayment(snapshot: {
-    merchantReference: string | null;
-    providerOrderId: string | null;
-    transactionId: string | null;
-    amountMinor: number;
-    currency: string;
-    success: boolean;
-    pending: boolean;
-    isLive: boolean;
-    isRefund: boolean;
-  }) {
+  private async applyVerifiedPayment(snapshot: ProviderPaymentSnapshot) {
     const reference = snapshot.merchantReference;
-    if (!reference) return { settled: false };
+    const live = this.env.PAYMENT_PROVIDER === 'paymob_live';
+    if (!reference || snapshot.isLive !== live || (live && !snapshot.providerOrderId)) return { settled: false };
     const db = this.requireDb();
     return db.transaction(async (tx) => {
-      if (this.staffQuotes?.isTheannaSandboxScoped() && !await this.staffQuotes.lockTheannaSettlement(tx, reference)) {
+      if (this.staffQuotes?.isTheannaScoped() && !await this.staffQuotes.lockTheannaSettlement(tx, reference)) {
         return { settled: false };
       }
       const [intent] = await tx.execute<{
         id: string; bookingId: string; status: string; amountMinor: number; currency: string;
         merchantReference: string | null; draftId: string | null; fingerprint: string | null;
+        orderId: string | null; transactionId: string | null;
       }>(sql`
         select i.id::text as id, i.booking_id::text as "bookingId", i.status,
                i.amount_minor::int as "amountMinor", i.currency, i.merchant_reference as "merchantReference",
-               b.draft_id::text as "draftId", b.offer_fingerprint as fingerprint
+               b.draft_id::text as "draftId", b.offer_fingerprint as fingerprint,
+               nullif(i.provider_session_id, i.merchant_reference) as "orderId", i.provider_transaction_id as "transactionId"
         from bookings.payment_intents i
         join bookings.demo_trip_bookings b on b.id = i.booking_id
-        where i.merchant_reference = ${snapshot.merchantReference}
+        where i.merchant_reference = ${reference} and i.provider = ${this.env.PAYMENT_PROVIDER} and not i.mock
         for update of i, b
       `);
       if (!intent) return { settled: false };
-      if (intent.status === 'succeeded') return { settled: true, reused: true };
       if (snapshot.merchantReference !== intent.merchantReference
           || snapshot.amountMinor !== intent.amountMinor
           || snapshot.currency !== intent.currency
-          || snapshot.isLive) {
+          || (live && intent.orderId && snapshot.providerOrderId !== intent.orderId)) {
         return { settled: false };
+      }
+      if (intent.status === 'succeeded') {
+        return live && intent.transactionId !== snapshot.transactionId
+          ? { settled: false }
+          : { settled: true, reused: true };
       }
       if (!snapshot.success && !snapshot.pending && !snapshot.isRefund) {
         await tx.execute(sql`
@@ -1217,20 +1246,22 @@ export class PhuketCheckoutService {
     });
   }
 
-  private async reserveSandboxCheckout(
+  private async reservePaymobCheckout(
     tx: Pick<DrizzleClient, 'execute'>, bookingId: string, userId: string, amountMinor: number, clientRequestKey: string,
+    expiresAt: string,
   ) {
     await tx.execute(sql`
       select id from bookings.demo_trip_bookings where id = ${bookingId}::uuid for update
     `);
     const [existing] = await tx.execute<{
-      status: string; amountMinor: number; merchantReference: string; checkoutUrl: string | null;
+      status: string; amountMinor: number; merchantReference: string; checkoutUrl: string | null; provider: string;
     }>(sql`
       select status, amount_minor::int as "amountMinor", merchant_reference as "merchantReference",
-             checkout_url as "checkoutUrl"
-      from bookings.payment_intents where booking_id = ${bookingId}::uuid and provider = 'paymob_sandbox'
+             checkout_url as "checkoutUrl", provider
+      from bookings.payment_intents where booking_id = ${bookingId}::uuid and provider in ('paymob_sandbox', 'paymob_live')
     `);
     if (existing) {
+      if (existing.provider !== this.env.PAYMENT_PROVIDER) throw AppException.conflict('Checkout belongs to a different payment mode');
       if (existing.amountMinor !== amountMinor) throw AppException.conflict('Checkout has a different total');
       if (existing.status === 'succeeded') return { kind: 'existing' as const, attempt: { status: 'succeeded' as const, reused: true, amountMinor } };
       return { kind: 'existing' as const, attempt: { status: 'pending' as const, reused: true, amountMinor,
@@ -1246,26 +1277,27 @@ export class PhuketCheckoutService {
         provider, provider_session_id, status, mock, merchant_reference
       ) values (
         ${bookingId}::uuid, ${userId}::uuid, 'full', ${amountMinor}, 'EGP', ${clientRequestKey},
-        'paymob_sandbox', ${merchantReference}, 'created', false, ${merchantReference}
+        ${this.env.PAYMENT_PROVIDER}, ${merchantReference}, 'created', false, ${merchantReference}
       )
     `);
     const session = { bookingId, amountEgp: majorFromMinor(amountMinor), amountMinor, currency: 'EGP',
       purpose: 'full', idempotencyKey: clientRequestKey, merchantReference, billing,
+      expiresAt: this.env.PAYMENT_PROVIDER === 'paymob_live' ? expiresAt : undefined,
       notificationUrl: this.env.PAYMOB_NOTIFICATION_URL, redirectionUrl: this.env.PAYMOB_REDIRECTION_URL } satisfies PaymentIntent;
     return { kind: 'new' as const, session };
   }
 
-  private async openSandboxCheckout(db: DrizzleClient, intent: PaymentIntent & { amountMinor: number; merchantReference: string }) {
+  private async openPaymobCheckout(db: DrizzleClient, intent: PaymentIntent & { amountMinor: number; merchantReference: string }) {
     const { amountMinor, merchantReference } = intent;
     const session = await this.payments.createSession(intent).catch(() => null);
     const checkoutUrl = session?.clientPayload.checkoutUrl;
-    if (!session || session.status === 'failed' || typeof checkoutUrl !== 'string') {
+    if (!session || session.provider !== this.env.PAYMENT_PROVIDER || session.status === 'failed' || typeof checkoutUrl !== 'string') {
       throw AppException.conflict('Paymob checkout is awaiting reconciliation');
     }
     await db.execute(sql`
       update bookings.payment_intents
       set provider_session_id = ${session.sessionId}, checkout_url = ${checkoutUrl}, updated_at = clock_timestamp()
-      where merchant_reference = ${merchantReference} and provider = 'paymob_sandbox' and status <> 'succeeded'
+      where merchant_reference = ${merchantReference} and provider = ${this.env.PAYMENT_PROVIDER} and status <> 'succeeded'
     `);
     return { status: 'pending' as const, reused: false, amountMinor, checkoutUrl, merchantReference };
   }

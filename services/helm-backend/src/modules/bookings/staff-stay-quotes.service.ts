@@ -75,22 +75,28 @@ export class StaffStayQuotesService {
     }
   }
 
-  isTheannaSandboxScoped(): boolean {
-    return this.env.PLANNER_THEANNA_SANDBOX_APPROVAL != null;
+  isTheannaScoped(): boolean {
+    return this.env.PAYMENT_PROVIDER === 'paymob_live' || this.env.PLANNER_THEANNA_SANDBOX_APPROVAL != null;
   }
 
   /** Injected by the operator of the isolated backend, never by the traveler or quote issuer. */
   private theannaScope() {
-    const approval = this.env.PLANNER_THEANNA_SANDBOX_APPROVAL;
-    if (!approval) throw AppException.notFound('Theanna sandbox pilot is disabled');
+    const liveApproval = this.env.PAYMENT_PROVIDER === 'paymob_live'
+      ? this.env.PLANNER_THEANNA_PAYMOB_LIVE_APPROVAL : undefined;
+    const approval = liveApproval ?? this.env.PLANNER_THEANNA_SANDBOX_APPROVAL;
+    if (!approval) throw AppException.notFound('Theanna pilot is disabled');
     return sql`q.id = ${approval.quoteId}::uuid and q.traveler_user_id = ${approval.travelerId}::uuid
       and q.revision = ${approval.revision} and q.status in ('issued', 'accepted', 'paid')
+      ${liveApproval ? sql`and q.traveler_total_minor = ${liveApproval.totalMinor}` : sql``}
       and exists (select 1 from catalog.places p where p.id = q.place_id
         and p.external_key = ${THEANNA_EXTERNAL_KEY} and p.lifecycle_status = 'draft')`;
   }
 
   private travelerScope(userId: string) {
-    if (this.isTheannaSandboxScoped()) {
+    if (this.isTheannaScoped()) {
+      if (this.env.PAYMENT_PROVIDER === 'paymob_live' && this.env.PLANNER_THEANNA_PAYMOB_LIVE_ENABLED !== 'true') {
+        throw AppException.notFound('Theanna live checkout is disabled');
+      }
       return sql`q.traveler_user_id = ${userId}::uuid and ${this.theannaScope()}`;
     }
     this.requireEnabled();
@@ -103,7 +109,7 @@ export class StaffStayQuotesService {
       select q.id from bookings.staff_stay_quotes q
       join bookings.demo_trip_bookings b on b.draft_id = q.draft_id and b.user_id = q.traveler_user_id
       join bookings.payment_intents i on i.booking_id = b.id
-      where i.merchant_reference = ${merchantReference} and i.provider = 'paymob_sandbox' and not i.mock
+      where i.merchant_reference = ${merchantReference} and i.provider = ${this.env.PAYMENT_PROVIDER} and not i.mock
         and ${this.theannaScope()}
         and q.status in ('accepted', 'paid') and q.accepted_revision = q.revision
         and b.constraints_json->>'staffIssuedStayQuote' = 'true'
@@ -284,6 +290,13 @@ export class StaffStayQuotesService {
     return staffQuoteView(updated, now);
   }
 
+  private travelerView(row: StaffStayQuoteRow, now: Date) {
+    return {
+      ...travelerQuoteView(row, now),
+      ...(this.env.PAYMENT_PROVIDER === 'paymob_live' ? { livePayment: true } : {}),
+    };
+  }
+
   async listForTraveler(userId: string) {
     const scope = this.travelerScope(userId);
     const now = this.now();
@@ -292,12 +305,12 @@ export class StaffStayQuotesService {
       where ${scope}
       order by q.created_at desc
     `);
-    return { items: rows.map((row) => travelerQuoteView(row, now)) };
+    return { items: rows.map((row) => this.travelerView(row, now)) };
   }
 
   async getForTraveler(userId: string, quoteId: string) {
     const row = await this.loadOwnedQuote(userId, quoteId);
-    return travelerQuoteView(row, this.now());
+    return this.travelerView(row, this.now());
   }
 
   async accept(userId: string, quoteId: string, revision: number) {
@@ -348,7 +361,7 @@ export class StaffStayQuotesService {
       }, tx);
       return row;
     });
-    return travelerQuoteView(accepted, now);
+    return this.travelerView(accepted, now);
   }
 
   /** Current accepted, unexpired quote for checkout. Internal cost is never returned. */

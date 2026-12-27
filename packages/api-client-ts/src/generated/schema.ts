@@ -770,7 +770,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Accept offer and collect deposit or full payment (mock) */
+        /** Accept offer and collect mock payment or open hosted Paymob checkout */
         post: operations["payPhuketCheckoutOffer"];
         delete?: never;
         options?: never;
@@ -2685,6 +2685,8 @@ export interface components {
             status: string;
             acceptedRevision: number | null;
             expired: boolean;
+            /** @description The approved stay uses real Paymob checkout when true. */
+            livePayment?: boolean;
             propertyName: string;
             /** Format: uuid */
             placeId: string;
@@ -6055,11 +6057,13 @@ export interface operations {
                     offerFingerprint: string;
                     clientRequestKey: string;
                     simulateFailure?: boolean;
+                    /** @description Required to open Paymob Live checkout after the traveler reviews the payment terms. */
+                    acknowledgeLivePayment?: boolean;
                 };
             };
         };
         responses: {
-            /** @description Booking payment ledger after mock charge attempt */
+            /** @description Booking payment ledger and the outcome of opening checkout */
             200: {
                 headers: {
                     [name: string]: unknown;

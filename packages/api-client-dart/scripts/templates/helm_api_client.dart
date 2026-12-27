@@ -1115,6 +1115,7 @@ class HelmApiClient {
     required String offerFingerprint,
     required String clientRequestKey,
     bool simulateFailure = false,
+    bool acknowledgeLivePayment = false,
   }) async {
     final response = await _http.post(
       _u('/v1/planner/checkout/pay'),
@@ -1127,6 +1128,7 @@ class HelmApiClient {
         'offerFingerprint': offerFingerprint,
         'clientRequestKey': clientRequestKey,
         if (simulateFailure) 'simulateFailure': true,
+        if (acknowledgeLivePayment) 'acknowledgeLivePayment': true,
       }),
     );
     if (response.statusCode != 200) {

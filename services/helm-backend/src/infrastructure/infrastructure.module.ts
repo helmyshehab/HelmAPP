@@ -1,6 +1,6 @@
 import { DynamicModule, Global, Module } from '@nestjs/common';
 import { ConfigModule } from './config/config.module';
-import { APP_ENV, loadEnv, type AppEnv } from './config/env';
+import { APP_ENV, isPaymobProvider, loadEnv, type AppEnv } from './config/env';
 import { createDrizzleClient, DRIZZLE } from './adapters/drizzle/drizzle.client';
 import { DrizzleRolesAdapter } from './adapters/drizzle/drizzle-roles.adapter';
 import { MemoryRolesAdapter } from './adapters/memory/memory-roles.adapter';
@@ -41,7 +41,7 @@ export class InfrastructureModule {
     const useMockAuth = env.AUTH_PROVIDER === 'mock';
     const useDbRoles = Boolean(env.DATABASE_URL);
     const useSupabaseStorage = env.STORAGE_PROVIDER === 'supabase';
-    const usePaymobSandbox = env.PAYMENT_PROVIDER === 'paymob_sandbox';
+    const usePaymob = isPaymobProvider(env.PAYMENT_PROVIDER);
 
     const authProviders = useMockAuth
       ? [
@@ -90,7 +90,7 @@ export class InfrastructureModule {
         ...rolesProviders,
         ...storageProviders,
         SystemClockAdapter,
-        ...(usePaymobSandbox
+        ...(usePaymob
           ? [PaymobPaymentAdapter, { provide: PAYMENT_PORT, useExisting: PaymobPaymentAdapter }]
           : [MockPaymentAdapter, { provide: PAYMENT_PORT, useExisting: MockPaymentAdapter }]),
         MockAiAdapter,
