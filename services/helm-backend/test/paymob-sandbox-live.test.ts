@@ -4,17 +4,18 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { isPaymobLiveKey, isPaymobTestPublicKey, isPaymobTestSecretKey } from '../src/infrastructure/config/env.ts';
 
 const secret = process.env.PAYMOB_SECRET_KEY ?? '';
 const publicKey = process.env.PAYMOB_PUBLIC_KEY ?? '';
 const integrationId = process.env.PAYMOB_INTEGRATION_ID ?? '';
 
 test('Paymob sandbox creates one EGP intention with test keys', { timeout: 60_000 }, async (t) => {
-  if (!secret.startsWith('sk_test_') || !publicKey.startsWith('pk_test_') || !/^\d+$/.test(integrationId)) {
+  if (!isPaymobTestSecretKey(secret) || !isPaymobTestPublicKey(publicKey) || !/^\d+$/.test(integrationId)) {
     t.skip('Paymob sandbox credentials are not available');
     return;
   }
-  if (secret.startsWith('sk_live') || publicKey.startsWith('pk_live')) {
+  if (isPaymobLiveKey(secret) || isPaymobLiveKey(publicKey)) {
     throw new Error('Live Paymob keys are refused');
   }
   const reference = `helm-sandbox-${Date.now()}`;

@@ -116,7 +116,20 @@ export class PaymobPaymentAdapter implements PaymentPort {
     if (response.status === 404) return null;
     if (!response.ok) throw new Error('Paymob status lookup failed');
     const body = asRecord(response.body);
-    return body ? this.snapshot(body) : null;
+    if (!body) return null;
+    // Inquiry returns the last transaction. After a refund that is the refund child,
+    // so settlement and reconciliation must read the parent charge.
+    if (bool(body.is_refund) || bool(body.has_parent_transaction)) {
+      const parentId = text(body.parent_transaction);
+      if (!parentId) throw new Error('Paymob status lookup failed');
+      const parent = await this.request('GET', `/api/acceptance/transactions/${parentId}`, undefined, {
+        Authorization: `Bearer ${token}`,
+      });
+      if (!parent.ok) throw new Error('Paymob status lookup failed');
+      const parentBody = asRecord(parent.body);
+      return parentBody ? this.snapshot(parentBody) : null;
+    }
+    return this.snapshot(body);
   }
 
   async refund(request: RefundRequest): Promise<RefundResult> {

@@ -26,6 +26,14 @@ type Transaction = {
   refundedAmountMinor: number;
 };
 
+type RefundChild = {
+  id: number;
+  parentId: number;
+  orderId: number;
+  merchantReference: string;
+  amountMinor: number;
+};
+
 export type PaymobFixture = {
   baseUrl: string;
   checkoutUrl: string;
@@ -77,6 +85,8 @@ function transactionObject(transaction: Transaction) {
 export async function startPaymobFixture(): Promise<PaymobFixture> {
   const intentions = new Map<string, Intention>();
   const transactions = new Map<string, Transaction>();
+  const lastRefunds = new Map<string, RefundChild>();
+  const parentsById = new Map<number, Transaction>();
   let nextOrder = 900000;
   let nextTransaction = 800000;
   let loseRefund = false;
@@ -126,6 +136,23 @@ export async function startPaymobFixture(): Promise<PaymobFixture> {
       const merchantReference = String(body.merchant_order_id ?? '');
       const transaction = transactions.get(merchantReference);
       if (!transaction) return json(res, 404, { detail: 'not found' });
+      const refund = lastRefunds.get(merchantReference);
+      if (!refund) return json(res, 200, transactionObject(transaction));
+      return json(res, 200, {
+        ...transactionObject(transaction),
+        id: refund.id,
+        amount_cents: refund.amountMinor,
+        is_refund: true,
+        is_refunded: false,
+        has_parent_transaction: true,
+        parent_transaction: refund.parentId,
+        refunded_amount_cents: 0,
+      });
+    }
+    if (req.method === 'GET' && url.pathname.startsWith('/api/acceptance/transactions/')) {
+      const id = Number(url.pathname.slice('/api/acceptance/transactions/'.length));
+      const transaction = parentsById.get(id);
+      if (!transaction) return json(res, 404, { detail: 'not found' });
       return json(res, 200, transactionObject(transaction));
     }
     if (req.method === 'POST' && url.pathname === '/api/acceptance/void_refund/refund') {
@@ -137,12 +164,20 @@ export async function startPaymobFixture(): Promise<PaymobFixture> {
         return json(res, 400, { message: 'refund refused' });
       }
       transaction.refundedAmountMinor += amount;
+      const refundId = nextTransaction++;
+      lastRefunds.set(transaction.merchantReference, {
+        id: refundId,
+        parentId: transaction.id,
+        orderId: transaction.orderId,
+        merchantReference: transaction.merchantReference,
+        amountMinor: amount,
+      });
       if (loseRefund) {
         loseRefund = false;
         res.destroy();
         return;
       }
-      return json(res, 200, { id: nextTransaction++, success: true, pending: false, amount_cents: amount, currency: 'EGP' });
+      return json(res, 200, { id: refundId, success: true, pending: false, amount_cents: amount, currency: 'EGP' });
     }
     json(res, 404, { detail: 'missing' });
   });
@@ -166,6 +201,7 @@ export async function startPaymobFixture(): Promise<PaymobFixture> {
       refundedAmountMinor: 0,
     };
     transactions.set(merchantReference, transaction);
+    parentsById.set(transaction.id, transaction);
     if (deliverCallback && intention.notificationUrl) {
       const hmac = fixture.sign(transaction);
       const target = new URL(intention.notificationUrl);

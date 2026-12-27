@@ -165,6 +165,20 @@ const envSchema = z.object({
 
 export type AppEnv = z.infer<typeof envSchema>;
 
+/** Egypt dashboard keys use egy_sk_test_/egy_pk_test_; older Accept keys use sk_test_/pk_test_. */
+export function isPaymobTestSecretKey(value: string): boolean {
+  return value.startsWith('sk_test_') || value.startsWith('egy_sk_test_');
+}
+
+export function isPaymobTestPublicKey(value: string): boolean {
+  return value.startsWith('pk_test_') || value.startsWith('egy_pk_test_');
+}
+
+export function isPaymobLiveKey(value: string): boolean {
+  return value.startsWith('sk_live') || value.startsWith('pk_live')
+    || value.startsWith('egy_sk_live') || value.startsWith('egy_pk_live');
+}
+
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
   const parsed = envSchema.safeParse(source);
   if (!parsed.success) {
@@ -212,10 +226,10 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     }
     const secret = env.PAYMOB_SECRET_KEY ?? '';
     const publicKey = env.PAYMOB_PUBLIC_KEY ?? '';
-    if (!secret.startsWith('sk_test_') || !publicKey.startsWith('pk_test_')) {
-      throw new Error('Paymob sandbox requires sk_test_ and pk_test_ keys');
+    if (!isPaymobTestSecretKey(secret) || !isPaymobTestPublicKey(publicKey)) {
+      throw new Error('Paymob sandbox requires test secret and public keys');
     }
-    if (secret.startsWith('sk_live') || publicKey.startsWith('pk_live')) {
+    if (isPaymobLiveKey(secret) || isPaymobLiveKey(publicKey)) {
       throw new Error('Live Paymob keys are refused');
     }
     if (!env.PAYMOB_API_KEY || !env.PAYMOB_HMAC_SECRET || !env.PAYMOB_INTEGRATION_ID) {
