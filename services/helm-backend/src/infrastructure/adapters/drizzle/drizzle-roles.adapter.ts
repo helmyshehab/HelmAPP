@@ -1,5 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { APP_ENV, type AppEnv } from '../../config/env';
 import type { AppRole } from '../../ports/auth.port';
 import type { RolesPort } from '../../ports/roles.port';
@@ -18,6 +18,15 @@ export class DrizzleRolesAdapter implements RolesPort {
     @Optional() @Inject(DRIZZLE) injected?: DrizzleClient | null,
   ) {
     this.db = injected ?? (env.DATABASE_URL ? createDrizzleClient(env.DATABASE_URL) : null);
+  }
+
+  async isAccountDeletionLocked(userId: string): Promise<boolean> {
+    if (!this.db) return false;
+    const [row] = await this.db.execute(sql`
+      select 1 from identity.account_deletion_requests
+      where user_id = ${userId}::uuid and processing_at is not null
+    `);
+    return Boolean(row);
   }
 
   async listActiveRoles(userId: string): Promise<AppRole[]> {

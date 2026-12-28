@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:helm_api_client/helm_api_client.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../auth/traveler_session.dart';
 import '../theme/helm_appearance_menu.dart';
@@ -17,6 +19,9 @@ class ProfileTab extends StatefulWidget {
     super.key,
     required this.auth,
     this.themeController,
+    this.apiClient,
+    this.privacyPolicyUrl =
+        const String.fromEnvironment('HELM_PRIVACY_POLICY_URL'),
     this.hasPendingBuildHandoff = false,
     this.onOpenTrips,
     this.onOpenSupportInbox,
@@ -25,6 +30,8 @@ class ProfileTab extends StatefulWidget {
   });
 
   final TravelerAuth auth;
+  final HelmApiClient? apiClient;
+  final String privacyPolicyUrl;
   final HelmThemeController? themeController;
 
   /// True when Explore/Packages sent the traveler here to unlock Build.
@@ -187,14 +194,109 @@ class _ProfileTabState extends State<ProfileTab> {
     setState(() => _pending = false);
   }
 
+  Future<void> _openPrivacy() async {
+    final uri = Uri.tryParse(widget.privacyPolicyUrl);
+    if (uri != null &&
+        uri.scheme == 'https' &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty) {
+      try {
+        if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+      } catch (_) {
+        // A platform without a URL handler can still show the in-app notice.
+      }
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Privacy information'),
+        content: const SingleChildScrollView(
+          child: Text(
+            'HELM uses your account details to sign you in and manage your '
+            'saved trips. Your account settings include a request to delete '
+            'your account. HELM reviews booking or payment records before '
+            'removal. Trip Mode may save vouchers or photos on this device.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _requestDeletion(TravelerSession session) async {
+    final client = widget.apiClient;
+    if (client == null || _pending) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Request account deletion?'),
+        content: const Text(
+          'HELM will review your request before deleting your account and '
+          'saved trips. Any booking or payment records will be reviewed '
+          'before removal.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('profile-confirm-deletion'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Request deletion'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        _pending ||
+        widget.auth.session?.userId != session.userId) {
+      return;
+    }
+    setState(() {
+      _pending = true;
+      _error = null;
+      _info = null;
+    });
+    try {
+      await client.requestAccountDeletion(
+        accessToken: widget.auth.session!.accessToken,
+      );
+      if (!mounted || widget.auth.session?.userId != session.userId) return;
+      setState(
+          () => _info = 'Account deletion requested. HELM will review it.');
+    } catch (_) {
+      if (!mounted || widget.auth.session?.userId != session.userId) return;
+      setState(() => _error = 'We couldn’t submit your request. Try again.');
+    } finally {
+      if (mounted && widget.auth.session?.userId == session.userId) {
+        setState(() => _pending = false);
+      }
+    }
+  }
+
+  Widget _privacyLink() => TextButton(
+        key: const Key('profile-privacy'),
+        onPressed: _openPrivacy,
+        child: const Text('Privacy policy'),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final session = widget.auth.session;
     return ListenableBuilder(
       listenable: widget.auth.sessionListenable,
       builder: (context, _) {
-        final current = widget.auth.session ?? session;
-        return current == null ? _guestBody(context) : _signedInBody(context, current);
+        final current = widget.auth.session;
+        return current == null
+            ? _guestBody(context)
+            : _signedInBody(context, current);
       },
     );
   }
@@ -322,6 +424,7 @@ class _ProfileTabState extends State<ProfileTab> {
           const SizedBox(height: HelmSpacing.xxl),
           _appearanceRow(context, widget.themeController!),
         ],
+        _privacyLink(),
       ],
     );
   }
@@ -383,7 +486,18 @@ class _ProfileTabState extends State<ProfileTab> {
             style: TextStyle(color: theme.colorScheme.error),
           ),
         ],
+        if (_info != null) ...[
+          const SizedBox(height: HelmSpacing.md),
+          Text(_info!, key: const Key('profile-deletion-info')),
+        ],
         const SizedBox(height: HelmSpacing.xl),
+        _privacyLink(),
+        if (widget.apiClient != null)
+          TextButton(
+            key: const Key('profile-delete-account'),
+            onPressed: _pending ? null : () => _requestDeletion(session),
+            child: const Text('Delete account'),
+          ),
         OutlinedButton(
           key: const Key('profile-sign-out'),
           onPressed: _pending ? null : _signOut,

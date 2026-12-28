@@ -6,6 +6,7 @@ import {
   type AuthPrincipal,
 } from '../../infrastructure/ports/auth.port';
 import { ROLES_PORT, type RolesPort } from '../../infrastructure/ports/roles.port';
+import { AppException } from '../errors/app.exception';
 import { StructuredLogger } from '../logging/structured-logger';
 
 /**
@@ -22,6 +23,9 @@ export class PrincipalResolver {
 
   async resolveFromAccessToken(accessToken: string): Promise<AuthPrincipal> {
     const verified = await this.auth.verifyAccessToken(accessToken);
+    const deletionLocked = await this.roles.isAccountDeletionLocked?.(verified.userId)
+      .catch(() => { throw AppException.notReady('Could not verify account access'); });
+    if (deletionLocked) throw AppException.unauthorized('Account access has ended');
     try {
       const dbRoles = await this.roles.listActiveRoles(verified.userId);
       const roles: AppRole[] = dbRoles.length > 0 ? [...dbRoles] : ['customer'];

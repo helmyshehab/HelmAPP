@@ -469,6 +469,7 @@ class _HelmShellState extends State<HelmShell> {
       ),
       ProfileTab(
         auth: widget.auth,
+        apiClient: widget.apiClient ?? HelmApiClient(baseUrl: ApiConfig.apiBaseUrl),
         themeController: widget.themeController,
         hasPendingBuildHandoff: _pendingHandoff != null,
         onOpenTrips: _goToTrips,

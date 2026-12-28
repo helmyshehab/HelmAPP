@@ -107,6 +107,102 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /v1/customer/profile/deletion:
+    get:
+      operationId: getAccountDeletionRequest
+      summary: Get the signed-in traveler's own deletion request
+      tags: [identity]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: The current request, or null if the traveler has not requested deletion
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request]
+                properties:
+                  request:
+                    nullable: true
+                    allOf:
+                      - $ref: "#/components/schemas/AccountDeletionRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: requestAccountDeletion
+      summary: Request deletion for the signed-in traveler
+      description: Repeated requests return the original request. Staff review and fulfill the request.
+      tags: [identity]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "202":
+          description: Request recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountDeletionRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/account-deletions:
+    get:
+      operationId: listOpenAccountDeletions
+      summary: List open traveler account deletion requests for administrators
+      tags: [identity]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Up to 100 open requests, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/AccountDeletionRequest"
+                        - type: object
+                          required: [userId]
+                          properties:
+                            userId: { type: string, format: uuid }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/account-deletions/{userId}/fulfill:
+    post:
+      operationId: fulfillAccountDeletion
+      summary: Fulfill a reviewed traveler account deletion request
+      description: Accounts with booking or quote records require retention review. A failed identity provider deletion can be retried.
+      tags: [identity]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Account deletion completed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [completed] }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: Account has records requiring a retention review
+        "503":
+          description: Fulfillment unavailable or auth deletion requires retry
   /v1/trips/drafts:
     get:
       operationId: listTripDrafts
@@ -4482,6 +4578,12 @@ components:
           type: string
           description: database = identity.user_roles; fallback = fail-closed customer-only
           enum: [database, fallback]
+    AccountDeletionRequest:
+      type: object
+      required: [requestedAt, status]
+      properties:
+        requestedAt: { type: string, format: date-time }
+        status: { type: string, enum: [pending, processing, completed] }
     BootstrapCustomerProfileResponse:
       type: object
       required:

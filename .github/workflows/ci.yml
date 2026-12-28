@@ -133,6 +133,17 @@ jobs:
           grep -E 'Review hotel changes a price increase explains HELM review and offers no Accept$' "$out"
           grep -E 'Review hotel changes a lost accept response recovers without a second acceptance$' "$out"
           grep -E '\+8: All tests passed!$' "$out"
+      - name: Profile and traveler account deletion (must not skip)
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          flutter test --no-pub --reporter expanded \
+            test/profile_tab_test.dart test/profile_account_deletion_test.dart | tee "$out"
+          if grep -Ei '(^|[[:space:]])(skipped|skip:)|~[1-9][0-9]*' "$out"; then
+            echo 'A Profile test was skipped'
+            exit 1
+          fi
+          grep -E '\+16: All tests passed!$' "$out"
       - name: Staff-issued stay quote (must not skip)
         run: |
           set -euo pipefail
@@ -347,6 +358,18 @@ jobs:
             test/customer-profile-bootstrap.test.ts | tee "$out"
           grep -E '^# tests 2$' "$out"
           grep -E '^# pass 2$' "$out"
+          grep -E '^# fail 0$' "$out"
+          grep -E '^# skipped 0$' "$out"
+      - name: Traveler account deletion Nest HTTP (must not skip)
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          pnpm --filter @helm/helm-backend exec node --import tsx --test --test-reporter=tap \
+            --test-timeout=120000 test/account-deletion.integration.test.ts | tee "$out"
+          grep -E '^# tests 1$' "$out"
+          grep -E '^# pass 1$' "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
       - name: Trip drafts Nest HTTP (must not skip)

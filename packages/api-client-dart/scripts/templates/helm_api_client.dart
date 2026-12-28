@@ -1024,6 +1024,16 @@ class HelmApiClient {
     );
   }
 
+  Future<void> requestAccountDeletion({required String accessToken}) async {
+    final res = await _http.post(
+      _u('/v1/customer/profile/deletion'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    if (res.statusCode != 202) {
+      throw Exception('requestAccountDeletion failed: ${res.statusCode}');
+    }
+  }
+
   /// Observe flight and hotel prices for the default-off two-adult Phuket pilot.
   Future<Map<String, dynamic>> observePhuketLiveQuotePilot({
     required String accessToken,
