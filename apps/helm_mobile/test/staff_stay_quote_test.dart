@@ -436,6 +436,58 @@ void main() {
       expect(server.payCalls, 1);
     });
 
+    testWidgets('a failed Paymob launch lets the traveler reopen checkout',
+        (tester) async {
+      final server = _Server(quote: {
+        ..._quote(status: 'accepted', acceptedRevision: 1),
+        'livePayment': true,
+      });
+      final auth = FakeTravelerAuth(
+        initial: TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+      );
+      addTearDown(auth.dispose);
+      tester.view.physicalSize = const Size(1000, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      var opens = 0;
+      await tester.pumpWidget(MaterialApp(
+        home: StayQuoteScreen(
+          api: server.client,
+          auth: auth,
+          accessToken: 'token-a',
+          quoteId: _quoteId,
+          openHostedCheckout: (_) async {
+            opens++;
+            return false;
+          },
+        ),
+      ));
+      await tester.pumpAndSettle();
+      Future<http.Response> pending() async => server.json({
+            'bookingId': _bookingId,
+            'paymentAttempt': {
+              'status': 'pending',
+              'checkoutUrl': 'https://eg.checkout.paymob.com/',
+            },
+          });
+
+      for (var attempt = 0; attempt < 2; attempt++) {
+        server.nextPay = pending;
+        await tester.tap(find.byKey(const Key('stay-quote-pay')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Could not open Paymob'), findsOneWidget);
+        expect(find.textContaining('Payment is still pending'), findsNothing);
+      }
+      expect(opens, 2);
+      final keys = server.requests
+          .where((request) => request.url.path == '/v1/planner/checkout/pay')
+          .map((request) =>
+              (jsonDecode(request.body) as Map)['clientRequestKey']);
+      expect(keys.length, 2);
+      expect(keys.toSet(), hasLength(1));
+    });
+
     testWidgets('live checkout stops if the accepted total changes',
         (tester) async {
       final server = _Server(quote: {

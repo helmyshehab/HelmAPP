@@ -145,7 +145,8 @@ jobs:
           grep -E 'Staff-issued stay quote a pending stay has no voucher and a confirmed stay opens the PDF$' "$out"
           grep -E 'Staff-issued stay quote live checkout explains the charge and sends acknowledgement$' "$out"
           grep -E 'Staff-issued stay quote live checkout stops if the accepted total changes$' "$out"
-          grep -E '\+10: All tests passed!$' "$out"
+          grep -E 'Staff-issued stay quote a failed Paymob launch lets the traveler reopen checkout$' "$out"
+          grep -E '\+11: All tests passed!$' "$out"
       # Flutter 3.27.4 LocalFileComparator writes diffs beside the test file,
       # not under goldens/<os>/. Verified path: apps/helm_mobile/test/failures/.
       - name: Upload feel-step golden failure images
