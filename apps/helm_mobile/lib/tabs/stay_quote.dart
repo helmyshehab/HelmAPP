@@ -30,6 +30,7 @@ class TravelerStayQuote {
     required this.cancellationNote,
     required this.roomNote,
     required this.expiresAt,
+    this.livePayment = false,
   });
 
   final String id;
@@ -51,6 +52,7 @@ class TravelerStayQuote {
   final String? cancellationNote;
   final String roomNote;
   final String expiresAt;
+  final bool livePayment;
 
   bool get acceptedCurrent =>
       status == 'accepted' && acceptedRevision == revision;
@@ -84,6 +86,7 @@ class TravelerStayQuote {
       roomNote: room['note'] as String? ??
           'Property-level stay: no specific room or villa was promised.',
       expiresAt: json['expiresAt'] as String? ?? '',
+      livePayment: json['livePayment'] == true,
     );
   }
 }
@@ -304,14 +307,11 @@ class _StayQuoteScreenState extends State<StayQuoteScreen> {
       _error = null;
     });
     try {
-      final bookingId = await _payAcceptedQuote(shown);
-      if (!mounted) return;
-      await _openBooking(bookingId);
+      await _finishCheckout(await _payAcceptedQuote(shown));
     } catch (_) {
       try {
-        final bookingId = await _payAcceptedQuote(shown);
-        if (!mounted) return;
-        await _openBooking(bookingId);
+        if (shown.livePayment) rethrow;
+        await _finishCheckout(await _payAcceptedQuote(shown));
       } catch (_) {
         if (!mounted) return;
         try {
@@ -328,7 +328,7 @@ class _StayQuoteScreenState extends State<StayQuoteScreen> {
               _error = 'This quote has expired.';
             } else {
               _error =
-                  'Mock payment could not be completed. Accept the current unexpired quote first.';
+                  'Could not complete checkout. Review your current quote and try again.';
             }
           });
         } catch (_) {
@@ -336,37 +336,66 @@ class _StayQuoteScreenState extends State<StayQuoteScreen> {
           setState(() {
             _paying = false;
             _error =
-                'Mock payment could not be completed. Accept the current unexpired quote first.';
+                'Could not complete checkout. Review your current quote and try again.';
           });
         }
       }
     }
   }
 
-  Future<String> _payAcceptedQuote(TravelerStayQuote quote) async {
+  Future<void> _finishCheckout(String? bookingId) async {
+    if (!mounted) return;
+    if (bookingId == null) {
+      setState(() {
+        _paying = false;
+        _notice = 'Payment is still pending. Return here to check again.';
+      });
+      return;
+    }
+    await _openBooking(bookingId);
+  }
+
+  Future<String?> _payAcceptedQuote(TravelerStayQuote quote) async {
     final offer = await widget.api.preparePhuketCheckoutOffer(
       accessToken: widget.accessToken,
       draftId: quote.draftId,
       clientRequestKey: 'staff-quote-${quote.id}-r${quote.revision}',
     );
+    if (quote.livePayment) {
+      final payment = offer['payment'] as Map?;
+      if (payment?['mockPayment'] != false ||
+          payment?['syntheticPricing'] != false ||
+          payment?['dueNowMinor'] != quote.totalMinor ||
+          payment?['currency'] != quote.currency ||
+          payment?['balanceMinor'] != 0) {
+        throw StateError(
+            'The live checkout total differs from the accepted quote.');
+      }
+    }
     final paid = await widget.api.payPhuketCheckoutOffer(
       accessToken: widget.accessToken,
       offerToken: offer['offerToken'] as String,
       offerFingerprint: offer['offerFingerprint'] as String,
       clientRequestKey: 'staff-quote-pay-${quote.id}-r${quote.revision}',
+      acknowledgeLivePayment: quote.livePayment,
     );
     final attempt = paid['paymentAttempt'] as Map?;
     if (attempt?['status'] == 'failed') {
-      throw Exception('Mock payment failed');
+      throw Exception('Payment failed');
     }
     final bookingId = paid['bookingId'] as String?;
     if (bookingId == null || bookingId.isEmpty) {
-      throw Exception('Mock payment did not return a booking');
+      throw Exception('Payment did not return a booking');
     }
     if (attempt?['status'] == 'pending') {
       final checkoutUrl = attempt?['checkoutUrl'] as String?;
       if (checkoutUrl != null && checkoutUrl.isNotEmpty) {
-        await launchUrl(Uri.parse(checkoutUrl), mode: LaunchMode.externalApplication);
+        final url = Uri.parse(checkoutUrl);
+        if (quote.livePayment &&
+            url.origin != 'https://eg.checkout.paymob.com') {
+          throw StateError('Unexpected Paymob checkout URL.');
+        }
+        await launchUrl(url, mode: LaunchMode.externalApplication);
       }
       for (var i = 0; i < 6; i++) {
         await Future<void>.delayed(const Duration(seconds: 2));
@@ -376,7 +405,7 @@ class _StayQuoteScreenState extends State<StayQuoteScreen> {
         );
         if (view['paymentStatus'] == 'paid_in_full') return bookingId;
       }
-      throw Exception('Payment is still pending');
+      return null;
     }
     return bookingId;
   }
@@ -550,10 +579,16 @@ class _StayQuoteScreenState extends State<StayQuoteScreen> {
                       FilledButton(
                         key: const Key('stay-quote-pay'),
                         onPressed: _paying ? null : _pay,
-                        child: Text(_paying ? 'Paying…' : 'Pay mock total'),
+                        child: Text(_paying
+                            ? 'Opening checkout…'
+                            : quote.livePayment
+                                ? 'Continue to Paymob'
+                                : 'Pay mock total'),
                       ),
                       Text(
-                        'Mock payment — no real charge.',
+                        quote.livePayment
+                            ? 'Paymob will show the full amount for you to approve. Your stay is pending until HELM confirms it.'
+                            : 'Mock payment — no real charge.',
                         style: textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),

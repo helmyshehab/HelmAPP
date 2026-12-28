@@ -1,14 +1,16 @@
 import { z } from 'zod';
 
-const theannaSandboxApproval = z.preprocess((value) => {
+function parseEnvironmentJson(value: unknown): unknown {
   if (value === '') return undefined;
   if (typeof value !== 'string') return value;
   try { return JSON.parse(value) as unknown; } catch { return value; }
-}, z.object({
+}
+
+const theannaApproval = z.object({
   quoteId: z.string().uuid(),
   travelerId: z.string().uuid(),
   revision: z.number().int().positive().max(2_147_483_647),
-}).strict().optional());
+}).strict();
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -31,7 +33,7 @@ const envSchema = z.object({
   SUPABASE_JWT_ISSUER: z.string().url().optional().or(z.literal('').transform(() => undefined)),
 
   AI_PROVIDER: z.enum(['mock']).default('mock'),
-  PAYMENT_PROVIDER: z.enum(['mock', 'paymob_sandbox']).default('mock'),
+  PAYMENT_PROVIDER: z.enum(['mock', 'paymob_sandbox', 'paymob_live']).default('mock'),
   PAYMOB_SECRET_KEY: z.string().min(1).optional(),
   PAYMOB_PUBLIC_KEY: z.string().min(1).optional(),
   PAYMOB_API_KEY: z.string().min(1).optional(),
@@ -115,7 +117,12 @@ const envSchema = z.object({
   /** Staff-issued property-level stay quotes; honored only with NODE_ENV=test and mock or Paymob sandbox payments. */
   PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED: z.enum(['true', 'false']).default('false'),
   /** Approves exactly one quote revision for one traveler in the isolated Paymob sandbox. */
-  PLANNER_THEANNA_SANDBOX_APPROVAL: theannaSandboxApproval,
+  PLANNER_THEANNA_SANDBOX_APPROVAL: z.preprocess(parseEnvironmentJson, theannaApproval.optional()),
+  /** Production collection is disabled independently of settlement and refunds for existing intents. */
+  PLANNER_THEANNA_PAYMOB_LIVE_ENABLED: z.enum(['true', 'false']).default('false'),
+  PLANNER_THEANNA_PAYMOB_LIVE_APPROVAL: z.preprocess(parseEnvironmentJson, theannaApproval.extend({
+    totalMinor: z.number().int().positive().max(2_147_483_647),
+  }).optional()),
   PLANNER_AIR_ARABIA_VERIFIED_FARES_JSON: z.string().max(32768).optional(),
   PLANNER_AIR_ARABIA_VERIFIED_ONE_WAY_FARES_JSON: z.string().max(32768).optional(),
   PLANNER_AIR_ARABIA_PILOT_FARE_JSON: z.string().max(1024).optional(),
@@ -176,6 +183,12 @@ const envSchema = z.object({
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
+
+export type PaymobProvider = Exclude<AppEnv['PAYMENT_PROVIDER'], 'mock'>;
+
+export function isPaymobProvider(provider: AppEnv['PAYMENT_PROVIDER']): provider is PaymobProvider {
+  return provider === 'paymob_sandbox' || provider === 'paymob_live';
+}
 
 /** Egypt dashboard keys use egy_sk_test_/egy_pk_test_; older Accept keys use sk_test_/pk_test_. */
 export function isPaymobTestSecretKey(value: string): boolean {
@@ -240,6 +253,37 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     throw new Error('Theanna approval requires Paymob sandbox test mode with the general stay flags off');
   }
 
+  const liveEnabled = env.PLANNER_THEANNA_PAYMOB_LIVE_ENABLED === 'true';
+  if ((liveEnabled || env.PLANNER_THEANNA_PAYMOB_LIVE_APPROVAL) && env.PAYMENT_PROVIDER !== 'paymob_live') {
+    throw new Error('Theanna live settings require PAYMENT_PROVIDER=paymob_live');
+  }
+  if (env.PAYMENT_PROVIDER === 'paymob_live') {
+    if (env.NODE_ENV !== 'production' || env.AUTH_PROVIDER !== 'supabase_jwt' ||
+        !env.PLANNER_THEANNA_PAYMOB_LIVE_APPROVAL ||
+        env.PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED !== 'false' ||
+        env.PLANNER_THAILAND_EXACT_UNIT_STAYS_ENABLED !== 'false' || env.PLANNER_BALI_STAY_MOCK_ENABLED !== 'false') {
+      throw new Error('Paymob live requires production Supabase auth, one Theanna approval, and general stay flags off');
+    }
+    if (!/^(egy_)?sk_live_\S+$/.test(env.PAYMOB_SECRET_KEY ?? '') ||
+        !/^(egy_)?pk_live_\S+$/.test(env.PAYMOB_PUBLIC_KEY ?? '') ||
+        !env.PAYMOB_API_KEY || !env.PAYMOB_HMAC_SECRET || !env.PAYMOB_INTEGRATION_ID) {
+      throw new Error('Paymob live requires live secret and public keys, API key, HMAC secret, and live card integration ID');
+    }
+    if ((env.PAYMOB_BASE_URL ?? 'https://accept.paymob.com') !== 'https://accept.paymob.com' ||
+        new URL(env.PAYMOB_CHECKOUT_URL ?? 'https://eg.checkout.paymob.com/').href !== 'https://eg.checkout.paymob.com/') {
+      throw new Error('Paymob live uses only the official Egypt API and hosted checkout');
+    }
+    const callback = env.PAYMOB_NOTIFICATION_URL && new URL(env.PAYMOB_NOTIFICATION_URL);
+    if (!callback || callback.protocol !== 'https:' || !callback.hostname.includes('.') ||
+        callback.hostname.endsWith('.localhost') || callback.username || callback.password || callback.search || callback.hash ||
+        callback.pathname !== '/v1/planner/checkout/paymob/callback') {
+      throw new Error('Paymob live requires an HTTPS notification URL for the HELM callback route');
+    }
+    if (env.PAYMOB_REDIRECTION_URL && new URL(env.PAYMOB_REDIRECTION_URL).protocol !== 'https:') {
+      throw new Error('Paymob live redirect must use HTTPS');
+    }
+  }
+
   if (env.PAYMENT_PROVIDER === 'paymob_sandbox') {
     if (env.NODE_ENV !== 'test') {
       throw new Error('PAYMENT_PROVIDER=paymob_sandbox is allowed only when NODE_ENV=test');
@@ -264,7 +308,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     if (base !== 'https://accept.paymob.com' && !localFixture(base)) {
       throw new Error('Paymob sandbox base URL must be accept.paymob.com or a local fixture');
     }
-    if (!checkout.startsWith('https://eg.checkout.paymob.com') && !localFixture(checkout)) {
+    if (new URL(checkout).href !== 'https://eg.checkout.paymob.com/' && !localFixture(checkout)) {
       throw new Error('Paymob sandbox checkout URL must be the Egypt hosted checkout or a local fixture');
     }
   }

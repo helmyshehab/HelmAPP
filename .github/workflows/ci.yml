@@ -143,7 +143,9 @@ jobs:
           grep -E 'Staff-issued stay quote an expired quote has no Accept or Pay action$' "$out"
           grep -E 'Staff-issued stay quote a lost accept response recovers without a second acceptance$' "$out"
           grep -E 'Staff-issued stay quote a pending stay has no voucher and a confirmed stay opens the PDF$' "$out"
-          grep -E '\+8: All tests passed!$' "$out"
+          grep -E 'Staff-issued stay quote live checkout explains the charge and sends acknowledgement$' "$out"
+          grep -E 'Staff-issued stay quote live checkout stops if the accepted total changes$' "$out"
+          grep -E '\+10: All tests passed!$' "$out"
       # Flutter 3.27.4 LocalFileComparator writes diffs beside the test file,
       # not under goldens/<os>/. Verified path: apps/helm_mobile/test/failures/.
       - name: Upload feel-step golden failure images
@@ -838,9 +840,10 @@ jobs:
           grep -E '^ok [0-9]+ - Paymob processed callback HMAC concatenates the documented field order$' "$out"
           grep -E '^ok [0-9]+ - Paymob sandbox staff quote: pending checkout settles only after verified Paymob results$' "$out"
           grep -E '^ +ok [0-9]+ - Theanna pilot admits only the approved quote revision and assigned traveler$' "$out"
+          grep -E '^ +ok [0-9]+ - Theanna live mode rejects sandbox evidence and settles one approved EGP charge$' "$out"
           if grep -E '# (SKIP|TODO)' "$out"; then exit 1; fi
-          grep -E '^# tests 17$' "$out"
-          grep -E '^# pass 17$' "$out"
+          grep -E '^# tests 19$' "$out"
+          grep -E '^# pass 19$' "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
 

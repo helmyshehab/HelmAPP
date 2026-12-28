@@ -15,6 +15,8 @@ export type PaymentIntent = {
     email: string;
     phoneNumber: string;
   };
+  /** Checkout offer expiry for a live Paymob intention. */
+  expiresAt?: string;
   notificationUrl?: string;
   redirectionUrl?: string;
   /** Test seam: mock adapter fails when true. */
@@ -53,7 +55,7 @@ export type ProviderPaymentSnapshot = {
   currency: string;
   success: boolean;
   pending: boolean;
-  isLive: boolean;
+  isLive: boolean | null;
   isRefund: boolean;
   refundedAmountMinor: number;
 };

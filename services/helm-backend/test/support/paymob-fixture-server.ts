@@ -23,6 +23,7 @@ type Transaction = {
   amountMinor: number;
   success: boolean;
   pending: boolean;
+  isLive?: boolean;
   refundedAmountMinor: number;
 };
 
@@ -38,11 +39,12 @@ export type PaymobFixture = {
   baseUrl: string;
   checkoutUrl: string;
   intentionCalls: number;
+  latestIntentionExpiration?: number;
   refundCalls: number;
   loseNextIntentionResponse(): void;
   pauseNextRefund(): { received: Promise<void>; release(): void };
   close(): Promise<void>;
-  complete(merchantReference: string, outcome: 'success' | 'decline', deliverCallback: boolean): Promise<Transaction>;
+  complete(merchantReference: string, outcome: 'success' | 'decline', deliverCallback: boolean, isLive?: boolean): Promise<Transaction>;
   callbackBody(transaction: Transaction): Record<string, unknown>;
   sign(transaction: Transaction): string;
   loseNextRefundResponse(): void;
@@ -78,7 +80,7 @@ function transactionObject(transaction: Transaction) {
     currency: 'EGP',
     source_data: { pan: '2346', type: 'card', sub_type: 'MasterCard' },
     error_occured: !transaction.success,
-    is_live: false,
+    is_live: transaction.isLive ?? false,
     refunded_amount_cents: transaction.refundedAmountMinor,
     owner: 1,
     is_refund: false,
@@ -129,6 +131,7 @@ export async function startPaymobFixture(): Promise<PaymobFixture> {
         notificationUrl: typeof body.notification_url === 'string' ? body.notification_url : null,
       };
       fixture.intentionCalls += 1;
+      fixture.latestIntentionExpiration = typeof body.expiration === 'number' ? body.expiration : undefined;
       intentions.set(merchantReference, intention);
       if (loseIntention) {
         loseIntention = false;
@@ -210,7 +213,7 @@ export async function startPaymobFixture(): Promise<PaymobFixture> {
   fixture.baseUrl = `http://127.0.0.1:${address.port}`;
   fixture.checkoutUrl = `${fixture.baseUrl}/checkout`;
   fixture.close = () => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-  fixture.complete = async (merchantReference, outcome, deliverCallback) => {
+  fixture.complete = async (merchantReference, outcome, deliverCallback, isLive = false) => {
     const intention = intentions.get(merchantReference);
     if (!intention) throw new Error(`unknown reference ${merchantReference}`);
     const transaction: Transaction = {
@@ -220,6 +223,7 @@ export async function startPaymobFixture(): Promise<PaymobFixture> {
       amountMinor: intention.amountMinor,
       success: outcome === 'success',
       pending: false,
+      isLive,
       refundedAmountMinor: 0,
     };
     transactions.set(merchantReference, transaction);

@@ -130,6 +130,7 @@ class _Server {
   final List<http.Request> requests = [];
   final List<int> accepted = [];
   int payCalls = 0;
+  int? preparedTotalOverride;
   Future<http.Response> Function(int revision)? nextAccept;
   Future<http.Response> Function()? nextPay;
 
@@ -192,6 +193,15 @@ class _Server {
         return json({
           'offerToken': 'offer-token',
           'offerFingerprint': 'offer-fingerprint',
+          if (quote['livePayment'] == true)
+            'payment': {
+              'mockPayment': false,
+              'syntheticPricing': false,
+              'currency': 'EGP',
+              'dueNowMinor': preparedTotalOverride ??
+                  (quote['travelerTotal'] as Map)['totalMinor'],
+              'balanceMinor': 0,
+            },
         });
       }
       if (path == '/v1/planner/checkout/pay') {
@@ -401,6 +411,46 @@ void main() {
       expect(find.byKey(const Key('stay-quote-pay')), findsOneWidget);
       expect(find.byKey(const Key('stay-quote-error')), findsNothing);
       expect(server.payCalls, 0);
+    });
+
+    testWidgets('live checkout explains the charge and sends acknowledgement',
+        (tester) async {
+      final server = _Server(quote: {
+        ..._quote(status: 'accepted', acceptedRevision: 1),
+        'livePayment': true,
+      });
+      await _pumpTrips(tester, server);
+      await _openQuote(tester);
+
+      expect(find.text('Continue to Paymob'), findsOneWidget);
+      expect(find.textContaining('Paymob will show the full amount'),
+          findsOneWidget);
+      expect(find.text('Pay mock total'), findsNothing);
+      await tester.tap(find.byKey(const Key('stay-quote-pay')));
+      await tester.pumpAndSettle();
+
+      final request = server.requests.singleWhere(
+        (request) => request.url.path == '/v1/planner/checkout/pay',
+      );
+      expect((jsonDecode(request.body) as Map)['acknowledgeLivePayment'], true);
+      expect(server.payCalls, 1);
+    });
+
+    testWidgets('live checkout stops if the accepted total changes',
+        (tester) async {
+      final server = _Server(quote: {
+        ..._quote(status: 'accepted', acceptedRevision: 1),
+        'livePayment': true,
+      })
+        ..preparedTotalOverride = 1;
+      await _pumpTrips(tester, server);
+      await _openQuote(tester);
+
+      await tester.tap(find.byKey(const Key('stay-quote-pay')));
+      await tester.pumpAndSettle();
+
+      expect(server.payCalls, 0);
+      expect(find.byKey(const Key('stay-quote-error')), findsOneWidget);
     });
 
     testWidgets(

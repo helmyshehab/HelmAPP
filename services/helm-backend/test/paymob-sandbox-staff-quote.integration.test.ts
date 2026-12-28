@@ -484,6 +484,112 @@ test('Paymob sandbox staff quote: pending checkout settles only after verified P
         env.PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED = 'true';
       }
     });
+    await t.test('Theanna live mode rejects sandbox evidence and settles one approved EGP charge', async () => {
+      const quote = await issueQuote();
+      const other = await issueQuote();
+      assert.equal((await acceptQuote(other.id)).status, 200);
+      const sandboxOffer = await prepare(other.draftId, 'live-pilot-sandbox');
+      assert.equal(sandboxOffer.status, 200);
+      const sandboxBooking = await pay(sandboxOffer.json, 'live-pilot-sandbox-pay');
+      assert.equal(sandboxBooking.status, 200);
+      await fixture.complete(sandboxBooking.json.paymentAttempt.merchantReference, 'success', true);
+      const savedProvider = env.PAYMENT_PROVIDER;
+      const savedGeneralFlag = env.PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED;
+      // The provider is a loopback fixture. Startup validation is covered by loadEnv tests.
+      env.PAYMENT_PROVIDER = 'paymob_live';
+      env.PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED = 'false';
+      env.PLANNER_THEANNA_PAYMOB_LIVE_APPROVAL = { quoteId: quote.id, travelerId: CUSTOMER_ID, revision: 1, totalMinor: TOTAL };
+      try {
+        const before = fixture.intentionCalls;
+        assert.equal((await call(`/trips/hotel-quotes/${quote.id}`, customer)).status, 404);
+        env.PLANNER_THEANNA_PAYMOB_LIVE_ENABLED = 'true';
+        env.PLANNER_THEANNA_PAYMOB_LIVE_APPROVAL.quoteId = other.id;
+        const crossModeReplay = await call('/planner/checkout/pay', customer, {
+          offerToken: sandboxOffer.json.offerToken, offerFingerprint: sandboxOffer.json.offerFingerprint,
+          clientRequestKey: 'live-pilot-cross-mode', acknowledgeLivePayment: true,
+        });
+        assert.equal(crossModeReplay.status, 409);
+        env.PLANNER_THEANNA_PAYMOB_LIVE_APPROVAL.quoteId = quote.id;
+        const listed = await call('/trips/hotel-quotes', customer);
+        assert.deepEqual(listed.json.items.map((item: Json) => item.id), [quote.id]);
+        assert.equal(listed.json.items[0].livePayment, true);
+        assert.equal((await call(`/trips/hotel-quotes/${quote.id}`, operator)).status, 404);
+        assert.equal((await acceptQuote(other.id)).status, 404);
+        assert.equal((await acceptQuote(quote.id)).status, 200);
+        const offer = await prepare(quote.draftId, 'live-pilot-approved');
+        assert.equal(offer.status, 200);
+        assert.equal(offer.json.payment.syntheticPricing, false);
+        assert.equal(offer.json.payment.dueNowMinor, TOTAL);
+        assert.equal(offer.json.payment.balanceMinor, 0);
+        const payLive = (key: string) => call('/planner/checkout/pay', customer, {
+          offerToken: offer.json.offerToken, offerFingerprint: offer.json.offerFingerprint,
+          clientRequestKey: key, acknowledgeLivePayment: true,
+        });
+        assert.equal((await pay(offer.json, 'live-pilot-old-client')).status, 409);
+        env.PLANNER_THEANNA_PAYMOB_LIVE_APPROVAL.totalMinor = TOTAL + 1;
+        assert.equal((await payLive('live-pilot-wrong-total')).status, 404);
+        env.PLANNER_THEANNA_PAYMOB_LIVE_APPROVAL.totalMinor = TOTAL;
+        assert.equal(fixture.intentionCalls, before);
+
+        const pending = await payLive('live-pilot-intent');
+        assert.equal(pending.status, 200, JSON.stringify(pending.json));
+        const bookingId = pending.json.bookingId;
+        const reference = pending.json.paymentAttempt.merchantReference;
+        assert.ok(Number.isInteger(fixture.latestIntentionExpiration));
+        assert.ok(fixture.latestIntentionExpiration! > 0 && fixture.latestIntentionExpiration! <= env.PLANNER_PREVIEW_TTL_SECONDS);
+        const statusPath = `/planner/checkout/bookings/${bookingId}/payment-status`;
+        assert.equal(pending.json.paymentStatus, 'awaiting_payment');
+        assert.equal((await payLive('live-pilot-retry')).json.paymentAttempt.merchantReference, reference);
+        assert.equal(fixture.intentionCalls, before + 1);
+        assert.equal(await queueHas(bookingId), false);
+
+        const sandboxResult = await fixture.complete(reference, 'success', true);
+        const callback = (event: typeof sandboxResult) => fetch(`${env.PAYMOB_NOTIFICATION_URL}?hmac=${fixture.sign(event)}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fixture.callbackBody(event)),
+        });
+        assert.equal((await call(statusPath, customer, {})).json.paymentStatus, 'awaiting_payment');
+        // A signed live-looking event cannot settle when authenticated inquiry reports a sandbox result.
+        assert.deepEqual(await (await callback({ ...sandboxResult, isLive: true })).json(), { settled: false });
+        const liveResult = await fixture.complete(reference, 'success', false, true);
+        const orderId = liveResult.orderId;
+        liveResult.orderId += 999;
+        assert.deepEqual(await (await callback(liveResult)).json(), { settled: false });
+        liveResult.orderId = orderId;
+
+        env.PLANNER_THEANNA_PAYMOB_LIVE_ENABLED = 'false';
+        assert.equal((await payLive('live-pilot-stopped')).status, 404);
+        const settled = await callback(liveResult);
+        assert.deepEqual(await settled.json(), { settled: true, reused: false });
+        const repeated = await Promise.all([callback(liveResult), callback(liveResult)]);
+        for (const reply of repeated) assert.deepEqual(await reply.json(), { settled: true, reused: true });
+        assert.equal(await queueHas(bookingId), true);
+        const [charge] = await db!`select id::text as id, provider, status from bookings.payment_intents
+          where booking_id = ${bookingId}::uuid`;
+        assert.equal(charge?.provider, 'paymob_live');
+        assert.equal(charge?.status, 'succeeded');
+        const [totals] = await db!`select (select count(*)::int from bookings.demo_trip_bookings
+          where draft_id = ${quote.draftId}::uuid) as bookings,
+          (select count(*)::int from bookings.payment_intents where booking_id = ${bookingId}::uuid) as intents,
+          (select amount_paid_minor::int from bookings.demo_trip_bookings where id = ${bookingId}::uuid) as paid,
+          (select lifecycle_status::text from catalog.places where id = ${THEANNA_ID}::uuid) as lifecycle`;
+        assert.deepEqual(totals, { bookings: 1, intents: 1, paid: TOTAL, lifecycle: 'draft' });
+
+        const refundInput = { bookingId, paymentIntentId: charge!.id, amountMinor: 250_000,
+          reason: 'Verify live refund against the provider fixture', clientRequestKey: 'paymob-live-fixture-refund' };
+        const refundCalls = fixture.refundCalls;
+        fixture.loseNextRefundResponse();
+        assert.equal((await call('/admin/refunds', administrator, refundInput)).status, 503);
+        const replay = await call('/admin/refunds', administrator, refundInput);
+        assert.equal(replay.json.refund.status, 'succeeded');
+        assert.equal(replay.json.refund.provider, 'paymob_live');
+        assert.equal(fixture.refundCalls, refundCalls + 1);
+      } finally {
+        delete env.PLANNER_THEANNA_PAYMOB_LIVE_APPROVAL;
+        env.PLANNER_THEANNA_PAYMOB_LIVE_ENABLED = 'false';
+        env.PAYMENT_PROVIDER = savedProvider;
+        env.PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED = savedGeneralFlag;
+      }
+    });
   } finally {
     globalThis.fetch = originalFetch;
     await app?.close().catch(() => undefined);

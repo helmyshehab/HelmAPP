@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { APP_ENV, type AppEnv } from '../../config/env';
+import { APP_ENV, type AppEnv, type PaymobProvider } from '../../config/env';
 import type {
   PaymentIntent,
   PaymentPort,
@@ -32,21 +32,30 @@ function minor(value: unknown): number {
 }
 
 /**
- * Paymob sandbox adapter. Test and live share accept.paymob.com; this adapter
- * accepts only test keys and NODE_ENV=test. Browser redirects are not settlement.
+ * Paymob Egypt adapter. Startup configuration separates test and live credentials.
+ * Hosted redirects are informational. Settlement uses verified provider evidence.
  */
 @Injectable()
 export class PaymobPaymentAdapter implements PaymentPort {
-  readonly provider = 'paymob_sandbox';
+  get provider(): PaymobProvider {
+    return this.env.PAYMENT_PROVIDER === 'paymob_live' ? 'paymob_live' : 'paymob_sandbox';
+  }
 
   constructor(@Inject(APP_ENV) private readonly env: AppEnv) {}
 
   async createSession(intent: PaymentIntent): Promise<PaymentSession> {
+    if (this.provider === 'paymob_live' && this.env.PLANNER_THEANNA_PAYMOB_LIVE_ENABLED !== 'true') {
+      return this.failed(intent, 'Theanna live checkout is disabled');
+    }
     if (intent.purpose !== 'full' || intent.currency !== 'EGP' || !intent.amountMinor || !intent.merchantReference) {
-      return this.failed(intent, 'Paymob sandbox collects one full EGP staff-quote payment');
+      return this.failed(intent, 'Paymob collects one full EGP stay payment');
     }
     if (!intent.billing?.phoneNumber) {
       return this.failed(intent, 'Paymob requires a traveler phone number');
+    }
+    const expiration = intent.expiresAt == null ? undefined : Math.floor((Date.parse(intent.expiresAt) - Date.now()) / 1000);
+    if (this.provider === 'paymob_live' && (!expiration || !Number.isFinite(expiration) || expiration < 1)) {
+      return this.failed(intent, 'The live checkout offer has expired');
     }
     const response = await this.request('POST', '/v1/intention/', {
       amount: intent.amountMinor,
@@ -67,6 +76,7 @@ export class PaymobPaymentAdapter implements PaymentPort {
         state: 'NA',
       },
       special_reference: intent.merchantReference,
+      ...(expiration ? { expiration } : {}),
       ...(intent.notificationUrl ? { notification_url: intent.notificationUrl } : {}),
       ...(intent.redirectionUrl ? { redirection_url: intent.redirectionUrl } : {}),
     }, { Authorization: `Token ${this.env.PAYMOB_SECRET_KEY}` });
@@ -75,7 +85,7 @@ export class PaymobPaymentAdapter implements PaymentPort {
     }
     const body = asRecord(response.body);
     const clientSecret = text(body?.client_secret);
-    const orderId = text(body?.intention_order_id) ?? text(body?.id);
+    const orderId = text(body?.intention_order_id) ?? (this.provider === 'paymob_sandbox' ? text(body?.id) : null);
     if (!clientSecret || !orderId) {
       return this.failed(intent, 'Paymob checkout session was incomplete');
     }
@@ -162,7 +172,8 @@ export class PaymobPaymentAdapter implements PaymentPort {
       currency: text(obj.currency) ?? '',
       success: bool(obj.success),
       pending: bool(obj.pending),
-      isLive: bool(obj.is_live),
+      isLive: obj.is_live === false || obj.is_live === 'false' ? false
+        : bool(obj.is_live) ? true : null,
       isRefund: bool(obj.is_refund) || bool(obj.has_parent_transaction),
       refundedAmountMinor: Number.isFinite(minor(obj.refunded_amount_cents)) ? minor(obj.refunded_amount_cents) : 0,
     };
@@ -199,6 +210,7 @@ export class PaymobPaymentAdapter implements PaymentPort {
         headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: controller.signal,
+        redirect: 'error',
       });
       const raw = await response.text();
       let parsed: unknown = null;

@@ -33,6 +33,7 @@ const payOfferBody = z
     offerFingerprint: z.string().min(16).max(128),
     clientRequestKey: z.string().min(8).max(128),
     simulateFailure: z.boolean().optional(),
+    acknowledgeLivePayment: z.boolean().optional(),
   })
   .strict();
 
