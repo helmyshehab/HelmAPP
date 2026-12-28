@@ -167,6 +167,8 @@ DateTime? _stayDate(String raw) {
   return DateTime(year, month, day);
 }
 
+class _CheckoutLaunchFailed implements Exception {}
+
 /// Review and accept one staff-issued quote, then pay through checkout.
 class StayQuoteScreen extends StatefulWidget {
   const StayQuoteScreen({
@@ -176,6 +178,7 @@ class StayQuoteScreen extends StatefulWidget {
     required this.accessToken,
     required this.quoteId,
     this.onOpenTrip,
+    this.openHostedCheckout,
   });
 
   final HelmApiClient api;
@@ -183,6 +186,7 @@ class StayQuoteScreen extends StatefulWidget {
   final String accessToken;
   final String quoteId;
   final OpenTripModeCallback? onOpenTrip;
+  final Future<bool> Function(Uri)? openHostedCheckout;
 
   @override
   State<StayQuoteScreen> createState() => _StayQuoteScreenState();
@@ -308,6 +312,13 @@ class _StayQuoteScreenState extends State<StayQuoteScreen> {
     });
     try {
       await _finishCheckout(await _payAcceptedQuote(shown));
+    } on _CheckoutLaunchFailed {
+      if (!mounted) return;
+      setState(() {
+        _paying = false;
+        _error =
+            'Could not open Paymob. Try again to reopen the same checkout.';
+      });
     } catch (_) {
       try {
         if (shown.livePayment) rethrow;
@@ -395,7 +406,14 @@ class _StayQuoteScreenState extends State<StayQuoteScreen> {
             url.origin != 'https://eg.checkout.paymob.com') {
           throw StateError('Unexpected Paymob checkout URL.');
         }
-        await launchUrl(url, mode: LaunchMode.externalApplication);
+        final bool opened;
+        try {
+          opened = await (widget.openHostedCheckout?.call(url) ??
+              launchUrl(url, mode: LaunchMode.externalApplication));
+        } catch (_) {
+          throw _CheckoutLaunchFailed();
+        }
+        if (!opened) throw _CheckoutLaunchFailed();
       }
       for (var i = 0; i < 6; i++) {
         await Future<void>.delayed(const Duration(seconds: 2));
