@@ -75,6 +75,15 @@ export class AppException extends HttpException {
     });
   }
 
+  static notReady(detail: string) {
+    return new AppException({
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      code: 'NOT_READY',
+      title: 'Service unavailable',
+      detail,
+    });
+  }
+
   static conflict(detail = 'Resource state conflict') {
     return new AppException({
       status: HttpStatus.CONFLICT,

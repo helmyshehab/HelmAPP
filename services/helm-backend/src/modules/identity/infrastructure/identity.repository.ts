@@ -45,6 +45,12 @@ export class IdentityRepository {
     const email = normalizeEmail(input.email);
 
     return db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`);
+      const [deletion] = await tx.execute(sql`
+        select 1 from identity.account_deletion_requests
+        where user_id = ${userId}::uuid and processing_at is not null
+      `);
+      if (deletion) throw AppException.unauthorized('Account access has ended');
       const accountCreated = await this.ensureAccount(tx, userId, email);
       const profileCreated = await this.ensureProfile(tx, userId);
       const row = await this.loadBootstrapRow(tx, userId);

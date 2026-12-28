@@ -6,6 +6,7 @@ import type { AppRole } from './auth.port';
  */
 export interface RolesPort {
   listActiveRoles(userId: string): Promise<AppRole[]>;
+  isAccountDeletionLocked?(userId: string): Promise<boolean>;
 }
 
 export const ROLES_PORT = Symbol('ROLES_PORT');
