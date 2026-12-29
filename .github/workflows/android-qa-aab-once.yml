@@ -1,0 +1,60 @@
+name: Android QA AAB
+on:
+  push:
+    branches: [qa/android-aab-01f2b05]
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    name: Build and verify QA-signed AAB
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+      - name: Build and verify Android bundle
+        working-directory: apps/helm_mobile
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          export HELM_ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/helm-qa.p12"
+          export HELM_ANDROID_KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+          export HELM_ANDROID_KEY_ALIAS=helm-qa
+          export HELM_ANDROID_KEY_PASSWORD="$HELM_ANDROID_KEYSTORE_PASSWORD"
+          echo "::add-mask::$HELM_ANDROID_KEYSTORE_PASSWORD"
+          trap 'rm -f "$HELM_ANDROID_KEYSTORE_PATH"' EXIT
+          keytool -genkeypair -noprompt -alias "$HELM_ANDROID_KEY_ALIAS" \
+            -keystore "$HELM_ANDROID_KEYSTORE_PATH" -storetype PKCS12 \
+            -storepass:env HELM_ANDROID_KEYSTORE_PASSWORD -keypass:env HELM_ANDROID_KEY_PASSWORD \
+            -keyalg RSA -keysize 2048 -validity 7 -dname "CN=HELM Android QA"
+          flutter pub get
+          flutter build appbundle --release --dart-define=HELM_API_BASE_URL=http://127.0.0.1:9
+          bundle=build/app/outputs/bundle/release/app-release.aab
+          jarsigner -verify "$bundle" | tee "$RUNNER_TEMP/signature.txt"
+          grep -Fx 'jar verified.' "$RUNNER_TEMP/signature.txt"
+          expected="$(keytool -list -v -alias "$HELM_ANDROID_KEY_ALIAS" \
+            -keystore "$HELM_ANDROID_KEYSTORE_PATH" -storepass:env HELM_ANDROID_KEYSTORE_PASSWORD \
+            | awk '/SHA256:/ { print $2; exit }')"
+          actual="$(keytool -printcert -jarfile "$bundle" | awk '/SHA256:/ { print $2; exit }')"
+          test -n "$expected"
+          test "$expected" = "$actual"
+          printf 'Verified QA signer fingerprint %s\n' "$actual"
+          mkdir -p "$RUNNER_TEMP/encrypted-bundle"
+          openssl cms -encrypt -binary -aes256 -outform DER \
+            -in "$bundle" -out "$RUNNER_TEMP/encrypted-bundle/HELM-android-QA-01f2b05.aab.cms" \
+            "$GITHUB_WORKSPACE/.github/helm-qa-artifact-recipient.crt"
+          sha256sum "$bundle" | awk '{ print $1 }' > "$RUNNER_TEMP/encrypted-bundle/bundle.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: helm-android-qa-encrypted
+          path: ${{ runner.temp }}/encrypted-bundle/
+          retention-days: 1
+          if-no-files-found: error
