@@ -4,6 +4,17 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+def releaseSigning = [
+    storePath: providers.environmentVariable("HELM_ANDROID_KEYSTORE_PATH").orNull,
+    storePassword: providers.environmentVariable("HELM_ANDROID_KEYSTORE_PASSWORD").orNull,
+    keyAlias: providers.environmentVariable("HELM_ANDROID_KEY_ALIAS").orNull,
+    keyPassword: providers.environmentVariable("HELM_ANDROID_KEY_PASSWORD").orNull,
+]
+def hasReleaseSigning = releaseSigning.values().every { it?.trim() }
+if (!hasReleaseSigning && releaseSigning.values().any { it?.trim() }) {
+    throw new GradleException("Android release signing requires all four HELM_ANDROID_* settings.")
+}
+
 android {
     namespace = "app.helm.helm_mobile"
     compileSdk = flutter.compileSdkVersion
@@ -26,9 +37,20 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile = file(releaseSigning.storePath)
+                storePassword = releaseSigning.storePassword
+                keyAlias = releaseSigning.keyAlias
+                keyPassword = releaseSigning.keyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.debug
+            signingConfig = hasReleaseSigning ? signingConfigs.release : null
         }
     }
 }
