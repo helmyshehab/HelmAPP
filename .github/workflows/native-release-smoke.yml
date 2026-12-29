@@ -1,0 +1,117 @@
+name: Native release smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/native-release-smoke.yml'
+      - 'apps/helm_mobile/android/**'
+      - 'apps/helm_mobile/ios/**'
+      - 'apps/helm_mobile/pubspec.*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios-simulator:
+    name: Install and launch on iOS Simulator
+    runs-on: macos-26
+    timeout-minutes: 25
+    env:
+      FLUTTER_VERSION: '3.44.0'
+    defaults:
+      run:
+        working-directory: apps/helm_mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Set up Flutter
+        run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Select and start the simulator
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          device="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; data=json.load(sys.stdin)["devices"]; print(next(d["udid"] for runtime,devices in data.items() if ".iOS-" in runtime for d in devices if d["name"].startswith("iPhone")))')"
+          echo "SIMULATOR_UDID=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
+      - run: flutter pub get
+      - name: Build the simulator app
+        run: flutter build ios --simulator --debug --no-codesign --dart-define=HELM_API_BASE_URL=http://127.0.0.1:9
+      - name: Install and launch
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          device="$SIMULATOR_UDID"
+          xcrun simctl list devices booted
+          app=build/ios/iphonesimulator/Runner.app
+          bundle_id="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")"
+          xcrun simctl install "$device" "$app"
+          launch="$(xcrun simctl launch "$device" "$bundle_id")"
+          echo "$launch"
+          pid="${launch##*: }"
+          [[ "$pid" =~ ^[0-9]+$ ]]
+          sleep 8
+          kill -0 "$pid"
+          echo "HELM stayed running on iOS Simulator"
+
+  android-emulator:
+    name: Verify QA-signed release APK on Android Emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/helm_mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+      - run: flutter pub get
+      - name: Build and verify a QA-signed release APK
+        run: |
+          set -euo pipefail
+          export HELM_ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/helm-native-qa.p12"
+          export HELM_ANDROID_KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+          export HELM_ANDROID_KEY_ALIAS=helm-native-qa
+          export HELM_ANDROID_KEY_PASSWORD="$HELM_ANDROID_KEYSTORE_PASSWORD"
+          echo "::add-mask::$HELM_ANDROID_KEYSTORE_PASSWORD"
+          keytool -genkeypair -noprompt -alias "$HELM_ANDROID_KEY_ALIAS" \
+            -keystore "$HELM_ANDROID_KEYSTORE_PATH" -storetype PKCS12 \
+            -storepass:env HELM_ANDROID_KEYSTORE_PASSWORD -keypass:env HELM_ANDROID_KEY_PASSWORD \
+            -keyalg RSA -keysize 2048 -validity 7 -dname "CN=HELM Native QA"
+          flutter build apk --release --target-platform android-x64 --dart-define=HELM_API_BASE_URL=http://127.0.0.1:9
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          "$signer" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | tee "$RUNNER_TEMP/helm-apk-signature.txt"
+          expected_sha="$(keytool -exportcert -alias "$HELM_ANDROID_KEY_ALIAS" \
+            -keystore "$HELM_ANDROID_KEYSTORE_PATH" -storepass:env HELM_ANDROID_KEYSTORE_PASSWORD | sha256sum | cut -d' ' -f1)"
+          grep -Fi "certificate SHA-256 digest: $expected_sha" "$RUNNER_TEMP/helm-apk-signature.txt"
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and launch on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install -r apps/helm_mobile/build/app/outputs/flutter-apk/app-release.apk
+            adb shell am start -W -n app.helm.helm_mobile/.MainActivity
+            sleep 8
+            adb shell pidof app.helm.helm_mobile
+      - name: Remove temporary QA signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/helm-native-qa.p12"

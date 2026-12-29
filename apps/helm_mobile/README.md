@@ -81,3 +81,18 @@ flutter test
 
 CI uses Flutter **3.27.4** (see `.github/workflows/ci.yml`). Match that SDK
 locally when verifying analyze/tests against GitHub.
+
+## Android release signing
+
+Release builds are unsigned by default. Use the following environment variables
+in the release job to sign with the Android upload key:
+
+- `HELM_ANDROID_KEYSTORE_PATH` with the absolute path to the keystore
+- `HELM_ANDROID_KEYSTORE_PASSWORD`
+- `HELM_ANDROID_KEY_ALIAS`
+- `HELM_ANDROID_KEY_PASSWORD`
+
+Load the keystore and passwords from the release secret store. The build rejects
+a partial signing configuration. Generate the Play upload artifact with
+`flutter build appbundle --release` and verify its certificate with
+`jarsigner -verify -verbose -certs` before distribution.
