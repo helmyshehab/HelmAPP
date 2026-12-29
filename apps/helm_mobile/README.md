@@ -96,3 +96,27 @@ Load the keystore and passwords from the release secret store. The build rejects
 a partial signing configuration. Generate the Play upload artifact with
 `flutter build appbundle --release` and verify its certificate with
 `jarsigner -verify -verbose -certs` before distribution.
+
+
+## Store-build preflight
+
+Use an untracked JSON file for the approved public Flutter defines:
+
+- `HELM_API_BASE_URL`
+- `HELM_SUPABASE_URL`
+- `HELM_SUPABASE_ANON_KEY`
+- `HELM_PRIVACY_POLICY_URL`
+- `HELM_SUPPORT_CHANNEL_URL`
+
+From `apps/helm_mobile`, validate that file and use it for the release build:
+
+```bash
+dart tool/check_store_release_config.dart /path/to/store-defines.json &&
+  flutter build appbundle --release --dart-define-from-file=/path/to/store-defines.json
+```
+
+On macOS, use `flutter build ipa --release` with the same
+`--dart-define-from-file` argument after arranging distribution signing.
+The offline check rejects missing or placeholder URLs, HELM's known staging
+API, and non-client Supabase keys. Confirm endpoint ownership, reachability,
+and the deployed server settings separately before using store builds.

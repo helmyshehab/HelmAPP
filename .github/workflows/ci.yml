@@ -133,6 +133,12 @@ jobs:
           grep -E 'Review hotel changes a price increase explains HELM review and offers no Accept$' "$out"
           grep -E 'Review hotel changes a lost accept response recovers without a second acceptance$' "$out"
           grep -E '\+8: All tests passed!$' "$out"
+      - name: Store-build preflight (must not skip)
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          flutter test --no-pub --reporter expanded test/store_release_config_test.dart | tee "$out"
+          grep -E '\+15: All tests passed!$' "$out"
       - name: Profile and traveler account deletion (must not skip)
         run: |
           set -euo pipefail
