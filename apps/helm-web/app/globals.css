@@ -885,3 +885,81 @@ input:focus-visible {
   text-decoration: underline;
   text-underline-offset: 0.16em;
 }
+
+
+.help-page {
+  max-width: 46rem;
+}
+
+.help-page h1,
+.help-page h2 {
+  font-family: var(--font-display);
+  line-height: 1.2;
+}
+
+.help-page h1 {
+  font-size: clamp(2rem, 6vw, 3.25rem);
+  margin-block: 1.5rem 0.75rem;
+}
+
+.help-page section {
+  border-top: 1px solid var(--helm-line);
+  margin-top: 1.5rem;
+  padding-top: 0.75rem;
+}
+
+.help-page p,
+.help-page li {
+  line-height: 1.6;
+}
+
+.help-page li + li {
+  margin-top: 0.5rem;
+}
+
+.help-link,
+.public-footer a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.help-form {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1.5rem;
+}
+
+.help-form label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.help-submit {
+  justify-self: start;
+  padding: 0.65rem 1rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--helm-coral);
+  color: var(--helm-midnight);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.help-submit:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.public-footer {
+  border-top: 1px solid var(--helm-line);
+  padding: 1rem 1.25rem;
+}
+
+.public-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem 1.5rem;
+}

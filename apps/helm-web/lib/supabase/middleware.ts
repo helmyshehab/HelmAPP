@@ -48,7 +48,7 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (isTravelerStayPath(pathname) && !user) {
+  if ((isTravelerStayPath(pathname) || pathname === "/account-deletion/request") && !user) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = `?next=${encodeURIComponent(`${pathname}${request.nextUrl.search}`)}`;
