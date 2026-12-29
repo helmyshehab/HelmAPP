@@ -67,12 +67,13 @@ const flexibleMonth = (preferredYear: number, preferredMonth: number, asOfDate?:
     ...(asOfDate ? { asOfDate } : {}),
   });
 
-test('flexible_month in the current month starts on the planner local date', () => {
+test('flexible_month in the current month starts on the planner local date', (t) => {
   const n = flexibleMonth(2026, 12, '2026-12-23');
   assert.equal(n.candidateCheckIns[0], '2026-12-23');
   assert.ok(n.candidateCheckIns.every((d) => d >= '2026-12-23'), n.candidateCheckIns.join(','));
   assert.equal(n.candidateCheckIns.at(-1), '2026-12-28');
 
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-22T18:00:00Z') });
   const live = normalizePlannerRequest({
     destination: 'phuket',
     dateMode: 'flexible_month',
@@ -82,7 +83,7 @@ test('flexible_month in the current month starts on the planner local date', () 
     adults: 2,
     asOfDate: '2026-12-23',
   }, { liveItineraryPilot: true });
-  assert.ok(live.candidateCheckIns.every((d) => d >= '2026-12-23'), live.candidateCheckIns.join(','));
+  assert.deepEqual(live.candidateCheckIns, ['2026-12-23', '2026-12-25', '2026-12-28']);
 });
 
 test('flexible_month in a future month keeps the full deterministic order', () => {
