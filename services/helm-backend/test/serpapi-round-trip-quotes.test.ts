@@ -585,3 +585,72 @@ test('seller terms without an included checked bag stay baggage_unverified', asy
   assert.equal(result.quote, null);
   assert.equal(result.requests, 5);
 });
+
+test('round-trip search stops after provider authorization or quota rejection', async (t) => {
+  let status = 401;
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => new Response('{}', { status }));
+  const service = new SerpApiRoundTripQuotesService(baseEnv());
+  const dates = { origin: 'CAI', destination: 'HKT', checkIn: '2027-03-16', checkOut: '2027-03-20' };
+  for (status of [401, 403, 429]) {
+    fetchMock.mock.resetCalls();
+    const result = await service.search(dates);
+    assert.equal(fetchMock.mock.callCount(), 1);
+    assert.equal(result.requests, 1);
+    assert.equal(result.status, status === 429 ? 'quota_exhausted' : 'provider_unavailable');
+  }
+});
+
+test('seller checks cover different carriers before repeating the cheapest carrier at the cap', async (t) => {
+  const checkIn = '2027-03-16';
+  const checkOut = '2027-03-20';
+  const outbound = (date: string, carrier: string) => ({
+    flights: [segment('CAI', 'HKT', date + ' 06:00', checkIn + ' 16:00', carrier + '100')],
+    total_duration: 600,
+    price: 800,
+    departure_token: carrier,
+  });
+  const inbound = (carrier: string, variant: number, price: number) => ({
+    flights: [segment('HKT', 'CAI', checkOut + ' 09:00', checkOut + ' 19:00', carrier + (200 + variant))],
+    total_duration: 600,
+    price,
+    booking_token: carrier + variant,
+  });
+  const cheapOut = outbound(checkIn, 'G9');
+  const alternativeOut = outbound('2027-03-15', 'KU');
+  const firstCheap = inbound('G9', 1, 800);
+  const secondCheap = inbound('G9', 2, 801);
+  const alternative = inbound('KU', 1, 850);
+  const sellerChecks: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    const params = Object.fromEntries(url.searchParams);
+    delete params.api_key;
+    const metadata = { search_metadata: { status: 'Success' }, search_parameters: params };
+    if (params.booking_token) {
+      sellerChecks.push(params.booking_token);
+      const hasBaggage = params.booking_token === 'KU1';
+      const selected = hasBaggage ? alternative : params.booking_token === 'G91' ? firstCheap : secondCheap;
+      return Response.json({
+        ...metadata,
+        selected_flights: [hasBaggage ? alternativeOut : cheapOut, selected],
+        booking_options: [{ together: {
+          book_with: hasBaggage ? 'Checked Bag Seller' : 'Carry-on Seller',
+          price: selected.price,
+          baggage_prices: hasBaggage ? ['1st checked bag up to 23 kg free'] : ['1 free carry-on'],
+        } }],
+      });
+    }
+    const options = params.departure_token === 'G9' ? [firstCheap, secondCheap]
+      : params.departure_token === 'KU' ? [alternative]
+      : params.outbound_date === checkIn ? [cheapOut] : [alternativeOut];
+    return Response.json({ ...metadata, best_flights: options });
+  });
+
+  const service = new SerpApiRoundTripQuotesService(baseEnv({ PLANNER_FLIGHT_QUOTE_MAX_REQUESTS_PER_SEARCH: 6 }));
+  const result = await service.search({ origin: 'CAI', destination: 'HKT', checkIn, checkOut });
+  assert.equal(result.requests, 6);
+  assert.deepEqual(sellerChecks, ['G91', 'KU1']);
+  assert.equal(result.status, 'observed');
+  assert.equal(result.quote?.checkedBagsPerAdult, 1);
+  assert.equal(result.quote?.totalMinor, 85000);
+});

@@ -299,7 +299,9 @@ export class SerpApiRoundTripQuotesService {
     let quotaExhausted = false;
     let searchCapReached = false;
     let providerUnavailable = false;
+    let providerRejected = false;
     const fetchQuote = async (params: Record<string, string>): Promise<unknown> => {
+      if (providerRejected || quotaExhausted) return undefined;
       if (opts?.signal?.aborted || (opts?.deadlineAt != null && Date.now() >= opts.deadlineAt)) {
         providerUnavailable = true;
         return undefined;
@@ -337,6 +339,8 @@ export class SerpApiRoundTripQuotesService {
         opts?.onProviderCall?.();
         const fetched = await fetch(url, { signal: fetchSignal, redirect: 'error' });
         if (fetched.ok) return await fetched.json();
+        if (fetched.status === 429) quotaExhausted = true;
+        if (fetched.status === 401 || fetched.status === 403) providerRejected = true;
       } catch {
         // Provider exceptions can contain request URLs and credentials.
       }
@@ -386,7 +390,7 @@ export class SerpApiRoundTripQuotesService {
           acceptsCarriers(item.flights) &&
           validLeg(item.flights, input.origin, input.destination, date, input.checkIn))
         .sort((a, b) => (a.price ?? Number.MAX_SAFE_INTEGER) - (b.price ?? Number.MAX_SAFE_INTEGER));
-      if (searchCapReached || quotaExhausted) break;
+      if (searchCapReached || quotaExhausted || providerRejected) break;
       departures.push({ date, options: outbounds });
     }
 
@@ -410,7 +414,7 @@ export class SerpApiRoundTripQuotesService {
         }
         seenOutboundTokens.add(token);
         const returns = await searchLeg(date, token);
-        if (searchCapReached || quotaExhausted) break returnSearch;
+        if (searchCapReached || quotaExhausted || providerRejected) break returnSearch;
         for (const inbound of returns) {
           if (!inbound.booking_token || inbound.price == null || pairs.has(inbound.booking_token) ||
               !acceptsCarriers(inbound.flights) ||
@@ -424,9 +428,26 @@ export class SerpApiRoundTripQuotesService {
 
     const quotes: RoundTripObservation[] = [];
     const airlineEvidence = parseAirArabiaEvidence(this.env.PLANNER_AIR_ARABIA_VERIFIED_FARES_JSON);
-    for (const { outboundDate, outbound, inbound, token } of [...pairs.values()].sort((a, b) => a.price - b.price)) {
+    const rankedPairs = [...pairs.values()].sort((a, b) => a.price - b.price);
+    const legCarriers = (leg: Option) => [...new Set(leg.flights.map((flight) =>
+      flight.flight_number.trim().toUpperCase().match(/^[A-Z0-9]{2}(?=\s*\d)/)?.[0] ?? '',
+    ))].join(',');
+    const seenCarrierCombinations = new Set<string>();
+    const firstByCarrier: Pair[] = [];
+    const repeatCarriers: Pair[] = [];
+    for (const pair of rankedPairs) {
+      const key = [legCarriers(pair.outbound), legCarriers(pair.inbound)].join('/');
+      if (seenCarrierCombinations.has(key)) {
+        repeatCarriers.push(pair);
+      } else {
+        firstByCarrier.push(pair);
+        seenCarrierCombinations.add(key);
+      }
+    }
+    // Check a different carrier combination before variants of the same cheap itinerary.
+    for (const { outboundDate, outbound, inbound, token } of [...firstByCarrier, ...repeatCarriers]) {
       const payload = await fetchQuote({ ...routeParameters(outboundDate), booking_token: token });
-      if (quotaExhausted || searchCapReached) break;
+      if (quotaExhausted || searchCapReached || providerRejected) break;
       if (payload === undefined) continue;
       const checked = bookingResponse.safeParse(payload);
       if (!checked.success || (checked.data.search_parameters.booking_token != null &&

@@ -210,6 +210,7 @@ test('retries count toward the configurable call cap', async (t) => {
     mode: 'fixed', checkIn: `${year}-03-16`, checkOut: `${year}-03-20`,
   });
   assert.equal(first.quotes[0]?.status, 'provider_error');
+  assert.equal(first.requests, 2);
   assert.equal(calls, 2);
   assert.equal(service.getUsedCallsForTests(), 2);
   await assert.rejects(
@@ -263,6 +264,7 @@ test('duplicate in-flight searches share one provider spend', async (t) => {
   const [a, b] = await pending;
   assert.equal(a.cheapestChecked?.totalMinor, 9900);
   assert.equal(b.cheapestChecked?.totalMinor, 9900);
+  assert.equal(a.requests + b.requests, 1);
   assert.equal(calls, 1);
   assert.equal(service.getUsedCallsForTests(), 1);
 });
@@ -333,4 +335,31 @@ test('the approved catalog mapping controls the live property and market for an 
   assert.equal(supplier.mock.callCount(), 1);
   assert.equal(result.cheapestChecked?.placeId, place);
   assert.equal(result.cheapestChecked?.totalMinor, 16500);
+});
+
+test('hotel search does not retry a provider rejection or a 429', async (t) => {
+  const id = 'a0000000-0000-4000-8000-000000000001';
+  const planner = {
+    resolvePhuketDestinationId: async () => 'phuket',
+    listApprovedAccommodationMappings: async () => [],
+    listEligibleStayCandidates: async () => [{
+      placeId: id, placeNameEn: 'Hotel One', maxOccupancy: 2, maxAdults: 2, offerAvailability: 'available',
+    }],
+  } as unknown as PlannerRepository;
+  const service = new HotelLiveQuotesService(planner, baseEnv({
+    HOTEL_LIVE_QUOTE_MAPPINGS_JSON: JSON.stringify({ [id]: { name: 'Hotel One', token: 'one' } }),
+  }));
+  const year = new Date().getUTCFullYear() + 1;
+  const dates = { mode: 'fixed' as const, checkIn: year + '-03-16', checkOut: year + '-03-20' };
+  let status = 400;
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => new Response('{}', { status }));
+
+  for (status of [400, 401, 403, 429]) {
+    fetchMock.mock.resetCalls();
+    const result = await service.search(dates);
+    assert.equal(fetchMock.mock.callCount(), 1);
+    assert.equal(result.requests, 1);
+    assert.equal(result.quotes[0]?.status, 'provider_error');
+    assert.equal(result.cheapestChecked, null);
+  }
 });

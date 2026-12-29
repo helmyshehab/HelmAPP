@@ -322,7 +322,7 @@ export class HotelLiveQuotesService {
       maxEvidenceAgeMinutes: opts?.maxEvidenceAgeMinutes ?? null,
     });
     const existing = this.inFlight.get(dedupeKey);
-    if (existing) return existing;
+    if (existing) return existing.then((result) => ({ ...result, requests: 0 }));
 
     const run = this.executeSearch({
       key,
@@ -397,6 +397,11 @@ export class HotelLiveQuotesService {
     // Reserve worst-case attempts up front; unused retries are refunded per slot.
     this.reserve(plannedAttempts, args.now);
 
+    let requests = 0;
+    const onProviderCall = () => {
+      requests++;
+      args.onProviderCall?.();
+    };
     const quotes = await Promise.all(args.dates.flatMap((date) => args.ids.map(async (placeId) => {
       if (args.signal?.aborted || (args.deadlineAt != null && Date.now() >= args.deadlineAt)) {
         this.refund(attemptsPerSlot);
@@ -418,7 +423,7 @@ export class HotelLiveQuotesService {
         date,
         args.key,
         args.party,
-        args,
+        { ...args, onProviderCall },
       );
       return { ...quote, hotelName, currency: 'USD' as const, supplierConfirmationRequired: true as const };
     })));
@@ -442,7 +447,7 @@ export class HotelLiveQuotesService {
       possibleCheckInDates: args.possible,
       datesChecked: args.dates,
       rangeCoverage: args.possible <= 0 ? 0 : args.dates.length / args.possible,
-      requests: args.ids.length * args.dates.length,
+      requests,
       cheapestChecked,
       selectionReason: cheapestChecked ? 'Cheapest stay checked.' : null,
       quotes,
@@ -485,9 +490,10 @@ export class HotelLiveQuotesService {
     };
     try {
       for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-        last = await this.quoteOnce(placeId, hotel, dates, key, party, { ...opts, onProviderCall });
+        const { doNotRetry, ...quote } = await this.quoteOnce(placeId, hotel, dates, key, party, { ...opts, onProviderCall });
+        last = quote;
         // Only retry a transient failure while time and allowance remain.
-        if (opts.signal?.aborted || (opts.deadlineAt != null && Date.now() >= opts.deadlineAt) ||
+        if (doNotRetry || opts.signal?.aborted || (opts.deadlineAt != null && Date.now() >= opts.deadlineAt) ||
             (last.status !== 'provider_error' && last.status !== 'timeout')) {
           break;
         }
@@ -506,7 +512,7 @@ export class HotelLiveQuotesService {
     party: HotelQuoteParty,
     { signal, deadlineAt, onProviderCall, maxEvidenceAgeMinutes }:
       ProviderSearchOptions & { maxEvidenceAgeMinutes?: number },
-  ): Promise<Omit<HotelLiveQuote, 'hotelName' | 'currency' | 'supplierConfirmationRequired'>> {
+  ): Promise<Omit<HotelLiveQuote, 'hotelName' | 'currency' | 'supplierConfirmationRequired'> & { doNotRetry?: true }> {
     const unavailable = (
       status: HotelQuoteStatus,
     ): Omit<HotelLiveQuote, 'hotelName' | 'currency' | 'supplierConfirmationRequired'> => ({
@@ -571,6 +577,9 @@ export class HotelLiveQuotesService {
           : timeout;
       onProviderCall?.();
       const response = await fetch(url, { signal: fetchSignal, redirect: 'error' });
+      if ([400, 401, 403, 429].includes(response.status)) {
+        return { ...unavailable('provider_error'), doNotRetry: true };
+      }
       if (!response.ok) return unavailable('provider_error');
       const json = await response.json();
       if (json && typeof json === 'object' && 'error' in json) return unavailable('provider_error');
