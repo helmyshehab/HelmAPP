@@ -76,7 +76,9 @@ jobs:
           flutter build apk --release --target-platform android-x64 --dart-define=HELM_API_BASE_URL=http://127.0.0.1:9
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
           "$signer" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | tee "$RUNNER_TEMP/helm-apk-signature.txt"
-          grep -F 'Signer #1 certificate DN: CN=HELM Native QA' "$RUNNER_TEMP/helm-apk-signature.txt"
+          expected_sha="$(keytool -exportcert -alias "$HELM_ANDROID_KEY_ALIAS" \
+            -keystore "$HELM_ANDROID_KEYSTORE_PATH" -storepass:env HELM_ANDROID_KEYSTORE_PASSWORD | sha256sum | cut -d' ' -f1)"
+          grep -Fi "certificate SHA-256 digest: $expected_sha" "$RUNNER_TEMP/helm-apk-signature.txt"
       - name: Enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
