@@ -1,0 +1,51 @@
+name: Verify deployed Helm demo
+on:
+  push:
+    branches: [qa/staging-demo-184]
+    paths:
+      - .github/workflows/staging-demo-184.yml
+      - scripts/qa-helm-staging-demo.mjs
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Set up Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/helm-demo" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/helm-demo/node_modules/.bin/playwright" install --with-deps chromium
+          command -v tesseract >/dev/null || sudo apt-get install -y tesseract-ocr
+      - name: Wait for the merged web bundle
+        shell: bash
+        env:
+          HELM_EXPECTED_DEPLOY: 0ababcc202ac530db47736c1e1abc24bac7748a5
+        run: |
+          set -euo pipefail
+          for attempt in {1..40}; do
+            if curl -fsS --max-time 20 "https://helmyshehab.github.io/HelmAPP/main.dart.js?demo=$HELM_EXPECTED_DEPLOY-$attempt" -o "$RUNNER_TEMP/helm-demo-bundle.js" && grep -Fq "$HELM_EXPECTED_DEPLOY" "$RUNNER_TEMP/helm-demo-bundle.js"; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo 'The merged revision was not served before the staging wait expired.'
+          exit 1
+      - name: Verify the live app as a guest
+        env:
+          HELM_EXPECTED_DEPLOY: 0ababcc202ac530db47736c1e1abc24bac7748a5
+        run: |
+          cp scripts/qa-helm-staging-demo.mjs "$RUNNER_TEMP/helm-demo/"
+          node "$RUNNER_TEMP/helm-demo/qa-helm-staging-demo.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: helm-staging-demo
+          path: helm-demo-*.png
+          retention-days: 2
