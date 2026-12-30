@@ -1,0 +1,33 @@
+name: Staging Cairo Bangkok Phuket canary
+on:
+  push:
+    branches: [qa/staging-cairo-bangkok-phuket]
+    paths:
+      - '.github/workflows/staging-cairo-bangkok-phuket.yml'
+      - 'scripts/qa-staging-cairo-bangkok-phuket.mjs'
+permissions:
+  contents: read
+
+jobs:
+  journey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Set up Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/helm-cairo-qa" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/helm-cairo-qa/node_modules/.bin/playwright" install --with-deps chromium
+          command -v tesseract >/dev/null || sudo apt-get install -y tesseract-ocr
+      - name: Rehearse the deployed Build to Trip Mode journey
+        env:
+          HELM_CAIRO_JOURNEY_TEST_LOGIN: ${{ secrets.HELM_CAIRO_JOURNEY_TEST_LOGIN }}
+          HELM_SUPABASE_URL: ${{ secrets.HELM_SUPABASE_URL }}
+          HELM_SUPABASE_ANON_KEY: ${{ secrets.HELM_SUPABASE_ANON_KEY }}
+          HELM_EXPECTED_DEPLOY: a671f66aa9f889877245ff828728961206cce3e9
+        run: |
+          cp scripts/qa-staging-cairo-bangkok-phuket.mjs "$RUNNER_TEMP/helm-cairo-qa/"
+          node "$RUNNER_TEMP/helm-cairo-qa/qa-staging-cairo-bangkok-phuket.mjs"
