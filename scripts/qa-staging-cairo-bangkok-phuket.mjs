@@ -346,7 +346,13 @@ try {
   await openTab(3);
   try {
     await findInList(/QA Cairo Thailand|Bangkok.*Phuket/i, true);
-    await findInList(/Open Trip Mode/i, true);
+    try {
+      await findInList(/Open Trip Mode/i, true);
+    } catch {
+      // The canary screenshot shows the ivory action at this fixed viewport.
+      await screenMatch(/Up next|Services/i, 8000);
+      await page.mouse.click(170, 294);
+    }
     await screenMatch(/Demo Trip Mode|Next day|Open trip card|Your living journey/i);
   } catch (error) {
     await page.screenshot({ path: 'helm-trip-mode.png' });
