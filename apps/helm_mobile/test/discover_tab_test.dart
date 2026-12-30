@@ -111,7 +111,7 @@ void main() {
       if (_isGeoCountries(request)) return _emptyCountries();
       destinationCalls += 1;
       if (destinationCalls == 1) {
-        return http.Response('boom', 500);
+        throw http.ClientException('XMLHttpRequest error.', request.url);
       }
       return _jsonOk({
         'items': [
@@ -136,6 +136,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('discover-failure')), findsOneWidget);
+    expect(find.text('Check your connection and try again.'), findsOneWidget);
+    expect(find.textContaining('XMLHttpRequest'), findsNothing);
+    expect(find.textContaining('/v1/destinations'), findsNothing);
     expect(find.byKey(const Key('discover-retry')), findsOneWidget);
     expect(find.byKey(const Key('discover-browse')), findsNothing);
 
