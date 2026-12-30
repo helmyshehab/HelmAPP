@@ -1,7 +1,7 @@
 /**
- * Combo checkout walkthrough: personalize → save draft → prepare → pay → staff confirm.
+ * Combo checkout walkthrough: personalize → save draft → prepare → pay → confirm → cancel → refund.
  * Requires a migrated disposable Postgres DATABASE_URL with the seed and Thailand fixtures.
- * Asserts booking_kind=thailand_combo and Trip Mode unlock only after all services confirmed.
+ * Asserts that confirmation unlocks Trip Mode and remaining confirmed services keep it available after cancellation.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
@@ -13,6 +13,7 @@ import { recommendThailandMultiCity } from '../src/modules/planner/domain/thaila
 
 const CUSTOMER_ID = '55555555-5555-5555-5555-555555555555';
 const STAFF_ID = '66666666-6666-6666-6666-666666666666';
+const ADMIN_ID = '77777777-7777-7777-7777-777777777777';
 
 async function httpJson(
   baseUrl: string,
@@ -114,6 +115,7 @@ async function main() {
   const { MockAuthAdapter } = await import(
     '../src/infrastructure/adapters/mock/mock-auth.adapter.ts'
   );
+  const { MockPaymentAdapter } = await import('../src/infrastructure/adapters/mock/mock-payment.adapter.ts');
   const { DRIZZLE } = await import('../src/infrastructure/adapters/drizzle/drizzle.client.ts');
   const { CLOCK_PORT } = await import('../src/infrastructure/ports/clock.port.ts');
 
@@ -240,6 +242,7 @@ async function main() {
     }
 
     const bookingPath = '/v1/trips/demo-bookings/' + bookingId;
+    const adminBookingPath = '/v1/admin/trips/demo-bookings/' + bookingId;
     const tripModeChat = (token: string, date: string) =>
       httpJson(baseUrl, 'POST', bookingPath + '/breathtaking/chat', token, { date, question: 'Coffee nearby' });
     const moveDate = '2027-03-19';
@@ -253,7 +256,7 @@ async function main() {
     );
     const staffItems = (staffList.json.items ?? []) as Array<Record<string, unknown>>;
     const staffBooking = staffItems[0];
-    const services = (staffBooking?.services ?? []) as Array<{ id: string; kind: string }>;
+    const services = (staffBooking?.services ?? []) as Array<{ id: string; kind: string; lodgingSlug: string | null }>;
     checks.push({
       name: 'staff sees thailand_combo booking',
       ok: staffList.status === 200 && staffBooking?.bookingKind === 'thailand_combo',
@@ -271,12 +274,13 @@ async function main() {
           bookingReference: 'FLIGHT-TH-COMBO',
         };
       } else if (service.kind === 'stay') {
+        const phuket = service.lodgingSlug === rec.segments[1]!.stayAreaSlug;
         details = {
-          property: 'Thailand combo stay',
-          room: 'Standard',
-          checkInAt: '2027-03-16T15:00:00+07:00',
-          checkOutAt: '2027-03-19T11:00:00+07:00',
-          reservationReference: 'STAY-TH-COMBO',
+          property: phuket ? 'Mock Phuket hotel' : 'Mock Bangkok hotel',
+          room: 'Assigned by the hotel',
+          checkInAt: (phuket ? moveDate : '2027-03-16') + 'T15:00:00+07:00',
+          checkOutAt: (phuket ? '2027-03-22' : moveDate) + 'T11:00:00+07:00',
+          reservationReference: phuket ? 'MOCK-STAY-HKT' : 'MOCK-STAY-BKK',
         };
       } else if (service.kind === 'activity') {
         details = {
@@ -350,8 +354,140 @@ async function main() {
         ', outside=' + outside.status + ', other=' + otherUser.status,
     });
 
+    const stays = services.filter(({ kind }) => kind === 'stay');
+    if (stays.length !== 2) throw new Error('Expected the two property-level stays');
+    const cancelledStay = stays.find(({ lodgingSlug }) => lodgingSlug === rec.segments[0]!.stayAreaSlug);
+    const remainingStay = stays.find(({ lodgingSlug }) => lodgingSlug === rec.segments[1]!.stayAreaSlug);
+    if (!cancelledStay || !remainingStay) throw new Error('Expected Bangkok and Phuket hotel services');
+    const stayPath = (service: { id: string }) => '/services/' + service.id;
+    const upload = (service: { id: string }) => {
+      const form = new FormData();
+      form.append('file', new Blob(['%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n' +
+        'trailer << /Root 1 0 R >>\n%%EOF\n'], { type: 'application/pdf' }), 'mock-voucher.pdf');
+      return fetch(baseUrl + adminBookingPath + stayPath(service) + '/document', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + staffToken }, body: form,
+      });
+    };
+    const document = (service: { id: string }) => httpJson(baseUrl, 'GET', bookingPath + stayPath(service) + '/document', customerToken);
+    const uploads = await Promise.all(stays.map(upload));
+    const originalDocs = await Promise.all(stays.map(document));
+    checks.push({
+      name: 'both confirmed hotels have a voucher before cancellation',
+      ok: uploads.every(({ status }) => status === 201) && originalDocs.every(({ status }) => status === 200),
+      detail: 'upload=' + uploads.map(({ status }) => status).join(',') +
+        ', document=' + originalDocs.map(({ status }) => status).join(','),
+    });
+
+    const adminToken = await auth.issueAccessToken({ userId: ADMIN_ID });
+    const cancellationPath = adminBookingPath + stayPath(cancelledStay) + '/cancel';
+    const cancellation = { reason: 'Mock hotel confirmed the cancellation offline', cancellationReference: 'MOCK-CXL-COMBO' };
+    const cancel = await httpJson(baseUrl, 'POST', cancellationPath, adminToken, cancellation);
+    const cancelReplay = await httpJson(baseUrl, 'POST', cancellationPath, adminToken, cancellation);
+    const ledger = () => httpJson(baseUrl, 'GET', '/v1/admin/refunds?bookingId=' + bookingId, adminToken);
+    const afterCancel = await httpJson(baseUrl, 'GET', bookingPath, customerToken);
+    const afterServices = afterCancel.json.services as Array<{ id: string; status: string; cancelled: boolean; document: { available: boolean } }>;
+    const cancelled = afterServices.find(({ id }) => id === cancelledStay.id);
+    const stillConfirmed = afterServices.find(({ id }) => id === remainingStay.id);
+    const oldVoucher = await document(cancelledStay);
+    const keptVoucher = await document(remainingStay);
+    const blockedBalance = await httpJson(baseUrl, 'POST', '/v1/planner/checkout/bookings/' + bookingId + '/pay-balance',
+      customerToken, { clientRequestKey: 'combo-balance-' + randomUUID() });
+    const beforeRefund = await ledger();
+    checks.push({
+      name: 'replaying hotel cancellation keeps just its voucher locked and puts the balance on hold',
+      ok: cancel.status === 200 && cancel.json.reused === false && cancelReplay.status === 200 &&
+        cancelReplay.json.reused === true && cancelled?.cancelled === true && cancelled.document.available === false &&
+        stillConfirmed?.status === 'confirmed' && keptVoucher.status === 200 && oldVoucher.status === 404 &&
+        bookingView.json.canPayBalance === true && afterCancel.json.canPayBalance === false && blockedBalance.status === 409 &&
+        Array.isArray(beforeRefund.json.refunds) && beforeRefund.json.refunds.length === 0 &&
+        !JSON.stringify(afterCancel.json).includes(cancellation.cancellationReference),
+      detail: 'cancel=' + cancel.status + ', replay=' + cancelReplay.status + ', cancelled voucher=' + oldVoucher.status +
+        ', other voucher=' + keptVoucher.status + ', balance=' + blockedBalance.status,
+    });
+
+    const db = postgres(databaseUrl, { max: 1, onnotice() {} });
+    try {
+      const charges = () => db<{ id: string; purpose: string; amount: number }[]>`
+        select id::text, purpose, amount_minor::int as amount
+        from bookings.payment_intents where booking_id = ${bookingId}::uuid and status = 'succeeded' and mock
+      `;
+      const originalCharges = await charges();
+      const [deposit] = originalCharges;
+      if (originalCharges.length !== 1 || deposit?.purpose !== 'deposit') {
+        throw new Error('Expected exactly one mock deposit before refund: ' + JSON.stringify(originalCharges));
+      }
+      const refundInput = {
+        bookingId, paymentIntentId: deposit.id, amountMinor: 100_000,
+        reason: 'Partial refund after mock hotel cancellation', clientRequestKey: 'combo-refund-' + randomUUID(),
+      };
+      const payments = nestApp.get(MockPaymentAdapter);
+      payments.refundScript.push('lost_response');
+      const lostRefund = await httpJson(baseUrl, 'POST', '/v1/admin/refunds', adminToken, refundInput);
+      const open = (await ledger()).json.refunds as Array<{ id: string; status: string }>;
+      if (open.length !== 1 || open[0]?.status !== 'requested') throw new Error('Expected one unresolved refund');
+      const refundRetry = await httpJson(baseUrl, 'POST', '/v1/admin/refunds/' + open[0].id + '/retry', adminToken, {});
+      const refundReplay = await httpJson(baseUrl, 'POST', '/v1/admin/refunds', adminToken, refundInput);
+      const refunds = (await ledger()).json.refunds as Array<{ id: string; status: string }>;
+      const travelerAfter = await httpJson(baseUrl, 'GET', bookingPath, customerToken);
+      checks.push({
+        name: 'a lost mock refund response reconciles one refund and leaves the accepted total intact',
+        ok: lostRefund.status === 503 && refundRetry.status === 200 && refundRetry.json.status === 'succeeded' &&
+          refundReplay.status === 200 && refundReplay.json.created === false && refunds.length === 1 &&
+          refunds[0]?.id === open[0].id && refunds[0]?.status === 'succeeded' && payments.refunds.size === 1 &&
+          (await charges()).length === 1 && travelerAfter.json.amountRefundedMinor === refundInput.amountMinor &&
+          travelerAfter.json.totalMinor === bookingView.json.totalMinor && travelerAfter.json.canPayBalance === false,
+        detail: 'lost=' + lostRefund.status + ', retry=' + refundRetry.status + ', ledger=' + refunds.length +
+          ', mock provider=' + payments.refunds.size + ', traveler refunded=' + travelerAfter.json.amountRefundedMinor,
+      });
+    } finally {
+      await db.end({ timeout: 1 });
+    }
+
+    const afterCancelChat = await tripModeChat(customerToken, moveDate);
+    const afterCancelOtherUser = await tripModeChat(staffToken, moveDate);
+    const afterCancelOutside = await tripModeChat(customerToken, '2027-03-23');
+    checks.push({
+      name: 'Trip Mode continues to serve the remaining confirmed trip after cancellation and refund',
+      ok: afterCancelChat.status === 201 && afterCancelChat.json.source === 'catalog' &&
+        afterCancelOtherUser.status === 404 && afterCancelOutside.status === 404,
+      detail: 'owner=' + afterCancelChat.status + ', other=' + afterCancelOtherUser.status +
+        ', outside=' + afterCancelOutside.status,
+    });
+
+    const transfer = services.find(({ kind }) => kind === 'transfers');
+    if (!transfer) throw new Error('Expected a transfer service');
+    const transferPath = adminBookingPath + '/services/' + transfer.id;
+    const pendingTransfer = await httpJson(baseUrl, 'PATCH', transferPath, staffToken, { status: 'pending' });
+    const chatWithPendingTransfer = await tripModeChat(customerToken, moveDate);
+    const attention = await httpJson(baseUrl, 'PATCH', transferPath, staffToken, {
+      status: 'needs_attention', attentionNote: 'Mock transfer requires staff follow-up',
+    });
+    const chatWithAttention = await tripModeChat(customerToken, moveDate);
+    checks.push({
+      name: 'a pending service may coexist with a cancellation, while other issues still lock Trip Mode',
+      ok: pendingTransfer.status === 200 && chatWithPendingTransfer.status === 201 &&
+        attention.status === 200 && chatWithAttention.status === 409,
+      detail: 'pending=' + pendingTransfer.status + '/' + chatWithPendingTransfer.status +
+        ', needs attention=' + attention.status + '/' + chatWithAttention.status,
+    });
+
+    const remaining = services.filter(({ id }) => id !== cancelledStay.id);
+    for (const service of remaining) {
+      const pending = await httpJson(baseUrl, 'PATCH', adminBookingPath + '/services/' + service.id,
+        staffToken, { status: 'pending' });
+      if (pending.status !== 200) throw new Error('Could not return the remaining service to pending');
+    }
+    const chatWithNoneConfirmed = await tripModeChat(customerToken, moveDate);
+    checks.push({
+      name: 'a cancellation alone does not open Trip Mode without a confirmed service',
+      ok: chatWithNoneConfirmed.status === 409,
+      detail: 'status=' + chatWithNoneConfirmed.status,
+    });
     console.log(JSON.stringify({ baseUrl, checks }, null, 2));
-    if (checks.some((c) => !c.ok)) process.exitCode = 1;
+    const failed = checks.filter(({ ok }) => !ok).length;
+    console.log('Cairo–Bangkok–Phuket journey: ' + (checks.length - failed) + '/' + checks.length +
+      ' passed, ' + failed + ' failed, 0 skipped');
+    if (failed) process.exitCode = 1;
   } finally {
     globalThis.fetch = originalFetch;
     await nestApp.close();
