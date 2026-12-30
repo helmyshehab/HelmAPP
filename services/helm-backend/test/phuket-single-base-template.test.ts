@@ -169,3 +169,27 @@ test('fillPhuketSingleBaseTemplate skips picks that never fit instead of forcing
   );
   assert.equal(filled.experiences.length, 0);
 });
+
+test('optional experiences without a travel area do not block the rest of the itinerary', () => {
+  const unmapped = experience({
+    experienceId: '11111111-1111-1111-1111-111111111111',
+    nameEn: 'Attraction without a travel area',
+    areaSlug: null,
+  });
+  const mapped = experience({
+    experienceId: '22222222-2222-2222-2222-222222222222',
+    nameEn: 'Mapped attraction',
+  });
+  const filled = fillPhuketSingleBaseTemplate({
+    checkIn: '2027-03-16',
+    nights: 3,
+    stay: stay(),
+    experiencePicks: [unmapped, mapped],
+    stopsPerDay: 1,
+    transferMatrix: PHUKET_AREA_DRIVE_MINUTES,
+  });
+
+  assert.deepEqual(filled.experiences.map(({ experienceId }) => experienceId), [mapped.experienceId]);
+  assert.deepEqual(filled.schedule.filter(({ role }) => role === 'experience')
+    .map(({ experienceId }) => experienceId), [mapped.experienceId]);
+});

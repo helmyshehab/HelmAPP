@@ -14,6 +14,7 @@ import type {
 import {
   addDays,
   domesticMoveLimitation,
+  THAILAND_COMBO_MOCK_MOVE_LABEL,
   segmentToPlannerRequest,
   validateThailandComboSegments,
 } from '../domain/thailand-combo';
@@ -143,15 +144,14 @@ export class PlannerThailandComboService {
     }
 
     const bangkokDays = combo.segments[0]!.nights;
-    const moveDay = bangkokDays;
     const moveStop: PlannerScheduleStop = {
-      dayNumber: moveDay,
+      dayNumber: bangkokDays + 1,
       role: 'transfer',
       startLocal: '10:00',
       endLocal: '13:00',
       areaSlug: 'sukhumvit',
       durationMinutes: 180,
-      label: `Fly ${THAILAND_COMBO_DOMESTIC_LEG.from} → ${THAILAND_COMBO_DOMESTIC_LEG.to} (domestic move)`,
+      label: THAILAND_COMBO_MOCK_MOVE_LABEL,
     };
 
     const phuketSchedule = (phuket.schedule ?? []).map((stop) => ({

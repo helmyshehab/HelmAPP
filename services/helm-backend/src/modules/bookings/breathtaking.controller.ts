@@ -37,7 +37,8 @@ export class BreathtakingController {
       throw AppException.validation('A booking ID and trip date are required');
     }
     const booking = await this.bookings.getForOwner(user.userId, id);
-    if (booking.status !== 'confirmed' || booking.constraints.expansionDemo !== true ||
+    const thailandTrip = booking.constraints.expansionDemo === true || booking.bookingKind === 'thailand_combo';
+    if (booking.status !== 'confirmed' || !thailandTrip ||
         !['deposit_paid', 'paid_in_full'].includes(booking.paymentStatus ?? '')) {
       throw AppException.conflict('Trip Mode opens after payment and confirmation');
     }
