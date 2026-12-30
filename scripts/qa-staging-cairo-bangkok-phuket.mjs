@@ -200,8 +200,10 @@ try {
   phase = 'open Build';
   await openTab(1);
   try {
-    await clickText(/Create\s*my\s*journey/i, 10000);
-    await screenMatch(/Where are you dreaming/i, 10000);
+    // The deployed Build capture shows this CTA on the dark hero button.
+    await screenMatch(/Somewhere in your dreams|Your journeys/i, 12000);
+    await page.mouse.click(160, 484);
+    await screenMatch(/Where are you dreaming/i, 15000);
     console.log('Deployed Build questionnaire opened for the signed-in traveler.');
   } catch (error) {
     await page.screenshot({ path: 'helm-build-entry.png',
@@ -209,76 +211,90 @@ try {
     console.log('Build entry needs a separate visual check: ' + error.message);
   }
 
-  phase = 'build Cairo → Bangkok → Phuket';
-  const { data: preview } = await stagingApi('POST', '/v1/planner/personalize', token, {
-    destination: 'bangkok', dateMode: 'exact', checkIn, checkOut, adults: 2,
-    interests: ['food', 'nature'], departureAirportCode: 'CAI',
-    budgetCurrency: 'EGP', displayCurrency: 'EGP', budgetAmountMinor: 12000000, budgetKind: 'target',
-    budgetInclusions: ['stays', 'flights', 'transfers', 'activities'],
-    segments: [
-      { destination: 'bangkok', nights: 3, stayAreaSlug: 'sukhumvit' },
-      { destination: 'phuket', nights: 3, stayAreaSlug: 'patong' },
-    ],
-    clientRequestKey: fixture + '-build',
-  });
-  assert(preview.previewToken && preview.estimate?.completeness?.isComplete,
-    'Planner did not return a complete offer. Limitations=' + JSON.stringify(
-      (preview.limitations ?? []).map((item) => item.code)
-    ));
-  assert.deepEqual(preview.combo?.order, ['bangkok', 'phuket']);
-  assert.equal(preview.combo?.openJaw?.wired, true, 'Cairo open-jaw flight evidence was missing');
-  const moves = preview.schedule.filter((item) => item.label === moveLabel);
-  assert.equal(moves.length, 1);
-  assert.equal(moves[0].dayNumber, 4);
-  console.log('Staging planner built the CAI open-jaw itinerary, three nights per city and BKK → HKT on day 4.');
+  phase = 'find the existing canary booking';
+  const { data: pastTrips } = await stagingApi('GET', '/v1/trips/demo-bookings', token);
+  const existing = (pastTrips.items ?? []).find((booking) =>
+    booking.title === title && booking.bookingKind === 'thailand_combo');
+  let bookingId = existing?.id;
+  assert((pastTrips.items ?? []).length <= 1 &&
+    ((pastTrips.items ?? []).length === 0 || existing), 'Unexpected prior booking on canary account');
+  if (existing) {
+    console.log('Resuming the same paid mock booking without issuing another payment.');
+  } else {
+    phase = 'build Cairo → Bangkok → Phuket';
+    const { data: preview } = await stagingApi('POST', '/v1/planner/personalize', token, {
+      destination: 'bangkok', dateMode: 'exact', checkIn, checkOut, adults: 2,
+      interests: ['food', 'nature'], departureAirportCode: 'CAI',
+      budgetCurrency: 'EGP', displayCurrency: 'EGP', budgetAmountMinor: 12000000, budgetKind: 'target',
+      budgetInclusions: ['stays', 'flights', 'transfers', 'activities'],
+      segments: [
+        { destination: 'bangkok', nights: 3, stayAreaSlug: 'sukhumvit' },
+        { destination: 'phuket', nights: 3, stayAreaSlug: 'patong' },
+      ],
+      clientRequestKey: fixture + '-build',
+    });
+    assert(preview.previewToken && preview.estimate?.completeness?.isComplete,
+      'Planner did not return a complete offer. Limitations=' + JSON.stringify(
+        (preview.limitations ?? []).map((item) => item.code)
+      ));
+    assert.deepEqual(preview.combo?.order, ['bangkok', 'phuket']);
+    assert.equal(preview.combo?.openJaw?.wired, true, 'Cairo open-jaw flight evidence was missing');
+    const moves = preview.schedule.filter((item) => item.label === moveLabel);
+    assert.equal(moves.length, 1);
+    assert.equal(moves[0].dayNumber, 4);
+    console.log('Staging planner built the CAI open-jaw itinerary, three nights per city and BKK → HKT on day 4.');
 
-  phase = 'save and reopen draft';
-  const previewToken = encodeURIComponent(preview.previewToken);
-  const { data: saved } = await stagingApi('POST', '/v1/planner/previews/' + previewToken + '/save', token,
-    { clientRequestKey: fixture + '-save', title });
-  const draftId = saved.draft?.id ?? saved.id;
-  assert(/^[a-f0-9-]{36}$/i.test(draftId ?? ''), 'Draft ID missing');
-  const { data: reopened } = await stagingApi('GET', '/v1/planner/drafts/' + draftId, token);
-  assert(reopened.draft?.id === draftId || reopened.id === draftId || reopened.draftId === draftId,
-    'Saved planner draft did not reopen');
-  console.log('Saved a traveler-owned draft and reopened it from the staging planner.');
+    phase = 'save and reopen draft';
+    const previewToken = encodeURIComponent(preview.previewToken);
+    const { data: saved } = await stagingApi('POST', '/v1/planner/previews/' + previewToken + '/save', token,
+      { clientRequestKey: fixture + '-save', title });
+    const draftId = saved.draft?.id ?? saved.id;
+    assert(/^[a-f0-9-]{36}$/i.test(draftId ?? ''), 'Draft ID missing');
+    const { data: reopened } = await stagingApi('GET', '/v1/planner/drafts/' + draftId, token);
+    assert(reopened.draft?.id === draftId || reopened.id === draftId || reopened.draftId === draftId,
+      'Saved planner draft did not reopen');
+    console.log('Saved a traveler-owned draft and reopened it from the staging planner.');
 
-  phase = 'confirm saved draft appears in Build';
-  await page.goto(staging + '?journey=' + fixture + '-saved', { waitUntil: 'domcontentloaded', timeout: 45000 });
-  await screenMatch(/Preview/i, 45000);
-  await openTab(1);
-  try {
-    await findInList(/QA\s*Cairo\s*Thailand/i);
-    console.log('Saved draft appeared in the deployed Build list.');
-  } catch (error) {
-    await page.screenshot({ path: 'helm-saved-build.png',
-      clip: { x: 0, y: 190, width: 526, height: 570 } });
-    console.log('Saved draft needs a separate visual check: ' + error.message);
+    phase = 'confirm saved draft appears in Build';
+    await page.goto(staging + '?journey=' + fixture + '-saved', { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await screenMatch(/Preview/i, 45000);
+    await openTab(1);
+    try {
+      await findInList(/QA\s*Cairo\s*Thailand/i);
+      console.log('Saved draft appeared in the deployed Build list.');
+    } catch (error) {
+      await page.screenshot({ path: 'helm-saved-build.png',
+        clip: { x: 0, y: 190, width: 526, height: 570 } });
+      console.log('Saved draft needs a separate visual check: ' + error.message);
+    }
+
+    phase = 'mock checkout';
+    const { data: offer } = await stagingApi('POST', '/v1/planner/checkout/prepare', token, {
+      draftId, expectedPlanVersion: Number(saved.planVersion ?? reopened.planVersion ?? 1),
+      clientRequestKey: fixture + '-prepare',
+    });
+    assert(offer.offerToken && offer.offerFingerprint && offer.frozenPreview?.bookingKind === 'thailand_combo' &&
+      offer.frozenPreview?.mockPayment === true && offer.frozenPreview?.syntheticPricing === true &&
+      offer.frozenPreview?.payment?.mockPayment === true &&
+      offer.frozenPreview?.payment?.currency === 'EGP', 'STOP: staging offer is not explicitly a mock Thailand combo');
+    const { data: paid } = await stagingApi('POST', '/v1/planner/checkout/pay', token, {
+      offerToken: offer.offerToken, offerFingerprint: offer.offerFingerprint,
+      clientRequestKey: fixture + '-pay',
+    });
+    bookingId = paid.bookingId ?? paid.booking?.id;
   }
-
-  phase = 'mock checkout';
-  const { data: offer } = await stagingApi('POST', '/v1/planner/checkout/prepare', token, {
-    draftId, expectedPlanVersion: Number(saved.planVersion ?? reopened.planVersion ?? 1),
-    clientRequestKey: fixture + '-prepare',
-  });
-  assert(offer.offerToken && offer.offerFingerprint && offer.frozenPreview?.bookingKind === 'thailand_combo' &&
-    offer.frozenPreview?.mockPayment === true && offer.frozenPreview?.syntheticPricing === true &&
-    offer.frozenPreview?.payment?.mockPayment === true &&
-    offer.frozenPreview?.payment?.currency === 'EGP', 'STOP: staging offer is not explicitly a mock Thailand combo');
-  const { data: paid } = await stagingApi('POST', '/v1/planner/checkout/pay', token, {
-    offerToken: offer.offerToken, offerFingerprint: offer.offerFingerprint,
-    clientRequestKey: fixture + '-pay',
-  });
-  const bookingId = paid.bookingId ?? paid.booking?.id;
   assert(/^[a-f0-9-]{36}$/i.test(bookingId ?? ''), 'Checkout returned no booking ID');
   const bookingPath = '/v1/trips/demo-bookings/' + bookingId;
   const checkoutPath = '/v1/planner/checkout/bookings/' + bookingId;
   const { data: pending } = await stagingApi('GET', checkoutPath, token);
   assert(pending.mockPayment === true && pending.amountPaidMinor > 0 &&
-    pending.fulfillmentStatus === 'awaiting_operations', 'Mock booking did not enter the staff handoff');
-  await stagingApi('GET', bookingPath + '/breathtaking/weather/' + moveDate, token, undefined, [409]);
-  console.log('Mock checkout recorded EGP ' + pending.amountPaidMinor / 100 +
-    ' and entered awaiting operations. Trip Mode was locked.');
+    ['awaiting_operations', 'confirmed'].includes(pending.fulfillmentStatus),
+    'Mock booking did not enter the staff handoff');
+  if (pending.fulfillmentStatus === 'awaiting_operations') {
+    await stagingApi('GET', bookingPath + '/breathtaking/weather/' + moveDate, token, undefined, [409]);
+    console.log('Mock checkout recorded EGP ' + pending.amountPaidMinor / 100 +
+      ' and entered awaiting operations. Trip Mode was locked.');
+  }
 
   phase = 'staff confirm booking';
   const staffToken = await operatorSignIn();
@@ -289,9 +305,15 @@ try {
   const services = staffBooking.services;
   const stays = services.filter((item) => item.kind === 'stay');
   assert.equal(stays.length, 2, 'Expected a Bangkok and a Phuket stay');
-  assert(services.some((item) => item.kind === 'domestic_flights') &&
-    services.some((item) => item.kind === 'flights'), 'Expected domestic and open-jaw flight services');
+  const flights = services.filter((item) => item.kind === 'flights');
+  const grouped = flights.some((item) => /open-jaw.*domestic|BKK\s*→\s*HKT/i
+    .test(item.details?.label ?? item.label ?? ''));
+  assert(flights.length > 0 && (grouped || services.some((item) => item.kind === 'domestic_flights')),
+    'The staff booking did not cover the open-jaw and domestic flights');
+  console.log(grouped ? 'Staff sees one flight service covering the open-jaw and domestic legs.'
+    : 'Staff sees separate open-jaw and domestic flight services.');
   for (const [index, service] of services.entries()) {
+    if (service.status === 'confirmed') continue;
     await stagingApi('PATCH', adminPath + '/' + bookingId + '/services/' + service.id, staffToken,
       { status: 'confirmed', details: mockServiceDetails(service, index, stays) });
   }
