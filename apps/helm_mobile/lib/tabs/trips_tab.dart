@@ -84,7 +84,7 @@ class _TripsTabState extends State<TripsTab> {
     try {
       final bookings = await _api
           .listDemoTripBookings(accessToken: session.accessToken)
-          .timeout(const Duration(seconds: 10));
+          .timeout(ApiConfig.tripListTimeout(_api.baseUrl));
       if (!mounted || generation != _generation) return;
       setState(() {
         _bookings = bookings;
@@ -153,7 +153,7 @@ class _TripsTabState extends State<TripsTab> {
       padding: const EdgeInsets.all(16),
       children: [
         if (_loading)
-          const LinearProgressIndicator()
+          const LinearProgressIndicator(semanticsLabel: 'Loading trips')
         else if (_failed)
           OutlinedButton(
               onPressed: _load, child: const Text('Retry loading trips'))

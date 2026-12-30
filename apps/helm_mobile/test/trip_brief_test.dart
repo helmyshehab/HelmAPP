@@ -861,6 +861,35 @@ void main() {
     expect(find.textContaining('0 of 1 services confirmed'), findsNothing);
   });
 
+  testWidgets('Trips waits for the staging API to wake', (tester) async {
+    final auth = FakeTravelerAuth(
+      initial: const TravelerSession(userId: 'user-1', accessToken: 'token'),
+    );
+    addTearDown(auth.dispose);
+
+    final api = HelmApiClient(
+      baseUrl: 'https://helm-staging-api-ujqa.onrender.com',
+      httpClient: MockClient((request) async {
+        if (request.url.path == '/v1/trips/demo-bookings') {
+          await Future<void>.delayed(const Duration(seconds: 48));
+        }
+        return http.Response('{"items":[]}', 200);
+      }),
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: TripsTab(auth: auth, apiClient: api)),
+    ));
+
+    await tester.pump(const Duration(seconds: 11));
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.text('Retry loading trips'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 37));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No paid trips yet'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
   test('does not fabricate times for incomplete or past itinerary data', () {
     final incomplete = buildTripBrief(
       _booking(

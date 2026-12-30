@@ -76,7 +76,6 @@ class _DiscoverTabState extends State<DiscoverTab> {
 
   _DiscoverLoadState _state = _DiscoverLoadState.loading;
   List<DestinationListItem> _items = const [];
-  Object? _error;
 
   /// Last debounced query (trimmed). Empty means no text search.
   String _activeQuery = '';
@@ -268,7 +267,6 @@ class _DiscoverTabState extends State<DiscoverTab> {
     _listInFlight = true;
     setState(() {
       _state = _DiscoverLoadState.loading;
-      _error = null;
       _pageError = null;
       _pageLoading = false;
       _destinationWindow = exploreDestinationPageSize;
@@ -287,10 +285,9 @@ class _DiscoverTabState extends State<DiscoverTab> {
             ? _DiscoverLoadState.success
             : _DiscoverLoadState.empty;
       });
-    } catch (error) {
+    } catch (_) {
       if (!mounted || generation != _requestGeneration) return;
       setState(() {
-        _error = error;
         _state = _DiscoverLoadState.failure;
         _pageLoading = false;
       });
@@ -305,7 +302,6 @@ class _DiscoverTabState extends State<DiscoverTab> {
 
     setState(() {
       _state = _DiscoverLoadState.loading;
-      _error = null;
       _pageError = null;
       _pageLoading = false;
       _offset = 0;
@@ -336,10 +332,9 @@ class _DiscoverTabState extends State<DiscoverTab> {
         _pageLoading = false;
         _pageError = null;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted || generation != _requestGeneration) return;
       setState(() {
-        _error = e;
         _state = _DiscoverLoadState.failure;
         _pageLoading = false;
       });
@@ -711,7 +706,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  _error?.toString() ?? 'Unknown error',
+                  'Check your connection and try again.',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
