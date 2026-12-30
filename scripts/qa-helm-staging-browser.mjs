@@ -46,7 +46,7 @@ async function waitText(text, timeout = 20000) {
 }
 async function openTab(index, label) {
   // Match the mobile navigation layout with a consistent viewport.
-  await waitText(new RegExp(label + '.*Tab ' + (index + 1) + ' of 5'));
+  await waitText(new RegExp('^' + label + '(?:\\s+Tab ' + (index + 1) + ' of 5)?$'));
   const { width, height } = page.viewportSize();
   await page.mouse.click(16 + (width - 32) * (index + 0.5) / 5, height - 52);
 }
@@ -74,11 +74,20 @@ async function typeProfileField(label, value) {
 }
 
 try {
-  await page.goto(staging, { waitUntil: 'domcontentloaded', timeout: 45000 });
-  const accessibility = page.locator('flt-semantics-placeholder');
-  await accessibility.waitFor({ state: 'attached', timeout: 60000 });
-  await accessibility.evaluate((node) => node.click());
-  await waitText(new RegExp('Preview\\s*·\\s*' + revision), 30000);
+  let deployed = false;
+  for (let attempt = 0; attempt < 10 && !deployed; attempt += 1) {
+    responses.clear();
+    await page.goto(staging + '?smoke=' + revision + '-' + attempt, {
+      waitUntil: 'domcontentloaded', timeout: 45000,
+    });
+    const accessibility = page.locator('flt-semantics-placeholder');
+    await accessibility.waitFor({ state: 'attached', timeout: 60000 });
+    await accessibility.evaluate((node) => node.click());
+    deployed = await waitText(new RegExp('Preview\\s*·\\s*' + revision), 14000)
+      .then(() => true, () => false);
+    if (!deployed) console.log('Waiting for the expected Pages revision.');
+  }
+  assert(deployed, 'Expected Flutter revision was not served.');
   console.log('Deployed Flutter revision: ' + revision);
 
   phase = 'Explore';
@@ -115,7 +124,8 @@ try {
   phase = 'signed-in Trips';
   await openTab(3, 'Trips');
   const { response: tripsResponse, items: trips } = await apiItems(catalogPaths.trips);
-  assert(/^Bearer /.test(tripsResponse.request().headers().authorization ?? ''),
+  const tripHeaders = await tripsResponse.request().allHeaders();
+  assert(/^Bearer /.test(tripHeaders.authorization ?? ''),
     'Trips did not send the traveler session');
   assert.equal(trips.length, 0, 'The disposable traveler should have no bookings');
   await waitText(/No paid trips yet/);
