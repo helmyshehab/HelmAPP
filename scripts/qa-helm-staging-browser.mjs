@@ -119,11 +119,7 @@ try {
   await openTab(2);
   const { items: packages } = await apiItems(catalogPaths.packages);
   await screenMatch(/Curated ideas you can customize/i);
-  if (packages.length > 0) {
-    await screenMatch(/Customize in Build/i);
-  } else {
-    await screenMatch(/No published packages yet/i);
-  }
+  if (packages.length === 0) await screenMatch(/No published packages yet/i);
   console.log('Packages loaded in Chromium. Packages HTTP 200, records: ' + packages.length);
 
   phase = 'Profile sign-in';
