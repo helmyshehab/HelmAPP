@@ -257,6 +257,13 @@ export class DemoTripBookingsService {
     return this.storage;
   }
 
+  private async assertStayNotManuallyCancelled(tx: DbExecutor, serviceId: string) {
+    const [record] = await tx.execute(sql`
+      select 1 from bookings.thailand_stay_cancellations where service_id = ${serviceId}::uuid
+    `);
+    if (record) throw AppException.conflict('This manually cancelled Thailand stay cannot be reopened');
+  }
+
   private async loadServices(bookingId: string, tx?: DbExecutor): Promise<DemoBookingServiceItem[]> {
     const db = tx ?? this.requireDb();
     const rows = await db.execute<ServiceRow>(sql`
@@ -281,6 +288,10 @@ export class DemoTripBookingsService {
             where sb.service_id = demo_booking_services.id
             order by sb.attempt_no desc limit 1
           ), false)
+          or exists (
+            select 1 from bookings.thailand_stay_cancellations c
+            where c.service_id = demo_booking_services.id
+          )
           or exists (
             select 1 from bookings.manual_stay_reservations r
             where r.service_id = demo_booking_services.id and r.status = 'cancelled'
@@ -479,6 +490,7 @@ export class DemoTripBookingsService {
       `);
       const current = rows[0];
       if (!current) throw AppException.notFound('Demo booking service not found');
+      if (current.kind === 'stay') await this.assertStayNotManuallyCancelled(tx, serviceId);
 
       if (input.status === 'confirmed') {
         const { label, ...savedDetails } = current.details ?? {};
@@ -591,8 +603,9 @@ export class DemoTripBookingsService {
         document_bucket: string | null;
         document_path: string | null;
         manual_stay: boolean;
+        kind: string;
       }>(sql`
-        select s.id::text as id, s.document_bucket, s.document_path,
+        select s.id::text as id, s.kind, s.document_bucket, s.document_path,
           (s.kind = 'stay' and b.booking_kind in (select value from jsonb_array_elements_text(${JSON.stringify(MANUAL_HOTEL_BOOKING_KINDS)}::jsonb))) as manual_stay
         from bookings.demo_booking_services s
         join bookings.demo_trip_bookings b on b.id = s.booking_id
@@ -600,6 +613,7 @@ export class DemoTripBookingsService {
         for update of s
       `);
       if (!rows[0]) throw AppException.notFound('Demo booking service not found');
+      if (rows[0].kind === 'stay') await this.assertStayNotManuallyCancelled(tx, serviceId);
       if (rows[0].manual_stay) {
         throw AppException.conflict('Attach this stay\'s voucher from the hotel booking queue');
       }

@@ -18,6 +18,7 @@ import { PaymentRefundsService } from './payment-refunds.service';
 import { PhuketCheckoutService } from './phuket-checkout.service';
 import { SupplierBookingsAdminController } from './supplier-bookings-admin.controller';
 import { SupplierBookingsService } from './supplier-bookings.service';
+import { ThailandStayCancellationService } from './thailand-stay-cancellation.service';
 
 @Module({
   imports: [forwardRef(() => PlannerModule)],
@@ -39,6 +40,7 @@ import { SupplierBookingsService } from './supplier-bookings.service';
     DemoTripBookingsService, BookingSupportService, PhuketCheckoutService, SupplierBookingsService, PaymentRefundsService,
     ManualHotelBookingsService,
     StaffStayQuotesService,
+    ThailandStayCancellationService,
   ],
   exports: [DemoTripBookingsService, PhuketCheckoutService],
 })

@@ -465,6 +465,70 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /v1/admin/trips/demo-bookings/{id}/services/{serviceId}/cancel:
+    post:
+      operationId: recordThailandStayCancellation
+      summary: Record a hotel-confirmed cancellation of a property-level Thailand stay
+      description: >
+        Requires a database-backed administrator role. The stay must be confirmed on
+        a paid booking. Retrying the same reason and reference returns the original
+        cancellation. The active voucher is removed from the booking. Refunds are
+        requested separately.
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: serviceId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 1000}
+                cancellationReference: {type: string, minLength: 1, maxLength: 120}
+      responses:
+        "200":
+          description: The recorded cancellation and whether the request was a replay
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cancellation, reused]
+                properties:
+                  reused: {type: boolean}
+                  cancellation:
+                    type: object
+                    required: [id, bookingId, serviceId, cancelledAt, cancelledBy, reason, cancellationReference]
+                    properties:
+                      id: {type: string, format: uuid}
+                      bookingId: {type: string, format: uuid}
+                      serviceId: {type: string, format: uuid}
+                      cancelledAt: {type: string, format: date-time}
+                      cancelledBy: {type: string, format: uuid}
+                      reason: {type: string}
+                      cancellationReference: {type: string, nullable: true}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
   /v1/admin/trips/demo-bookings/{id}/services/{serviceId}/document:
     post:
       operationId: uploadDemoBookingServiceDocument
