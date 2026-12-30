@@ -27,6 +27,12 @@ const catalogPaths = {
 };
 const responses = new Map();
 let loginStatus;
+let loginRequests = 0;
+page.on('request', (request) => {
+  if (new URL(request.url()).pathname === '/auth/v1/token' && request.method() === 'POST') {
+    loginRequests += 1;
+  }
+});
 page.on('response', (response) => {
   const url = new URL(response.url());
   const method = response.request().method();
@@ -82,6 +88,7 @@ async function openTab(index) {
 async function clickText(pattern, timeout) {
   const match = await screenMatch(pattern, timeout);
   await page.mouse.click((match.left + match.right) / 4, (match.top + match.bottom) / 4);
+  return match;
 }
 async function apiItems(path) {
   const response = responses.get(path) ?? await page.waitForResponse((candidate) => {
@@ -95,8 +102,9 @@ async function apiItems(path) {
   return { response, items: body.items };
 }
 async function typeProfileField(label, value) {
-  await clickText(label);
+  const field = await clickText(label);
   await page.keyboard.insertText(value);
+  return field;
 }
 
 try {
@@ -126,9 +134,24 @@ try {
   await openTab(4);
   await screenMatch(/Sign in to save private trip drafts/i);
   await typeProfileField(/^Email$/i, login.email);
-  await typeProfileField(/^Password$/i, login.password);
-  await clickText(/^Sign in$/i);
-  await screenMatch(/^Sign out$/i, 45000);
+  const passwordField = await typeProfileField(/^Password$/i, login.password);
+  const button = (await screenLines()).find(({ text }) => /^\W*Sign\s*in\W*$/i.test(text));
+  if (button) {
+    await page.mouse.click((button.left + button.right) / 4, (button.top + button.bottom) / 4);
+  } else {
+    // The submit button follows Password in the form's keyboard focus order.
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+  }
+  for (let attempt = 0; attempt < 8 && loginRequests === 0; attempt += 1) {
+    await pause(250);
+  }
+  if (loginRequests === 0) {
+    // Flutter's filled submit button is centered below the 56px password field.
+    const { width } = page.viewportSize();
+    await page.mouse.click(width / 2, (passwordField.top + passwordField.bottom) / 4 + 67);
+  }
+  await screenMatch(/Sign\s*out|My trips/i, 45000);
   assert.equal(loginStatus, 200, 'Supabase password sign-in did not return HTTP 200');
   console.log('Profile signed in with the disposable traveler.');
 
