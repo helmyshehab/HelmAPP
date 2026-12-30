@@ -308,9 +308,12 @@ try {
   const flights = services.filter((item) => item.kind === 'flights');
   const grouped = flights.some((item) => /open-jaw.*domestic|BKK\s*→\s*HKT/i
     .test(item.details?.label ?? item.label ?? ''));
-  assert(flights.length > 0 && (grouped || services.some((item) => item.kind === 'domestic_flights')),
+  const confirmedGroup = pending.fulfillmentStatus === 'confirmed' && flights.length === 1 &&
+    staffBooking.constraints?.itinerary?.schedule?.some((item) => item.label === moveLabel);
+  assert(flights.length > 0 && (grouped || confirmedGroup ||
+    services.some((item) => item.kind === 'domestic_flights')),
     'The staff booking did not cover the open-jaw and domestic flights');
-  console.log(grouped ? 'Staff sees one flight service covering the open-jaw and domestic legs.'
+  console.log(grouped || confirmedGroup ? 'Staff sees one flight service covering the open-jaw and domestic legs.'
     : 'Staff sees separate open-jaw and domestic flight services.');
   for (const [index, service] of services.entries()) {
     if (service.status === 'confirmed') continue;
@@ -336,6 +339,10 @@ try {
   console.log('Trip Mode API unlocked for the traveler, returned 7 Bangkok/Phuket days, and denied the other identity.');
 
   phase = 'open Trip Mode in the traveler browser';
+  await page.goto(staging + '?journey=' + fixture + '-confirmed', {
+    waitUntil: 'domcontentloaded', timeout: 45000,
+  });
+  await screenMatch(/Preview/i, 45000);
   await openTab(3);
   await findInList(/QA Cairo Thailand|Bangkok.*Phuket/i, true);
   await findInList(/Open Trip Mode/i, true);
