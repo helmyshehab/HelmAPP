@@ -74,20 +74,14 @@ async function typeProfileField(label, value) {
 }
 
 try {
-  let deployed = false;
-  for (let attempt = 0; attempt < 10 && !deployed; attempt += 1) {
-    responses.clear();
-    await page.goto(staging + '?smoke=' + revision + '-' + attempt, {
-      waitUntil: 'domcontentloaded', timeout: 45000,
-    });
-    const accessibility = page.locator('flt-semantics-placeholder');
-    await accessibility.waitFor({ state: 'attached', timeout: 60000 });
-    await accessibility.evaluate((node) => node.click());
-    deployed = await waitText(new RegExp('Preview\\s*·\\s*' + revision), 14000)
-      .then(() => true, () => false);
-    if (!deployed) console.log('Waiting for the expected Pages revision.');
-  }
-  assert(deployed, 'Expected Flutter revision was not served.');
+  await page.goto(staging + '?smoke=' + revision, {
+    waitUntil: 'domcontentloaded', timeout: 45000,
+  });
+  // Flutter's accessibility placeholder sits outside the viewport. Keyboard
+  // activation opens the normal semantics tree for browser interactions.
+  const accessibility = page.getByRole('button', { name: 'Enable accessibility', exact: true });
+  await accessibility.press('Enter', { timeout: 60000 });
+  await waitText(new RegExp('Preview\\s*·\\s*' + revision), 30000);
   console.log('Deployed Flutter revision: ' + revision);
 
   phase = 'Explore';
