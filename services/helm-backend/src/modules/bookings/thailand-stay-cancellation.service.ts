@@ -11,6 +11,17 @@ export const recordThailandStayCancellationBody = z.object({
   cancellationReference: z.string().trim().min(1).max(120).optional(),
 }).strict();
 
+export const recordThailandStayReplacementBody = z.object({
+  reservationReference: z.string().trim().min(1).max(200),
+  sameTermsConfirmed: z.literal(true),
+}).strict();
+
+export const supersededThailandStay = sql`exists (
+  select 1 from bookings.thailand_stay_cancellations c
+  join bookings.demo_booking_services replacement on replacement.replaces_thailand_stay_cancellation_id = c.id
+  where c.service_id = demo_booking_services.id
+)`;
+
 const administratorRoles = ['administrator', 'super-administrator'];
 const travelerNote = 'This stay was cancelled with the hotel. HELM will contact you about next steps.';
 
@@ -38,20 +49,27 @@ export class ThailandStayCancellationService {
     @Inject(AuditService) private readonly audit: AuditService,
   ) {}
 
-  async record(actor: AuthPrincipal, bookingId: string, serviceId: string,
-    input: z.infer<typeof recordThailandStayCancellationBody>) {
+  private assertAdministrator(actor: AuthPrincipal) {
     if (actor.rolesSource !== 'database' || !actor.roles.some((role) => administratorRoles.includes(role))) {
       throw AppException.forbidden('Administrator authorization required');
     }
+  }
 
+  private async assertCurrentAdministrator(tx: Pick<DrizzleClient, 'execute'>, userId: string) {
+    const [role] = await tx.execute(sql`
+      select 1 from identity.user_roles
+      where user_id = ${userId}::uuid and revoked_at is null
+        and role in ('administrator', 'super-administrator')
+      for share
+    `);
+    if (!role) throw AppException.forbidden('Administrator authorization required');
+  }
+
+  async record(actor: AuthPrincipal, bookingId: string, serviceId: string,
+    input: z.infer<typeof recordThailandStayCancellationBody>) {
+    this.assertAdministrator(actor);
     return this.db.transaction(async (tx) => {
-      const [role] = await tx.execute(sql`
-        select 1 from identity.user_roles
-        where user_id = ${actor.userId}::uuid and revoked_at is null
-          and role in ('administrator', 'super-administrator')
-        for share
-      `);
-      if (!role) throw AppException.forbidden('Administrator authorization required');
+      await this.assertCurrentAdministrator(tx, actor.userId);
 
       // Payment collection and generic service updates lock the booking first as well.
       const [booking] = await tx.execute<{
@@ -123,6 +141,72 @@ export class ThailandStayCancellationService {
       return { cancellation: cancellation!, reused: false };
     });
   }
+  async rebook(actor: AuthPrincipal, bookingId: string, serviceId: string,
+    input: z.infer<typeof recordThailandStayReplacementBody>) {
+    this.assertAdministrator(actor);
+    return this.db.transaction(async (tx) => {
+      await this.assertCurrentAdministrator(tx, actor.userId);
+
+      const [booking] = await tx.execute<{ payment: string }>(sql`
+        select payment_status as payment from bookings.demo_trip_bookings where id = ${bookingId}::uuid for update
+      `);
+      if (!booking) throw AppException.notFound('Booking service not found');
+      const [stay] = await tx.execute<{ status: string; cancellationId: string | null; details: unknown; area: string | null }>(sql`
+        select s.status, s.lodging_slug as area, c.id::text as "cancellationId", c.previous_service->'details' as details
+        from bookings.demo_booking_services s
+        left join bookings.thailand_stay_cancellations c on c.service_id = s.id
+        where s.id = ${serviceId}::uuid and s.booking_id = ${bookingId}::uuid
+        for update of s
+      `);
+      if (!stay) throw AppException.notFound('Booking service not found');
+      if (!stay.cancellationId || stay.status !== 'needs_attention') {
+        throw AppException.conflict('Only a manually cancelled Thailand stay can be rebooked');
+      }
+      const [existing] = await tx.execute<{ replacementServiceId: string; reservationReference: string }>(sql`
+        select id::text as "replacementServiceId",
+          coalesce(details->>'reservationReference', (
+            select c.previous_service->'details'->>'reservationReference'
+            from bookings.thailand_stay_cancellations c where c.service_id = demo_booking_services.id
+          )) as "reservationReference"
+        from bookings.demo_booking_services
+        where replaces_thailand_stay_cancellation_id = ${stay.cancellationId}::uuid
+      `);
+      if (existing) {
+        if (existing.reservationReference !== input.reservationReference) {
+          throw AppException.conflict('A replacement is already recorded for this cancellation');
+        }
+        return { replacementServiceId: existing.replacementServiceId, reused: true };
+      }
+      if (!['deposit_paid', 'paid_in_full'].includes(booking.payment)) {
+        throw AppException.conflict('The booking must have a recorded payment');
+      }
+      const oldReference = z.object({ reservationReference: z.string().min(1) }).safeParse(stay.details);
+      if (!oldReference.success) throw AppException.conflict('The original reservation details are unavailable');
+      if (oldReference.data.reservationReference.toLowerCase() === input.reservationReference.toLowerCase()) {
+        throw AppException.conflict('Enter the new confirmation reference issued for the replacement');
+      }
+
+      const [replacement] = await tx.execute<{ id: string }>(sql`
+        insert into bookings.demo_booking_services
+          (booking_id, kind, service_key, lodging_slug, replaces_thailand_stay_cancellation_id,
+            status, details, confirmed_at, confirmed_by)
+        values (${bookingId}::uuid, 'stay', ${'thailand-replacement-' + stay.cancellationId}, ${stay.area},
+          ${stay.cancellationId}::uuid, 'confirmed', ${JSON.stringify(stay.details)}::jsonb ||
+            jsonb_build_object('reservationReference', ${input.reservationReference}::text),
+          clock_timestamp(), ${actor.userId}::uuid)
+        returning id::text
+      `);
+      await this.audit.record({
+        actorUserId: actor.userId,
+        action: 'bookings.thailand_stay.rebooked',
+        entityType: 'demo_booking_service',
+        entityId: replacement!.id,
+        after: { bookingId, previousServiceId: serviceId, cancellationId: stay.cancellationId },
+      }, tx);
+      return { replacementServiceId: replacement!.id, reused: false };
+    });
+  }
+
 }
 
 const hotelEvidence = z.object({ basis: z.string().optional(), placeId: z.string().uuid().optional() });

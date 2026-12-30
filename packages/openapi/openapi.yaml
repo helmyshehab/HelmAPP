@@ -465,6 +465,61 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /v1/admin/trips/demo-bookings/{id}/services/{serviceId}/rebook:
+    post:
+      operationId: recordThailandStayReplacement
+      summary: Record a confirmed replacement for a manually cancelled Thailand stay
+      description: >
+        Requires a database-backed administrator role. Staff confirm that the
+        property, dates, guests, and other traveler terms are unchanged. The new
+        service uses a new hotel confirmation reference and has no voucher until
+        staff upload one to the replacement service. The original service and
+        cancellation are retained. This action collects no money and issues no refund.
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: serviceId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reservationReference, sameTermsConfirmed]
+              properties:
+                reservationReference: {type: string, minLength: 1, maxLength: 200}
+                sameTermsConfirmed: {type: boolean, enum: [true]}
+      responses:
+        "200":
+          description: The replacement booking service and whether the request was a replay
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [replacementServiceId, reused]
+                properties:
+                  replacementServiceId: {type: string, format: uuid}
+                  reused: {type: boolean}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
   /v1/admin/trips/demo-bookings/{id}/services/{serviceId}/cancel:
     post:
       operationId: recordThailandStayCancellation

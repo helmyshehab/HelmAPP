@@ -926,7 +926,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f services/helm-backend/test/support/thailand-expansion-catalog.sql
           out="$(mktemp)"
           pnpm --filter @helm/helm-backend exec node --import tsx scripts/ops-thailand-combo-checkout-walkthrough.ts | tee "$out"
-          grep -Fx 'Cairo–Bangkok–Phuket journey: 20/20 passed, 0 failed, 0 skipped' "$out"
+          grep -Fx 'Cairo–Bangkok–Phuket journey: 25/25 passed, 0 failed, 0 skipped' "$out"
           pnpm --filter @helm/helm-backend exec node --import tsx scripts/ops-thailand-expansion-demo-walkthrough.ts
           pnpm --filter @helm/helm-backend exec node --import tsx scripts/ops-thailand-expansion-live-quotes.ts
 

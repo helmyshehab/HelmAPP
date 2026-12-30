@@ -289,6 +289,26 @@ export interface paths {
         patch: operations["updateDemoBookingService"];
         trace?: never;
     };
+    "/v1/admin/trips/demo-bookings/{id}/services/{serviceId}/rebook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a confirmed replacement for a manually cancelled Thailand stay
+         * @description Requires a database-backed administrator role. Staff confirm that the property, dates, guests, and other traveler terms are unchanged. The new service uses a new hotel confirmation reference and has no voucher until staff upload one to the replacement service. The original service and cancellation are retained. This action collects no money and issues no refund.
+         */
+        post: operations["recordThailandStayReplacement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/trips/demo-bookings/{id}/services/{serviceId}/cancel": {
         parameters: {
             query?: never;
@@ -5265,6 +5285,46 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    recordThailandStayReplacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reservationReference: string;
+                    /** @enum {boolean} */
+                    sameTermsConfirmed: true;
+                };
+            };
+        };
+        responses: {
+            /** @description The replacement booking service and whether the request was a replay */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        replacementServiceId: string;
+                        reused: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     recordThailandStayCancellation: {
