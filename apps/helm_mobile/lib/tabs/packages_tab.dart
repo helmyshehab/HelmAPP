@@ -269,6 +269,14 @@ class _PackageIdeaCard extends StatelessWidget {
                 color: scheme.onSurfaceVariant,
               ),
             ),
+            const SizedBox(height: 8),
+            Text(
+              'Customize your copy. Save keeps a private draft in Your journeys.',
+              key: Key('package-draft-outcome-${idea.id}'),
+              style: textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 16),
             FilledButton(
               key: Key('package-customize-${idea.id}'),

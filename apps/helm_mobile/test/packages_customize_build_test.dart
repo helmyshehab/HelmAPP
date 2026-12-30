@@ -191,6 +191,13 @@ void main() {
     );
     expect(find.text(ubudCulturePackageFixture.title), findsOneWidget);
     expect(find.textContaining('ubud-village-hotel'), findsOneWidget);
+    expect(find.textContaining('Demo defaults:'), findsOneWidget);
+    expect(
+      find.text(
+        'Customize your copy. Save keeps a private draft in Your journeys.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Customize in Build'), findsOneWidget);
     auth.dispose();
   });
@@ -460,6 +467,19 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Packages'));
       await tester.pumpAndSettle();
+      expect(find.textContaining('Demo defaults:'), findsOneWidget);
+      expect(
+        find.byKey(
+          Key('package-draft-outcome-${istanbulBosphorusPackageFixture.id}'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Customize your copy. Save keeps a private draft in Your journeys.',
+        ),
+        findsOneWidget,
+      );
       await tester.tap(
         find.byKey(
           Key('package-customize-${istanbulBosphorusPackageFixture.id}'),
