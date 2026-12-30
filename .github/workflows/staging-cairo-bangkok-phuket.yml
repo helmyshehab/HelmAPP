@@ -31,3 +31,12 @@ jobs:
         run: |
           cp scripts/qa-staging-cairo-bangkok-phuket.mjs "$RUNNER_TEMP/helm-cairo-qa/"
           node "$RUNNER_TEMP/helm-cairo-qa/qa-staging-cairo-bangkok-phuket.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: staging-build-canary-visuals
+          path: |
+            helm-build-entry.png
+            helm-saved-build.png
+          if-no-files-found: ignore
+          retention-days: 1
