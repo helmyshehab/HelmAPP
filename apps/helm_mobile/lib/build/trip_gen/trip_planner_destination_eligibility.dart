@@ -2,28 +2,18 @@ import '../../discover/destination_group.dart';
 import 'route_intent.dart';
 import 'trip_answers.dart';
 
-/// Planner-supported destination / Bali area slugs for questionnaire selection.
-///
-/// Bali leaf areas map to the Bali Build umbrella ([TripDestinationChoice.ubud])
-/// with [TripAnswers.originatingAreaSlug] set — same as Explore → Build my trip.
-const Set<String> tripPlannerSupportedDestinationSlugs = {
-  'ubud',
-  'uluwatu',
-  'canggu',
-  'seminyak',
-  'bangkok',
-  'phuket',
-  'chiang-mai',
-  'krabi',
-  'koh-phi-phi',
-  'pattaya',
-};
-
 /// True when [slug] can start Build planning through the questionnaire path.
+///
+/// Reuses Explore [DestinationGroupDefinition.plannableMemberSlugs] so browse-only
+/// Thailand cities stay unavailable in Build.
 bool isTripPlannerDestinationSlugSupported(String slug) {
   final normalized = slug.trim().toLowerCase();
   if (normalized.isEmpty) return false;
-  return tripPlannerSupportedDestinationSlugs.contains(normalized);
+  if (isBaliPlannerEntrySlug(normalized)) return true;
+  return destinationGroupById('thailand')
+          ?.plannableMemberSlugs
+          .contains(normalized) ??
+      false;
 }
 
 /// Whether [slug] is a Bali group member that opens Bali route intent.
@@ -43,7 +33,8 @@ TripDestinationChoice? tripDestinationChoiceForSlug(String slug) {
   if (isBaliPlannerEntrySlug(normalized)) {
     return TripDestinationChoice.ubud;
   }
-  if (destinationGroupForSlug(normalized)?.id == 'thailand') {
+  if (isTripPlannerDestinationSlugSupported(normalized) &&
+      destinationGroupForSlug(normalized)?.id == 'thailand') {
     return TripDestinationChoice.thailand;
   }
   return null;
