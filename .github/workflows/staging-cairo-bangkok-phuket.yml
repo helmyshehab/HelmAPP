@@ -38,5 +38,6 @@ jobs:
           path: |
             helm-build-entry.png
             helm-saved-build.png
+            helm-trip-mode.png
           if-no-files-found: ignore
           retention-days: 1

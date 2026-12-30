@@ -344,9 +344,14 @@ try {
   });
   await screenMatch(/Preview/i, 45000);
   await openTab(3);
-  await findInList(/QA Cairo Thailand|Bangkok.*Phuket/i, true);
-  await findInList(/Open Trip Mode/i, true);
-  await screenMatch(/Demo Trip Mode|Next day|Open trip card|Your living journey/i);
+  try {
+    await findInList(/QA Cairo Thailand|Bangkok.*Phuket/i, true);
+    await findInList(/Open Trip Mode/i, true);
+    await screenMatch(/Demo Trip Mode|Next day|Open trip card|Your living journey/i);
+  } catch (error) {
+    await page.screenshot({ path: 'helm-trip-mode.png' });
+    throw error;
+  }
   console.log('Opened the confirmed Trip Mode from the deployed traveler Trips screen.');
 } catch (error) {
   let safe = String(error?.message ?? error);
