@@ -3,6 +3,9 @@ import type { PlannerDestinationScope, PlannerGenerateRequest, PlannerLimitation
 import { ALL_IN_DOMESTIC_BKK_HKT } from './quotes/mock-all-in-quotes.v1';
 import { THAILAND_COMBO_DOMESTIC_LEG } from './destination-airports';
 
+export const THAILAND_COMBO_MOCK_MOVE_LABEL =
+  `Fly ${THAILAND_COMBO_DOMESTIC_LEG.from} → ${THAILAND_COMBO_DOMESTIC_LEG.to} (domestic move)`;
+
 export type PlannerTripSegmentInput = {
   destination: PlannerDestinationScope;
   nights: number;

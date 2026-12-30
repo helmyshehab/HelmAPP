@@ -20,7 +20,7 @@ export async function suggestThailandTrip(
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(Math.min(4000, deadline - Date.now())),
       body: JSON.stringify({
-        model, stream: false,
+        model, stream: false, think: false, options: { temperature: 0, num_predict: 32 },
         format: { type: 'object', required: ['candidateIndex'], additionalProperties: false,
           properties: { candidateIndex: { type: 'integer', minimum: 0, maximum: candidates.length - 1 } } },
         messages: [

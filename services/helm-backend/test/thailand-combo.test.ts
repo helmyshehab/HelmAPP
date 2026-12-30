@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   addDays,
+  THAILAND_COMBO_MOCK_MOVE_LABEL,
   domesticMoveLimitation,
   segmentToPlannerRequest,
   validateThailandComboSegments,
@@ -11,6 +12,7 @@ import {
   lookupOpenJawFlightQuotes,
 } from '../src/modules/planner/domain/quotes/mock-all-in-quotes.v1.ts';
 import { composeThailandComboAllInEstimate } from '../src/modules/planner/domain/quotes/compose-thailand-combo-estimate.ts';
+import { thailandComboTripModeItinerary } from '../src/modules/bookings/domain/thailand-combo-trip-mode.ts';
 import type { PlannerGenerateRequest } from '../src/modules/planner/domain/types.ts';
 import type { FxReferenceView } from '../src/modules/pricing/domain/estimate-types.ts';
 
@@ -115,4 +117,41 @@ test('composeThailandComboAllInEstimate includes open-jaw + domestic line items'
       (l) => l.code === 'thailand_combo_open_jaw_mock' || l.code === 'synthetic_test_pricing',
     ),
   );
+});
+
+test('Trip Mode uses the Bangkok checkout day for the domestic move without editing a legacy snapshot', () => {
+  const flight = { dayNumber: 3, role: 'transfer', startLocal: '10:00', endLocal: '13:00',
+    label: THAILAND_COMBO_MOCK_MOVE_LABEL, durationMinutes: 180 };
+  const schedule = [
+    { dayNumber: 1, role: 'accommodation', areaSlug: 'sukhumvit',
+      startLocal: '15:00', endLocal: '16:00', label: 'Bangkok check-in' },
+    flight,
+    { dayNumber: 4, role: 'accommodation', areaSlug: 'sukhumvit',
+      startLocal: '08:00', endLocal: '11:00', label: 'Bangkok check-out' },
+    { dayNumber: 4, role: 'accommodation', areaSlug: 'patong',
+      startLocal: '15:00', endLocal: '16:00', label: 'Phuket check-in' },
+  ];
+  const snapshot = {
+    selectedCheckIn: '2027-03-16', selectedCheckOut: '2027-03-22',
+    request: { segments: [{ destination: 'bangkok', nights: 3 }, { destination: 'phuket', nights: 3 }] },
+    schedule,
+  };
+  const projected = thailandComboTripModeItinerary(snapshot);
+  assert.ok(projected);
+  assert.equal(flight.dayNumber, 3);
+  assert.equal(projected.schedule.find(({ label }) => label === flight.label)?.dayNumber, 4);
+  assert.deepEqual(projected.tripMode.days.map(({ date, city, zone }) => [date, city, zone]), [
+    ['2027-03-16', 'bangkok', 'sukhumvit'], ['2027-03-17', 'bangkok', 'sukhumvit'],
+    ['2027-03-18', 'bangkok', 'sukhumvit'], ['2027-03-19', 'phuket', 'patong'],
+    ['2027-03-20', 'phuket', 'patong'], ['2027-03-21', 'phuket', 'patong'],
+    ['2027-03-22', 'phuket', 'patong'],
+  ]);
+  assert.deepEqual(projected.tripMode.days[3]?.stops.map(({ label }) => label),
+    ['Bangkok check-out', flight.label, 'Phuket check-in']);
+
+  const observedFlight = { ...flight, dayNumber: 4, label: 'Flight Bangkok → Phuket · XY 123',
+    startLocal: '14:00', endLocal: '15:20' };
+  const observed = thailandComboTripModeItinerary({ ...snapshot, schedule: [...schedule.filter((stop) => stop !== flight), observedFlight] });
+  assert.deepEqual(observed?.schedule.find(({ label }) => label === observedFlight.label), observedFlight);
+  assert.equal(thailandComboTripModeItinerary({ ...snapshot, selectedCheckOut: '2027-03-21' }), null);
 });

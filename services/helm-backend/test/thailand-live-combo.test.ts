@@ -286,6 +286,8 @@ test('local AI suggests the museum from priced, scheduled, baggage-verified opti
   const fetch = t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     assert.equal(url, 'http://127.0.0.1:11434/api/chat');
     const body = JSON.parse(String(init.body));
+    assert.equal(body.think, false);
+    assert.deepEqual(body.options, { temperature: 0, num_predict: 32 });
     const input = JSON.parse(body.messages[1].content);
     assert.ok(input.candidates.every((candidate: { totalMinor: number }) => candidate.totalMinor <= 100_000));
     assert.ok(input.candidates[0].activities.includes('Bangkok National Museum'));

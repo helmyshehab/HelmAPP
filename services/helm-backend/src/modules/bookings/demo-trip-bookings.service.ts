@@ -28,6 +28,7 @@ import {
 } from './demo-booking-service-details';
 import { MANUAL_HOTEL_BOOKING_KINDS, documentContentMatches } from './domain/manual-stay-reservation';
 import { canCollectPlannerBalance } from './domain/phuket-deposit';
+import { thailandComboTripModeItinerary } from './domain/thailand-combo-trip-mode';
 
 export type DemoBookingServiceItem = {
   id: string;
@@ -338,8 +339,11 @@ export class DemoTripBookingsService {
         lodgingLineItems: [],
       });
     }
+    const tripModeItinerary = header.bookingKind === 'thailand_combo' && header.constraints.expansionDemo !== true
+      ? thailandComboTripModeItinerary(header.constraints.itinerary) : null;
     return {
       ...header,
+      ...(tripModeItinerary ? { constraints: { ...header.constraints, itinerary: tripModeItinerary } } : {}),
       quote,
       services: services.map((service) =>
         asStaff || service.status === 'confirmed'

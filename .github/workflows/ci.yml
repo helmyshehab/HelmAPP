@@ -567,6 +567,33 @@ jobs:
             test/problem-filter-sanitize.test.ts | tee "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
+      - name: Cairo–Bangkok–Phuket journey regressions (must not skip)
+        timeout-minutes: 12
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          SUPABASE_JWT_SECRET: test-only-helm-jwt-secret-min-32-chars!!
+          PLANNER_THEANNA_PAYMOB_LIVE_ENABLED: "false"
+          PLANNER_STAFF_ISSUED_STAY_QUOTE_ENABLED: "false"
+          PLANNER_THAILAND_EXACT_UNIT_STAYS_ENABLED: "false"
+          PLANNER_BALI_STAY_MOCK_ENABLED: "false"
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          pnpm --filter @helm/helm-backend exec node --import tsx --test \
+            --test-reporter=tap --test-concurrency=1 --test-force-exit --test-timeout=600000 \
+            test/phuket-single-base-template.test.ts \
+            test/planner-validator.test.ts \
+            test/thailand-combo.test.ts \
+            test/thailand-live-combo.test.ts \
+            test/thailand-expansion-itinerary.test.ts \
+            test/thailand-combo-quote-validation.integration.test.ts \
+            test/payment-refunds-http.integration.test.ts | tee "$out"
+          grep -Fx '# tests 67' "$out"
+          grep -Fx '# pass 67' "$out"
+          grep -Fx '# fail 0' "$out"
+          grep -Fx '# skipped 0' "$out"
+          grep -Fx '# todo 0' "$out"
+
       - name: Phuket live search evidence and alternate checkout (must not skip)
         timeout-minutes: 15
         env:
@@ -897,6 +924,7 @@ jobs:
         run: |
           set -euo pipefail
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f services/helm-backend/test/support/thailand-expansion-catalog.sql
+          pnpm --filter @helm/helm-backend exec node --import tsx scripts/ops-thailand-combo-checkout-walkthrough.ts
           pnpm --filter @helm/helm-backend exec node --import tsx scripts/ops-thailand-expansion-demo-walkthrough.ts
           pnpm --filter @helm/helm-backend exec node --import tsx scripts/ops-thailand-expansion-live-quotes.ts
 

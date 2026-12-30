@@ -210,7 +210,8 @@ export function fitExperienceInOpeningWindows(args: {
   matrix: PlannerTransferMatrix;
 }): PlacedExperience | null {
   const experience = args.experience;
-  if (experience.fixedHotelPickup) return null;
+  // A standalone stop needs a mapped area for the schedule validator.
+  if (experience.fixedHotelPickup || !experience.areaSlug) return null;
   const duration =
     experience.durationMinutes && experience.durationMinutes > 0
       ? experience.durationMinutes
