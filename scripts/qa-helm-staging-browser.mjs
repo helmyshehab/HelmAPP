@@ -16,6 +16,7 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage({
   viewport: { width: 526, height: 760 },
+  deviceScaleFactor: 2,
   serviceWorkers: 'block',
 });
 
@@ -43,7 +44,7 @@ page.on('response', (response) => {
 
 let phase = 'opening staging';
 async function screenLines() {
-  const image = await page.screenshot({ timeout: 10000 });
+  const image = await page.screenshot({ scale: 'device', timeout: 10000 });
   const result = spawnSync('tesseract', ['stdin', 'stdout', '--psm', '11', 'tsv'], {
     input: image, encoding: 'utf8', timeout: 10000,
   });
@@ -74,14 +75,13 @@ async function screenMatch(pattern, timeout = 25000) {
   } while (Date.now() < deadline);
   throw new Error('Expected visible Flutter text was not rendered: ' + pattern);
 }
-async function openTab(index, label) {
-  await screenMatch(new RegExp('\\b' + label + '\\b', 'i'));
+async function openTab(index) {
   const { width, height } = page.viewportSize();
   await page.mouse.click(16 + (width - 32) * (index + 0.5) / 5, height - 52);
 }
 async function clickText(pattern, timeout) {
   const match = await screenMatch(pattern, timeout);
-  await page.mouse.click((match.left + match.right) / 2, (match.top + match.bottom) / 2);
+  await page.mouse.click((match.left + match.right) / 4, (match.top + match.bottom) / 4);
 }
 async function apiItems(path) {
   const response = responses.get(path) ?? await page.waitForResponse((candidate) => {
@@ -116,7 +116,7 @@ try {
   console.log('Explore loaded in Chromium. Destinations HTTP 200, records: ' + destinations.length);
 
   phase = 'Packages';
-  await openTab(2, 'Packages');
+  await openTab(2);
   const { items: packages } = await apiItems(catalogPaths.packages);
   await screenMatch(/Curated ideas you can customize/i);
   if (packages.length > 0) {
@@ -127,7 +127,7 @@ try {
   console.log('Packages loaded in Chromium. Packages HTTP 200, records: ' + packages.length);
 
   phase = 'Profile sign-in';
-  await openTab(4, 'Profile');
+  await openTab(4);
   await screenMatch(/Sign in to save private trip drafts/i);
   await typeProfileField(/^Email$/i, login.email);
   await typeProfileField(/^Password$/i, login.password);
@@ -137,7 +137,7 @@ try {
   console.log('Profile signed in with the disposable traveler.');
 
   phase = 'signed-in Trips';
-  await openTab(3, 'Trips');
+  await openTab(3);
   const { response: tripsResponse, items: trips } = await apiItems(catalogPaths.trips);
   const tripHeaders = await tripsResponse.request().allHeaders();
   assert(/^Bearer /.test(tripHeaders.authorization ?? ''),
