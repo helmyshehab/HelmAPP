@@ -12,6 +12,18 @@ void main() {
     expect(isTripPlannerDestinationSlugSupported(''), isFalse);
   });
 
+  test('Thailand Build matches Explore plannable Bangkok and Phuket only', () {
+    expect(isTripPlannerDestinationSlugSupported('bangkok'), isTrue);
+    expect(isTripPlannerDestinationSlugSupported('phuket'), isTrue);
+    expect(tripDestinationChoiceForSlug('bangkok'), TripDestinationChoice.thailand);
+    expect(tripDestinationChoiceForSlug('phuket'), TripDestinationChoice.thailand);
+    for (final slug in ['chiang-mai', 'krabi', 'koh-phi-phi', 'pattaya']) {
+      expect(isTripPlannerDestinationSlugSupported(slug), isFalse);
+      expect(tripDestinationChoiceForSlug(slug), isNull);
+      expect(tripPlannerDestinationSupportLabel(slug), 'Planning coming soon');
+    }
+  });
+
   test('maps Bali slugs to the Bali umbrella TripDestinationChoice', () {
     expect(tripDestinationChoiceForSlug('ubud'), TripDestinationChoice.ubud);
     expect(tripDestinationChoiceForSlug('uluwatu'), TripDestinationChoice.ubud);
