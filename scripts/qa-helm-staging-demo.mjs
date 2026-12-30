@@ -67,11 +67,6 @@ async function openTab(index) {
   const { width, height } = page.viewportSize();
   await page.mouse.click(16 + (width - 32) * (index + 0.5) / 5, height - 52);
 }
-async function clickText(pattern, timeout) {
-  const match = await screenMatch(pattern, timeout);
-  await page.mouse.click((match.left + match.right) / 4, (match.top + match.bottom) / 4);
-  return match;
-}
 async function apiItems(path) {
   const response = responses.get(path) ?? await page.waitForResponse((candidate) => {
     const url = new URL(candidate.url());
@@ -116,9 +111,11 @@ try {
 
   phase = 'Guest Build sign-in handoff';
   await openTab(1);
-  await screenMatch(/Create my journey/i);
+  await screenMatch(/Somewhere in your dreams/i);
+  const signInHint = await screenMatch(/Sign in on Profile to save/i);
   await page.screenshot({ path: 'helm-demo-build.png' });
-  await clickText(/Create my journey/i);
+  // The Build action sits directly above this visible hint on the signed-out page.
+  await page.mouse.click(page.viewportSize().width / 2, (signInHint.top + signInHint.bottom) / 4 - 36);
   await screenMatch(/Sign in to save private trip drafts/i);
   console.log('Build opens Profile sign-in for a guest.');
 
