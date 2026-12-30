@@ -163,6 +163,76 @@ void main() {
     expect(selectedArea, 'ubud');
   });
 
+  testWidgets('browse-only Thailand cities stay unavailable in Build',
+      (tester) async {
+    final mock = MockClient((request) async {
+      if (request.url.path == '/v1/geo/countries') {
+        return _json({
+          'items': [
+            {'code': 'TH', 'nameEn': 'Thailand'},
+          ],
+          'total': 1,
+        });
+      }
+      if (request.url.path == '/v1/destinations') {
+        return _json({
+          'items': [
+            _dest(
+              id: 'bkk',
+              slug: 'bangkok',
+              nameEn: 'Bangkok',
+              countryCode: 'TH',
+              featured: true,
+            ),
+            _dest(
+              id: 'hkt',
+              slug: 'phuket',
+              nameEn: 'Phuket',
+              countryCode: 'TH',
+              featured: true,
+            ),
+            _dest(
+              id: 'kbv',
+              slug: 'krabi',
+              nameEn: 'Krabi',
+              countryCode: 'TH',
+              featured: true,
+            ),
+          ],
+          'total': 3,
+          'limit': 12,
+          'offset': 0,
+        });
+      }
+      return http.Response('unexpected', 500);
+    });
+    final client = HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
+    final selected = ValueNotifier(TripDestinationChoice.thailand);
+    String? selectedArea;
+
+    await _pumpPicker(
+      tester,
+      client: client,
+      selected: selected,
+      onAreaSelected: (slug) => selectedArea = slug,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('trip-destination-bangkok')), findsOneWidget);
+    expect(find.byKey(const Key('trip-destination-phuket')), findsOneWidget);
+    expect(find.byKey(const Key('trip-destination-krabi')), findsOneWidget);
+    expect(find.text('Planning coming soon'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('trip-destination-krabi')));
+    await tester.pump();
+    expect(selectedArea, isNull);
+
+    await tester.tap(find.byKey(const Key('trip-destination-bangkok')));
+    await tester.pump();
+    expect(selected.value, TripDestinationChoice.thailand);
+    expect(selectedArea, 'bangkok');
+  });
+
   testWidgets('debounced search and browse pagination preserve selection',
       (tester) async {
     var browseCalls = 0;
