@@ -23,7 +23,7 @@ import {
   demoBookingServiceStatuses,
 } from './demo-booking-service-details';
 import { DemoTripBookingsService } from './demo-trip-bookings.service';
-import { recordThailandStayCancellationBody, ThailandStayCancellationService } from './thailand-stay-cancellation.service';
+import { recordThailandStayCancellationBody, recordThailandStayReplacementBody, ThailandStayCancellationService } from './thailand-stay-cancellation.service';
 
 const checkoutBody = z.object({
   draftId: z.string().uuid(),
@@ -132,6 +132,20 @@ export class DemoTripBookingStaffController {
   ) {
     if (!user) throw AppException.unauthorized();
     return this.thailandCancellations.record(user, id, serviceId, body);
+  }
+
+  @Post(':id/services/:serviceId/rebook')
+  @HttpCode(200)
+  @Roles('administrator', 'super-administrator')
+  recordStayReplacement(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('id', new ZodValidationPipe(uuidParam)) id: string,
+    @Param('serviceId', new ZodValidationPipe(uuidParam)) serviceId: string,
+    @Body(new ZodValidationPipe(recordThailandStayReplacementBody))
+    body: z.infer<typeof recordThailandStayReplacementBody>,
+  ) {
+    if (!user) throw AppException.unauthorized();
+    return this.thailandCancellations.rebook(user, id, serviceId, body);
   }
 
   @Post(':id/services/:serviceId/document')

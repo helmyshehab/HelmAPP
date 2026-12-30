@@ -103,9 +103,12 @@ export class SupplierBookingsService {
       await assertCurrentRole(tx, actor, STAFF);
       const service = await this.lockService(tx, input.serviceId);
       const [manualCancellation] = await tx.execute(sql`
-        select 1 from bookings.thailand_stay_cancellations where service_id = ${input.serviceId}::uuid
+        select 1 from bookings.demo_booking_services s where s.id = ${input.serviceId}::uuid and
+          (s.replaces_thailand_stay_cancellation_id is not null or exists (
+            select 1 from bookings.thailand_stay_cancellations c where c.service_id = s.id
+          ))
       `);
-      if (manualCancellation) throw AppException.conflict('This manually cancelled Thailand stay cannot be reopened');
+      if (manualCancellation) throw AppException.conflict('Use the manual workflow for this Thailand stay');
       const live = await this.liveFor(tx, input.serviceId);
       if (live) {
         if (live.quoteSha256 !== input.quoteSha256) {

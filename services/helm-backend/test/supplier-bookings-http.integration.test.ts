@@ -215,7 +215,10 @@ test('supplier bookings: migrations, agreement and quote binding, idempotent boo
       select
         (select md5(string_agg((to_jsonb(b) - ${drop}::text - 'amount_refunded_minor')::text, ',' order by id))
           from bookings.demo_trip_bookings b) as bookings,
-        (select md5(string_agg((to_jsonb(s) - ${drop}::text)::text, ',' order by id)) from bookings.demo_booking_services s
+        -- The replacement FK is absent before migration and null on every pre-existing service after it.
+        (select md5(string_agg((case when to_jsonb(s)->>'replaces_thailand_stay_cancellation_id' is null
+          then to_jsonb(s) - 'replaces_thailand_stay_cancellation_id' else to_jsonb(s) end - ${drop}::text)::text,
+          ',' order by id)) from bookings.demo_booking_services s
           where ${serviceIds ?? null}::text[] is null or s.id::text = any(${serviceIds ?? null}::text[])) as services,
         (select md5(string_agg((to_jsonb(e) - ${drop}::text)::text, ',' order by id)) from pricing.estimate_snapshots e) as snapshots,
         (select md5(string_agg((to_jsonb(p) - ${drop}::text)::text, ',' order by id)) from catalog.places p) as places,

@@ -1,5 +1,5 @@
 /**
- * Combo checkout walkthrough: personalize → save draft → prepare → pay → confirm → cancel → refund.
+ * Combo checkout walkthrough: personalize → save draft → prepare → pay → confirm → cancel → refund → rebook.
  * Requires a migrated disposable Postgres DATABASE_URL with the seed and Thailand fixtures.
  * Asserts that confirmation unlocks Trip Mode and remaining confirmed services keep it available after cancellation.
  */
@@ -116,6 +116,7 @@ async function main() {
     '../src/infrastructure/adapters/mock/mock-auth.adapter.ts'
   );
   const { MockPaymentAdapter } = await import('../src/infrastructure/adapters/mock/mock-payment.adapter.ts');
+  const { MockStorageAdapter } = await import('../src/infrastructure/adapters/mock/mock-storage.adapter.ts');
   const { DRIZZLE } = await import('../src/infrastructure/adapters/drizzle/drizzle.client.ts');
   const { CLOCK_PORT } = await import('../src/infrastructure/ports/clock.port.ts');
 
@@ -123,7 +124,7 @@ async function main() {
   nestApp.get(CLOCK_PORT).now = () => new Date('2027-01-10T00:00:00Z');
   nestApp.setGlobalPrefix('v1');
   await nestApp.listen(0, '127.0.0.1');
-  const drizzleClient = nestApp.get(DRIZZLE) as { $client?: { end?: (o?: object) => Promise<void> } };
+  const drizzleClient = nestApp.get(DRIZZLE) as { $client?: { end?: (o?: object) => Promise<void>; unsafe?: (query: string, args: string[]) => Promise<unknown> } };
   const auth = nestApp.get(MockAuthAdapter);
   const customerToken = await auth.issueAccessToken({
     userId: CUSTOMER_ID,
@@ -360,16 +361,16 @@ async function main() {
     const remainingStay = stays.find(({ lodgingSlug }) => lodgingSlug === rec.segments[1]!.stayAreaSlug);
     if (!cancelledStay || !remainingStay) throw new Error('Expected Bangkok and Phuket hotel services');
     const stayPath = (service: { id: string }) => '/services/' + service.id;
-    const upload = (service: { id: string }) => {
+    const upload = (service: { id: string }, filename = 'mock-voucher.pdf') => {
       const form = new FormData();
       form.append('file', new Blob(['%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n' +
-        'trailer << /Root 1 0 R >>\n%%EOF\n'], { type: 'application/pdf' }), 'mock-voucher.pdf');
+        'trailer << /Root 1 0 R >>\n% ' + filename + '\n%%EOF\n'], { type: 'application/pdf' }), filename);
       return fetch(baseUrl + adminBookingPath + stayPath(service) + '/document', {
         method: 'POST', headers: { Authorization: 'Bearer ' + staffToken }, body: form,
       });
     };
     const document = (service: { id: string }) => httpJson(baseUrl, 'GET', bookingPath + stayPath(service) + '/document', customerToken);
-    const uploads = await Promise.all(stays.map(upload));
+    const uploads = await Promise.all(stays.map((service) => upload(service)));
     const originalDocs = await Promise.all(stays.map(document));
     checks.push({
       name: 'both confirmed hotels have a voucher before cancellation',
@@ -483,6 +484,107 @@ async function main() {
       ok: chatWithNoneConfirmed.status === 409,
       detail: 'status=' + chatWithNoneConfirmed.status,
     });
+    const rebookPath = adminBookingPath + stayPath(cancelledStay) + '/rebook';
+    const replacementInput = { reservationReference: 'MOCK-STAY-BKK-REPLACEMENT', sameTermsConfirmed: true };
+    const refusedOperator = await httpJson(baseUrl, 'POST', rebookPath, staffToken, replacementInput);
+    const refusedTerms = await httpJson(baseUrl, 'POST', rebookPath, adminToken, { ...replacementInput, sameTermsConfirmed: false });
+    const refusedReference = await httpJson(baseUrl, 'POST', rebookPath, adminToken, { ...replacementInput, reservationReference: 'MOCK-STAY-BKK' });
+    const refusedActive = await httpJson(baseUrl, 'POST', adminBookingPath + stayPath(remainingStay) + '/rebook',
+      adminToken, replacementInput);
+    checks.push({
+      name: 'only an administrator can rebook a cancelled hotel with unchanged terms and a new reference',
+      ok: refusedOperator.status === 403 && refusedTerms.status === 400 && refusedReference.status === 409 && refusedActive.status === 409,
+      detail: [refusedOperator.status, refusedTerms.status, refusedReference.status, refusedActive.status].join(','),
+    });
+
+    const replacements = await Promise.all([1, 2, 3].map(() => httpJson(baseUrl, 'POST', rebookPath, adminToken, replacementInput)));
+    const replacement = { id: replacements[0]?.json.replacementServiceId as string | undefined };
+    if (!replacement.id) throw new Error('No replacement service: ' + JSON.stringify(replacements));
+    const replacementService = { id: replacement.id };
+    const different = await httpJson(baseUrl, 'POST', rebookPath, adminToken, { ...replacementInput, reservationReference: 'ANOTHER-REF' });
+    const afterRebook = await httpJson(baseUrl, 'GET', bookingPath, customerToken);
+    const views = afterRebook.json.services as Array<{
+      id: string; status: string; details: Record<string, unknown>; document: { available: boolean };
+    }>;
+    const current = views.find(({ id }) => id === replacementService.id);
+    const oldAtStaff = await httpJson(baseUrl, 'GET', '/v1/admin/trips/demo-bookings?id=' + bookingId, staffToken);
+    const staffHistory = (oldAtStaff.json.items as Array<{ services: Array<{ id: string; cancelled: boolean }> }>)[0]?.services;
+    checks.push({
+      name: 'concurrent rebooking requests create one confirmed replacement with the original dates and keep the cancelled stay in staff history',
+      ok: replacements.every(({ status, json }) => status === 200 && json.replacementServiceId === replacementService.id) &&
+        replacements.filter(({ json }) => json.reused === false).length === 1 && different.status === 409 &&
+        replacementService.id !== cancelledStay.id && current?.status === 'confirmed' &&
+        current.details.reservationReference === replacementInput.reservationReference &&
+        current.details.checkInAt === '2027-03-16T15:00:00+07:00' && current.details.checkOutAt === '2027-03-19T11:00:00+07:00' &&
+        current.details.property === 'Mock Bangkok hotel' && !views.some(({ id }) => id === cancelledStay.id) &&
+        staffHistory?.some(({ id, cancelled }) => id === cancelledStay.id && cancelled) === true,
+      detail: 'requests=' + replacements.map(({ status }) => status).join(',') + ', conflicting reference=' + different.status,
+    });
+
+    const replacementBefore = await document(replacementService);
+    const oldStayUpload = await upload(cancelledStay, 'forbidden.pdf');
+    const replacementUpload = await upload(replacementService, 'replacement-voucher.pdf');
+    const replacementAfter = await document(replacementService);
+    const oldAfter = await document(cancelledStay);
+    const documentAsOther = await httpJson(baseUrl, 'GET', bookingPath + stayPath(replacementService) + '/document', staffToken);
+    const url = typeof replacementAfter.json.url === 'string' ? replacementAfter.json.url : '';
+    const signedStoragePath = url ? new URL(url).searchParams.get('path') : null;
+    const mockStorage = nestApp.get(MockStorageAdapter);
+    const replacementPdf = [...mockStorage.objects.entries()].find(([key]) => key.endsWith(':' + signedStoragePath));
+    checks.push({
+      name: 'only the owner can access the new replacement PDF and the old voucher remains locked',
+      ok: replacementBefore.status === 404 && replacementUpload.status === 201 && replacementAfter.status === 200 &&
+        oldAfter.status === 404 && oldStayUpload.status === 409 && documentAsOther.status === 404 &&
+        replacementAfter.json.fileName === 'replacement-voucher.pdf' && signedStoragePath?.includes(replacementService.id) === true &&
+        replacementPdf?.[1].contentType === 'application/pdf' &&
+        Buffer.from(replacementPdf[1].body).toString().includes('% replacement-voucher.pdf'),
+      detail: 'before=' + replacementBefore.status + ', upload=' + replacementUpload.status + ', download=' + replacementAfter.status +
+        ', old=' + oldAfter.status + ', other traveler=' + documentAsOther.status + ', stored PDF=' + Boolean(replacementPdf),
+    });
+
+    for (const service of remaining) {
+      const restored = await httpJson(baseUrl, 'PATCH', adminBookingPath + '/services/' + service.id, staffToken, { status: 'confirmed' });
+      if (restored.status !== 200) throw new Error('Could not restore the confirmed service: ' + JSON.stringify(restored));
+    }
+    const afterReplacement = await httpJson(baseUrl, 'GET', bookingPath, customerToken);
+    const paymentAfterReplacement = await httpJson(baseUrl, 'GET', '/v1/planner/checkout/bookings/' + bookingId, customerToken);
+    const chatAfterReplacement = await tripModeChat(customerToken, moveDate);
+    const [ledgerFacts] = await drizzleClient.$client!.unsafe!(`
+      select (select count(*)::int from bookings.payment_intents where booking_id = $1::uuid) as charges,
+        (select count(*)::int from bookings.payment_refunds where booking_id = $1::uuid) as refunds,
+        (select count(*)::int from ops.audit_events where action = 'bookings.thailand_stay.rebooked' and entity_id = $2::uuid) as audits
+    `, [bookingId, replacementService.id]) as Array<{ charges: number; refunds: number; audits: number }>;
+    const edited = await httpJson(baseUrl, 'PATCH', adminBookingPath + stayPath(replacementService), staffToken, { status: 'pending' });
+    checks.push({
+      name: 'replacement restores confirmed fulfillment without changing the accepted total or the existing refund hold',
+      ok: afterReplacement.json.status === 'confirmed' && paymentAfterReplacement.json.fulfillmentStatus === 'confirmed' &&
+        afterReplacement.json.totalMinor === bookingView.json.totalMinor && afterReplacement.json.canPayBalance === false &&
+        paymentAfterReplacement.json.canPayBalance === false && afterReplacement.json.amountRefundedMinor === 100_000 &&
+        ledgerFacts?.charges === 1 && ledgerFacts.refunds === 1 && ledgerFacts.audits === 1 &&
+        chatAfterReplacement.status === 201 && edited.status === 409,
+      detail: 'fulfillment=' + paymentAfterReplacement.json.fulfillmentStatus + ', ledger=' + JSON.stringify(ledgerFacts) +
+        ', Trip Mode=' + chatAfterReplacement.status + ', generic edit=' + edited.status,
+    });
+
+    const cancelReplacement = await httpJson(baseUrl, 'POST', adminBookingPath + stayPath(replacementService) + '/cancel',
+      adminToken, { reason: 'Mock hotel cancelled the replacement offline' });
+    const replayOriginal = await httpJson(baseUrl, 'POST', rebookPath, adminToken, replacementInput);
+    const second = await httpJson(baseUrl, 'POST', adminBookingPath + stayPath(replacementService) + '/rebook',
+      adminToken, { ...replacementInput, reservationReference: 'MOCK-STAY-BKK-REPLACEMENT-2' });
+    const newest = { id: second.json.replacementServiceId as string };
+    const afterSecond = await httpJson(baseUrl, 'GET', bookingPath, customerToken);
+    const activeServices = afterSecond.json.services as Array<{ id: string; details: Record<string, unknown> }>;
+    checks.push({
+      name: 'cancelling a replacement retires its voucher and preserves earlier retry results',
+      ok: cancelReplacement.status === 200 && replayOriginal.status === 200 && replayOriginal.json.reused === true &&
+        replayOriginal.json.replacementServiceId === replacementService.id && second.status === 200 &&
+        newest.id !== replacementService.id && activeServices.some(({ id }) => id === newest.id) &&
+        !activeServices.some(({ id }) => id === cancelledStay.id || id === replacementService.id) &&
+        (await document(cancelledStay)).status === 404 && (await document(replacementService)).status === 404 &&
+        (await document(newest)).status === 404,
+      detail: 'cancel=' + cancelReplacement.status + ', replay=' + replayOriginal.status + ', next replacement=' + second.status,
+    });
+
     console.log(JSON.stringify({ baseUrl, checks }, null, 2));
     const failed = checks.filter(({ ok }) => !ok).length;
     console.log('Cairo–Bangkok–Phuket journey: ' + (checks.length - failed) + '/' + checks.length +

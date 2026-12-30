@@ -33,6 +33,7 @@ import {
   PlannerDraftsService,
 } from '../planner/application/planner-drafts.service';
 import { PlannerRepository } from '../planner/infrastructure/planner.repository';
+import { supersededThailandStay } from './thailand-stay-cancellation.service';
 import { canCollectPlannerBalance, splitDepositBalance } from './domain/phuket-deposit';
 import { DemoTripBookingsService } from './demo-trip-bookings.service';
 
@@ -1048,7 +1049,7 @@ export class PhuketCheckoutService {
 
     const services = await db.execute<{ status: string }>(sql`
       select status from bookings.demo_booking_services
-      where booking_id = ${bookingId}::uuid
+      where booking_id = ${bookingId}::uuid and not ${supersededThailandStay}
     `);
     const fulfillmentStatus =
       services.length > 0 && services.every((s) => s.status === 'confirmed')

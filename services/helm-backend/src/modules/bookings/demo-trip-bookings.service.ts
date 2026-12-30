@@ -27,6 +27,7 @@ import {
   type DemoBookingServiceStatus,
 } from './demo-booking-service-details';
 import { MANUAL_HOTEL_BOOKING_KINDS, documentContentMatches } from './domain/manual-stay-reservation';
+import { supersededThailandStay } from './thailand-stay-cancellation.service';
 import { canCollectPlannerBalance } from './domain/phuket-deposit';
 import { thailandComboTripModeItinerary } from './domain/thailand-combo-trip-mode';
 
@@ -107,6 +108,7 @@ type ServiceRow = {
   document_path: string | null;
   confirmed_at: string | null;
   supplier_cancelled?: boolean;
+  superseded: boolean;
 };
 
 const bookingHeaderProjection = sql`
@@ -264,7 +266,7 @@ export class DemoTripBookingsService {
     if (record) throw AppException.conflict('This manually cancelled Thailand stay cannot be reopened');
   }
 
-  private async loadServices(bookingId: string, tx?: DbExecutor): Promise<DemoBookingServiceItem[]> {
+  private async loadServices(bookingId: string, tx?: DbExecutor) {
     const db = tx ?? this.requireDb();
     const rows = await db.execute<ServiceRow>(sql`
       select
@@ -300,7 +302,8 @@ export class DemoTripBookingsService {
                 where live.service_id = demo_booking_services.id and live.status = 'confirmed'
               )
           )
-        ) as supplier_cancelled
+        ) as supplier_cancelled,
+        ${supersededThailandStay} as superseded
       from bookings.demo_booking_services
       where booking_id = ${bookingId}::uuid
       order by
@@ -316,15 +319,17 @@ export class DemoTripBookingsService {
         activity_slug nulls first,
         id
     `);
-    return rows.map(mapService);
+    return rows;
   }
 
   private async hydrate(
     header: Omit<DemoTripBooking, 'services' | 'status' | 'fulfillmentStatus'>,
     { tx, asStaff = false }: { tx?: DbExecutor; asStaff?: boolean } = {},
   ): Promise<DemoTripBooking> {
-    const services = await this.loadServices(header.id, tx);
-    const status = bookingStatus(services);
+    const rows = await this.loadServices(header.id, tx);
+    const currentServices = rows.filter(({ superseded }) => !superseded).map(mapService);
+    const services = asStaff ? rows.map(mapService) : currentServices;
+    const status = bookingStatus(currentServices);
     const quote = { ...header.quote, transferTotalEgp: header.quote.transferTotalEgp ?? 0 };
     if (header.bookingKind === 'phuket_planner' || header.bookingKind === 'thailand_combo' ||
         header.bookingKind === 'bali_stay_mock') {
@@ -466,7 +471,7 @@ export class DemoTripBookingsService {
         throw AppException.notFound('Demo booking not found');
       }
 
-      const rows = await tx.execute<ServiceRow & { booking_exists: boolean }>(sql`
+      const rows = await tx.execute<ServiceRow & { booking_exists: boolean; thailand_replacement: boolean }>(sql`
         select
           s.id::text as id,
           s.kind,
@@ -482,6 +487,7 @@ export class DemoTripBookingsService {
           case when s.confirmed_at is null then null
             else to_char(s.confirmed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
           end as confirmed_at,
+          s.replaces_thailand_stay_cancellation_id is not null as thailand_replacement,
           true as booking_exists
         from bookings.demo_booking_services s
         join bookings.demo_trip_bookings b on b.id = s.booking_id
@@ -491,6 +497,7 @@ export class DemoTripBookingsService {
       const current = rows[0];
       if (!current) throw AppException.notFound('Demo booking service not found');
       if (current.kind === 'stay') await this.assertStayNotManuallyCancelled(tx, serviceId);
+      if (current.thailand_replacement) throw AppException.conflict('Cancel the replacement stay before changing it');
 
       if (input.status === 'confirmed') {
         const { label, ...savedDetails } = current.details ?? {};
