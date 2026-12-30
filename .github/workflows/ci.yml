@@ -588,8 +588,8 @@ jobs:
             test/thailand-expansion-itinerary.test.ts \
             test/thailand-combo-quote-validation.integration.test.ts \
             test/payment-refunds-http.integration.test.ts | tee "$out"
-          grep -Fx '# tests 67' "$out"
-          grep -Fx '# pass 67' "$out"
+          grep -Fx '# tests 68' "$out"
+          grep -Fx '# pass 68' "$out"
           grep -Fx '# fail 0' "$out"
           grep -Fx '# skipped 0' "$out"
           grep -Fx '# todo 0' "$out"
@@ -831,8 +831,8 @@ jobs:
             test/payment-refunds-http.integration.test.ts | tee "$out"
           grep -E '^ok [0-9]+ - payment refunds: migrations, roles, partial and full refunds, duplicates, concurrency, unknown answers$' "$out"
           if grep -E '# SKIP' "$out"; then exit 1; fi
-          grep -E '^# tests 16$' "$out"
-          grep -E '^# pass 16$' "$out"
+          grep -E '^# tests 17$' "$out"
+          grep -E '^# pass 17$' "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
 

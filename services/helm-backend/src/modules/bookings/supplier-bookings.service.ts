@@ -102,6 +102,10 @@ export class SupplierBookingsService {
     const { row, created } = await this.db.transaction(async (tx) => {
       await assertCurrentRole(tx, actor, STAFF);
       const service = await this.lockService(tx, input.serviceId);
+      const [manualCancellation] = await tx.execute(sql`
+        select 1 from bookings.thailand_stay_cancellations where service_id = ${input.serviceId}::uuid
+      `);
+      if (manualCancellation) throw AppException.conflict('This manually cancelled Thailand stay cannot be reopened');
       const live = await this.liveFor(tx, input.serviceId);
       if (live) {
         if (live.quoteSha256 !== input.quoteSha256) {

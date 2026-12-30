@@ -113,15 +113,15 @@ test('payment refunds: migrations, roles, partial and full refunds, duplicates, 
         values (${bookingId}::uuid, ${CUSTOMER_ID}::uuid, ${purpose}, ${amount}, ${currency}, ${`qa-pay-${randomUUID()}`},
           'mock', ${`mock_${randomUUID().replace(/-/g, '')}`}, ${status}, ${mock})
         returning id::text`)[0]!.id;
-    const makeBooking = async (opts: { paid?: number; mock?: boolean; servicesConfirmed?: boolean } = {}) => {
+    const makeBooking = async (opts: { paid?: number; mock?: boolean; servicesConfirmed?: boolean; estimateId?: string; schedule?: Json[] } = {}) => {
       const paid = opts.paid ?? PAID;
       const [booking] = await client<{ id: string }[]>`
         insert into bookings.demo_trip_bookings (user_id, draft_id, quote_id, title, quote_json, constraints_json,
-          booking_kind, payment_status, currency, total_minor, deposit_minor, balance_minor, amount_paid_minor, mock_payment)
+          booking_kind, payment_status, currency, total_minor, deposit_minor, balance_minor, amount_paid_minor, mock_payment, estimate_snapshot_id)
         values (${CUSTOMER_ID}::uuid, ${randomUUID()}::uuid, ${randomUUID()}::uuid, 'QA refund trip', '{}',
-          ${client.json({ itinerary: { nights: 3, answers: { adults: 2 } } })}, 'thailand_combo',
+          ${client.json({ itinerary: { nights: 3, answers: { adults: 2 }, schedule: opts.schedule ?? [] } })}, 'thailand_combo',
           ${paid >= 2_000_000 ? 'paid_in_full' : 'deposit_paid'}, 'EGP', 2000000, 600000, 1400000, ${paid},
-          ${opts.mock ?? true})
+          ${opts.mock ?? true}, ${opts.estimateId ?? null}::uuid)
         returning id::text`;
       await client`insert into bookings.demo_booking_services (booking_id, kind, activity_slug, status, details)
         values (${booking!.id}::uuid, 'activity', 'qa-activity', ${opts.servicesConfirmed ? 'confirmed' : 'pending'},
@@ -159,7 +159,7 @@ test('payment refunds: migrations, roles, partial and full refunds, duplicates, 
       SUPABASE_JWT_AUDIENCE: process.env.SUPABASE_JWT_AUDIENCE ?? 'authenticated', DATABASE_URL: disposableUrl,
       LOG_LEVEL: 'error', API_VERSION: 'v1', AI_PROVIDER: 'mock', PAYMENT_PROVIDER: 'mock', FLIGHT_PROVIDER: 'mock',
       NOTIFY_PROVIDER: 'console', PHUKET_BOOKING_CHECKOUT_ENABLED: 'true', PLANNER_DETERMINISTIC_ENABLED: 'true',
-      PLANNER_THAILAND_EXACT_UNIT_STAYS_ENABLED: 'false',
+      PLANNER_THAILAND_EXACT_UNIT_STAYS_ENABLED: 'false', STORAGE_PROVIDER: 'mock',
     });
     const { NestFactory } = await import('@nestjs/core');
     const { AppModule } = await import('../src/app.module.ts');
@@ -197,6 +197,21 @@ test('payment refunds: migrations, roles, partial and full refunds, duplicates, 
     const callsFor = (refundId: string) => payments.refundCalls.filter((c) => c.idempotencyKey === `helm-rf-${refundId}`).length;
     const rowCount = async (bookingId: string) =>
       (await client`select count(*)::int as n from bookings.payment_refunds where booking_id = ${bookingId}::uuid`)[0]!.n;
+
+    const stayDetails = {
+      property: 'Fixture Bangkok Hotel', room: 'Assigned by the hotel', reservationReference: 'FIXTURE-BKK-001',
+      checkInAt: '2027-03-16T15:00:00+07:00', checkOutAt: '2027-03-19T11:00:00+07:00',
+    };
+    const confirmStay = async (bookingId: string, area = 'sukhumvit') => {
+      const [row] = await client<{ id: string }[]>`
+        insert into bookings.demo_booking_services (booking_id, kind, lodging_slug, status)
+        values (${bookingId}::uuid, 'stay', ${area}, 'pending') returning id::text
+      `;
+      const route = `/trips/demo-bookings/${bookingId}/services/${row!.id}`;
+      assert.equal((await httpJson(root, 'PATCH', route, operator, { status: 'confirmed', details: stayDetails })).status, 200);
+      return { id: row!.id, route };
+    };
+
 
     await t.test('only administrators refund; operators read the ledger; travelers and ungranted roles are refused', async () => {
       const bookingId = await makeBooking();
@@ -522,6 +537,115 @@ test('payment refunds: migrations, roles, partial and full refunds, duplicates, 
       assert.deepEqual([replay.status, replay.json.paymentAttempt.reused, replay.json.amountPaidMinor], [200, true, 2_000_000]);
       assert.equal(await balanceCharges(settled), 1);
     });
+
+    await t.test('a manual Thailand cancellation retires the voucher and a lost refund response settles once', async () => {
+      const bookingId = await makeBooking({ servicesConfirmed: true });
+      const stay = await confirmStay(bookingId);
+      const bookingRoute = `/trips/demo-bookings/${bookingId}`;
+      const baseUrl = (await nestApp.getUrl()) + '/v1';
+      const bookingView = () => httpJson(baseUrl, 'GET', bookingRoute, customer);
+      const documentRoute = stay.route + '/document';
+      const document = () => httpJson(baseUrl, 'GET', documentRoute, customer);
+      const uploadVoucher = async () => {
+        const form = new FormData();
+        form.append('file', new Blob(['%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n' +
+          'trailer << /Root 1 0 R >>\n%%EOF\n'], { type: 'application/pdf' }), 'fixture-stay.pdf');
+        return fetch(root + documentRoute, { method: 'POST', headers: { Authorization: 'Bearer ' + operator }, body: form });
+      };
+      const uploaded = await uploadVoucher();
+      assert.equal(uploaded.status, 201, await uploaded.text());
+      assert.equal((await document()).status, 200);
+      assert.equal((await bookingView()).json.canPayBalance, true);
+
+      const reason = 'Staff confirmed the hotel cancellation offline';
+      const cancellationReference = 'FIXTURE-CANCELLATION-1';
+      const cancel = (token: string | null = administrator, body = { reason, cancellationReference }) =>
+        httpJson(root, 'POST', stay.route + '/cancel', token, body);
+      assert.equal((await cancel(null)).status, 401);
+      assert.equal((await cancel(customer)).status, 403);
+      assert.equal((await cancel(operator)).status, 403);
+      assert.equal((await cancel(administrator, { reason: ' ', cancellationReference })).status, 400);
+
+      const providerRefundCount = payments.refunds.size;
+      const results = await Promise.all([cancel(), cancel(), cancel()]);
+      assert.ok(results.every(({ status }) => status === 200), JSON.stringify(results));
+      assert.equal(results.filter(({ json }) => !json.reused).length, 1);
+      const cancellationId = results[0]!.json.cancellation.id;
+      assert.ok(results.every(({ json }) => json.cancellation.id === cancellationId));
+      assert.equal(results[0]!.json.cancellation.cancelledBy, ADMIN_ID);
+      assert.equal((await cancel(administrator, { reason: 'Different reason', cancellationReference })).status, 409);
+      assert.equal(await rowCount(bookingId), 0);
+      assert.equal(payments.refunds.size, providerRefundCount);
+      assert.equal((await document()).status, 404);
+      assert.equal((await httpJson(root, 'GET', documentRoute, operator)).status, 404);
+      const after = (await bookingView()).json;
+      assert.equal(after.canPayBalance, false);
+      assert.equal(after.totalMinor, 2_000_000);
+      assert.ok(after.services.some(({ kind, status }: Json) => kind === 'activity' && status === 'confirmed'));
+      const cancelled = after.services.find(({ id }: Json) => id === stay.id);
+      assert.deepEqual([cancelled.status, cancelled.cancelled, cancelled.document.available], ['needs_attention', true, false]);
+      assert.match(cancelled.attentionNote, /cancelled with the hotel/);
+      for (const privateField of [reason, cancellationReference, stayDetails.reservationReference, 'fixture-stay.pdf']) {
+        assert.ok(!JSON.stringify(after).includes(privateField));
+      }
+      assert.equal((await httpJson(root, 'PATCH', stay.route, operator, { status: 'confirmed', details: stayDetails })).status, 409);
+      assert.equal((await uploadVoucher()).status, 409);
+      await assert.rejects(client`update bookings.demo_booking_services set status = 'confirmed'
+        where id = ${stay.id}::uuid`, rejectsWith(/manually cancelled Thailand stay cannot be reopened/));
+      const [cancellationLog] = await client`
+        select previous_service->>'document_file_name' as voucher,
+          previous_service->'details'->>'reservationReference' as reference
+        from bookings.thailand_stay_cancellations where id = ${cancellationId}::uuid
+      `;
+      assert.deepEqual(cancellationLog, { voucher: 'fixture-stay.pdf', reference: stayDetails.reservationReference });
+      const [audit] = await client`
+        select count(*)::int as count from ops.audit_events where action = 'bookings.thailand_stay.cancelled'
+          and entity_id = ${cancellationId}::uuid
+      `;
+      assert.equal(audit?.count, 1);
+      const balancePath = `/planner/checkout/bookings/${bookingId}/pay-balance`;
+      assert.equal((await httpJson(baseUrl, 'POST', balancePath, customer, { clientRequestKey: randomUUID() })).status, 409);
+
+      payments.refundScript.push('lost_response');
+      const refundKey = randomUUID();
+      assert.equal((await refund(bookingId, 100_000, refundKey)).status, 503);
+      const open = (await ledger(bookingId)).json.refunds[0];
+      assert.equal(open.status, 'requested');
+      const settlement = await retry(open.id);
+      assert.equal(settlement.status, 200);
+      assert.equal(settlement.json.status, 'succeeded');
+      assert.equal((await retry(open.id)).json.id, open.id);
+      assert.equal((await refund(bookingId, 100_000, refundKey)).json.refund.id, open.id);
+      assert.equal(await rowCount(bookingId), 1);
+      assert.equal(payments.refunds.size, providerRefundCount + 1);
+      assert.equal(payments.refunds.get(`helm-rf-${open.id}`)?.amountMinor, 100_000);
+      assert.deepEqual(await money(bookingId), { paid: PAID, refunded: 100_000, status: 'deposit_paid' });
+      assert.equal((await bookingView()).json.amountRefundedMinor, 100_000);
+      assert.equal((await document()).status, 404);
+
+      const exactPlace = randomUUID();
+      const property = randomUUID();
+      const [exactEstimate] = await client<{ id: string }[]>`
+        insert into pricing.estimate_snapshots (calculation_version, commercial_settings_id, display_currency,
+          normalized_inputs, selected_inventory, rate_versions, line_items, totals, completeness, is_complete, hard_budget_eligible)
+        select 'qa-mixed-package', id, 'EGP', '{}',
+          ${client.json({ comboQuoteEvidence: { hotels: [{ basis: 'exact_unit', placeId: exactPlace }, { basis: 'property', placeId: property }] } })},
+          '{}', '[]', '{}', '{}', true, false from pricing.commercial_settings order by version_no limit 1
+        returning id::text
+      `;
+      const mixed = await makeBooking({ estimateId: exactEstimate!.id, schedule: [
+        { role: 'accommodation', areaSlug: 'sukhumvit', placeId: exactPlace },
+        { role: 'accommodation', areaSlug: 'patong', placeId: property },
+      ] });
+      const exactStay = await confirmStay(mixed);
+      const propertyStay = await confirmStay(mixed, 'patong');
+      const rejected = await httpJson(root, 'POST', exactStay.route + '/cancel', administrator, { reason });
+      assert.equal(rejected.status, 409);
+      assert.match(rejected.json.detail, /exact-unit supplier cancellation/);
+      assert.equal((await httpJson(root, 'POST', propertyStay.route + '/cancel', administrator, { reason })).status, 200);
+      assert.equal(await rowCount(mixed), 0);
+    });
+
 
     await t.test('refunds run only on mock-payment bookings', async () => {
       const bookingId = await makeBooking({ mock: false });

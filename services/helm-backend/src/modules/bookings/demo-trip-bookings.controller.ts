@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Inject,
   Param,
   Patch,
@@ -22,6 +23,7 @@ import {
   demoBookingServiceStatuses,
 } from './demo-booking-service-details';
 import { DemoTripBookingsService } from './demo-trip-bookings.service';
+import { recordThailandStayCancellationBody, ThailandStayCancellationService } from './thailand-stay-cancellation.service';
 
 const checkoutBody = z.object({
   draftId: z.string().uuid(),
@@ -89,7 +91,10 @@ export class DemoTripBookingsController {
 
 @Controller('admin/trips/demo-bookings')
 export class DemoTripBookingStaffController {
-  constructor(@Inject(DemoTripBookingsService) private readonly bookings: DemoTripBookingsService) {}
+  constructor(
+    @Inject(DemoTripBookingsService) private readonly bookings: DemoTripBookingsService,
+    @Inject(ThailandStayCancellationService) private readonly thailandCancellations: ThailandStayCancellationService,
+  ) {}
 
   @Get()
   @Roles('operator', 'administrator', 'super-administrator')
@@ -113,6 +118,20 @@ export class DemoTripBookingStaffController {
       throw AppException.validation('A booking UUID and service UUID are required');
     }
     return this.bookings.updateService(id, serviceId, user.userId, body);
+  }
+
+  @Post(':id/services/:serviceId/cancel')
+  @HttpCode(200)
+  @Roles('administrator', 'super-administrator')
+  recordStayCancellation(
+    @CurrentUser() user: AuthPrincipal | undefined,
+    @Param('id', new ZodValidationPipe(uuidParam)) id: string,
+    @Param('serviceId', new ZodValidationPipe(uuidParam)) serviceId: string,
+    @Body(new ZodValidationPipe(recordThailandStayCancellationBody))
+    body: z.infer<typeof recordThailandStayCancellationBody>,
+  ) {
+    if (!user) throw AppException.unauthorized();
+    return this.thailandCancellations.record(user, id, serviceId, body);
   }
 
   @Post(':id/services/:serviceId/document')
