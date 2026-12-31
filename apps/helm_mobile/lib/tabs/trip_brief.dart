@@ -537,7 +537,6 @@ String? formatTripBriefFlightDateTime(
   if (parsed == null) return null;
   final zone = _flightDisplayZone(
     utc: parsed.utc,
-    recordedOffset: parsed.recordedOffset,
     airportCode: airportCode ?? _airportCodeForTimeZone(timeZoneId),
   );
   if (zone != null) {
@@ -978,13 +977,9 @@ Duration? _offsetFromSuffix(String suffix) {
 
 TripBriefStayTimeZone? _flightDisplayZone({
   required DateTime utc,
-  required Duration? recordedOffset,
   String? airportCode,
 }) {
-  final fromAirport = tripBriefAirportTimeZone(airportCode, utc);
-  if (fromAirport != null) return fromAirport;
-  if (recordedOffset == null) return null;
-  return _zoneMatchingOffset(recordedOffset, utc);
+  return tripBriefAirportTimeZone(airportCode, utc);
 }
 
 /// Zone for a known HELM airport. Cairo uses Egypt daylight saving; the
@@ -1003,17 +998,6 @@ TripBriefStayTimeZone? tripBriefAirportTimeZone(String? code, DateTime utc) {
       return _istanbulTime;
   }
   return null;
-}
-
-TripBriefStayTimeZone? _zoneMatchingOffset(Duration offset, DateTime utc) {
-  final matches = <TripBriefStayTimeZone>[];
-  for (final code in const ['CAI', 'IST', 'BKK', 'HKT', 'DPS']) {
-    final zone = tripBriefAirportTimeZone(code, utc);
-    if (zone == null || zone.offset != offset) continue;
-    if (matches.any((match) => match.label == zone.label)) continue;
-    matches.add(zone);
-  }
-  return matches.length == 1 ? matches.single : null;
 }
 
 String? _airportCodeForTimeZone(String? timeZoneId) {
@@ -1035,12 +1019,14 @@ String? _bookingFlightAirportCode(
   DemoBookingService service, {
   required bool departure,
 }) {
+  // Booking-level origin/destination belongs to the trip, not to every leg.
+  // A pending international flight still counts, so a confirmed domestic
+  // service cannot inherit Cairo as its departure airport.
   final flights = booking.services
-      .where((row) =>
-          (row.kind == 'flights' || row.kind == 'domestic_flights') &&
-          row.status == 'confirmed')
+      .where((row) => row.kind == 'flights' || row.kind == 'domestic_flights')
       .toList();
   if (flights.length != 1 || flights.single.id != service.id) return null;
+  if (service.kind == 'domestic_flights') return null;
   if (departure) {
     return _iataCode(booking.constraints['departureAirportCode']) ??
         _nestedAirportCode(booking.constraints, 'departureAirportCode');

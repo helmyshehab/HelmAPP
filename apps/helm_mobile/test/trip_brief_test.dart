@@ -1481,6 +1481,139 @@ void main() {
               .detailLines;
       expect(lines, contains('Departs: Mar 19, 2027 · 9:15 AM Thailand time'));
       expect(lines, contains('Arrives: Mar 19, 2027 · 10:40 AM Thailand time'));
+      expect(
+        buildTripBrief(booking, now: DateTime.utc(2027, 3, 1))
+            .nextUpcoming
+            ?.whenLabel,
+        'Mar 19, 2027 · 9:15 AM Thailand time',
+      );
+    });
+
+    test(
+        'unknown offset-only flight times keep the recorded wall clock and offset',
+        () {
+      final booking = _booking(
+        status: 'confirmed',
+        bookingKind: 'thailand_combo',
+        services: [
+          flight(details: const {
+            'airline': 'Mock Air',
+            'flightNumber': 'XX100',
+            'departureAt': '2027-03-16T08:00:00+02:00',
+            'arrivalAt': '2027-03-16T20:30:00+07:00',
+            'bookingReference': 'UNKN1',
+          }),
+        ],
+      );
+      final brief = buildTripBrief(booking, now: DateTime.utc(2027, 3, 1));
+      expect(
+        brief.services.single.detailLines,
+        containsAll([
+          'Departs: Mar 16, 2027 · 8:00 AM UTC+02:00',
+          'Arrives: Mar 16, 2027 · 8:30 PM UTC+07:00',
+        ]),
+      );
+      expect(
+        brief.nextUpcoming?.whenLabel,
+        'Mar 16, 2027 · 8:00 AM UTC+02:00',
+      );
+    });
+
+    test(
+        'confirmed domestic flight does not inherit Cairo while international is pending',
+        () {
+      final booking = _booking(
+        status: 'pending_confirmation',
+        bookingKind: 'thailand_combo',
+        constraints: const {
+          'departureAirportCode': 'CAI',
+          'arrivalAirportCode': 'HKT',
+        },
+        services: [
+          DemoBookingService(
+            id: '77777777-7777-4777-8777-777777777777',
+            kind: 'flights',
+            activitySlug: null,
+            status: 'pending',
+            details: const {},
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: null,
+          ),
+          flight(
+            kind: 'domestic_flights',
+            details: const {
+              'airline': 'Mock Air',
+              'flightNumber': 'DD123',
+              'departureAt': '2027-03-19T09:15:00+07:00',
+              'arrivalAt': '2027-03-19T10:40:00+07:00',
+              'bookingReference': 'BKKHKT',
+            },
+          ),
+        ],
+      );
+      final brief = buildTripBrief(booking, now: DateTime.utc(2027, 3, 1));
+      final domestic = brief.services
+          .firstWhere((service) => service.service.kind == 'domestic_flights');
+      expect(
+        domestic.detailLines,
+        containsAll([
+          'Departs: Mar 19, 2027 · 9:15 AM UTC+07:00',
+          'Arrives: Mar 19, 2027 · 10:40 AM UTC+07:00',
+        ]),
+      );
+      expect(
+        brief.nextUpcoming?.whenLabel,
+        'Mar 19, 2027 · 9:15 AM UTC+07:00',
+      );
+      expect(domestic.detailLines.join(' '), isNot(contains('Cairo time')));
+    });
+
+    test('known BKK to HKT airports keep Thailand time in details and Up next',
+        () {
+      final booking = _booking(
+        status: 'confirmed',
+        bookingKind: 'thailand_combo',
+        constraints: const {'departureAirportCode': 'CAI'},
+        services: [
+          DemoBookingService(
+            id: '77777777-7777-4777-8777-777777777777',
+            kind: 'flights',
+            activitySlug: null,
+            status: 'pending',
+            details: const {},
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: null,
+          ),
+          flight(
+            kind: 'domestic_flights',
+            details: const {
+              'airline': 'Mock Air',
+              'flightNumber': 'DD123',
+              'departureAirport': 'BKK',
+              'arrivalAirport': 'HKT',
+              'departureAt': '2027-03-19T09:15:00+07:00',
+              'arrivalAt': '2027-03-19T10:40:00+07:00',
+              'bookingReference': 'BKKHKT',
+            },
+          ),
+        ],
+      );
+      final brief = buildTripBrief(booking, now: DateTime.utc(2027, 3, 1));
+      final domestic = brief.services
+          .firstWhere((service) => service.service.kind == 'domestic_flights');
+      expect(
+        domestic.detailLines,
+        containsAll([
+          'Departs: Mar 19, 2027 · 9:15 AM Thailand time',
+          'Arrives: Mar 19, 2027 · 10:40 AM Thailand time',
+        ]),
+      );
+      expect(
+        brief.nextUpcoming?.whenLabel,
+        'Mar 19, 2027 · 9:15 AM Thailand time',
+      );
     });
 
     test('overnight arrival displays the next calendar day', () {
@@ -1578,7 +1711,11 @@ void main() {
       expect(formatTripBriefFlightDateTime('not-a-date'), isNull);
       expect(
         formatTripBriefFlightDateTime('2027-03-16T08:00:00+02:00'),
-        'Mar 16, 2027 · 8:00 AM Cairo time',
+        'Mar 16, 2027 · 8:00 AM UTC+02:00',
+      );
+      expect(
+        formatTripBriefFlightDateTime('2027-03-16T20:30:00+07:00'),
+        'Mar 16, 2027 · 8:30 PM UTC+07:00',
       );
       expect(
         formatTripBriefFlightDateTime('2027-03-16T06:00:00.000Z'),
