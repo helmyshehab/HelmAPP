@@ -15,11 +15,12 @@ import { randomUUID } from 'node:crypto';
 import { loadEnv } from '../src/infrastructure/config/env.ts';
 import { SupabaseStorageAdapter } from '../src/infrastructure/adapters/supabase/supabase-storage.adapter.ts';
 import { CATALOG_MEDIA_BUCKET } from '../src/infrastructure/ports/storage.port.ts';
+import { catalogCoverJpegBytes } from './catalog-cover-fixture.ts';
 
 const enabled = process.env.RUN_STORAGE_INTEGRATION === '1';
 
 function jpegBytes(): Uint8Array {
-  return Uint8Array.from([0xff, 0xd8, 0xff, 0xd9, 0x00, 0x01, 0x02, 0x03]);
+  return catalogCoverJpegBytes();
 }
 
 test('catalog-media storage: private upload, signed GET, delete (opt-in)', async (t) => {

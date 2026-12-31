@@ -117,6 +117,16 @@ function validateCountry(code: string, errors: FieldErrors) {
   }
 }
 
+function validateTimezone(value: string, errors: FieldErrors) {
+  const timezone = value.trim();
+  if (!timezone) return;
+  try {
+    Intl.DateTimeFormat("en-US", { timeZone: timezone });
+  } catch {
+    errors.timezone = "Use an IANA timezone such as Asia/Bangkok.";
+  }
+}
+
 function validateWebsite(url: string, errors: FieldErrors) {
   const t = url.trim();
   if (!t) return;
@@ -139,6 +149,7 @@ export function validateCreateForm(
   validateRequiredName(values.nameAr, "nameAr", "Arabic name", errors);
   validateCountry(values.countryCode, errors);
   validateWebsite(values.websiteUrl, errors);
+  validateTimezone(values.timezone, errors);
 
   const latitude = parseOptionalNumber(values.latitude, "latitude", errors);
   const longitude = parseOptionalNumber(values.longitude, "longitude", errors);
@@ -201,6 +212,7 @@ export function validateUpdateForm(
   validateRequiredName(values.nameAr, "nameAr", "Arabic name", errors);
   validateCountry(values.countryCode, errors);
   validateWebsite(values.websiteUrl, errors);
+  validateTimezone(values.timezone, errors);
 
   const latitude = parseOptionalNumber(values.latitude, "latitude", errors);
   const longitude = parseOptionalNumber(values.longitude, "longitude", errors);

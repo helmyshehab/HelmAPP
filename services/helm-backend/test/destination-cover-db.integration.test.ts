@@ -22,6 +22,7 @@ import { AuditService } from '../src/modules/audit/audit.service.ts';
 import { CatalogAdminService } from '../src/modules/catalog/application/catalog-admin.service.ts';
 import { CatalogRepository } from '../src/modules/catalog/infrastructure/catalog.repository.ts';
 import { listPlainPostgresMigrationFiles } from './support/plain-postgres-migrations.ts';
+import { catalogCoverJpegBytes } from './catalog-cover-fixture.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 
@@ -32,13 +33,7 @@ const adminActor: AuthPrincipal = {
 };
 
 function jpegBytes(pad = 0): Uint8Array {
-  const body = new Uint8Array(16 + pad);
-  body[0] = 0xff;
-  body[1] = 0xd8;
-  body[2] = 0xff;
-  body[3] = 0xd9;
-  for (let i = 0; i < pad; i += 1) body[4 + i] = i % 256;
-  return body;
+  return catalogCoverJpegBytes(pad);
 }
 
 async function applyPlainMigrationsAndSeed(targetUrl: string) {

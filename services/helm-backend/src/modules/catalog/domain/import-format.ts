@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PLACE_CATEGORIES, type PlaceCategory } from './categories';
+import { isIanaTimeZone } from './catalog-field-validation';
 
 const sourceSchema = z.object({
   sourceType: z.enum([
@@ -41,7 +42,12 @@ export const catalogImportSchema = z.object({
         shortDescriptionAr: z.string().max(500).optional(),
         latitude: z.number().min(-90).max(90).optional(),
         longitude: z.number().min(-180).max(180).optional(),
-        timezone: z.string().max(80).optional(),
+        timezone: z
+          .string()
+          .trim()
+          .max(80)
+          .refine(isIanaTimeZone, 'Timezone must be an IANA name such as Asia/Bangkok')
+          .optional(),
         tags: z.array(z.string().min(1).max(64)).max(40).optional(),
         updateIfExists: z.boolean().default(false),
         sources: z.array(sourceSchema).max(20).optional(),

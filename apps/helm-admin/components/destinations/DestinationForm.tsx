@@ -506,6 +506,9 @@ export function DestinationForm({
               disabled={!editable || pending}
               placeholder="e.g. Asia/Jakarta"
             />
+            {fieldErrors.timezone ? (
+              <p className={styles.fieldError}>{fieldErrors.timezone}</p>
+            ) : null}
           </label>
           <label className={styles.field}>
             <span>Website</span>

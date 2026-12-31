@@ -45,6 +45,20 @@ describe("destination form validation", () => {
     );
   });
 
+  it("rejects invalid IANA timezones", () => {
+    const result = validateCreateForm({
+      ...emptyDestinationForm(),
+      slug: "ubud",
+      nameEn: "Ubud",
+      nameAr: "أوبود",
+      countryCode: "ID",
+      timezone: "Asia/Indonesia",
+    });
+    assert.equal(result.ok, false);
+    if (result.ok) return;
+    assert.match(result.errors.timezone ?? "", /IANA/);
+  });
+
   it("rejects invalid slug and website", () => {
     const result = validateCreateForm({
       ...emptyDestinationForm(),
