@@ -63,6 +63,8 @@ function defaultDetails(service: DemoBookingService): Record<string, string> {
       return {
         airline: read("airline"),
         flightNumber: read("flightNumber"),
+        departureAirport: read("departureAirport"),
+        arrivalAirport: read("arrivalAirport"),
         departureAt: read("departureAt"),
         arrivalAt: read("arrivalAt"),
         bookingReference: read("bookingReference"),
@@ -112,6 +114,8 @@ function fieldDefs(
       return [
         { key: "airline", label: "Airline" },
         { key: "flightNumber", label: "Flight number" },
+        { key: "departureAirport", label: "Departure airport (optional)", optional: true },
+        { key: "arrivalAirport", label: "Arrival airport (optional)", optional: true },
         { key: "departureAt", label: "Departure (ISO)" },
         { key: "arrivalAt", label: "Arrival (ISO)" },
         { key: "bookingReference", label: "Booking reference" },
