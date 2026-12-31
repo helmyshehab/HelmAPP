@@ -584,29 +584,20 @@ String? tripBriefFlightAirportCode(
   );
   final fromZone = _airportCodeForTimeZone(zoneId);
   if (fromZone != null) return fromZone;
-  final label = details['label'];
-  if (label is String) {
-    final fromLabel = _airportPair(label);
-    if (fromLabel != null) {
-      return departure ? fromLabel.$1 : fromLabel.$2;
-    }
-  }
-  final flightNumber = details['flightNumber'];
-  if (flightNumber is String) {
-    final fromFlight = _airportPair(flightNumber);
-    if (fromFlight != null) {
-      return departure ? fromFlight.$1 : fromFlight.$2;
-    }
-  }
+  // A bundled label can mention a different leg from the one with these times.
+  final flightNumber = _stringDetail(details, 'flightNumber')?.toUpperCase();
+  final label = _stringDetail(details, 'label')?.toUpperCase();
+  final route = (flightNumber == null
+          ? null
+          : RegExp(r'^MOCK-([A-Z]{3})-([A-Z]{3})$').firstMatch(flightNumber)) ??
+      (label == null
+          ? null
+          : RegExp(
+              r'^(?:(?:SAMPLE )?FLIGHT\s*\u00b7\s*)?([A-Z]{3})\s*(?:\u2192|->|-)\s*([A-Z]{3})$',
+            ).firstMatch(label));
+  if (route != null) return route.group(departure ? 1 : 2);
   if (booking == null) return null;
   return _bookingFlightAirportCode(booking, service, departure: departure);
-}
-
-(String, String)? _airportPair(String raw) {
-  final match = RegExp(r'\b([A-Z]{3})\s*(?:→|->|-)\s*([A-Z]{3})\b')
-      .firstMatch(raw.toUpperCase());
-  if (match == null) return null;
-  return (match.group(1)!, match.group(2)!);
 }
 
 /// Fixed UTC offset for the property's destination.

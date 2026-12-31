@@ -356,7 +356,11 @@ export class DemoTripBookingsService {
       });
     }
     const tripModeItinerary = header.bookingKind === 'thailand_combo' && header.constraints.expansionDemo !== true
-      ? thailandComboTripModeItinerary(header.constraints.itinerary) : null;
+      ? thailandComboTripModeItinerary(
+          header.constraints.itinerary,
+          services.some((service) => service.kind === 'flights'),
+        )
+      : null;
     return {
       ...header,
       ...(tripModeItinerary ? { constraints: { ...header.constraints, itinerary: tripModeItinerary } } : {}),
