@@ -243,12 +243,23 @@ test('packages: unpublished hidden; publish validates; edits require unpublish',
         await promotePlaceToPublished(tx, placeId);
       }
 
-      // Seed already published Hagia Sophia; add hotel + stops for Istanbul Customize.
+      // Seed already publishes the Istanbul Build places; insert only if missing.
       for (const place of [
         ['istanbul-ajia-hotel', 'Ajia Hotel', 'accommodation'],
         ['istanbul-grand-bazaar', 'Grand Bazaar', 'attraction'],
         ['istanbul-galata-tower', 'Galata Tower', 'attraction'],
       ] as const) {
+        const existing = await tx.execute(sql`
+          select id from catalog.places
+          where destination_id = ${istanbulDestinationId}::uuid
+            and slug = ${place[0]}
+          limit 1
+        `);
+        const existingId = (existing as unknown as Array<{ id: string }>)[0]?.id;
+        if (existingId) {
+          await promotePlaceToPublished(tx, existingId);
+          continue;
+        }
         const placeId = randomUUID();
         await tx.execute(sql`
           insert into catalog.places (
@@ -266,7 +277,9 @@ test('packages: unpublished hidden; publish validates; edits require unpublish',
 
     const publicBefore = await httpJson(baseUrl, 'GET', '/v1/packages');
     assert.equal(publicBefore.status, 200, JSON.stringify(publicBefore.json));
-    assert.equal((publicBefore.json.items as unknown[]).length, 0);
+    const publicBeforeSlugs = (publicBefore.json.items as Json[]).map((item) => item.slug);
+    assert.deepEqual(publicBeforeSlugs, ['istanbul-bosphorus-escape']);
+    assert.ok(!publicBeforeSlugs.includes('istanbul-5d-private-stay'));
 
     const staffList = await httpJson(baseUrl, 'GET', '/v1/admin/packages', adminToken);
     assert.equal(staffList.status, 200, JSON.stringify(staffList.json));
@@ -290,7 +303,10 @@ test('packages: unpublished hidden; publish validates; edits require unpublish',
     assert.equal(created.json.durationDays, 2);
 
     const stillHidden = await httpJson(baseUrl, 'GET', '/v1/packages');
-    assert.equal((stillHidden.json.items as unknown[]).length, 0);
+    assert.deepEqual(
+      (stillHidden.json.items as Json[]).map((item) => item.slug),
+      ['istanbul-bosphorus-escape'],
+    );
 
     const published = await httpJson(
       baseUrl,
@@ -302,8 +318,10 @@ test('packages: unpublished hidden; publish validates; edits require unpublish',
     assert.equal(published.json.publishStatus, 'published');
 
     const publicAfter = await httpJson(baseUrl, 'GET', '/v1/packages');
-    assert.equal((publicAfter.json.items as Json[]).length, 1);
-    assert.equal((publicAfter.json.items as Json[])[0]?.slug, 'ubud-culture-escape');
+    const publicAfterSlugs = (publicAfter.json.items as Json[]).map((item) => item.slug);
+    assert.ok(publicAfterSlugs.includes('ubud-culture-escape'));
+    assert.ok(publicAfterSlugs.includes('istanbul-bosphorus-escape'));
+    assert.equal(publicAfterSlugs.length, 2);
 
     const blockedEdit = await httpJson(
       baseUrl,
@@ -323,7 +341,10 @@ test('packages: unpublished hidden; publish validates; edits require unpublish',
     assert.equal(unpublished.status, 200, JSON.stringify(unpublished.json));
 
     const hiddenAgain = await httpJson(baseUrl, 'GET', '/v1/packages');
-    assert.equal((hiddenAgain.json.items as unknown[]).length, 0);
+    assert.deepEqual(
+      (hiddenAgain.json.items as Json[]).map((item) => item.slug),
+      ['istanbul-bosphorus-escape'],
+    );
 
     const edited = await httpJson(
       baseUrl,
@@ -359,7 +380,7 @@ test('packages: unpublished hidden; publish validates; edits require unpublish',
     // Istanbul trip_preview package (new slug; legacy null-content row stays hidden).
     const istanbulCreated = await httpJson(baseUrl, 'POST', '/v1/admin/packages', adminToken, {
       destinationId: istanbulDestinationId,
-      slug: 'istanbul-bosphorus-escape',
+      slug: 'istanbul-bosphorus-admin',
       titleEn: 'Istanbul Bosphorus escape',
       titleAr: 'إسطنبول — رحلة البوسفور',
       summaryEn: 'Three nights with Hagia Sophia and the Grand Bazaar.',
@@ -388,9 +409,10 @@ test('packages: unpublished hidden; publish validates; edits require unpublish',
     const publicSlugs = (publicWithIstanbul.json.items as Json[]).map((item) => item.slug);
     assert.ok(publicSlugs.includes('ubud-culture-escape'));
     assert.ok(publicSlugs.includes('istanbul-bosphorus-escape'));
+    assert.ok(publicSlugs.includes('istanbul-bosphorus-admin'));
     assert.ok(!publicSlugs.includes('istanbul-5d-private-stay'));
 
-    const istanbulGet = await httpJson(baseUrl, 'GET', '/v1/packages/istanbul-bosphorus-escape');
+    const istanbulGet = await httpJson(baseUrl, 'GET', '/v1/packages/istanbul-bosphorus-admin');
     assert.equal(istanbulGet.status, 200, JSON.stringify(istanbulGet.json));
     assert.equal((istanbulGet.json.content as Json).kind, 'trip_preview');
     assert.equal(((istanbulGet.json.content as Json).answers as Json).destination, 'istanbul');
