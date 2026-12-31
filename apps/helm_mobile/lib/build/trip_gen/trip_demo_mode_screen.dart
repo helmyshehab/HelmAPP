@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
 import '../../tabs/booking_document.dart';
+import 'flight_local_time.dart';
 import 'trip_mode_vouchers.dart';
 import 'trip_planner.dart';
 
@@ -45,6 +46,7 @@ class TripModeDayRead {
   }
 }
 
+const _comboSampleMoveLabel = 'Fly BKK → HKT (domestic move)';
 const _comboSampleReturnLabel = 'Fly HKT → CAI (open-jaw return)';
 const _comboReturnPendingLabel = 'Return flight details pending';
 
@@ -108,19 +110,40 @@ bool _comboIncludesReturnLeg(
   return _comboHasInternationalFlights(services, hasInternationalFlights);
 }
 
+TripModeStopRead? _confirmedComboDomesticStop(List<DemoBookingService> services) {
+  for (final service in services) {
+    if (service.serviceKey != 'combo-flight-domestic' ||
+        service.status != 'confirmed' ||
+        service.cancelled) {
+      continue;
+    }
+    final from = _serviceAirport(service, departure: true) ?? 'BKK';
+    final to = _serviceAirport(service, departure: false) ?? 'HKT';
+    final departureAt = service.details['departureAt'];
+    final arrivalAt = service.details['arrivalAt'];
+    final departs = formatTripBriefFlightDateTime(
+      departureAt is String ? departureAt : null,
+      airportCode: from,
+    );
+    final arrives = formatTripBriefFlightDateTime(
+      arrivalAt is String ? arrivalAt : null,
+      airportCode: to,
+    );
+    if (departs == null || arrives == null) return null;
+    return TripModeStopRead(
+      name: '$from → $to',
+      subtitle: 'Departs: $departs\nArrives: $arrives',
+    );
+  }
+  return null;
+}
+
 String? _phuketLocalDeparture(String? raw) {
   if (raw == null || raw.trim().isEmpty) return null;
   final parsed = DateTime.tryParse(raw);
   if (parsed == null) return null;
   final wall = parsed.toUtc().add(const Duration(hours: 7));
-  const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-  final hour = wall.hour % 12 == 0 ? 12 : wall.hour % 12;
-  final minute = wall.minute.toString().padLeft(2, '0');
-  final period = wall.hour >= 12 ? 'PM' : 'AM';
-  return '${months[wall.month - 1]} ${wall.day}, ${wall.year} · $hour:$minute $period Phuket time';
+  return '${formatTravelDate(wall)} · ${formatTravelTime(wall)} Phuket time';
 }
 
 int? _comboDepartureDay({
@@ -168,6 +191,8 @@ List<TripModeDayRead> phuketBookingTripModeDays(
   final international = combo &&
       _comboHasInternationalFlights(services, hasInternationalFlights);
   final perLeg = _isPerLegComboFlights(services);
+  final domesticFlight = combo ? _confirmedComboDomesticStop(services) : null;
+  var domesticFlightShown = false;
   // The booking itinerary includes calendar days even when they have no stops.
   final tripMode = itinerary['tripMode'];
   if (combo && tripMode is Map && tripMode['days'] is List) {
@@ -196,9 +221,16 @@ List<TripModeDayRead> phuketBookingTripModeDays(
     if (area is String && const {'bangkok', 'krabi', 'phuket'}.contains(area)) {
       cities[day] = area[0].toUpperCase() + area.substring(1);
     }
+    final dayStops = days.putIfAbsent(day, () => []);
+    if (domesticFlight != null &&
+        (label == _comboSampleMoveLabel || label == 'BKK → HKT')) {
+      if (!domesticFlightShown) dayStops.add(domesticFlight);
+      domesticFlightShown = true;
+      continue;
+    }
     final start = stop['startLocal'];
     final end = stop['endLocal'];
-    days.putIfAbsent(day, () => []).add(TripModeStopRead(
+    dayStops.add(TripModeStopRead(
           name: label,
           subtitle: start is String && end is String ? '$start – $end' : null,
         ));
@@ -392,6 +424,7 @@ class _TripDemoModeScreenState extends State<TripDemoModeScreen> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.place_outlined),
+                isThreeLine: stop.subtitle?.contains('\n') ?? false,
                 title: Text(stop.name),
                 subtitle: stop.subtitle == null || stop.subtitle!.isEmpty
                     ? null
