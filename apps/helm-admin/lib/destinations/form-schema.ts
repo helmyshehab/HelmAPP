@@ -120,11 +120,15 @@ function validateCountry(code: string, errors: FieldErrors) {
 function validateTimezone(value: string, errors: FieldErrors) {
   const timezone = value.trim();
   if (!timezone) return;
-  try {
-    Intl.DateTimeFormat("en-US", { timeZone: timezone });
-  } catch {
-    errors.timezone = "Use an IANA timezone such as Asia/Bangkok.";
+  if (!/^[+-]/.test(timezone)) {
+    try {
+      Intl.DateTimeFormat("en-US", { timeZone: timezone });
+      return;
+    } catch {
+      // Report the same field error for unrecognized names and numeric offsets.
+    }
   }
+  errors.timezone = "Use an IANA timezone such as Asia/Bangkok.";
 }
 
 function validateWebsite(url: string, errors: FieldErrors) {

@@ -1490,7 +1490,7 @@ void main() {
     });
 
     test(
-        'confirmed MOCK-CAI-BKK without airport fields still uses airport local time',
+        'confirmed mock flight wins over a grouped itinerary label',
         () {
       final booking = _booking(
         status: 'confirmed',
@@ -1499,6 +1499,7 @@ void main() {
         services: [
           flight(details: const {
             'airline': 'Helm Demo Air (mock)',
+            'label': 'Open-jaw flights + domestic BKK→HKT (mock)',
             'flightNumber': 'MOCK-CAI-BKK',
             'departureAt': '2027-01-10T08:00:00+02:00',
             'arrivalAt': '2027-01-10T20:30:00+07:00',
@@ -1513,6 +1514,10 @@ void main() {
           'Departs: Jan 10, 2027 · 8:00 AM Cairo time',
           'Arrives: Jan 10, 2027 · 8:30 PM Thailand time',
         ]),
+      );
+      expect(
+        brief.nextUpcoming?.whenLabel,
+        'Jan 10, 2027 · 8:00 AM Cairo time',
       );
       expect(
         brief.services.single.detailLines.join(' '),
@@ -2003,12 +2008,21 @@ void main() {
 
     testWidgets('Trip Mode fixture walks seven days including BKK to HKT',
         (tester) async {
-      final days = phuketBookingTripModeDays({
+      final constraints = {
         'kind': 'phuket_planner_request_v1',
         'bookingKind': 'thailand_combo',
         'itinerary': {
+          'tripMode': {
+            'days': [
+              for (var day = 1; day <= 7; day++)
+                {
+                  'dayNumber': day,
+                  'city': day < 4 ? 'bangkok' : 'phuket',
+                },
+            ],
+          },
           'schedule': [
-            for (var day = 1; day <= 7; day++)
+            for (var day = 1; day <= 6; day++)
               {
                 'dayNumber': day,
                 'label': day == 4 ? 'BKK → HKT' : 'Day $day stop',
@@ -2016,7 +2030,17 @@ void main() {
               },
           ],
         },
-      });
+      };
+      final withoutFlights = phuketBookingTripModeDays(constraints);
+      expect(withoutFlights, hasLength(7));
+      expect(withoutFlights.last.title, 'Day 7 in Phuket');
+      expect(withoutFlights.last.stops, isEmpty);
+
+      final days = phuketBookingTripModeDays(
+        constraints,
+        hasInternationalFlights: true,
+      );
+      expect(days.last.stops.last.subtitle, isNull);
       expect(days, hasLength(7));
       expect(days[3].title, 'Day 4 in Phuket');
       expect(days[3].stops.single.name, 'BKK → HKT');
@@ -2040,7 +2064,7 @@ void main() {
           expect(find.text('BKK → HKT'), findsOneWidget);
         }
         if (day == 7) {
-          expect(find.text('Return flight still being confirmed'), findsOneWidget);
+          expect(find.text('Return flight details pending'), findsOneWidget);
         }
       }
     });

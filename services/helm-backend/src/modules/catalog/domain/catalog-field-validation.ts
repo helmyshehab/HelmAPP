@@ -5,7 +5,8 @@ const UNUSABLE_COVER_ALTS = new Set(['bangok', 'koh']);
 /** True when `value` is a real IANA timezone name such as Asia/Bangkok. */
 export function isIanaTimeZone(value: string): boolean {
   const timeZone = value.trim();
-  if (!timeZone) return false;
+  // Intl also accepts numeric UTC offsets on newer runtimes.
+  if (!timeZone || /^[+-]/.test(timeZone)) return false;
   try {
     Intl.DateTimeFormat('en-US', { timeZone });
     return true;

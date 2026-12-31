@@ -322,8 +322,13 @@ class _HelmShellState extends State<HelmShell> {
     if (!tripModeAccessible(booking)) return;
     final breathtaking = BreathtakingTrip.fromBooking(booking);
     final isPhuket = booking.bookingKind == 'phuket_planner' || booking.bookingKind == 'thailand_combo';
-    final itinerary =
-        isPhuket ? phuketBookingTripModeDays(booking.constraints) : null;
+    final itinerary = isPhuket
+        ? phuketBookingTripModeDays(
+            booking.constraints,
+            hasInternationalFlights:
+                booking.services.any((service) => service.kind == 'flights'),
+          )
+        : null;
     if (breathtaking == null && (isPhuket ? itinerary!.isEmpty : snapshot == null)) return;
     final trip = isPhuket || breathtaking != null
         ? null

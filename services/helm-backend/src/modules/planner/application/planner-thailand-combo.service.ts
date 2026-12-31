@@ -170,12 +170,15 @@ export class PlannerThailandComboService {
       durationMinutes: 360,
       label: THAILAND_COMBO_MOCK_RETURN_LABEL,
     };
-    const schedule = [...(bangkok.schedule ?? []), moveStop, ...phuketSchedule, returnStop].sort(
-      (a, b) => a.dayNumber - b.dayNumber || a.startLocal.localeCompare(b.startLocal),
-    );
+    const inclusions = new Set(raw.budgetInclusions ?? ['stays', 'flights', 'transfers']);
+    const schedule = [
+      ...(bangkok.schedule ?? []),
+      moveStop,
+      ...phuketSchedule,
+      ...(inclusions.has('flights') && openJawQuotes ? [returnStop] : []),
+    ].sort((a, b) => a.dayNumber - b.dayNumber || a.startLocal.localeCompare(b.startLocal));
     const checkOut = addDays(bangkokCheckIn, totalNights);
 
-    const inclusions = new Set(raw.budgetInclusions ?? ['stays', 'flights', 'transfers']);
     let estimate: PlannerGenerateResponse['estimate'] = bangkok.estimate ?? phuket.estimate ?? null;
     let hardBudgetFit: boolean | null = null;
     let outcome: PlannerGenerateResponse['outcome'] = 'validated_incomplete_estimate';
