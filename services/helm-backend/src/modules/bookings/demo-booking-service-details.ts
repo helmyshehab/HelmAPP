@@ -21,10 +21,18 @@ export type DemoBookingServiceStatus = (typeof demoBookingServiceStatuses)[numbe
 
 const nonEmpty = z.string().trim().min(1).max(200);
 const dateTime = z.string().datetime({ offset: true });
+const optionalIata = z
+  .string()
+  .trim()
+  .transform((value) => value.toUpperCase())
+  .refine((value) => /^[A-Z]{3}$/.test(value))
+  .optional();
 
 const flightDetails = z.object({
   airline: nonEmpty,
   flightNumber: nonEmpty,
+  departureAirport: optionalIata,
+  arrivalAirport: optionalIata,
   departureAt: dateTime,
   arrivalAt: dateTime,
   bookingReference: nonEmpty,
