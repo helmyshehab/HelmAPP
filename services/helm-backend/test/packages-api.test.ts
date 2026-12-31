@@ -250,14 +250,19 @@ test('packages: unpublished hidden; publish validates; edits require unpublish',
         ['istanbul-galata-tower', 'Galata Tower', 'attraction'],
       ] as const) {
         const existing = await tx.execute(sql`
-          select id from catalog.places
+          select id, lifecycle_status as "lifecycleStatus" from catalog.places
           where destination_id = ${istanbulDestinationId}::uuid
             and slug = ${place[0]}
           limit 1
         `);
-        const existingId = (existing as unknown as Array<{ id: string }>)[0]?.id;
-        if (existingId) {
-          await promotePlaceToPublished(tx, existingId);
+        const existingRow = (existing as unknown as Array<{
+          id: string;
+          lifecycleStatus: string;
+        }>)[0];
+        if (existingRow?.id) {
+          if (existingRow.lifecycleStatus !== 'published') {
+            await promotePlaceToPublished(tx, existingRow.id);
+          }
           continue;
         }
         const placeId = randomUUID();
