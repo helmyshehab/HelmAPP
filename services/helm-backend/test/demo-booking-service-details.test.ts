@@ -32,6 +32,44 @@ test('flight confirmation stores optional IATA airport codes in uppercase', () =
   );
 });
 
+test('ordinary MS960 confirmation keeps explicit CAI and BKK codes', () => {
+  assert.deepEqual(
+    parseServiceDetails('flights', {
+      ...flight,
+      departureAirport: 'cai',
+      arrivalAirport: 'bkk',
+    }),
+    {
+      ...flight,
+      departureAirport: 'CAI',
+      arrivalAirport: 'BKK',
+    },
+  );
+});
+
+test('HKT to CAI return confirmation keeps explicit airport codes', () => {
+  const returning = {
+    airline: 'Mock Air',
+    flightNumber: 'MS961',
+    departureAirport: 'hkt',
+    arrivalAirport: 'cai',
+    departureAt: '2027-03-22T18:00:00+07:00',
+    arrivalAt: '2027-03-23T01:30:00+02:00',
+    bookingReference: 'HKTCAI',
+  };
+  assert.deepEqual(parseServiceDetails('flights', returning), {
+    ...returning,
+    departureAirport: 'HKT',
+    arrivalAirport: 'CAI',
+  });
+});
+
+test('legacy flight confirmation without airport codes stays valid', () => {
+  assert.deepEqual(parseServiceDetails('flights', flight), flight);
+  assert.equal('departureAirport' in parseServiceDetails('flights', flight), false);
+  assert.equal('arrivalAirport' in parseServiceDetails('flights', flight), false);
+});
+
 test('flight confirmation rejects invalid airport codes and unknown fields', () => {
   assert.throws(
     () => parseServiceDetails('flights', { ...flight, departureAirport: 'Cairo' }),

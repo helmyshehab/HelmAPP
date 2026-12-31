@@ -2667,6 +2667,8 @@ export interface components {
             fileName: string | null;
             contentType: string | null;
         };
+        /** @description Three-letter IATA airport code, stored uppercase. */
+        IataAirportCode: string;
         /**
          * @description Traveler views include confirmation details and documents only after staff
          *     confirm that service. `attentionNote` is the traveler-visible update when
@@ -2682,7 +2684,16 @@ export interface components {
             lodgingSlug: string | null;
             /** @enum {string} */
             status: "pending" | "confirmed" | "needs_attention";
+            /**
+             * @description Kind-specific confirmation fields. Confirmed flights and domestic
+             *     flights may include optional IATA `departureAirport` and
+             *     `arrivalAirport` codes. Older bookings without those codes remain
+             *     valid.
+             */
             details: {
+                departureAirport?: components["schemas"]["IataAirportCode"];
+                arrivalAirport?: components["schemas"]["IataAirportCode"];
+            } & {
                 [key: string]: unknown;
             };
             /**
@@ -2703,8 +2714,15 @@ export interface components {
         UpdateDemoBookingServiceRequest: {
             /** @enum {string} */
             status: "pending" | "confirmed" | "needs_attention";
-            /** @description Required when confirming. Ignored when marking needs_attention. */
+            /**
+             * @description Required when confirming. Ignored when marking needs_attention.
+             *     Flight confirmations accept optional IATA `departureAirport` and
+             *     `arrivalAirport` codes.
+             */
             details?: {
+                departureAirport?: components["schemas"]["IataAirportCode"];
+                arrivalAirport?: components["schemas"]["IataAirportCode"];
+            } & {
                 [key: string]: unknown;
             };
             /**
