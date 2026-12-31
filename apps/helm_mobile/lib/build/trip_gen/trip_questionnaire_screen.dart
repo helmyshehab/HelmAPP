@@ -249,6 +249,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
         amenities: {..._answers.amenities},
         departureCity: _answers.departureCity,
         departureCityId: _answers.departureCityId,
+        savedDepartureAirportCode: _answers.savedDepartureAirportCode,
         dateMode: _answers.dateMode,
         exactStartDate: _answers.exactStartDate,
         exactEndDate: _answers.exactEndDate,

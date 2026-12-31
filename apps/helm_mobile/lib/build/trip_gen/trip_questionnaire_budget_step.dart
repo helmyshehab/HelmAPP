@@ -246,6 +246,7 @@ class TripQuestionnaireBudgetStep extends StatelessWidget {
           DepartureCityPicker(
             apiClient: apiClient,
             selectedId: answers.departureCityId,
+            savedAirportCode: answers.savedDepartureAirportCode,
             selectedLabel: answers.departureCity,
             errorText: departureError,
             helperText:

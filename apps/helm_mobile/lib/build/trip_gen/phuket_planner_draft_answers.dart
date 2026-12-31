@@ -1,3 +1,4 @@
+import 'departure_airport.dart';
 import 'trip_answers.dart';
 
 /// Restores Build questionnaire answers from a saved Phuket planner draft
@@ -52,6 +53,19 @@ TripAnswers tripAnswersFromPlannerDraftContent(
   final budgetMinor = _positiveInt(answers['budgetAmountMinor']);
   final budgetEgp = budgetMinor != null ? budgetMinor ~/ 100 : base.budgetEgp;
 
+  final savedAirport =
+      normalizeDepartureAirportCode(answers['departureAirportCode']);
+  final matchesBaseOrigin = savedAirport ==
+      resolveDepartureAirportCode(
+        departureCity: base.departureCity,
+        departureCityId: base.departureCityId,
+      );
+  final restoredCity = switch (savedAirport) {
+    'CAI' => 'Cairo',
+    'AUH' => 'Abu Dhabi',
+    _ => savedAirport,
+  };
+
   final areas = _areasFromSchedule(content['schedule']);
   final selectedAreas = areas.isNotEmpty
       ? areas
@@ -83,6 +97,9 @@ TripAnswers tripAnswersFromPlannerDraftContent(
     budgetKind: budgetKind,
     budgetCategories: budgetCategories,
     budgetEgp: budgetEgp,
+    savedDepartureAirportCode: savedAirport,
+    departureCity: matchesBaseOrigin ? null : restoredCity,
+    clearDepartureCityId: savedAirport != null && !matchesBaseOrigin,
     dateMode: hasExactDates ? TripDateMode.exactDates : base.dateMode,
     exactStartDate: checkIn,
     exactEndDate: checkOut,

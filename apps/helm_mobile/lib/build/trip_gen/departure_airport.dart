@@ -8,6 +8,12 @@ const Map<String, String> kDepartureCityAirportCodes = {
   'abudhabi': 'AUH',
 };
 
+String? normalizeDepartureAirportCode(Object? value) {
+  if (value is! String) return null;
+  final code = value.trim().toUpperCase();
+  return RegExp(r'^[A-Z]{3}$').hasMatch(code) ? code : null;
+}
+
 /// Resolves an IATA origin for the all-in mock planner from questionnaire city.
 String? resolveDepartureAirportCode({
   String? departureCity,

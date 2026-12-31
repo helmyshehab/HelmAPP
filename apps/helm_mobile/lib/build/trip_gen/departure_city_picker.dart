@@ -33,6 +33,7 @@ class DepartureCityPicker extends StatefulWidget {
     required this.apiClient,
     required this.onSelectionChanged,
     this.selectedId,
+    this.savedAirportCode,
     this.selectedLabel,
     this.errorText,
     this.helperText =
@@ -47,6 +48,7 @@ class DepartureCityPicker extends StatefulWidget {
 
   final HelmApiClient apiClient;
   final String? selectedId;
+  final String? savedAirportCode;
   final String? selectedLabel;
   final String? errorText;
   final String helperText;
@@ -78,7 +80,8 @@ class _DepartureCityPickerState extends State<DepartureCityPicker> {
   };
 
   bool get _hasSelection =>
-      widget.selectedId != null && widget.selectedId!.isNotEmpty;
+      (widget.selectedId?.isNotEmpty ?? false) ||
+      widget.savedAirportCode != null;
 
   bool get _optionsOpen => _results.isNotEmpty && !_hasSelection;
 
@@ -109,8 +112,7 @@ class _DepartureCityPickerState extends State<DepartureCityPicker> {
       ),
     };
     unawaited(_loadCountryNames());
-    if ((widget.selectedId == null || widget.selectedId!.isEmpty) &&
-        (_query.text.trim().isNotEmpty)) {
+    if (!_hasSelection && _query.text.trim().isNotEmpty) {
       unawaited(_search(_query.text.trim()));
     }
   }
@@ -124,9 +126,9 @@ class _DepartureCityPickerState extends State<DepartureCityPicker> {
     }
     final nextLabel = widget.selectedLabel ?? '';
     final oldLabel = oldWidget.selectedLabel ?? '';
-    final selectionCleared =
-        (oldWidget.selectedId != null && oldWidget.selectedId!.isNotEmpty) &&
-            !_hasSelection;
+    final selectionCleared = ((oldWidget.selectedId?.isNotEmpty ?? false) ||
+            oldWidget.savedAirportCode != null) &&
+        !_hasSelection;
     if (selectionCleared) {
       // An edit already updated the query. Do not wipe it when the id clears.
       return;

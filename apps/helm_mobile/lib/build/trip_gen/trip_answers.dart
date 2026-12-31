@@ -217,6 +217,7 @@ class TripAnswers {
     this.amenities = const {},
     this.departureCity,
     this.departureCityId,
+    this.savedDepartureAirportCode,
     this.dateMode = TripDateMode.nightsOnly,
     this.exactStartDate,
     this.exactEndDate,
@@ -273,6 +274,9 @@ class TripAnswers {
 
   /// Verified [geo.cities.id] when the traveler selected a catalog city.
   final String? departureCityId;
+
+  /// The airport on a saved planner draft, retained until the origin changes.
+  final String? savedDepartureAirportCode;
 
   final TripDateMode dateMode;
   final DateTime? exactStartDate;
@@ -399,6 +403,7 @@ class TripAnswers {
     bool clearDepartureCity = false,
     String? departureCityId,
     bool clearDepartureCityId = false,
+    String? savedDepartureAirportCode,
     TripDateMode? dateMode,
     DateTime? exactStartDate,
     bool clearExactStartDate = false,
@@ -457,6 +462,13 @@ class TripAnswers {
       departureCityId: clearDepartureCityId
           ? null
           : (departureCityId ?? this.departureCityId),
+      savedDepartureAirportCode: savedDepartureAirportCode ??
+          (clearDepartureCity ||
+                  clearDepartureCityId ||
+                  departureCity != null ||
+                  departureCityId != null
+              ? null
+              : this.savedDepartureAirportCode),
       dateMode: dateMode ?? this.dateMode,
       exactStartDate: clearExactStartDate
           ? null
@@ -657,7 +669,10 @@ String? departureCityError(TripAnswers answers) {
   if (!tripAnswersNeedDepartureCity(answers)) return null;
   final id = answers.departureCityId?.trim() ?? '';
   final label = answers.departureCity?.trim() ?? '';
-  if (id.isNotEmpty && label.isNotEmpty) return null;
+  if (answers.savedDepartureAirportCode != null ||
+      (id.isNotEmpty && label.isNotEmpty)) {
+    return null;
+  }
   if (label.isNotEmpty && id.isEmpty) {
     return answers.destination == TripDestinationChoice.surprise
         ? 'Select a departure city from the list so Surprise me can plan around flights.'

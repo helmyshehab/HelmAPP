@@ -61,6 +61,37 @@ void main() {
     expect(hits.single.label, 'Cairo, Egypt');
   });
 
+  testWidgets('editing a restored airport clears the saved selection',
+      (tester) async {
+    String? savedAirport = 'CAI';
+    final client = HelmApiClient(
+      baseUrl: 'https://api.test',
+      httpClient: MockClient((request) async =>
+          maybeGeoFixtureResponse(request) ??
+          geoJson({'error': 'unexpected'}, status: 500)),
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: StatefulBuilder(builder: (context, setState) {
+          return DepartureCityPicker(
+            apiClient: client,
+            savedAirportCode: savedAirport,
+            selectedLabel: savedAirport == null ? null : 'Cairo',
+            onSelectionChanged: (selection) {
+              if (selection == null) setState(() => savedAirport = null);
+            },
+          );
+        }),
+      ),
+    ));
+    expect(find.byKey(DepartureCityPicker.selectedKey), findsOneWidget);
+    await tester.enterText(find.byKey(DepartureCityPicker.fieldKey), 'Abu');
+    await tester.pump();
+    expect(savedAirport, isNull);
+    expect(find.byKey(DepartureCityPicker.selectedKey), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('picker selects city and clears selection when query edited',
       (tester) async {
     DepartureCitySelection? selected;
