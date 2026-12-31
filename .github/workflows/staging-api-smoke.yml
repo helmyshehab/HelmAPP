@@ -2,59 +2,39 @@ name: Staging API smoke
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   push:
     branches: ["cursor/**"]
-    paths: [".github/workflows/staging-api-smoke.yml"]
+    paths:
+      - ".github/workflows/staging-api-smoke.yml"
+      - "scripts/check-staging-api.sh"
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   smoke:
+    name: Verify live staging
+    # Only a successful push to this repo's current main has deployed the preview.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.head_sha == github.sha)
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 6
     env:
       API: https://helm-staging-api-ujqa.onrender.com/v1
       ORIGIN: https://helmyshehab.github.io
+      PREVIEW_URL: https://helmyshehab.github.io/HelmAPP/
+      EXPECTED_PREVIEW_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
-      - name: Verify readiness, catalog, and traveler route access
-        shell: bash
-        run: |
-          set -euo pipefail
-          response_dir=$(mktemp -d)
-          trap 'rm -rf "$response_dir"' EXIT
-          request=(curl --silent --show-error --connect-timeout 8 --max-time 75)
-
-          # The free staging service can take about a minute to wake.
-          "${request[@]}" --fail --retry 4 --retry-delay 5 --retry-max-time 130 \
-            "$API/ready" -o "$response_dir/ready.json" \
-            -w 'readiness HTTP %{http_code}, connect %{time_connect}s, total %{time_total}s\n'
-          jq -e '.status == "ok" and .checks.database == "ok"' "$response_dir/ready.json"
-
-          check_origin() {
-            tr -d '\r' < "$1" | grep -Fix "access-control-allow-origin: $ORIGIN" >/dev/null
-          }
-          check_catalog() {
-            local path=$1
-            printf 'Checking %s\n' "$path"
-            "${request[@]}" --fail -H "Origin: $ORIGIN" "$API/$path" \
-              -D "$response_dir/headers" -o "$response_dir/catalog.json" \
-              -w 'catalog HTTP %{http_code}, total %{time_total}s\n'
-            check_origin "$response_dir/headers"
-            jq -e '.items | type == "array"' "$response_dir/catalog.json"
-          }
-          check_catalog 'destinations?limit=12&offset=0'
-          check_catalog 'packages'
-
-          preflight_status=$("${request[@]}" -X OPTIONS -H "Origin: $ORIGIN" \
-            -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: authorization' \
-            "$API/trips/demo-bookings" -D "$response_dir/headers" -o /dev/null -w '%{http_code}')
-          printf 'Trips browser preflight HTTP %s\n' "$preflight_status"
-          check_origin "$response_dir/headers"
-          test "$preflight_status" = 204
-          tr -d '\r' < "$response_dir/headers" | grep -Fix 'access-control-allow-headers: authorization' >/dev/null
-
-          trips_status=$("${request[@]}" -H "Origin: $ORIGIN" "$API/trips/demo-bookings" \
-            -D "$response_dir/headers" -o /dev/null -w '%{http_code}')
-          printf 'Trips without a session HTTP %s\n' "$trips_status"
-          check_origin "$response_dir/headers"
-          test "$trips_status" = 401
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify deployed preview, catalog, and traveler route access
+        run: bash scripts/check-staging-api.sh
