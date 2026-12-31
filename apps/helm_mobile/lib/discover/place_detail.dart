@@ -1,3 +1,4 @@
+import 'cover_alt.dart';
 import 'explore_search.dart';
 import 'place_list_item.dart';
 
@@ -114,17 +115,13 @@ class PlaceDetail {
   }
 
   String? get availableCoverAlt {
-    final en = coverAltEn?.trim();
-    if (en != null && en.isNotEmpty) return en;
-    final ar = coverAltAr?.trim();
-    if (ar != null && ar.isNotEmpty) return ar;
-    return null;
+    return usableCoverAlt(coverAltEn) ?? usableCoverAlt(coverAltAr);
   }
 
   String? coverAltForLanguage(String languageCode) {
     if (languageCode.toLowerCase() == 'ar') {
-      final ar = coverAltAr?.trim();
-      if (ar != null && ar.isNotEmpty) return ar;
+      final ar = usableCoverAlt(coverAltAr);
+      if (ar != null) return ar;
     }
     return availableCoverAlt;
   }

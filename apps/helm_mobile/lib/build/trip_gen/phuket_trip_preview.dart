@@ -67,6 +67,7 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
   int _requestGeneration = 0;
   int _boundGeneration = 0;
   String? _saveClientRequestKey;
+  String? _checkoutClientRequestKey;
   bool _saving = false;
   bool _openingCheckout = false;
   bool _hasUnsavedPreview = true;
@@ -727,16 +728,17 @@ class _PhuketTripPreviewState extends State<PhuketTripPreview> {
         : _draftId;
     setState(() => _openingCheckout = true);
     try {
+      _checkoutClientRequestKey ??= newPhuketPlannerClientRequestKey();
       final offer = await widget.apiClient.preparePhuketCheckoutOffer(
         accessToken: session.accessToken,
-        clientRequestKey:
-            'checkout-${DateTime.now().toUtc().millisecondsSinceEpoch}',
+        clientRequestKey: _checkoutClientRequestKey!,
         draftId: checkoutDraftId,
         previewToken: checkoutDraftId == null ? _previewToken : null,
         expectedPlanVersion: checkoutDraftId != null ? _planVersion : null,
         title: tripPreviewDraftTitle(_answers),
       );
       if (!mounted) return;
+      _checkoutClientRequestKey = null;
       if (checkoutDraftId == null && offer['draftId'] is String) {
         setState(() {
           _draftId = offer['draftId'] as String;

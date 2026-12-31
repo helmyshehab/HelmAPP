@@ -392,6 +392,54 @@ void main() {
     expect(invalid.nightsError, isNotNull);
   });
 
+  test('validateTripAnswers rejects a restored past start when now is given',
+      () {
+    const answers = TripAnswers(
+      budgetEgp: 85000,
+      adultCount: 2,
+      travelerCount: 2,
+      nights: 3,
+      dateMode: TripDateMode.exactDates,
+      interests: {TripInterest.culture},
+      budgetCategories: {TripBudgetCategory.stays},
+    );
+    final past = validateTripAnswers(
+      answers.copyWith(
+        exactStartDate: DateTime(2026, 12, 1),
+        exactEndDate: DateTime(2026, 12, 4),
+      ),
+      now: DateTime(2026, 12, 31),
+    );
+    expect(past.datesError, 'Choose a start date that is today or later.');
+
+    final flexible = validateTripAnswers(
+      answers.copyWith(
+        dateMode: TripDateMode.flexibleRange,
+        flexibleStartDate: DateTime(2026, 12, 1),
+        flexibleEndDate: DateTime(2026, 12, 10),
+      ),
+      now: DateTime(2026, 12, 31),
+    );
+    expect(flexible.datesError, 'Choose a start date that is today or later.');
+
+    final current = validateTripAnswers(
+      answers.copyWith(
+        exactStartDate: DateTime(2026, 12, 31),
+        exactEndDate: DateTime(2027, 1, 3),
+      ),
+      now: DateTime(2026, 12, 31, 18),
+    );
+    expect(current.datesError, isNull);
+
+    final restoredWithoutClock = validateTripAnswers(
+      answers.copyWith(
+        exactStartDate: DateTime(2026, 12, 1),
+        exactEndDate: DateTime(2026, 12, 4),
+      ),
+    );
+    expect(restoredWithoutClock.datesError, isNull);
+  });
+
   test('fit reasons mention reservation blocks, interests, and lighter arrival',
       () {
     final plan = planDemoTrip(

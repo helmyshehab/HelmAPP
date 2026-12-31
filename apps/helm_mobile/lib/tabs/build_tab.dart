@@ -113,6 +113,7 @@ class _BuildTabState extends State<BuildTab> {
   _BuildLoadState _state = _BuildLoadState.signedOut;
   List<TripDraft> _drafts = const [];
   bool _creating = false;
+  String? _newDraftClientRequestKey;
   String? _boundUserId;
   TripAnswers _tripAnswers = const TripAnswers();
   TripDestinationChoice? _pendingDestination;
@@ -520,10 +521,14 @@ class _BuildTabState extends State<BuildTab> {
     setState(() => _creating = true);
     try {
       await _client.bootstrapCustomerProfile(accessToken: session.accessToken);
+      _newDraftClientRequestKey ??=
+          'build-draft-${DateTime.now().toUtc().microsecondsSinceEpoch}';
       final draft = await _client.createTripDraft(
         accessToken: session.accessToken,
+        clientRequestKey: _newDraftClientRequestKey,
       );
       if (!mounted || !_isAuthCurrent(generation)) return;
+      _newDraftClientRequestKey = null;
       setState(() => _creating = false);
       await _openDraft(draft, session.userId);
       if (mounted && _isAuthCurrent(generation)) {

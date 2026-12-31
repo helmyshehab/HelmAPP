@@ -389,9 +389,21 @@ export class PlannerThailandLiveComboService {
       durationMinutes: chosenDomestic.durationMinutes,
       label: 'Flight Bangkok → Phuket · ' + chosenDomestic.flights.map((f) => f.flightNumber).join(', '),
     };
+    const chosenReturn = chosen.flights[2];
+    const returnStop: PlannerScheduleStop | null = chosenReturn
+      ? {
+          dayNumber: totalNights + 1,
+          role: 'transfer',
+          startLocal: chosenReturn.flights[0]!.departureLocal.slice(-5),
+          endLocal: chosenReturn.flights.at(-1)!.arrivalLocal.slice(-5),
+          durationMinutes: chosenReturn.durationMinutes,
+          label: 'Flight HKT → CAI · ' + chosenReturn.flights.map((f) => f.flightNumber).join(', '),
+        }
+      : null;
     const schedule = [
       ...chosen.b.plan.schedule ?? [], moveStop,
       ...(chosen.h.plan.schedule ?? []).map((stop) => ({ ...stop, dayNumber: stop.dayNumber + bangkok.nights })),
+      ...(returnStop ? [returnStop] : []),
     ].sort((a, b) => a.dayNumber - b.dayNumber || a.startLocal.localeCompare(b.startLocal));
     const bkkSelection = chosen.b.plan.selected!;
     const describeHotels = (pair: { b: PricedStay; h: PricedStay }) =>

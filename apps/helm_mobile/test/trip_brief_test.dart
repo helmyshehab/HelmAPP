@@ -1552,6 +1552,13 @@ void main() {
         contains('Pickup time: Jan 10, 2027 · 5:15 PM Thailand time'),
       );
       expect(lines.join(' '), isNot(contains('local')));
+      expect(
+        buildTripBrief(booking, now: DateTime.utc(2027, 1, 1))
+            .services
+            .single
+            .lastUpdatedLabel,
+        'Updated Jan 1, 2027 · 7:00 AM Thailand time',
+      );
     });
 
     test(
@@ -2031,6 +2038,9 @@ void main() {
         expect(find.text('Day $day in $city of 7'), findsOneWidget);
         if (day == 4) {
           expect(find.text('BKK → HKT'), findsOneWidget);
+        }
+        if (day == 7) {
+          expect(find.text('Return flight still being confirmed'), findsOneWidget);
         }
       }
     });

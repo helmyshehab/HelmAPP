@@ -37,7 +37,7 @@ MoneyTakesYouGenerationResult generateMoneyTakesYouOptions(
 }) {
   try {
     final synced = syncGroupBudgetFromEntry(normalizeTripAnswers(rawAnswers));
-    final validation = validateTripAnswers(synced);
+    final validation = validateTripAnswers(synced, now: DateTime.now());
     if (!validation.isValid) {
       return MoneyTakesYouGenerationResult(
         options: const [],

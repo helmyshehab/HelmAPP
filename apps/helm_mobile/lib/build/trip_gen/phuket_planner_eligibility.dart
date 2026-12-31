@@ -11,10 +11,10 @@ bool isPhuketPlannerDraftConstraints(Map<String, dynamic> constraints) {
 }
 
 /// Thailand destinations that use the server planner personalize/generate path.
+/// Matches Explore/Build plannable slugs until the Thailand freeze lifts.
 const Set<String> thailandPlannerDestinationSlugs = {
   'phuket',
   'bangkok',
-  'chiang-mai',
 };
 
 /// True when Build answers should enter the server Thailand planner flow

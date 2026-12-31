@@ -153,5 +153,9 @@ test('Trip Mode uses the Bangkok checkout day for the domestic move without edit
     startLocal: '14:00', endLocal: '15:20' };
   const observed = thailandComboTripModeItinerary({ ...snapshot, schedule: [...schedule.filter((stop) => stop !== flight), observedFlight] });
   assert.deepEqual(observed?.schedule.find(({ label }) => label === observedFlight.label), observedFlight);
+  assert.equal(
+    projected.tripMode.days[6]?.stops.some(({ label }) => label === 'Return flight still being confirmed'),
+    true,
+  );
   assert.equal(thailandComboTripModeItinerary({ ...snapshot, selectedCheckOut: '2027-03-21' }), null);
 });

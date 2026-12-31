@@ -3,6 +3,7 @@ import 'package:helm_api_client/helm_api_client.dart';
 
 import '../../auth/traveler_session.dart';
 import '../../theme/helm_tokens.dart';
+import 'phuket_planner_request.dart';
 import 'planner_strings.dart';
 
 /// Phuket planner checkout: mock deposit/full payment after offer acceptance.
@@ -28,6 +29,7 @@ class _PhuketCheckoutScreenState extends State<PhuketCheckoutScreen> {
   bool _paying = false;
   String? _error;
   Map<String, dynamic>? _result;
+  String? _payClientRequestKey;
 
   Map<String, dynamic> get _payment =>
       Map<String, dynamic>.from(widget.offer['payment'] as Map? ?? {});
@@ -44,12 +46,12 @@ class _PhuketCheckoutScreenState extends State<PhuketCheckoutScreen> {
       _error = null;
     });
     try {
+      _payClientRequestKey ??= checkoutPayClientRequestKey(widget.offer);
       final paid = await widget.apiClient.payPhuketCheckoutOffer(
         accessToken: session.accessToken,
         offerToken: widget.offer['offerToken'] as String,
         offerFingerprint: widget.offer['offerFingerprint'] as String,
-        clientRequestKey:
-            'pay-${DateTime.now().toUtc().millisecondsSinceEpoch}',
+        clientRequestKey: _payClientRequestKey!,
       );
       if (!mounted) return;
       final attempt = paid['paymentAttempt'] as Map?;

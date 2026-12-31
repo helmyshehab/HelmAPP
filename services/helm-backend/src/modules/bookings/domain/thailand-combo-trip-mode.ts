@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { addDays, THAILAND_COMBO_MOCK_MOVE_LABEL } from '../../planner/domain/thailand-combo';
+import {
+  addDays,
+  THAILAND_COMBO_MOCK_MOVE_LABEL,
+  THAILAND_COMBO_UNCONFIRMED_RETURN_LABEL,
+} from '../../planner/domain/thailand-combo';
 
 const localTime = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 const segmentFields = {
@@ -38,6 +42,22 @@ export function thailandComboTripModeItinerary(raw: unknown) {
     stop.role === 'transfer' && stop.label === THAILAND_COMBO_MOCK_MOVE_LABEL && stop.dayNumber === moveDay - 1
       ? { ...stop, dayNumber: moveDay } : stop,
   ).sort((a, b) => a.dayNumber - b.dayNumber || a.startLocal.localeCompare(b.startLocal));
+  const lastDay = nights + 1;
+  const hasReturn = schedule.some((stop) => {
+    const label = stop.label.toLowerCase();
+    return stop.dayNumber === lastDay &&
+      (label.includes('return') || (label.includes('hkt') && label.includes('cai')));
+  });
+  if (!hasReturn) {
+    schedule.push({
+      dayNumber: lastDay,
+      role: 'transfer',
+      label: THAILAND_COMBO_UNCONFIRMED_RETURN_LABEL,
+      startLocal: '18:00',
+      endLocal: '00:00',
+    });
+    schedule.sort((a, b) => a.dayNumber - b.dayNumber || a.startLocal.localeCompare(b.startLocal));
+  }
 
   const stayZone = (startDay: number, segment: typeof bangkok | typeof phuket) =>
     schedule.filter((stop) =>

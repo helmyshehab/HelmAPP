@@ -515,13 +515,13 @@ class _DiscoverTabState extends State<DiscoverTab> {
         builder: (_) => DestinationGroupScreen(
           group: group,
           apiClient: _client,
-          onDestinationSelected: (item) {
-            navigator.pop();
-            _openDestination(item);
-          },
+          onDestinationSelected: _openDestination,
           onBuildTrip: canBuild
-              ? () {
-                  final area = plannable.first;
+              ? () async {
+                  final area = group.id == 'thailand' && plannable.length > 1
+                      ? await _chooseThailandBuildArea(plannable)
+                      : plannable.first;
+                  if (area == null) return;
                   navigator.popUntil((route) => route == discoverRoute);
                   widget.onBuildTrip?.call(
                     group.id == 'thailand'
@@ -965,6 +965,32 @@ class _DiscoverTabState extends State<DiscoverTab> {
     );
     if (!mounted || generation != _requestGeneration) return;
     setState(() => _pageLoading = false);
+  }
+
+  Future<DestinationListItem?> _chooseThailandBuildArea(
+    List<DestinationListItem> plannable,
+  ) {
+    return showModalBottomSheet<DestinationListItem>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 20, 20, 8),
+              child: Text('Where should this Thailand trip start?'),
+            ),
+            for (final area in plannable)
+              ListTile(
+                key: Key('thailand-build-area-${area.slug}'),
+                title: Text(area.nameEn),
+                onTap: () => Navigator.of(context).pop(area),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _openDestination(DestinationListItem item) {

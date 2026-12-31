@@ -2,7 +2,7 @@
 
 Monorepo for **Helm حلم** (GitHub: `helmyshehab/HelmAPP`). Egypt-outbound travel MVP foundation: Flutter mobile, Next.js web + admin, NestJS modular monolith, OpenAPI `/v1`, Supabase Auth/Postgres/Storage.
 
-The traveler can explore published destinations, customize Ubud and Istanbul trips, save private drafts, submit requests, and preview Trip Mode. Staff can curate the catalog, upload covers, and review trip requests. Ubud quote and checkout are demo flows. Trip Mode alerts and chat are planned.
+The Flutter traveler app is the commerce surface: Explore, Build, Packages, mock checkout, Trips, Trip Brief, and Trip Mode. Bangkok and Phuket are the Thailand Build cities. Traveler web covers Discover, drafts, trips, stay quotes, support, and deletion. Staff confirm demo services, including optional flight airport codes. Payments on staging stay mock. Trip Mode alerts and chat remain planned.
 
 [Shared traveler staging](https://helmyshehab.github.io/HelmAPP/) · [Local development and staging checks](docs/LOCAL_DEVELOPMENT.md)
 

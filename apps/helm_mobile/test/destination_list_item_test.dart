@@ -109,4 +109,21 @@ void main() {
     expect(arOnly.coverAltForLanguage('en'), 'عربي فقط');
     expect(arOnly.availableCoverAlt, 'عربي فقط');
   });
+
+  test('staging probe and truncated cover alts are treated as missing', () {
+    final probe = DestinationListItem(
+      id: '1',
+      slug: 'ubud',
+      nameEn: 'Ubud',
+      coverAltEn: 'staging probe cover',
+    );
+    final typo = DestinationListItem(
+      id: '2',
+      slug: 'bangkok',
+      nameEn: 'Bangkok',
+      coverAltEn: 'bangok',
+    );
+    expect(probe.availableCoverAlt, isNull);
+    expect(typo.availableCoverAlt, isNull);
+  });
 }

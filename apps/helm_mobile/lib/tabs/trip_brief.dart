@@ -254,7 +254,7 @@ TripBrief buildTripBrief(
           attentionAction: service.status == 'needs_attention'
               ? tripBriefAttentionAction(service)
               : null,
-          lastUpdatedLabel: _lastUpdatedLabel(service),
+          lastUpdatedLabel: _lastUpdatedLabel(service, stayZone),
           showContactHelm: service.status == 'needs_attention',
         ),
   ];
@@ -771,10 +771,13 @@ String? _datesLabel(
   return null;
 }
 
-String? _lastUpdatedLabel(DemoBookingService service) {
+String? _lastUpdatedLabel(
+  DemoBookingService service,
+  TripBriefStayTimeZone? stayZone,
+) {
   final raw = service.confirmedAt?.trim();
   if (raw == null || raw.isEmpty) return null;
-  final formatted = formatTripBriefDateTime(raw);
+  final formatted = _formatStayDateTime(raw, stayZone);
   if (formatted == null) return null;
   return 'Updated $formatted';
 }

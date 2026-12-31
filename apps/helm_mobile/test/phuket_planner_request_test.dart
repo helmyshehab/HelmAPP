@@ -162,4 +162,20 @@ void main() {
     );
     expect(body['destination'], 'help_me_choose');
   });
+
+  test('checkout payment keys stay stable for the same offer and booking', () {
+    const fingerprint = 'offer-fingerprint-abc123';
+    expect(
+      checkoutPayClientRequestKey({'offerFingerprint': fingerprint}),
+      fingerprint,
+    );
+    expect(
+      checkoutPayClientRequestKey({'offerFingerprint': fingerprint}),
+      checkoutPayClientRequestKey({'offerFingerprint': fingerprint}),
+    );
+    expect(
+      checkoutBalanceClientRequestKey('11111111-1111-4111-8111-111111111111'),
+      'balance-11111111-1111-4111-8111-111111111111',
+    );
+  });
 }
