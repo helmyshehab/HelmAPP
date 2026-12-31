@@ -5002,6 +5002,12 @@ components:
         available: {type: boolean}
         fileName: {type: string, nullable: true}
         contentType: {type: string, nullable: true}
+    IataAirportCode:
+      type: string
+      description: Three-letter IATA airport code, stored uppercase.
+      pattern: "^[A-Za-z]{3}$"
+      minLength: 3
+      maxLength: 3
     DemoBookingService:
       type: object
       description: |
@@ -5025,6 +5031,16 @@ components:
         details:
           type: object
           additionalProperties: true
+          description: |
+            Kind-specific confirmation fields. Confirmed flights and domestic
+            flights may include optional IATA `departureAirport` and
+            `arrivalAirport` codes. Older bookings without those codes remain
+            valid.
+          properties:
+            departureAirport:
+              $ref: "#/components/schemas/IataAirportCode"
+            arrivalAirport:
+              $ref: "#/components/schemas/IataAirportCode"
         attentionNote:
           type: string
           nullable: true
@@ -5049,7 +5065,15 @@ components:
         details:
           type: object
           additionalProperties: true
-          description: Required when confirming. Ignored when marking needs_attention.
+          description: |
+            Required when confirming. Ignored when marking needs_attention.
+            Flight confirmations accept optional IATA `departureAirport` and
+            `arrivalAirport` codes.
+          properties:
+            departureAirport:
+              $ref: "#/components/schemas/IataAirportCode"
+            arrivalAirport:
+              $ref: "#/components/schemas/IataAirportCode"
         attentionNote:
           type: string
           maxLength: 2000

@@ -1425,6 +1425,91 @@ void main() {
           confirmedAt: '2027-03-01T00:00:00.000Z',
         );
 
+    test('ordinary MS960 with explicit CAI and BKK codes uses airport-local times', () {
+      final booking = _booking(
+        status: 'confirmed',
+        bookingKind: 'thailand_combo',
+        services: [
+          flight(details: const {
+            'airline': 'Mock Air',
+            'flightNumber': 'MS960',
+            'departureAirport': 'CAI',
+            'arrivalAirport': 'BKK',
+            'departureAt': '2027-03-16T08:00:00+02:00',
+            'arrivalAt': '2027-03-16T20:30:00+07:00',
+            'bookingReference': 'CAIBKK',
+          }),
+        ],
+      );
+      final brief = buildTripBrief(booking, now: DateTime.utc(2027, 3, 1));
+      expect(
+        brief.services.single.detailLines,
+        containsAll([
+          'Departs: Mar 16, 2027 · 8:00 AM Cairo time',
+          'Arrives: Mar 16, 2027 · 8:30 PM Thailand time',
+        ]),
+      );
+      expect(brief.nextUpcoming?.whenLabel, 'Mar 16, 2027 · 8:00 AM Cairo time');
+    });
+
+    test('HKT to CAI return uses Phuket departure and Cairo arrival', () {
+      final booking = _booking(
+        status: 'confirmed',
+        bookingKind: 'thailand_combo',
+        services: [
+          flight(details: const {
+            'airline': 'Mock Air',
+            'flightNumber': 'MS961',
+            'departureAirport': 'HKT',
+            'arrivalAirport': 'CAI',
+            'departureAt': '2027-03-22T18:00:00+07:00',
+            'arrivalAt': '2027-03-23T01:30:00+02:00',
+            'bookingReference': 'HKTCAI',
+          }),
+        ],
+      );
+      final brief = buildTripBrief(booking, now: DateTime.utc(2027, 3, 1));
+      expect(
+        brief.services.single.detailLines,
+        containsAll([
+          'Departs: Mar 22, 2027 · 6:00 PM Thailand time',
+          'Arrives: Mar 23, 2027 · 1:30 AM Cairo time',
+        ]),
+      );
+      expect(
+        brief.nextUpcoming?.whenLabel,
+        'Mar 22, 2027 · 6:00 PM Thailand time',
+      );
+    });
+
+    test('legacy MS960 without airport codes keeps the recorded offsets', () {
+      final booking = _booking(
+        status: 'confirmed',
+        bookingKind: 'thailand_combo',
+        services: [
+          flight(details: const {
+            'airline': 'Mock Air',
+            'flightNumber': 'MS960',
+            'departureAt': '2027-03-16T08:00:00+02:00',
+            'arrivalAt': '2027-03-16T20:30:00+07:00',
+            'bookingReference': 'LEGACY1',
+          }),
+        ],
+      );
+      final brief = buildTripBrief(booking, now: DateTime.utc(2027, 3, 1));
+      expect(
+        brief.services.single.detailLines,
+        containsAll([
+          'Departs: Mar 16, 2027 · 8:00 AM UTC+02:00',
+          'Arrives: Mar 16, 2027 · 8:30 PM UTC+07:00',
+        ]),
+      );
+      expect(
+        brief.nextUpcoming?.whenLabel,
+        'Mar 16, 2027 · 8:00 AM UTC+02:00',
+      );
+    });
+
     test('Cairo to Bangkok keeps departure and arrival offsets', () {
       final booking = _booking(
         status: 'confirmed',
