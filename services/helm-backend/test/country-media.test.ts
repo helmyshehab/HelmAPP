@@ -13,6 +13,7 @@ import {
   CATALOG_COVER_URL_TTL_SECONDS,
 } from '../src/infrastructure/ports/storage.port.ts';
 import type { AuthPrincipal } from '../src/infrastructure/ports/auth.port.ts';
+import { catalogCoverJpegBytes } from './catalog-cover-fixture.ts';
 
 function principal(
   roles: AuthPrincipal['roles'],
@@ -35,12 +36,7 @@ async function expectCode(fn: () => Promise<unknown>, code: string) {
 }
 
 function jpegBytes(): Uint8Array {
-  const body = new Uint8Array(32);
-  body[0] = 0xff;
-  body[1] = 0xd8;
-  body[2] = 0xff;
-  body[3] = 0xd9;
-  return body;
+  return catalogCoverJpegBytes();
 }
 
 const countryRow = {

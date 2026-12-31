@@ -17,6 +17,11 @@ import {
   validateCatalogCoverImage,
 } from '../src/infrastructure/storage/catalog-media';
 import { COUNTRY_MEDIA_BUCKET } from '../src/infrastructure/ports/storage.port';
+import {
+  catalogCoverJpegBytes,
+  catalogCoverPngBytes,
+  catalogCoverWebpBytes,
+} from './catalog-cover-fixture.ts';
 
 /** Minimal JPEG SOI + filler (magic-byte detectable). */
 function jpegBytes(size = 32): Uint8Array {
@@ -49,13 +54,15 @@ test('detectCatalogCoverMime recognizes jpeg png webp', () => {
 });
 
 test('validateCatalogCoverImage accepts matching content and rejects mismatches', () => {
-  const ok = validateCatalogCoverImage(pngBytes(), 'image/png');
+  const ok = validateCatalogCoverImage(catalogCoverPngBytes(), 'image/png');
   assert.equal(ok.mimeType, 'image/png');
   assert.equal(ok.extension, 'png');
-  assert.equal(ok.byteSize, pngBytes().byteLength);
+  assert.equal(ok.byteSize, catalogCoverPngBytes().byteLength);
+  assert.equal(validateCatalogCoverImage(catalogCoverJpegBytes(), 'image/jpeg').mimeType, 'image/jpeg');
+  assert.equal(validateCatalogCoverImage(catalogCoverWebpBytes(), 'image/webp').mimeType, 'image/webp');
 
   assert.throws(
-    () => validateCatalogCoverImage(pngBytes(), 'image/jpeg'),
+    () => validateCatalogCoverImage(catalogCoverPngBytes(), 'image/jpeg'),
     (err: unknown) => {
       assert.ok(err instanceof AppException);
       assert.equal(err.code, 'VALIDATION_FAILED');
@@ -65,6 +72,17 @@ test('validateCatalogCoverImage accepts matching content and rejects mismatches'
 
   assert.throws(
     () => validateCatalogCoverImage(Uint8Array.from([0x3c, 0x68, 0x74, 0x6d, 0x6c])),
+    (err: unknown) => err instanceof AppException && err.code === 'VALIDATION_FAILED',
+  );
+});
+
+test('validateCatalogCoverImage rejects covers smaller than 64 pixels', () => {
+  assert.throws(
+    () => validateCatalogCoverImage(jpegBytes(), 'image/jpeg'),
+    (err: unknown) => err instanceof AppException && err.code === 'VALIDATION_FAILED',
+  );
+  assert.throws(
+    () => validateCatalogCoverImage(pngBytes(), 'image/png'),
     (err: unknown) => err instanceof AppException && err.code === 'VALIDATION_FAILED',
   );
 });

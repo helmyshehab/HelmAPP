@@ -104,3 +104,22 @@ test('accepts destination with required externalKey', () => {
   });
   assert.equal(result.ok, true);
 });
+
+test('rejects destination timezone that is not an IANA name', () => {
+  const result = validateCatalogImport({
+    formatVersion: 'helm.catalog.import.v1',
+    destinations: [
+      {
+        externalKey: 'id:bali',
+        slug: 'bali',
+        nameEn: 'Bali',
+        nameAr: 'بالي',
+        countryCode: 'ID',
+        timezone: 'Asia/Indonesia',
+        updateIfExists: false,
+      },
+    ],
+  });
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some((e) => e.path.includes('timezone')));
+});

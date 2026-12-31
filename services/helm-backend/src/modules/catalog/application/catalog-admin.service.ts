@@ -25,6 +25,11 @@ import {
   type CountryMediaRole,
 } from '../../../infrastructure/storage/catalog-media';
 import type { CountryMediaStaffSlot } from './country-media.mapper';
+import {
+  normalizeCoverAltAr,
+  normalizeCoverAltEn,
+  normalizeDestinationTimeZone,
+} from '../domain/catalog-field-validation';
 import { AuditService } from '../../audit/audit.service';
 import {
   ADMIN_ONLY_TARGETS,
@@ -283,18 +288,8 @@ export class CatalogAdminService {
     const destination = await this.repo.getDestinationById(destinationId);
     if (!destination) throw AppException.notFound('Destination not found');
 
-    const altEn = altTextEn?.trim() ?? '';
-    if (!altEn) {
-      throw AppException.validation('altTextEn is required');
-    }
-    if (altEn.length > 500) {
-      throw AppException.validation('altTextEn must be at most 500 characters');
-    }
-    const altArRaw = altTextAr?.trim() ?? '';
-    if (altArRaw.length > 500) {
-      throw AppException.validation('altTextAr must be at most 500 characters');
-    }
-    const altAr = altArRaw.length > 0 ? altArRaw : null;
+    const altEn = normalizeCoverAltEn(altTextEn);
+    const altAr = normalizeCoverAltAr(altTextAr);
 
     if (!file?.buffer || file.buffer.byteLength === 0) {
       throw AppException.validation('Cover image file is required');
@@ -375,18 +370,8 @@ export class CatalogAdminService {
     const destination = await this.repo.getDestinationById(destinationId);
     if (!destination) throw AppException.notFound('Destination not found');
 
-    const altEn = input.altTextEn?.trim() ?? '';
-    if (!altEn) {
-      throw AppException.validation('altTextEn is required');
-    }
-    if (altEn.length > 500) {
-      throw AppException.validation('altTextEn must be at most 500 characters');
-    }
-    const altArRaw = input.altTextAr?.trim() ?? '';
-    if (altArRaw.length > 500) {
-      throw AppException.validation('altTextAr must be at most 500 characters');
-    }
-    const altAr = altArRaw.length > 0 ? altArRaw : null;
+    const altEn = normalizeCoverAltEn(input.altTextEn);
+    const altAr = normalizeCoverAltAr(input.altTextAr);
 
     const updated = await this.repo.updateDestinationCoverAltTexts(destinationId, {
       altTextEn: altEn,
@@ -450,18 +435,8 @@ export class CatalogAdminService {
     const place = await this.repo.getPlaceById(placeId);
     if (!place) throw AppException.notFound('Place not found');
 
-    const altEn = altTextEn?.trim() ?? '';
-    if (!altEn) {
-      throw AppException.validation('altTextEn is required');
-    }
-    if (altEn.length > 500) {
-      throw AppException.validation('altTextEn must be at most 500 characters');
-    }
-    const altArRaw = altTextAr?.trim() ?? '';
-    if (altArRaw.length > 500) {
-      throw AppException.validation('altTextAr must be at most 500 characters');
-    }
-    const altAr = altArRaw.length > 0 ? altArRaw : null;
+    const altEn = normalizeCoverAltEn(altTextEn);
+    const altAr = normalizeCoverAltAr(altTextAr);
 
     if (!file?.buffer || file.buffer.byteLength === 0) {
       throw AppException.validation('Cover image file is required');
@@ -542,18 +517,8 @@ export class CatalogAdminService {
     const place = await this.repo.getPlaceById(placeId);
     if (!place) throw AppException.notFound('Place not found');
 
-    const altEn = input.altTextEn?.trim() ?? '';
-    if (!altEn) {
-      throw AppException.validation('altTextEn is required');
-    }
-    if (altEn.length > 500) {
-      throw AppException.validation('altTextEn must be at most 500 characters');
-    }
-    const altArRaw = input.altTextAr?.trim() ?? '';
-    if (altArRaw.length > 500) {
-      throw AppException.validation('altTextAr must be at most 500 characters');
-    }
-    const altAr = altArRaw.length > 0 ? altArRaw : null;
+    const altEn = normalizeCoverAltEn(input.altTextEn);
+    const altAr = normalizeCoverAltAr(input.altTextAr);
 
     const updated = await this.repo.updatePlaceCoverAltTexts(placeId, {
       altTextEn: altEn,
@@ -814,17 +779,13 @@ export class CatalogAdminService {
     attribution: string | null;
     sourceUrl: string | null;
   } {
-    const altEn = input.altTextEn?.trim() ?? '';
-    if (input.requireAltEn && !altEn) {
-      throw AppException.validation('altTextEn is required');
+    const altEn = input.requireAltEn
+      ? normalizeCoverAltEn(input.altTextEn)
+      : (input.altTextEn?.trim() ?? '');
+    if (!input.requireAltEn && altEn) {
+      normalizeCoverAltEn(altEn);
     }
-    if (altEn.length > 500) {
-      throw AppException.validation('altTextEn must be at most 500 characters');
-    }
-    const altArRaw = input.altTextAr?.trim() ?? '';
-    if (altArRaw.length > 500) {
-      throw AppException.validation('altTextAr must be at most 500 characters');
-    }
+    const altAr = normalizeCoverAltAr(input.altTextAr);
     const attributionRaw = input.attribution?.trim() ?? '';
     if (attributionRaw.length > 1000) {
       throw AppException.validation('attribution must be at most 1000 characters');
@@ -843,7 +804,7 @@ export class CatalogAdminService {
     }
     return {
       altTextEn: altEn,
-      altTextAr: altArRaw.length > 0 ? altArRaw : null,
+      altTextAr: altAr,
       attribution: attributionRaw.length > 0 ? attributionRaw : null,
       sourceUrl: sourceUrlRaw.length > 0 ? sourceUrlRaw : null,
     };
@@ -1004,7 +965,7 @@ export class CatalogAdminService {
         summaryAr: input.summaryAr,
         descriptionEn: input.descriptionEn,
         descriptionAr: input.descriptionAr,
-        timezone: input.timezone,
+        timezone: normalizeDestinationTimeZone(input.timezone) ?? undefined,
         latitude: input.latitude,
         longitude: input.longitude,
         addressText: input.addressText,
@@ -1093,7 +1054,12 @@ export class CatalogAdminService {
       });
     }
 
-    const updated = await this.repo.updateDestination(id, input);
+    const updated = await this.repo.updateDestination(id, {
+      ...input,
+      ...(input.timezone !== undefined
+        ? { timezone: normalizeDestinationTimeZone(input.timezone) }
+        : {}),
+    });
     if (!updated) throw AppException.notFound('Destination not found');
 
     await this.audit.record({

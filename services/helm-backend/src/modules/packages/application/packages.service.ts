@@ -13,6 +13,10 @@ import {
   buildPackageCoverObjectPath,
   validateCatalogCoverImage,
 } from '../../../infrastructure/storage/catalog-media';
+import {
+  normalizeCoverAltAr,
+  normalizeCoverAltEn,
+} from '../../catalog/domain/catalog-field-validation';
 import { AuditService } from '../../audit/audit.service';
 import {
   toPublicCatalogCover,
@@ -277,18 +281,8 @@ export class PackagesService {
     const row = await this.packages.getById(packageId);
     if (!row) throw AppException.notFound('Package not found');
 
-    const altEn = altTextEn?.trim() ?? '';
-    if (!altEn) {
-      throw AppException.validation('altTextEn is required');
-    }
-    if (altEn.length > 500) {
-      throw AppException.validation('altTextEn must be at most 500 characters');
-    }
-    const altArRaw = altTextAr?.trim() ?? '';
-    if (altArRaw.length > 500) {
-      throw AppException.validation('altTextAr must be at most 500 characters');
-    }
-    const altAr = altArRaw.length > 0 ? altArRaw : null;
+    const altEn = normalizeCoverAltEn(altTextEn);
+    const altAr = normalizeCoverAltAr(altTextAr);
 
     if (!file?.buffer || file.buffer.byteLength === 0) {
       throw AppException.validation('Cover image file is required');
@@ -369,18 +363,8 @@ export class PackagesService {
     const row = await this.packages.getById(packageId);
     if (!row) throw AppException.notFound('Package not found');
 
-    const altEn = input.altTextEn?.trim() ?? '';
-    if (!altEn) {
-      throw AppException.validation('altTextEn is required');
-    }
-    if (altEn.length > 500) {
-      throw AppException.validation('altTextEn must be at most 500 characters');
-    }
-    const altArRaw = input.altTextAr?.trim() ?? '';
-    if (altArRaw.length > 500) {
-      throw AppException.validation('altTextAr must be at most 500 characters');
-    }
-    const altAr = altArRaw.length > 0 ? altArRaw : null;
+    const altEn = normalizeCoverAltEn(input.altTextEn);
+    const altAr = normalizeCoverAltAr(input.altTextAr);
 
     const updated = await this.packages.updatePackageCoverAltTexts(packageId, {
       altTextEn: altEn,

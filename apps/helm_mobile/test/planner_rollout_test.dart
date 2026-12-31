@@ -38,4 +38,19 @@ void main() {
       isFalse,
     );
   });
+
+  test('Thailand planner slugs match Explore plannable Bangkok and Phuket', () {
+    expect(thailandPlannerDestinationSlugs, {'bangkok', 'phuket'});
+    PlannerRollout.phuketPlannerEnabledOverride = true;
+    expect(
+      isPhuketPlannerBuild(
+        const TripAnswers(
+          destination: TripDestinationChoice.thailand,
+          originatingAreaSlug: 'chiang-mai',
+          routeIntent: TripRouteIntent.stayOne,
+        ),
+      ),
+      isFalse,
+    );
+  });
 }

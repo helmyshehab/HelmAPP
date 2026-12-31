@@ -6,6 +6,7 @@ import { CATALOG_MEDIA_BUCKET, PACKAGE_COVER_BUCKET } from '../src/infrastructur
 import type { AuthPrincipal } from '../src/infrastructure/ports/auth.port.ts';
 import { toPublicCatalogCover } from '../src/modules/catalog/application/destination-cover.mapper.ts';
 import { PackagesService } from '../src/modules/packages/application/packages.service.ts';
+import { catalogCoverJpegBytes } from './catalog-cover-fixture.ts';
 
 function principal(
   roles: AuthPrincipal['roles'],
@@ -31,12 +32,7 @@ async function expectCode(fn: () => Promise<unknown>, code: string) {
 const packageId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
 function jpegBytes(): Uint8Array {
-  const body = new Uint8Array(32);
-  body[0] = 0xff;
-  body[1] = 0xd8;
-  body[2] = 0xff;
-  body[3] = 0xd9;
-  return body;
+  return catalogCoverJpegBytes();
 }
 
 function hydrateStub() {

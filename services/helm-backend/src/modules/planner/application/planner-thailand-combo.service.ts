@@ -15,6 +15,7 @@ import {
   addDays,
   domesticMoveLimitation,
   THAILAND_COMBO_MOCK_MOVE_LABEL,
+  THAILAND_COMBO_MOCK_RETURN_LABEL,
   segmentToPlannerRequest,
   validateThailandComboSegments,
 } from '../domain/thailand-combo';
@@ -159,14 +160,25 @@ export class PlannerThailandComboService {
       dayNumber: stop.dayNumber + bangkokDays,
     }));
 
-    const schedule = [...(bangkok.schedule ?? []), moveStop, ...phuketSchedule].sort(
-      (a, b) => a.dayNumber - b.dayNumber || a.startLocal.localeCompare(b.startLocal),
-    );
-
     const totalNights = combo.totalNights;
+    const returnStop: PlannerScheduleStop = {
+      dayNumber: totalNights + 1,
+      role: 'transfer',
+      startLocal: '18:00',
+      endLocal: '00:00',
+      areaSlug: 'patong',
+      durationMinutes: 360,
+      label: THAILAND_COMBO_MOCK_RETURN_LABEL,
+    };
+    const inclusions = new Set(raw.budgetInclusions ?? ['stays', 'flights', 'transfers']);
+    const schedule = [
+      ...(bangkok.schedule ?? []),
+      moveStop,
+      ...phuketSchedule,
+      ...(inclusions.has('flights') && openJawQuotes ? [returnStop] : []),
+    ].sort((a, b) => a.dayNumber - b.dayNumber || a.startLocal.localeCompare(b.startLocal));
     const checkOut = addDays(bangkokCheckIn, totalNights);
 
-    const inclusions = new Set(raw.budgetInclusions ?? ['stays', 'flights', 'transfers']);
     let estimate: PlannerGenerateResponse['estimate'] = bangkok.estimate ?? phuket.estimate ?? null;
     let hardBudgetFit: boolean | null = null;
     let outcome: PlannerGenerateResponse['outcome'] = 'validated_incomplete_estimate';

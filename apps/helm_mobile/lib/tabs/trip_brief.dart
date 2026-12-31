@@ -163,7 +163,8 @@ TripBrief buildTripBrief(
   final plan = resolved == null ? null : planFromTripPreviewDraft(resolved);
   final clock = now ?? DateTime.now();
   final stayZone = tripBriefStayTimeZone(booking, resolved);
-  final pickupZone = booking.bookingKind == 'bali_stay_mock' ? stayZone : null;
+  // Pickup clocks belong to the trip destination, not the viewer's device.
+  final pickupZone = stayZone;
 
   final destination = _destinationLabel(booking, resolved, plan);
   final dates = _datesLabel(booking, resolved, stayZone);
@@ -253,7 +254,7 @@ TripBrief buildTripBrief(
           attentionAction: service.status == 'needs_attention'
               ? tripBriefAttentionAction(service)
               : null,
-          lastUpdatedLabel: _lastUpdatedLabel(service),
+          lastUpdatedLabel: _lastUpdatedLabel(service, stayZone),
           showContactHelm: service.status == 'needs_attention',
         ),
   ];
@@ -583,12 +584,18 @@ String? tripBriefFlightAirportCode(
   );
   final fromZone = _airportCodeForTimeZone(zoneId);
   if (fromZone != null) return fromZone;
-  final label = details['label'];
-  if (label is String) {
-    final match = RegExp(r'\b([A-Z]{3})\s*(?:→|->|-)\s*([A-Z]{3})\b')
-        .firstMatch(label.toUpperCase());
-    if (match != null) return departure ? match.group(1) : match.group(2);
-  }
+  // A bundled label can mention a different leg from the one with these times.
+  final flightNumber = _stringDetail(details, 'flightNumber')?.toUpperCase();
+  final label = _stringDetail(details, 'label')?.toUpperCase();
+  final route = (flightNumber == null
+          ? null
+          : RegExp(r'^MOCK-([A-Z]{3})-([A-Z]{3})$').firstMatch(flightNumber)) ??
+      (label == null
+          ? null
+          : RegExp(
+              r'^(?:(?:SAMPLE )?FLIGHT\s*\u00b7\s*)?([A-Z]{3})\s*(?:\u2192|->|-)\s*([A-Z]{3})$',
+            ).firstMatch(label));
+  if (route != null) return route.group(departure ? 1 : 2);
   if (booking == null) return null;
   return _bookingFlightAirportCode(booking, service, departure: departure);
 }
@@ -755,10 +762,13 @@ String? _datesLabel(
   return null;
 }
 
-String? _lastUpdatedLabel(DemoBookingService service) {
+String? _lastUpdatedLabel(
+  DemoBookingService service,
+  TripBriefStayTimeZone? stayZone,
+) {
   final raw = service.confirmedAt?.trim();
   if (raw == null || raw.isEmpty) return null;
-  final formatted = formatTripBriefDateTime(raw);
+  final formatted = _formatStayDateTime(raw, stayZone);
   if (formatted == null) return null;
   return 'Updated $formatted';
 }

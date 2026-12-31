@@ -18,6 +18,10 @@ import { Roles } from '../../../common/auth/roles.decorator';
 import { ZodValidationPipe } from '../../../common/http/zod-validation.pipe';
 import type { AuthPrincipal } from '../../../infrastructure/ports/auth.port';
 import { LIFECYCLE_STATUSES } from '../domain/lifecycle';
+import {
+  isIanaTimeZone,
+  isUsableCoverAlt,
+} from '../domain/catalog-field-validation';
 import { CatalogAdminService } from '../application/catalog-admin.service';
 import { CatalogCoverUploadInterceptor } from './catalog-cover-upload.interceptor';
 
@@ -92,7 +96,12 @@ const createDestinationBody = z
     countryCode: z.string().length(2),
     cityId: z.string().uuid().nullable().optional(),
     parentId: z.string().uuid().nullable().optional(),
-    timezone: z.string().max(80).optional(),
+    timezone: z
+      .string()
+      .trim()
+      .max(80)
+      .refine(isIanaTimeZone, 'Timezone must be an IANA name such as Asia/Bangkok')
+      .optional(),
     latitude: z.number().nullable().optional(),
     longitude: z.number().nullable().optional(),
     addressText: z.string().optional(),
@@ -117,7 +126,13 @@ const updateDestinationBody = z
     countryCode: z.string().length(2).optional(),
     cityId: z.string().uuid().nullable().optional(),
     parentId: z.string().uuid().nullable().optional(),
-    timezone: z.string().max(80).nullable().optional(),
+    timezone: z
+      .string()
+      .trim()
+      .max(80)
+      .refine(isIanaTimeZone, 'Timezone must be an IANA name such as Asia/Bangkok')
+      .nullable()
+      .optional(),
     latitude: z.number().nullable().optional(),
     longitude: z.number().nullable().optional(),
     addressText: z.string().nullable().optional(),
@@ -135,7 +150,15 @@ const replaceTagsBody = z
 
 const updateCoverAltBody = z
   .object({
-    altTextEn: z.string().min(1).max(500),
+    altTextEn: z
+      .string()
+      .trim()
+      .min(1)
+      .max(500)
+      .refine(
+        isUsableCoverAlt,
+        'altTextEn must describe the photograph, not a probe label or truncated place name',
+      ),
     altTextAr: z.string().max(500).nullable().optional(),
   })
   .strict();
@@ -158,7 +181,15 @@ const countryMediaPlatformQuery = z.object({
 
 const updateCountryMediaBody = z
   .object({
-    altTextEn: z.string().min(1).max(500),
+    altTextEn: z
+      .string()
+      .trim()
+      .min(1)
+      .max(500)
+      .refine(
+        isUsableCoverAlt,
+        'altTextEn must describe the photograph, not a probe label or truncated place name',
+      ),
     altTextAr: z.string().max(500).nullable().optional(),
     attribution: z.string().max(1000).nullable().optional(),
     sourceUrl: z.string().url().max(2000).nullable().optional(),

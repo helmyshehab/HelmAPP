@@ -45,6 +45,90 @@ export type ValidatedCatalogCoverImage = {
   body: Uint8Array;
 };
 
+/** Covers smaller than this cannot fill an Explore thumbnail. */
+export const CATALOG_COVER_MIN_EDGE = 64;
+
+function readUInt16BE(body: Uint8Array, offset: number): number | null {
+  if (offset + 1 >= body.length) return null;
+  return (body[offset]! << 8) | body[offset + 1]!;
+}
+
+function readUInt24LE(body: Uint8Array, offset: number): number | null {
+  if (offset + 2 >= body.length) return null;
+  return body[offset]! | (body[offset + 1]! << 8) | (body[offset + 2]! << 16);
+}
+
+function jpegDimensions(body: Uint8Array): { width: number; height: number } | null {
+  let offset = 2;
+  while (offset + 8 < body.length) {
+    if (body[offset] !== 0xff) {
+      offset += 1;
+      continue;
+    }
+    const marker = body[offset + 1]!;
+    if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) {
+      offset += 2;
+      continue;
+    }
+    const size = readUInt16BE(body, offset + 2);
+    if (size == null || size < 2) return null;
+    const sof =
+      (marker >= 0xc0 && marker <= 0xc3) ||
+      (marker >= 0xc5 && marker <= 0xc7) ||
+      (marker >= 0xc9 && marker <= 0xcb) ||
+      (marker >= 0xcd && marker <= 0xcf);
+    if (sof) {
+      const height = readUInt16BE(body, offset + 5);
+      const width = readUInt16BE(body, offset + 7);
+      if (width == null || height == null) return null;
+      return { width, height };
+    }
+    offset += 2 + size;
+  }
+  return null;
+}
+
+function pngDimensions(body: Uint8Array): { width: number; height: number } | null {
+  if (body.length < 24) return null;
+  const width =
+    (body[16]! << 24) | (body[17]! << 16) | (body[18]! << 8) | body[19]!;
+  const height =
+    (body[20]! << 24) | (body[21]! << 16) | (body[22]! << 8) | body[23]!;
+  if (width <= 0 || height <= 0) return null;
+  return { width, height };
+}
+
+function webpDimensions(body: Uint8Array): { width: number; height: number } | null {
+  if (body.length < 30) return null;
+  const chunk = String.fromCharCode(body[12]!, body[13]!, body[14]!, body[15]!);
+  if (chunk === 'VP8X') {
+    const width = readUInt24LE(body, 24);
+    const height = readUInt24LE(body, 27);
+    if (width == null || height == null) return null;
+    return { width: width + 1, height: height + 1 };
+  }
+  if (chunk === 'VP8L' && body.length >= 25 && body[20] === 0x2f) {
+    const bits = body[21]! | (body[22]! << 8) | (body[23]! << 16) | (body[24]! << 24);
+    return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 };
+  }
+  if (chunk === 'VP8 ' && body.length >= 30) {
+    const width = (body[26]! | (body[27]! << 8)) & 0x3fff;
+    const height = (body[28]! | (body[29]! << 8)) & 0x3fff;
+    if (width <= 0 || height <= 0) return null;
+    return { width, height };
+  }
+  return null;
+}
+
+export function readCatalogCoverDimensions(
+  body: Uint8Array,
+  mimeType: CatalogCoverMimeType,
+): { width: number; height: number } | null {
+  if (mimeType === 'image/jpeg') return jpegDimensions(body);
+  if (mimeType === 'image/png') return pngDimensions(body);
+  return webpDimensions(body);
+}
+
 function isCatalogCoverMime(value: string): value is CatalogCoverMimeType {
   return (CATALOG_COVER_MIME_TYPES as readonly string[]).includes(value);
 }
@@ -127,6 +211,17 @@ export function validateCatalogCoverImage(
         'Cover image Content-Type must be image/jpeg, image/png, or image/webp',
       );
     }
+  }
+
+  const dimensions = readCatalogCoverDimensions(body, detected);
+  if (
+    !dimensions ||
+    dimensions.width < CATALOG_COVER_MIN_EDGE ||
+    dimensions.height < CATALOG_COVER_MIN_EDGE
+  ) {
+    throw AppException.validation(
+      `Cover image must be at least ${CATALOG_COVER_MIN_EDGE}×${CATALOG_COVER_MIN_EDGE} pixels`,
+    );
   }
 
   return {

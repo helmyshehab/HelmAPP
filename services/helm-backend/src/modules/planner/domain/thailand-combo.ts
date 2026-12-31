@@ -5,6 +5,7 @@ import { THAILAND_COMBO_DOMESTIC_LEG } from './destination-airports';
 
 export const THAILAND_COMBO_MOCK_MOVE_LABEL =
   `Fly ${THAILAND_COMBO_DOMESTIC_LEG.from} → ${THAILAND_COMBO_DOMESTIC_LEG.to} (domestic move)`;
+export const THAILAND_COMBO_MOCK_RETURN_LABEL = 'Fly HKT → CAI (open-jaw return)';
 
 export type PlannerTripSegmentInput = {
   destination: PlannerDestinationScope;

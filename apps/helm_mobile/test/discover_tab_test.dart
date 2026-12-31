@@ -1496,12 +1496,14 @@ void main() {
 
       final plannable = group == 'thailand' ? ['bangkok', 'phuket'] : areas;
       for (final slug in areas) {
-        final groupCard = find.byKey(Key('explore-group-$group'));
-        expect(groupCard, findsOneWidget);
-        await tester.ensureVisible(groupCard);
-        await tester.pumpAndSettle();
-        await tester.tap(groupCard);
-        await tester.pumpAndSettle();
+        if (find.byKey(Key('explore-group-screen-$group')).evaluate().isEmpty) {
+          final groupCard = find.byKey(Key('explore-group-$group'));
+          expect(groupCard, findsOneWidget);
+          await tester.ensureVisible(groupCard);
+          await tester.pumpAndSettle();
+          await tester.tap(groupCard);
+          await tester.pumpAndSettle();
+        }
         expect(
           find.byKey(Key('explore-group-screen-$group')),
           findsOneWidget,
@@ -1550,4 +1552,72 @@ void main() {
       expect(capturedOrigins, plannable);
     });
   }
+
+  testWidgets('Thailand group Build asks for Bangkok or Phuket', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+
+    String? origin;
+    final mock = MockClient((request) async {
+      if (_isGeoCountries(request)) return _emptyCountries();
+      if (isGlobeCatalogRequest(request)) return emptyGlobeCatalog();
+      if (request.url.path == '/v1/catalog/places') {
+        return _jsonOk({
+          'items': <Object>[],
+          'total': 0,
+          'limit': 20,
+          'offset': 0,
+        });
+      }
+      if (request.url.path == '/v1/destinations') {
+        return _jsonOk({
+          'items': [
+            for (final slug in ['bangkok', 'phuket'])
+              {
+                'id': slug,
+                'slug': slug,
+                'nameEn': slug[0].toUpperCase() + slug.substring(1),
+                'countryCode': 'TH',
+                'status': 'published',
+              },
+          ],
+          'total': 2,
+          'limit': 20,
+          'offset': 0,
+        });
+      }
+      return _jsonOk({
+        'items': <Object>[],
+        'total': 0,
+        'limit': 20,
+        'offset': 0,
+      });
+    });
+
+    await tester.pumpWidget(
+      _wrap(
+        DiscoverTab(
+          apiClient: _client(mock),
+          onBuildTrip: (
+            destination, {
+            interests = const {},
+            originatingAreaSlug,
+            destinationGroupId,
+          }) {
+            origin = originatingAreaSlug;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('explore-group-thailand')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('destination-story-build-thailand')));
+    await tester.pumpAndSettle();
+    expect(find.text('Where should this Thailand trip start?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('thailand-build-area-phuket')));
+    await tester.pumpAndSettle();
+    expect(origin, 'phuket');
+  });
 }

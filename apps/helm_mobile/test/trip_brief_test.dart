@@ -1490,6 +1490,83 @@ void main() {
     });
 
     test(
+        'confirmed mock flight wins over a grouped itinerary label',
+        () {
+      final booking = _booking(
+        status: 'confirmed',
+        bookingKind: 'thailand_combo',
+        constraints: const {'departureAirportCode': 'CAI'},
+        services: [
+          flight(details: const {
+            'airline': 'Helm Demo Air (mock)',
+            'label': 'Open-jaw flights + domestic BKK→HKT (mock)',
+            'flightNumber': 'MOCK-CAI-BKK',
+            'departureAt': '2027-01-10T08:00:00+02:00',
+            'arrivalAt': '2027-01-10T20:30:00+07:00',
+            'bookingReference': 'DEMO-99752C-FLT',
+          }),
+        ],
+      );
+      final brief = buildTripBrief(booking, now: DateTime.utc(2027, 1, 1));
+      expect(
+        brief.services.single.detailLines,
+        containsAll([
+          'Departs: Jan 10, 2027 · 8:00 AM Cairo time',
+          'Arrives: Jan 10, 2027 · 8:30 PM Thailand time',
+        ]),
+      );
+      expect(
+        brief.nextUpcoming?.whenLabel,
+        'Jan 10, 2027 · 8:00 AM Cairo time',
+      );
+      expect(
+        brief.services.single.detailLines.join(' '),
+        isNot(contains('UTC+07:00')),
+      );
+    });
+
+    test('Thailand combo transfer pickup uses Thailand time', () {
+      final booking = _booking(
+        status: 'confirmed',
+        bookingKind: 'thailand_combo',
+        services: [
+          DemoBookingService(
+            id: _transferId,
+            kind: 'transfers',
+            activitySlug: null,
+            status: 'confirmed',
+            details: const {
+              'pickup': 'Bangkok Suvarnabhumi (BKK) · demo pickup',
+              'dropoff': 'Sukhumvit Planner Stay (demo)',
+              'pickupAt': '2027-01-10T17:15:00+07:00',
+              'providerContact': 'Helm staging demo only',
+              'confirmationReference': 'DEMO-99752C-XFER',
+            },
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: '2027-01-01T00:00:00.000Z',
+          ),
+        ],
+      );
+      final lines = buildTripBrief(booking, now: DateTime.utc(2027, 1, 1))
+          .services
+          .single
+          .detailLines;
+      expect(
+        lines,
+        contains('Pickup time: Jan 10, 2027 · 5:15 PM Thailand time'),
+      );
+      expect(lines.join(' '), isNot(contains('local')));
+      expect(
+        buildTripBrief(booking, now: DateTime.utc(2027, 1, 1))
+            .services
+            .single
+            .lastUpdatedLabel,
+        'Updated Jan 1, 2027 · 7:00 AM Thailand time',
+      );
+    });
+
+    test(
         'unknown offset-only flight times keep the recorded wall clock and offset',
         () {
       final booking = _booking(
@@ -1931,12 +2008,21 @@ void main() {
 
     testWidgets('Trip Mode fixture walks seven days including BKK to HKT',
         (tester) async {
-      final days = phuketBookingTripModeDays({
+      final constraints = {
         'kind': 'phuket_planner_request_v1',
         'bookingKind': 'thailand_combo',
         'itinerary': {
+          'tripMode': {
+            'days': [
+              for (var day = 1; day <= 7; day++)
+                {
+                  'dayNumber': day,
+                  'city': day < 4 ? 'bangkok' : 'phuket',
+                },
+            ],
+          },
           'schedule': [
-            for (var day = 1; day <= 7; day++)
+            for (var day = 1; day <= 6; day++)
               {
                 'dayNumber': day,
                 'label': day == 4 ? 'BKK → HKT' : 'Day $day stop',
@@ -1944,7 +2030,17 @@ void main() {
               },
           ],
         },
-      });
+      };
+      final withoutFlights = phuketBookingTripModeDays(constraints);
+      expect(withoutFlights, hasLength(7));
+      expect(withoutFlights.last.title, 'Day 7 in Phuket');
+      expect(withoutFlights.last.stops, isEmpty);
+
+      final days = phuketBookingTripModeDays(
+        constraints,
+        hasInternationalFlights: true,
+      );
+      expect(days.last.stops.last.subtitle, isNull);
       expect(days, hasLength(7));
       expect(days[3].title, 'Day 4 in Phuket');
       expect(days[3].stops.single.name, 'BKK → HKT');
@@ -1966,6 +2062,9 @@ void main() {
         expect(find.text('Day $day in $city of 7'), findsOneWidget);
         if (day == 4) {
           expect(find.text('BKK → HKT'), findsOneWidget);
+        }
+        if (day == 7) {
+          expect(find.text('Return flight details pending'), findsOneWidget);
         }
       }
     });

@@ -7,6 +7,7 @@ library;
 
 import '../build/trip_gen/trip_answers.dart';
 import '../build/trip_gen/trip_preview_draft.dart';
+import 'cover_alt.dart';
 import 'destination_list_item.dart';
 import 'place_list_item.dart';
 
@@ -849,7 +850,7 @@ class ExplorePackageHit {
     if (cover is Map) {
       final map = Map<String, dynamic>.from(cover);
       final url = _text(map['url']);
-      final alt = _text(map['altTextEn']);
+      final alt = usableCoverAlt(_text(map['altTextEn']));
       if (url != null && alt != null) {
         coverUrl = url;
         coverAlt = alt;

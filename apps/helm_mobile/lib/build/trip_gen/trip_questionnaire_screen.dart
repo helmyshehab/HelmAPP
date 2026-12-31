@@ -331,19 +331,20 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
       case 0:
         error = null;
       case 1:
-        final validation = validateTripAnswers(answers);
+        final validation = validateTripAnswers(answers, now: DateTime.now());
         error = validation.nightsError ?? validation.datesError;
       case 2:
-        final validation = validateTripAnswers(answers);
+        final validation = validateTripAnswers(answers, now: DateTime.now());
         error = validation.travelersError ?? validation.childrenError;
       case 3:
-        error = validateTripAnswers(answers).budgetError ??
+        error = validateTripAnswers(answers, now: DateTime.now()).budgetError ??
             departureCityError(answers);
       case 4:
         if (answers.interests.isEmpty) {
           error = 'Choose at least one interest.';
         } else {
-          error = validateTripAnswers(answers).interestsError;
+          error =
+              validateTripAnswers(answers, now: DateTime.now()).interestsError;
         }
       case 5:
         error = null;
@@ -471,7 +472,7 @@ class _TripQuestionnaireScreenState extends State<TripQuestionnaireScreen> {
   Future<void> _preview() async {
     final answers = normalizeTripAnswers(_collectAnswers());
     _persistAnswers(answers);
-    final validation = validateTripAnswers(answers);
+    final validation = validateTripAnswers(answers, now: DateTime.now());
     final departureError = departureCityError(answers);
     setState(() {
       _validation = validation;

@@ -46,13 +46,30 @@ class TripModeDayRead {
 }
 
 List<TripModeDayRead> phuketBookingTripModeDays(
-  Map<String, dynamic> constraints,
-) {
+  Map<String, dynamic> constraints, {
+  bool hasInternationalFlights = false,
+}) {
   if (constraints['kind'] != 'phuket_planner_request_v1') return const [];
   final itinerary = constraints['itinerary'];
   if (itinerary is! Map || itinerary['schedule'] is! List) return const [];
   final days = <int, List<TripModeStopRead>>{};
   final cities = <int, String>{};
+  // The booking itinerary includes calendar days even when they have no stops.
+  final tripMode = itinerary['tripMode'];
+  if (constraints['bookingKind'] == 'thailand_combo' &&
+      tripMode is Map &&
+      tripMode['days'] is List) {
+    for (final entry in tripMode['days'] as List) {
+      if (entry is! Map) continue;
+      final day = entry['dayNumber'];
+      if (day is! int || day < 1) continue;
+      days.putIfAbsent(day, () => []);
+      final city = entry['city'];
+      if (city == 'bangkok' || city == 'phuket') {
+        cities[day] = city == 'bangkok' ? 'Bangkok' : 'Phuket';
+      }
+    }
+  }
   for (final stop in itinerary['schedule'] as List) {
     if (stop is! Map) continue;
     final day = stop['dayNumber'];
@@ -69,8 +86,25 @@ List<TripModeDayRead> phuketBookingTripModeDays(
           subtitle: start is String && end is String ? '$start – $end' : null,
         ));
   }
+  final orderedDays = days.keys.toList()..sort();
+  if (hasInternationalFlights &&
+      constraints['bookingKind'] == 'thailand_combo' &&
+      orderedDays.isNotEmpty) {
+    final lastDay = orderedDays.last;
+    final hasReturn = days[lastDay]!.any((stop) {
+      final label = stop.name.toLowerCase();
+      return label.contains('return') ||
+          (label.contains('hkt') && label.contains('cai'));
+    });
+    if (!hasReturn) {
+      days[lastDay] = [
+        ...days[lastDay]!,
+        const TripModeStopRead(name: 'Return flight details pending'),
+      ];
+    }
+  }
   return [
-    for (final day in days.keys.toList()..sort())
+    for (final day in orderedDays)
       TripModeDayRead(
         title: 'Day $day in ${cities[day] ?? (constraints['bookingKind'] == 'thailand_combo' ? 'Thailand' : 'Phuket')}',
         stops: days[day]!,

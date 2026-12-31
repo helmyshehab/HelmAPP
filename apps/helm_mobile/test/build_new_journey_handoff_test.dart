@@ -137,4 +137,39 @@ void main() {
       auth.dispose();
     },
   );
+
+  testWidgets(
+    'guest handoff survives Explore and resumes after Profile sign-in',
+    (tester) async {
+      final auth = FakeTravelerAuth();
+      await tester.pumpWidget(
+        MaterialApp(home: HelmShell(auth: auth, apiClient: _client())),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Build'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('build-my-trip')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Explore'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('profile-pending-handoff')), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const Key('profile-sign-in-email')),
+        'traveler@example.com',
+      );
+      await tester.enterText(
+        find.byKey(const Key('profile-sign-in-password')),
+        'password123',
+      );
+      await tester.tap(find.byKey(const Key('profile-sign-in-submit')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(TripQuestionnaireScreen), findsOneWidget);
+      auth.dispose();
+    },
+  );
 }

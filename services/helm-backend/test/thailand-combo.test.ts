@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   addDays,
   THAILAND_COMBO_MOCK_MOVE_LABEL,
+  THAILAND_COMBO_MOCK_RETURN_LABEL,
   domesticMoveLimitation,
   segmentToPlannerRequest,
   validateThailandComboSegments,
@@ -136,7 +137,7 @@ test('Trip Mode uses the Bangkok checkout day for the domestic move without edit
     request: { segments: [{ destination: 'bangkok', nights: 3 }, { destination: 'phuket', nights: 3 }] },
     schedule,
   };
-  const projected = thailandComboTripModeItinerary(snapshot);
+  const projected = thailandComboTripModeItinerary(snapshot, true);
   assert.ok(projected);
   assert.equal(flight.dayNumber, 3);
   assert.equal(projected.schedule.find(({ label }) => label === flight.label)?.dayNumber, 4);
@@ -151,7 +152,26 @@ test('Trip Mode uses the Bangkok checkout day for the domestic move without edit
 
   const observedFlight = { ...flight, dayNumber: 4, label: 'Flight Bangkok → Phuket · XY 123',
     startLocal: '14:00', endLocal: '15:20' };
-  const observed = thailandComboTripModeItinerary({ ...snapshot, schedule: [...schedule.filter((stop) => stop !== flight), observedFlight] });
+  const observed = thailandComboTripModeItinerary({
+    ...snapshot,
+    schedule: [...schedule.filter((stop) => stop !== flight), observedFlight],
+  }, true);
   assert.deepEqual(observed?.schedule.find(({ label }) => label === observedFlight.label), observedFlight);
-  assert.equal(thailandComboTripModeItinerary({ ...snapshot, selectedCheckOut: '2027-03-21' }), null);
+  assert.deepEqual(projected.tripMode.days[6]?.stops, []);
+  const sampleReturn = {
+    ...flight,
+    dayNumber: 7,
+    label: THAILAND_COMBO_MOCK_RETURN_LABEL,
+    startLocal: '18:00',
+    endLocal: '00:00',
+  };
+  const withSample = { ...snapshot, schedule: [...schedule, sampleReturn] };
+  const staysOnly = thailandComboTripModeItinerary(withSample, false);
+  assert.ok(staysOnly);
+  assert.deepEqual(staysOnly.tripMode.days[6]?.stops, []);
+  assert.ok(staysOnly.tripMode.days[3]?.stops.some(({ label }) => label === flight.label));
+
+  const withFlights = thailandComboTripModeItinerary(withSample, true);
+  assert.equal(withFlights?.tripMode.days[6]?.stops[0]?.label, sampleReturn.label);
+  assert.equal(thailandComboTripModeItinerary({ ...snapshot, selectedCheckOut: '2027-03-21' }, true), null);
 });
