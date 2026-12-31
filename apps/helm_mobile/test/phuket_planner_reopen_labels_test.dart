@@ -20,14 +20,14 @@ http.Response _json(Object body, {int status = 200}) => http.Response(
       headers: {'content-type': 'application/json; charset=utf-8'},
     );
 
-Map<String, dynamic> _savedDraftView() => {
+Map<String, dynamic> _savedDraftView({bool refreshNeeded = false}) => {
       'draft': {
         'id': _draftId,
         'planVersion': 1,
         'plannerSource': 'phuket_personalized',
       },
       'planVersion': 1,
-      'refreshNeeded': false,
+      'refreshNeeded': refreshNeeded,
       'content': {
         'kind': 'phuket_planner_v1',
         'mode': 'deterministic_fallback',
@@ -81,6 +81,8 @@ Map<String, dynamic> _savedDraftView() => {
         'answers': {
           'destination': 'phuket',
           'adults': 2,
+          'departureAirportCode': 'CAI',
+          'budgetInclusions': ['flights', 'stays', 'transfers'],
           'childrenAges': const <int>[],
           'interests': ['culture', 'food'],
           'pace': 'balanced',
@@ -93,6 +95,119 @@ Map<String, dynamic> _savedDraftView() => {
 
 void main() {
   tearDown(PlannerRollout.resetOverrides);
+
+  testWidgets('reopened combo refreshes Cairo and reaches mock checkout',
+      (tester) async {
+    PlannerRollout.phuketPlannerEnabledOverride = true;
+    PlannerRollout.phuketPersonalizationEnabledOverride = true;
+    PlannerRollout.phuketAllInBudgetEnabledOverride = true;
+    PlannerRollout.phuketBookingCheckoutEnabledOverride = true;
+    final view = _savedDraftView(refreshNeeded: true);
+    final saved = view['content'] as Map<String, dynamic>;
+    saved['selectedCheckIn'] = '2027-04-10';
+    saved['selectedCheckOut'] = '2027-04-16';
+    final previewToken = 'p' * 48;
+    Map<String, dynamic>? refreshRequest;
+    Map<String, dynamic>? checkoutRequest;
+    final client = HelmApiClient(
+      baseUrl: 'https://api.test',
+      httpClient: MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/planner/drafts/$_draftId')) return _json(view);
+        if (path.endsWith('/customer/profile/bootstrap')) {
+          return _json({
+            'userId': _userId,
+            'accountStatus': 'active',
+            'preferredLocale': 'en',
+            'preferredCurrency': 'EGP',
+            'accountCreated': false,
+            'profileCreated': false,
+          });
+        }
+        if (path.endsWith('/planner/personalize')) {
+          refreshRequest = jsonDecode(request.body) as Map<String, dynamic>;
+          return _json({
+            'mode': 'deterministic_fallback',
+            'previewToken': previewToken,
+            'outcome': 'validated_complete',
+            'destinationScope': 'bangkok',
+            'selectedCheckIn': saved['selectedCheckIn'],
+            'selectedCheckOut': saved['selectedCheckOut'],
+            'datesEvaluated': [saved['selectedCheckIn']],
+            'nights': 6,
+            'schedule': saved['schedule'],
+            'selected': saved['selected'],
+            'limitations': const [],
+            'blockingConstraints': const [],
+            'versions': saved['plannerVersions'],
+          });
+        }
+        if (path.endsWith('/planner/checkout/prepare')) {
+          checkoutRequest = jsonDecode(request.body) as Map<String, dynamic>;
+          return _json({
+            'offerToken': 'mock-offer',
+            'offerFingerprint': 'mock-fingerprint',
+            'draftId': _draftId,
+            'planVersion': 2,
+            'requiresAcceptance': false,
+            'selectedCheckIn': saved['selectedCheckIn'],
+            'payment': {
+              'mode': 'deposit',
+              'currency': 'EGP',
+              'totalMinor': 8340000,
+              'dueNowMinor': 4170000,
+              'balanceMinor': 4170000,
+              'mockPayment': true,
+            },
+          });
+        }
+        return _json({'error': 'unexpected request to $path'}, status: 500);
+      }),
+    );
+
+    final auth = FakeTravelerAuth(
+      initial: const TravelerSession(userId: _userId, accessToken: 'token'),
+    );
+    addTearDown(auth.dispose);
+    await tester.pumpWidget(MaterialApp(
+      home: PhuketTripPreview(
+        answers: const TripAnswers(destination: TripDestinationChoice.thailand),
+        apiClient: client,
+        auth: auth,
+        draftId: _draftId,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    final review = find.byKey(const Key('trip-preview-refresh-accept'));
+    await tester.scrollUntilVisible(review, 300);
+    await tester.tap(review);
+    await tester.pumpAndSettle();
+
+    expect(refreshRequest, containsPair('departureAirportCode', 'CAI'));
+    expect(refreshRequest, containsPair('checkIn', '2027-04-10'));
+    expect(refreshRequest, containsPair('checkOut', '2027-04-16'));
+    expect(refreshRequest, containsPair('adults', 2));
+    expect(refreshRequest?['segments'], [
+      {'destination': 'bangkok', 'nights': 3, 'stayAreaSlug': 'sukhumvit'},
+      {'destination': 'phuket', 'nights': 3, 'stayAreaSlug': 'patong'},
+    ]);
+
+    await tester.scrollUntilVisible(review, 300);
+    await tester.tap(review);
+    await tester.pumpAndSettle();
+    final checkout = find.byKey(const Key('trip-preview-proceed-payment'));
+    await tester.scrollUntilVisible(checkout, 250);
+    await tester.tap(checkout);
+    await tester.pumpAndSettle();
+
+    expect(checkoutRequest, containsPair('previewToken', previewToken));
+    expect(find.byKey(const Key('phuket-checkout-pay')), findsOneWidget);
+    expect(
+        find.textContaining('Mock payment — no real charge.'), findsOneWidget);
+  });
 
   testWidgets(
       'reopening a Bangkok–Phuket draft restores travelers and city day labels',
@@ -108,7 +223,8 @@ void main() {
         if (path.endsWith('/planner/drafts/$_draftId')) {
           return _json(_savedDraftView());
         }
-        return _json({'error': 'unexpected ${request.method} $path'}, status: 500);
+        return _json({'error': 'unexpected ${request.method} $path'},
+            status: 500);
       }),
     );
 

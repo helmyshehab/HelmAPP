@@ -1,6 +1,7 @@
 import 'package:helm_api_client/helm_api_client.dart';
 
 import '../money_takes_you/money_budget.dart';
+import 'departure_airport.dart';
 import 'istanbul_demo_catalog.dart';
 import 'overnight_stops.dart';
 import 'route_intent.dart';
@@ -110,6 +111,8 @@ class TripPreviewDraftSnapshot {
         if (answers.departureCityId != null &&
             answers.departureCityId!.trim().isNotEmpty)
           'departureCityId': answers.departureCityId!.trim(),
+        if (answers.savedDepartureAirportCode case final code?)
+          'departureAirportCode': code,
         'dateMode': answers.dateMode.name,
         if (answers.exactStartDate != null)
           'exactStartDate': answers.exactStartDate!.toIso8601String(),
@@ -344,6 +347,8 @@ TripPreviewDraftSnapshot? tryParseTripPreviewDraft(
       departureCity: departureCity is String ? departureCity : null,
       departureCityId:
           departureCityId is String ? departureCityId : null,
+      savedDepartureAirportCode:
+          normalizeDepartureAirportCode(answersMap['departureAirportCode']),
       dateMode: dateMode,
       exactStartDate: _parseDate(answersMap['exactStartDate']),
       exactEndDate: _parseDate(answersMap['exactEndDate']),

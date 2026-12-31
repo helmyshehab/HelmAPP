@@ -139,7 +139,7 @@ Map<String, dynamic> buildPhuketPlannerRequestBody(
     final airport = resolveDepartureAirportCode(
       departureCity: answers.departureCity,
       departureCityId: answers.departureCityId,
-    );
+    ) ?? answers.savedDepartureAirportCode;
     if (airport != null) {
       body['departureAirportCode'] = airport;
     } else if (needsFlightOrigin) {

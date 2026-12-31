@@ -2,6 +2,7 @@ import 'package:helm_api_client/helm_api_client.dart';
 
 import '../build/trip_gen/booked_trip_view.dart';
 import '../build/trip_gen/breathtaking_trip.dart';
+import '../build/trip_gen/flight_local_time.dart';
 import '../build/trip_gen/planner_strings.dart';
 import '../build/trip_gen/trip_answers.dart';
 import '../build/trip_gen/trip_demo_mode_screen.dart';
@@ -10,6 +11,8 @@ import '../build/trip_gen/trip_mode_access.dart';
 import '../build/trip_gen/trip_preview_draft.dart';
 import '../build/trip_gen/trip_planner.dart';
 import 'booking_timeline.dart';
+
+export '../build/trip_gen/flight_local_time.dart' show formatTripBriefFlightDateTime;
 
 /// A pending or succeeded refund closes balance collection on the server.
 bool tripBookingHasRefund(DemoTripBooking booking) =>
@@ -529,38 +532,9 @@ String? formatTripBriefDateTime(String? raw) {
   final parsed = DateTime.tryParse(raw.trim());
   if (parsed == null) return null;
   final local = parsed.toLocal();
-  final date = _formatDate(local);
-  final time = _formatTime(local);
+  final date = formatTravelDate(local);
+  final time = formatTravelTime(local);
   return '$date · $time local';
-}
-
-/// Formats a flight timestamp in the airport's local time.
-///
-/// Uses [airportCode] or [timeZoneId] when they identify a known airport zone.
-/// Otherwise uses the offset recorded on [raw]. Legacy timestamps whose zone
-/// cannot be determined keep their written clock and label that zone
-/// explicitly. Returns null when [raw] is missing or malformed.
-String? formatTripBriefFlightDateTime(
-  String? raw, {
-  String? airportCode,
-  String? timeZoneId,
-}) {
-  final parsed = _parseTripBriefInstant(raw);
-  if (parsed == null) return null;
-  final zone = _flightDisplayZone(
-    utc: parsed.utc,
-    airportCode: airportCode ?? _airportCodeForTimeZone(timeZoneId),
-  );
-  if (zone != null) {
-    final wall = parsed.explicitZone ? parsed.utc.add(zone.offset) : parsed.wall;
-    return '${_formatDate(wall)} · ${_formatTime(wall)} ${zone.label}';
-  }
-  if (parsed.explicitZone) {
-    return '${_formatDate(parsed.wall)} · ${_formatTime(parsed.wall)} '
-        '${_explicitZoneLabel(parsed.recordedOffset!)}';
-  }
-  return '${_formatDate(parsed.wall)} · ${_formatTime(parsed.wall)} '
-      'unspecified time zone';
 }
 
 /// IATA code for a flight departure or arrival, when the booking recorded one.
@@ -593,7 +567,7 @@ String? tripBriefFlightAirportCode(
     details,
     departure ? 'departureTimeZone' : 'arrivalTimeZone',
   );
-  final fromZone = _airportCodeForTimeZone(zoneId);
+  final fromZone = airportCodeForTimeZone(zoneId);
   if (fromZone != null) return fromZone;
   // A bundled label can mention a different leg from the one with these times.
   final flightNumber = _stringDetail(details, 'flightNumber')?.toUpperCase();
@@ -607,16 +581,14 @@ String? tripBriefFlightAirportCode(
               r'^(?:(?:SAMPLE )?FLIGHT\s*\u00b7\s*)?([A-Z]{3})\s*(?:\u2192|->|-)\s*([A-Z]{3})$',
             ).firstMatch(label));
   if (route != null) return route.group(departure ? 1 : 2);
+  if (service.serviceKey == 'combo-flight-domestic') {
+    return departure ? 'BKK' : 'HKT';
+  }
   if (booking == null) return null;
   return _bookingFlightAirportCode(booking, service, departure: departure);
 }
 
-/// Fixed UTC offset for the property's destination.
-typedef TripBriefStayTimeZone = ({String label, Duration offset});
-
-const _baliTime = (label: 'Bali time', offset: Duration(hours: 8));
-const _thailandTime = (label: 'Thailand time', offset: Duration(hours: 7));
-const _istanbulTime = (label: 'Istanbul time', offset: Duration(hours: 3));
+typedef TripBriefStayTimeZone = TravelTimeZone;
 
 /// Zone for stay times on [booking]. None of these destinations observe
 /// daylight saving, so a fixed offset is exact. Null when the destination is
@@ -625,20 +597,20 @@ TripBriefStayTimeZone? tripBriefStayTimeZone(
   DemoTripBooking booking,
   TripPreviewDraftSnapshot? snapshot,
 ) {
-  if (booking.constraints['expansionDemo'] == true) return _thailandTime;
+  if (booking.constraints['expansionDemo'] == true) return thailandTimeZone;
   switch (booking.bookingKind) {
     case 'phuket_planner':
     case 'thailand_combo':
-      return _thailandTime;
+      return thailandTimeZone;
     case 'bali_stay_mock':
-      return _baliTime;
+      return baliTimeZone;
   }
   final resolved = snapshot ?? tryParseTripPreviewDraft(booking.constraints);
   if (resolved == null) return null;
   return switch (resolved.answers.destination) {
-    TripDestinationChoice.ubud || TripDestinationChoice.surprise => _baliTime,
-    TripDestinationChoice.thailand => _thailandTime,
-    TripDestinationChoice.istanbul => _istanbulTime,
+    TripDestinationChoice.ubud || TripDestinationChoice.surprise => baliTimeZone,
+    TripDestinationChoice.thailand => thailandTimeZone,
+    TripDestinationChoice.istanbul => istanbulTimeZone,
   };
 }
 
@@ -652,7 +624,7 @@ String? formatTripBriefPropertyDateTime(
   final parsed = DateTime.tryParse(raw.trim());
   if (parsed == null) return null;
   final wall = parsed.toUtc().add(zone.offset);
-  return '${_formatDate(wall)} · ${_formatTime(wall)} ${zone.label}';
+  return '${formatTravelDate(wall)} · ${formatTravelTime(wall)} ${zone.label}';
 }
 
 String? _formatStayDateTime(String? raw, TripBriefStayTimeZone? zone) =>
@@ -662,7 +634,7 @@ String? _formatStayDateTime(String? raw, TripBriefStayTimeZone? zone) =>
 
 String? formatTripBriefDateOnly(DateTime? date) {
   if (date == null) return null;
-  return _formatDate(DateTime(date.year, date.month, date.day));
+  return formatTravelDate(DateTime(date.year, date.month, date.day));
 }
 
 // --- internals -------------------------------------------------------------
@@ -812,7 +784,7 @@ TripBriefUpcomingItem? _nextUpcoming({
         at: dayDate,
         item: TripBriefUpcomingItem(
           title: first.place.nameEn,
-          whenLabel: 'Day ${day.dayNumber} · ${_formatDate(dayDate)}',
+          whenLabel: 'Day ${day.dayNumber} · ${formatTravelDate(dayDate)}',
           locationLabel: null,
           source: TripBriefUpcomingSource.itinerary,
         ),
@@ -938,103 +910,6 @@ DateTime? _parseDateTime(String? raw) {
   return DateTime.tryParse(raw.trim());
 }
 
-class _TripBriefInstant {
-  const _TripBriefInstant({
-    required this.utc,
-    required this.wall,
-    required this.explicitZone,
-    this.recordedOffset,
-  });
-
-  final DateTime utc;
-  final DateTime wall;
-  final bool explicitZone;
-  final Duration? recordedOffset;
-}
-
-final _isoZoneSuffix = RegExp(r'(Z|[+-]\d{2}:?\d{2})$');
-
-_TripBriefInstant? _parseTripBriefInstant(String? raw) {
-  if (raw == null || raw.trim().isEmpty) return null;
-  final text = raw.trim();
-  final parsed = DateTime.tryParse(text);
-  if (parsed == null) return null;
-  final match = _isoZoneSuffix.firstMatch(text);
-  if (match == null) {
-    return _TripBriefInstant(
-      utc: parsed.toUtc(),
-      wall: DateTime(
-        parsed.year,
-        parsed.month,
-        parsed.day,
-        parsed.hour,
-        parsed.minute,
-        parsed.second,
-      ),
-      explicitZone: false,
-    );
-  }
-  final offset = _offsetFromSuffix(match.group(1)!);
-  if (offset == null) return null;
-  final utc = parsed.toUtc();
-  return _TripBriefInstant(
-    utc: utc,
-    wall: utc.add(offset),
-    explicitZone: true,
-    recordedOffset: offset,
-  );
-}
-
-Duration? _offsetFromSuffix(String suffix) {
-  if (suffix == 'Z') return Duration.zero;
-  final sign = suffix.startsWith('-') ? -1 : 1;
-  final digits = suffix.substring(1).replaceAll(':', '');
-  if (digits.length != 4) return null;
-  final hours = int.tryParse(digits.substring(0, 2));
-  final minutes = int.tryParse(digits.substring(2, 4));
-  if (hours == null || minutes == null) return null;
-  return Duration(hours: sign * hours, minutes: sign * minutes);
-}
-
-TripBriefStayTimeZone? _flightDisplayZone({
-  required DateTime utc,
-  String? airportCode,
-}) {
-  return tripBriefAirportTimeZone(airportCode, utc);
-}
-
-/// Zone for a known HELM airport. Cairo uses Egypt daylight saving; the
-/// Thailand, Bali, and Istanbul airports in this map do not.
-TripBriefStayTimeZone? tripBriefAirportTimeZone(String? code, DateTime utc) {
-  switch (code?.trim().toUpperCase()) {
-    case 'CAI':
-      return (label: 'Cairo time', offset: _cairoOffset(utc));
-    case 'BKK':
-    case 'DMK':
-    case 'HKT':
-      return _thailandTime;
-    case 'DPS':
-      return _baliTime;
-    case 'IST':
-      return _istanbulTime;
-  }
-  return null;
-}
-
-String? _airportCodeForTimeZone(String? timeZoneId) {
-  switch (timeZoneId?.trim()) {
-    case 'Africa/Cairo':
-      return 'CAI';
-    case 'Asia/Bangkok':
-      return 'BKK';
-    case 'Asia/Makassar':
-      return 'DPS';
-    case 'Europe/Istanbul':
-      return 'IST';
-  }
-  return null;
-}
-
 String? _bookingFlightAirportCode(
   DemoTripBooking booking,
   DemoBookingService service, {
@@ -1076,65 +951,6 @@ String? _iataCode(Object? value) {
   final code = value.trim().toUpperCase();
   return RegExp(r'^[A-Z]{3}$').hasMatch(code) ? code : null;
 }
-
-/// Egypt daylight saving: last Friday of April through last Thursday of October.
-Duration _cairoOffset(DateTime utc) {
-  final year = utc.year;
-  final dstStartDay = _lastWeekdayOfMonth(year, 4, DateTime.friday);
-  final dstEndDay = _lastWeekdayOfMonth(year, 10, DateTime.thursday);
-  final startUtc = DateTime.utc(year, 4, dstStartDay).subtract(
-    const Duration(hours: 2),
-  );
-  final endUtc = DateTime.utc(year, 10, dstEndDay, 21);
-  if (!utc.isBefore(startUtc) && utc.isBefore(endUtc)) {
-    return const Duration(hours: 3);
-  }
-  return const Duration(hours: 2);
-}
-
-int _lastWeekdayOfMonth(int year, int month, int weekday) {
-  final lastDay = DateTime.utc(year, month + 1, 0).day;
-  for (var day = lastDay; day >= 1; day--) {
-    if (DateTime.utc(year, month, day).weekday == weekday) return day;
-  }
-  return lastDay;
-}
-
-String _explicitZoneLabel(Duration offset) {
-  if (offset == Duration.zero) return 'UTC';
-  final sign = offset.isNegative ? '-' : '+';
-  final total = offset.inMinutes.abs();
-  final hours = (total ~/ 60).toString().padLeft(2, '0');
-  final minutes = (total % 60).toString().padLeft(2, '0');
-  return 'UTC$sign$hours:$minutes';
-}
-
-String _formatDate(DateTime date) {
-  const months = <String>[
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  return '${months[date.month - 1]} ${date.day}, ${date.year}';
-}
-
-String _formatTime(DateTime date) {
-  final hour = date.hour;
-  final minute = date.minute.toString().padLeft(2, '0');
-  final period = hour >= 12 ? 'PM' : 'AM';
-  final hour12 = hour % 12 == 0 ? 12 : hour % 12;
-  return '$hour12:$minute $period';
-}
-
 
 bool _isPlannerBooking(DemoTripBooking booking) =>
     booking.bookingKind == 'phuket_planner' || booking.bookingKind == 'thailand_combo';

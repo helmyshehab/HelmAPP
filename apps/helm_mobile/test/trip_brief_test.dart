@@ -2179,7 +2179,8 @@ void main() {
       }
     });
 
-    test('confirmed return uses Phuket local departure and ignores Return to hotel', () {
+    testWidgets('confirmed flights replace sample clocks and keep unrelated stops',
+        (tester) async {
       final constraints = {
         'kind': 'phuket_planner_request_v1',
         'bookingKind': 'thailand_combo',
@@ -2198,8 +2199,11 @@ void main() {
           'schedule': [
             {
               'dayNumber': 4,
-              'label': 'BKK → HKT',
+              'role': 'transfer',
+              'label': 'Fly BKK → HKT (domestic move)',
               'areaSlug': 'phuket',
+              'startLocal': '10:00',
+              'endLocal': '13:00',
             },
             {
               'dayNumber': 7,
@@ -2216,9 +2220,27 @@ void main() {
           ],
         },
       };
+      final domesticFlight = DemoBookingService(
+        id: '73737373-7373-4737-8737-737373737373',
+        kind: 'domestic_flights',
+        activitySlug: null,
+        serviceKey: 'combo-flight-domestic',
+        status: 'confirmed',
+        details: const {
+          'flightNumber': 'PG271',
+          'departureAirport': 'BKK',
+          'arrivalAirport': 'HKT',
+          'departureAt': '2027-04-13T02:15:00Z',
+          'arrivalAt': '2027-04-13T10:40:00+07:00',
+        },
+        attentionNote: null,
+        document: _noDoc,
+        confirmedAt: '2027-04-01T00:00:00Z',
+      );
       final confirmed = phuketBookingTripModeDays(
         constraints,
         services: [
+          domesticFlight,
           DemoBookingService(
             id: _flightId,
             kind: 'flights',
@@ -2237,7 +2259,19 @@ void main() {
         ],
       );
       expect(confirmed, hasLength(7));
-      expect(confirmed[3].stops.single.name, 'BKK → HKT');
+      final domesticStop = confirmed[3].stops.single;
+      expect(domesticStop.name, 'BKK → HKT');
+      final brief = buildTripBrief(
+        _booking(status: 'confirmed', services: [domesticFlight]),
+        now: DateTime.utc(2027, 4, 1),
+      );
+      final briefClocks = brief.services.single.detailLines
+          .where((line) => line.startsWith('Departs:') || line.startsWith('Arrives:'));
+      expect(briefClocks, [
+        'Departs: Apr 13, 2027 · 9:15 AM Thailand time',
+        'Arrives: Apr 13, 2027 · 10:40 AM Thailand time',
+      ]);
+      expect(domesticStop.subtitle, briefClocks.join('\n'));
       expect(confirmed.last.stops.map((stop) => stop.name), [
         'Return to hotel',
         'HKT → CAI',
@@ -2269,9 +2303,49 @@ void main() {
         'Return flight details pending',
       ]);
       expect(pending.last.stops.last.subtitle, isNull);
+      expect(pending[3].stops.single.subtitle, '10:00 – 13:00');
+
+      final incompleteFlight = DemoBookingService(
+        id: domesticFlight.id,
+        kind: domesticFlight.kind,
+        activitySlug: null,
+        serviceKey: domesticFlight.serviceKey,
+        status: 'confirmed',
+        details: const {'departureAt': '2027-04-13T02:15:00Z'},
+        attentionNote: null,
+        document: _noDoc,
+        confirmedAt: domesticFlight.confirmedAt,
+      );
+      final incomplete = phuketBookingTripModeDays(
+        constraints,
+        services: [incompleteFlight],
+      );
+      expect(incomplete[3].stops.single.subtitle, '10:00 – 13:00');
 
       final staysOnly = phuketBookingTripModeDays(constraints);
       expect(staysOnly.last.stops.map((stop) => stop.name), ['Return to hotel']);
+
+      await tester.pumpWidget(MaterialApp(
+        home: TripDemoModeScreen(
+          destinationName: 'Thailand',
+          itinerary: confirmed,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Day 1 in Bangkok of 7'), findsOneWidget);
+      for (var day = 2; day <= 7; day++) {
+        await tester.tap(find.text('Next day'));
+        await tester.pumpAndSettle();
+        final city = day < 4 ? 'Bangkok' : 'Phuket';
+        expect(find.text('Day $day in $city of 7'), findsOneWidget);
+        if (day == 4) {
+          expect(find.text(domesticStop.subtitle!), findsOneWidget);
+          expect(find.text('10:00 – 13:00'), findsNothing);
+        } else if (day == 7) {
+          expect(find.text('Apr 16, 2027 · 6:15 PM Phuket time'), findsOneWidget);
+          expect(find.text('Return flight details pending'), findsNothing);
+        }
+      }
     });
 
     test('legacy grouped booking keeps readable return copy and a pending fallback', () {

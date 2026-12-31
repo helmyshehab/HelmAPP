@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_mobile/build/trip_gen/phuket_planner_draft_answers.dart';
+import 'package:helm_mobile/build/trip_gen/phuket_planner_request.dart';
 import 'package:helm_mobile/build/trip_gen/trip_answers.dart';
 
 void main() {
@@ -50,6 +51,35 @@ void main() {
       expect(answers.budgetEgp, 120000);
       expect(answers.selectedAreaSlugs, ['bangkok', 'phuket']);
       expect(answers.originatingAreaSlug, 'bangkok');
+    });
+
+    test('an explicitly changed origin replaces the saved Cairo airport', () {
+      final restored = tripAnswersFromPlannerDraftContent({
+        'answers': {
+          'departureAirportCode': 'cai',
+          'budgetInclusions': ['flights'],
+        },
+      });
+
+      expect(restored.departureCity, 'Cairo');
+      expect(departureCityError(restored), isNull);
+      expect(buildPhuketPlannerRequestBody(restored)['departureAirportCode'],
+          'CAI');
+
+      final changed = restored.copyWith(
+        departureCity: 'Abu Dhabi',
+        departureCityId: 'abu-dhabi-id',
+      );
+      expect(changed.savedDepartureAirportCode, isNull);
+      expect(buildPhuketPlannerRequestBody(changed)['departureAirportCode'],
+          'AUH');
+
+      final cleared = restored.copyWith(
+        clearDepartureCity: true,
+        clearDepartureCityId: true,
+      );
+      expect(cleared.savedDepartureAirportCode, isNull);
+      expect(departureCityError(cleared), isNotNull);
     });
 
     test('keeps a Phuket-only stay when the schedule has no Bangkok area', () {
