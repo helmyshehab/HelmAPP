@@ -314,6 +314,146 @@ insert into packages.packages (
   'EG_OUTBOUND'
 ) on conflict (slug) do nothing;
 
+-- Build-compatible Istanbul package for local Packages → Customize.
+-- The legacy istanbul-5d-private-stay row stays published with null content
+-- so the public list still hides packages that are not Build-compatible.
+insert into catalog.places (
+  id, destination_id, city_id, category, subcategory, slug, name_en, name_ar,
+  short_description_en, description_en, lifecycle_status, external_key
+) values
+  (
+    'a3333333-3333-3333-3333-333333333331',
+    '11111111-1111-1111-1111-111111111111',
+    'c1111111-1111-1111-1111-111111111111',
+    'accommodation',
+    'hotel',
+    'istanbul-ajia-hotel',
+    'Ajia Hotel',
+    'فندق أجيا',
+    'Local seed hotel for the Istanbul Build package.',
+    'Deterministic local fixture — not a live rate.',
+    'draft',
+    'seed:istanbul:istanbul-ajia-hotel'
+  ),
+  (
+    'a3333333-3333-3333-3333-333333333332',
+    '11111111-1111-1111-1111-111111111111',
+    'c1111111-1111-1111-1111-111111111111',
+    'attraction',
+    'landmark',
+    'istanbul-grand-bazaar',
+    'Grand Bazaar',
+    'البازار الكبير',
+    'Local seed stop for the Istanbul Build package.',
+    'Structural landmark reference for catalog foundation — not a live ticket product.',
+    'draft',
+    'seed:istanbul:istanbul-grand-bazaar'
+  ),
+  (
+    'a3333333-3333-3333-3333-333333333333',
+    '11111111-1111-1111-1111-111111111111',
+    'c1111111-1111-1111-1111-111111111111',
+    'attraction',
+    'landmark',
+    'istanbul-galata-tower',
+    'Galata Tower',
+    'برج غلطة',
+    'Local seed stop for the Istanbul Build package.',
+    'Structural landmark reference for catalog foundation — not a live ticket product.',
+    'draft',
+    'seed:istanbul:istanbul-galata-tower'
+  )
+on conflict (destination_id, category, slug) do nothing;
+
+insert into catalog.place_accommodation_details (place_id, accommodation_type)
+values ('a3333333-3333-3333-3333-333333333331', 'hotel')
+on conflict (place_id) do nothing;
+
+insert into catalog.place_attraction_details (
+  place_id, attraction_type, typical_duration_minutes, booking_required, suitable_for
+) values
+  ('a3333333-3333-3333-3333-333333333332', 'landmark', 90, false, array['families','solo','couples']),
+  ('a3333333-3333-3333-3333-333333333333', 'landmark', 60, false, array['families','solo','couples'])
+on conflict (place_id) do nothing;
+
+do $$
+declare
+  s catalog.lifecycle_status;
+  target uuid;
+begin
+  foreach target in array array[
+    'a3333333-3333-3333-3333-333333333331'::uuid,
+    'a3333333-3333-3333-3333-333333333332'::uuid,
+    'a3333333-3333-3333-3333-333333333333'::uuid
+  ]
+  loop
+    select lifecycle_status into s from catalog.places where id = target;
+    if s is null then
+      continue;
+    end if;
+    if s = 'draft' then
+      update catalog.places set lifecycle_status = 'pending_verification' where id = target;
+      s := 'pending_verification';
+    end if;
+    if s = 'pending_verification' then
+      update catalog.places set lifecycle_status = 'verified', verified_at = now() where id = target;
+      s := 'verified';
+    end if;
+    if s = 'verified' then
+      update catalog.places set lifecycle_status = 'approved', approved_at = now() where id = target;
+      s := 'approved';
+    end if;
+    if s = 'approved' then
+      update catalog.places set lifecycle_status = 'published', published_at = coalesce(published_at, now()) where id = target;
+    end if;
+  end loop;
+end $$;
+
+insert into packages.packages (
+  id, destination_id, slug, title_en, title_ar, summary_en, summary_ar,
+  duration_days, publish_status, market_code, content
+) values (
+  '33333333-3333-3333-3333-333333333334',
+  '11111111-1111-1111-1111-111111111111',
+  'istanbul-bosphorus-escape',
+  'Istanbul Bosphorus escape',
+  'إسطنبول — رحلة البوسفور',
+  'Three nights with Hagia Sophia and the Grand Bazaar.',
+  'ثلاث ليالٍ مع آيا صوفيا والبازار الكبير.',
+  3,
+  'published',
+  'EG_OUTBOUND',
+  '{
+    "kind": "trip_preview",
+    "version": 1,
+    "answers": {
+      "budgetEgp": 90000,
+      "destination": "istanbul",
+      "travelerCount": 2,
+      "lifestyle": "culture",
+      "nights": 3,
+      "amenities": ["Breakfast included"]
+    },
+    "selections": {
+      "flightId": "economy-example",
+      "hotelSlug": "istanbul-ajia-hotel",
+      "includedActivitySlugs": ["hagia-sophia-exterior"]
+    },
+    "itinerary": {
+      "days": [
+        {"dayNumber": 1, "stopSlugs": ["hagia-sophia-exterior", "istanbul-grand-bazaar"]},
+        {"dayNumber": 2, "stopSlugs": ["istanbul-galata-tower"]},
+        {"dayNumber": 3, "stopSlugs": ["hagia-sophia-exterior"]}
+      ]
+    }
+  }'::jsonb
+) on conflict (slug) do update set
+  summary_en = excluded.summary_en,
+  summary_ar = excluded.summary_ar,
+  duration_days = excluded.duration_days,
+  content = excluded.content,
+  publish_status = excluded.publish_status;
+
 -- Manually curated price with provenance (not a live FX feed)
 insert into pricing.price_records (
   id, subject_type, subject_id,
