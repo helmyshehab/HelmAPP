@@ -1,43 +1,60 @@
 name: Staging Cairo Bangkok Phuket canary
+
 on:
   push:
     branches: [qa/staging-cairo-bangkok-phuket]
     paths:
       - '.github/workflows/staging-cairo-bangkok-phuket.yml'
       - 'scripts/qa-staging-cairo-bangkok-phuket.mjs'
+  workflow_dispatch:
+    inputs:
+      preview_sha:
+        description: Full SHA currently deployed to the traveler preview
+        required: true
+        type: string
+      booking_id:
+        description: Approved retained QA194 mock booking ID
+        required: true
+        type: string
+
 permissions:
   contents: read
+
+concurrency:
+  group: helm-staging-cairo-canary
+  cancel-in-progress: false
 
 jobs:
   journey:
     runs-on: ubuntu-24.04
     timeout-minutes: 16
+    env:
+      HELM_EXPECTED_DEPLOY: ${{ inputs.preview_sha || vars.HELM_CAIRO_CANARY_DEPLOY_SHA || '271417cc51ef9e104e2e5a90a56926e472336d3f' }}
+      HELM_CAIRO_CANARY_BOOKING_ID: ${{ inputs.booking_id || vars.HELM_CAIRO_CANARY_BOOKING_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Validate canary source and configuration
+        env:
+          HELM_CAIRO_JOURNEY_TEST_LOGIN: ${{ secrets.HELM_CAIRO_JOURNEY_TEST_LOGIN }}
+        run: |
+          node --check scripts/qa-staging-cairo-bangkok-phuket.mjs
+          if [[ -z "$HELM_CAIRO_JOURNEY_TEST_LOGIN" || -z "$HELM_CAIRO_CANARY_BOOKING_ID" ]]; then
+            echo "::error::Configure the approved QA194 traveler secret and fixture booking ID before running the staging canary."
+            exit 1
+          fi
       - name: Set up Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/helm-cairo-qa" --no-save --no-audit --no-fund playwright@1.56.1
           "$RUNNER_TEMP/helm-cairo-qa/node_modules/.bin/playwright" install --with-deps chromium
           command -v tesseract >/dev/null || sudo apt-get install -y tesseract-ocr
-      - name: Rehearse the deployed Build to Trip Mode journey
+      - name: Verify the retained itinerary and unpaid draft refresh
         env:
           HELM_CAIRO_JOURNEY_TEST_LOGIN: ${{ secrets.HELM_CAIRO_JOURNEY_TEST_LOGIN }}
           HELM_SUPABASE_URL: ${{ secrets.HELM_SUPABASE_URL }}
           HELM_SUPABASE_ANON_KEY: ${{ secrets.HELM_SUPABASE_ANON_KEY }}
-          HELM_EXPECTED_DEPLOY: a671f66aa9f889877245ff828728961206cce3e9
         run: |
           cp scripts/qa-staging-cairo-bangkok-phuket.mjs "$RUNNER_TEMP/helm-cairo-qa/"
           node "$RUNNER_TEMP/helm-cairo-qa/qa-staging-cairo-bangkok-phuket.mjs"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: staging-build-canary-visuals
-          path: |
-            helm-build-entry.png
-            helm-saved-build.png
-            helm-trip-mode.png
-          if-no-files-found: ignore
-          retention-days: 1
