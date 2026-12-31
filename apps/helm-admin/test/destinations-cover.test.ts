@@ -92,6 +92,9 @@ describe("cover client validation", () => {
   it("requires EN alt text and caps length", () => {
     assert.match(validateAltTextEn("  ") ?? "", /required/i);
     assert.equal(validateAltTextEn("Rice terraces"), null);
+    assert.match(validateAltTextEn("staging probe cover") ?? "", /probe|truncated/i);
+    assert.match(validateAltTextEn("bangok") ?? "", /probe|truncated/i);
+    assert.match(validateAltTextEn("koh") ?? "", /probe|truncated/i);
     assert.match(validateAltTextEn("x".repeat(501)) ?? "", /500/);
     assert.equal(validateAltTextAr(""), null);
     assert.match(validateAltTextAr("ي".repeat(501)) ?? "", /500/);
@@ -110,6 +113,10 @@ describe("cover client validation", () => {
         fakeFile({ type: "image/jpeg", size: COVER_MAX_BYTES + 1 }),
       ) ?? "",
       /5 MiB/i,
+    );
+    assert.match(
+      validateCoverFile(fakeFile({ type: "image/jpeg", size: 450 })) ?? "",
+      /too small/i,
     );
     assert.equal(
       validateCoverFile(fakeFile({ type: "image/png", size: 2048 })),

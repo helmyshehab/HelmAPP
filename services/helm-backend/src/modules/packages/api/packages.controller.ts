@@ -18,6 +18,7 @@ import { Public } from '../../../common/auth/public.decorator';
 import { Roles } from '../../../common/auth/roles.decorator';
 import { ZodValidationPipe } from '../../../common/http/zod-validation.pipe';
 import type { AuthPrincipal } from '../../../infrastructure/ports/auth.port';
+import { isUsableCoverAlt } from '../../catalog/domain/catalog-field-validation';
 import { CatalogCoverUploadInterceptor } from '../../catalog/api/catalog-cover-upload.interceptor';
 import { PackagesService } from '../application/packages.service';
 
@@ -57,7 +58,15 @@ const updateBody = z
 
 const updateCoverAltBody = z
   .object({
-    altTextEn: z.string().min(1).max(500),
+    altTextEn: z
+      .string()
+      .trim()
+      .min(1)
+      .max(500)
+      .refine(
+        isUsableCoverAlt,
+        'altTextEn must describe the photograph, not a probe label or truncated place name',
+      ),
     altTextAr: z.string().max(500).nullable().optional(),
   })
   .strict();

@@ -6,6 +6,7 @@ import { CatalogQueryService } from '../src/modules/catalog/application/catalog-
 import { toPublicCatalogCover } from '../src/modules/catalog/application/destination-cover.mapper.ts';
 import { MockStorageAdapter } from '../src/infrastructure/adapters/mock/mock-storage.adapter.ts';
 import { CATALOG_MEDIA_BUCKET, PLACE_COVER_BUCKET } from '../src/infrastructure/ports/storage.port.ts';
+import { catalogCoverJpegBytes } from './catalog-cover-fixture.ts';
 import type { AuthPrincipal } from '../src/infrastructure/ports/auth.port.ts';
 
 function principal(
@@ -32,12 +33,7 @@ async function expectCode(fn: () => Promise<unknown>, code: string) {
 const placeId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 function jpegBytes(): Uint8Array {
-  const body = new Uint8Array(32);
-  body[0] = 0xff;
-  body[1] = 0xd8;
-  body[2] = 0xff;
-  body[3] = 0xd9;
-  return body;
+  return catalogCoverJpegBytes();
 }
 
 function hydrateStub() {
