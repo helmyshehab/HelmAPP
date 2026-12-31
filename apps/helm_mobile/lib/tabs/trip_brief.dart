@@ -163,7 +163,8 @@ TripBrief buildTripBrief(
   final plan = resolved == null ? null : planFromTripPreviewDraft(resolved);
   final clock = now ?? DateTime.now();
   final stayZone = tripBriefStayTimeZone(booking, resolved);
-  final pickupZone = booking.bookingKind == 'bali_stay_mock' ? stayZone : null;
+  // Pickup clocks belong to the trip destination, not the viewer's device.
+  final pickupZone = stayZone;
 
   final destination = _destinationLabel(booking, resolved, plan);
   final dates = _datesLabel(booking, resolved, stayZone);
@@ -585,12 +586,27 @@ String? tripBriefFlightAirportCode(
   if (fromZone != null) return fromZone;
   final label = details['label'];
   if (label is String) {
-    final match = RegExp(r'\b([A-Z]{3})\s*(?:→|->|-)\s*([A-Z]{3})\b')
-        .firstMatch(label.toUpperCase());
-    if (match != null) return departure ? match.group(1) : match.group(2);
+    final fromLabel = _airportPair(label);
+    if (fromLabel != null) {
+      return departure ? fromLabel.$1 : fromLabel.$2;
+    }
+  }
+  final flightNumber = details['flightNumber'];
+  if (flightNumber is String) {
+    final fromFlight = _airportPair(flightNumber);
+    if (fromFlight != null) {
+      return departure ? fromFlight.$1 : fromFlight.$2;
+    }
   }
   if (booking == null) return null;
   return _bookingFlightAirportCode(booking, service, departure: departure);
+}
+
+(String, String)? _airportPair(String raw) {
+  final match = RegExp(r'\b([A-Z]{3})\s*(?:→|->|-)\s*([A-Z]{3})\b')
+      .firstMatch(raw.toUpperCase());
+  if (match == null) return null;
+  return (match.group(1)!, match.group(2)!);
 }
 
 /// Fixed UTC offset for the property's destination.

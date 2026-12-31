@@ -1490,6 +1490,71 @@ void main() {
     });
 
     test(
+        'confirmed MOCK-CAI-BKK without airport fields still uses airport local time',
+        () {
+      final booking = _booking(
+        status: 'confirmed',
+        bookingKind: 'thailand_combo',
+        constraints: const {'departureAirportCode': 'CAI'},
+        services: [
+          flight(details: const {
+            'airline': 'Helm Demo Air (mock)',
+            'flightNumber': 'MOCK-CAI-BKK',
+            'departureAt': '2027-01-10T08:00:00+02:00',
+            'arrivalAt': '2027-01-10T20:30:00+07:00',
+            'bookingReference': 'DEMO-99752C-FLT',
+          }),
+        ],
+      );
+      final brief = buildTripBrief(booking, now: DateTime.utc(2027, 1, 1));
+      expect(
+        brief.services.single.detailLines,
+        containsAll([
+          'Departs: Jan 10, 2027 · 8:00 AM Cairo time',
+          'Arrives: Jan 10, 2027 · 8:30 PM Thailand time',
+        ]),
+      );
+      expect(
+        brief.services.single.detailLines.join(' '),
+        isNot(contains('UTC+07:00')),
+      );
+    });
+
+    test('Thailand combo transfer pickup uses Thailand time', () {
+      final booking = _booking(
+        status: 'confirmed',
+        bookingKind: 'thailand_combo',
+        services: [
+          DemoBookingService(
+            id: _transferId,
+            kind: 'transfers',
+            activitySlug: null,
+            status: 'confirmed',
+            details: const {
+              'pickup': 'Bangkok Suvarnabhumi (BKK) · demo pickup',
+              'dropoff': 'Sukhumvit Planner Stay (demo)',
+              'pickupAt': '2027-01-10T17:15:00+07:00',
+              'providerContact': 'Helm staging demo only',
+              'confirmationReference': 'DEMO-99752C-XFER',
+            },
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: '2027-01-01T00:00:00.000Z',
+          ),
+        ],
+      );
+      final lines = buildTripBrief(booking, now: DateTime.utc(2027, 1, 1))
+          .services
+          .single
+          .detailLines;
+      expect(
+        lines,
+        contains('Pickup time: Jan 10, 2027 · 5:15 PM Thailand time'),
+      );
+      expect(lines.join(' '), isNot(contains('local')));
+    });
+
+    test(
         'unknown offset-only flight times keep the recorded wall clock and offset',
         () {
       final booking = _booking(
