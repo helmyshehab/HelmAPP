@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
 import '../../auth/traveler_session.dart';
+import '../../config/traveler_error_copy.dart';
 import '../../discover/destination_list_item.dart';
 import '../../theme/helm_colors.dart';
 import '../../theme/helm_theme.dart';
@@ -178,7 +179,7 @@ class _MoneyTakesYouOptionsScreenState
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Could not load trip options. $error';
+        _error = travelerTripOptionsFailureDetail;
         _destinationsBySlug = const {};
         _matches = const [];
         _alternatives = const [];

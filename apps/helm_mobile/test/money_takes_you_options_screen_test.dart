@@ -340,4 +340,56 @@ void main() {
       findsWidgets,
     );
   });
+
+  testWidgets('incomplete answers keep traveler-safe error and edit actions',
+      (tester) async {
+    final auth = FakeTravelerAuth(
+      initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+    );
+    addTearDown(auth.dispose);
+
+    await _pumpOptions(
+      tester,
+      auth: auth,
+      answers: _answers(entered: 0, nights: 0),
+      onEditBudget: () {},
+    );
+
+    expect(find.byKey(MoneyTakesYouOptionsScreen.errorKey), findsOneWidget);
+    expect(find.textContaining('Exception'), findsNothing);
+    expect(find.textContaining('failed:'), findsNothing);
+    expect(find.textContaining('#0'), findsNothing);
+    expect(
+      find.byKey(const Key('money-takes-you-edit-budget')),
+      findsWidgets,
+    );
+  });
+
+  testWidgets('catalog failure hides internals and keeps edit actions',
+      (tester) async {
+    final auth = FakeTravelerAuth(
+      initial: const TravelerSession(userId: 'user-a', accessToken: 'token-a'),
+    );
+    addTearDown(auth.dispose);
+
+    final mock = MockClient((request) async {
+      return http.Response('Exception: boom\n#0      HttpClient', 500);
+    });
+
+    await _pumpOptions(
+      tester,
+      auth: auth,
+      apiClient: HelmApiClient(baseUrl: 'https://api.test', httpClient: mock),
+      onEditBudget: () {},
+    );
+
+    expect(find.textContaining('boom'), findsNothing);
+    expect(find.textContaining('failed:'), findsNothing);
+    expect(find.textContaining('Exception'), findsNothing);
+    expect(find.textContaining('#0'), findsNothing);
+    expect(
+      find.byKey(const Key('money-takes-you-edit-budget')),
+      findsWidgets,
+    );
+  });
 }

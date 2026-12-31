@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
+import '../config/traveler_error_copy.dart';
 import '../build/trip_gen/trip_preview_editorial.dart';
 import '../theme/helm_directional_text.dart';
 import '../theme/helm_theme.dart';
@@ -330,7 +331,7 @@ class _DestinationPlacesBrowseScreenState
               ),
               const SizedBox(height: HelmSpacing.sm),
               Text(
-                _error?.toString() ?? 'Unknown error',
+                travelerLoadFailureDetail,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -463,7 +464,7 @@ class _DestinationPlacesBrowseScreenState
           ),
           const SizedBox(height: HelmSpacing.sm),
           Text(
-            _error?.toString() ?? 'Unknown error',
+            travelerLoadFailureDetail,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,
           ),

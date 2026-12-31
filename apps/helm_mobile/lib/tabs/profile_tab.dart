@@ -4,6 +4,7 @@ import 'package:helm_api_client/helm_api_client.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../auth/traveler_session.dart';
+import '../config/traveler_error_copy.dart';
 import '../theme/helm_appearance_menu.dart';
 import '../theme/helm_theme_controller.dart';
 import '../theme/helm_tokens.dart';
@@ -153,7 +154,9 @@ class _ProfileTabState extends State<ProfileTab> {
       if (!mounted) return;
       _finishAutofill(shouldSave: false);
       setState(() {
-        _error = e.toString();
+        _error = _mode == _ProfileAuthMode.createAccount
+            ? travelerSignUpFailureDetail
+            : travelerSignInFailureDetail;
         _pending = false;
       });
     } finally {
@@ -185,7 +188,7 @@ class _ProfileTabState extends State<ProfileTab> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = travelerSignOutFailureDetail;
         _pending = false;
       });
       return;

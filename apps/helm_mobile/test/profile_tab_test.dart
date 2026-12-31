@@ -390,7 +390,39 @@ void main() {
 
     expect(saves, [false]);
     expect(find.byKey(const Key('profile-auth-error')), findsOneWidget);
+    expect(
+      find.text(
+        'Could not sign in. Check your email and password, then try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('bad credentials'), findsNothing);
+    expect(find.textContaining('Exception'), findsNothing);
+    expect(find.textContaining('#0'), findsNothing);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('profile-sign-in-email')))
+          .controller!
+          .text,
+      'traveler@example.com',
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('profile-sign-in-password')))
+          .controller!
+          .text,
+      'password123',
+    );
     expect(find.byKey(const Key('profile-guest')), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('profile-sign-in-password')),
+      'corrected-password',
+    );
+    await tester.tap(find.byKey(const Key('profile-sign-in-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('profile-signed-in')), findsOneWidget);
     auth.dispose();
   });
 

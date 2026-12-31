@@ -332,6 +332,11 @@ void main() {
 
     expect(find.byKey(const Key('destination-overview-failure')), findsOneWidget);
     expect(find.byKey(const Key('destination-overview-retry')), findsOneWidget);
+    expect(find.text('Check your connection and try again.'), findsOneWidget);
+    expect(find.textContaining('boom'), findsNothing);
+    expect(find.textContaining('failed:'), findsNothing);
+    expect(find.textContaining('Exception'), findsNothing);
+    expect(find.textContaining('#0'), findsNothing);
 
     await tester.tap(find.byKey(const Key('destination-overview-retry')));
     await tester.pumpAndSettle();

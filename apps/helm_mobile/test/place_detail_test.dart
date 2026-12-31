@@ -210,4 +210,49 @@ void main() {
       );
     });
   });
+
+  testWidgets('place load failure hides internals and Retry reloads',
+      (tester) async {
+    var calls = 0;
+    final mock = MockClient((request) async {
+      calls += 1;
+      if (calls == 1) {
+        return http.Response('Exception: boom\n#0      HttpClient', 500);
+      }
+      return _jsonOk(
+        _placeDetailPayload(
+          slug: 'cafe-phuket-viewpoint',
+          nameEn: 'Cafe Phuket Viewpoint',
+          category: 'cafe',
+        ),
+      );
+    });
+
+    await tester.pumpWidget(
+      _wrap(
+        PlaceDetailScreen(
+          slug: 'cafe-phuket-viewpoint',
+          apiClient: _client(mock),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('place-detail-failure')), findsOneWidget);
+    expect(find.text('Check your connection and try again.'), findsOneWidget);
+    expect(find.byKey(const Key('place-detail-retry')), findsOneWidget);
+    expect(find.textContaining('boom'), findsNothing);
+    expect(find.textContaining('failed:'), findsNothing);
+    expect(find.textContaining('Exception'), findsNothing);
+    expect(find.textContaining('#0'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('place-detail-retry')));
+    await tester.pumpAndSettle();
+
+    expect(calls, 2);
+    expect(
+      find.byKey(const Key('place-detail-cafe-phuket-viewpoint')),
+      findsOneWidget,
+    );
+  });
 }
