@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
+import '../config/traveler_error_copy.dart';
 import '../build/trip_gen/trip_preview_editorial.dart';
 import '../theme/helm_directional_text.dart';
 import '../theme/helm_tokens.dart';
@@ -39,7 +40,6 @@ enum _PlaceDetailLoadState { loading, notFound, failure, success }
 class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
   _PlaceDetailLoadState _state = _PlaceDetailLoadState.loading;
   PlaceDetail? _detail;
-  Object? _error;
 
   @override
   void initState() {
@@ -50,7 +50,6 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
   Future<void> _load() async {
     setState(() {
       _state = _PlaceDetailLoadState.loading;
-      _error = null;
       _detail = null;
     });
 
@@ -65,7 +64,6 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e;
         _state = isPlaceNotFoundError(e)
             ? _PlaceDetailLoadState.notFound
             : _PlaceDetailLoadState.failure;
@@ -124,7 +122,7 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
                 ),
                 const SizedBox(height: HelmSpacing.sm),
                 Text(
-                  _error?.toString() ?? 'Unknown error',
+                  travelerLoadFailureDetail,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

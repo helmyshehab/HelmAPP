@@ -42,7 +42,10 @@ void main() {
         expect(body.containsKey('destinationId'), isFalse);
         expect(body.containsKey('constraints'), isFalse);
         expect(body['title'], 'Edited title');
-        return http.Response('save failed', 500);
+        if (patchCalls == 1) {
+          return http.Response('save failed', 500);
+        }
+        return _json(_draftJson(title: 'Edited title'));
       }
       return http.Response('unexpected', 500);
     });
@@ -73,7 +76,68 @@ void main() {
 
     expect(patchCalls, 1);
     expect(find.byKey(const Key('draft-save-error')), findsOneWidget);
+    expect(find.text('Could not save the draft. Try again.'), findsOneWidget);
+    expect(find.textContaining('save failed'), findsNothing);
+    expect(find.textContaining('failed:'), findsNothing);
+    expect(find.textContaining('Exception'), findsNothing);
     expect(find.text('Edited title'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('draft-save')));
+    await tester.pumpAndSettle();
+
+    expect(patchCalls, 2);
+    expect(find.byKey(const Key('draft-save-error')), findsNothing);
+    expect(find.byKey(const Key('draft-save-success')), findsOneWidget);
+    expect(find.text('Edited title'), findsOneWidget);
+
+    auth.dispose();
+  });
+
+  testWidgets('load failure hides internals and Retry reloads the draft',
+      (tester) async {
+    var getCalls = 0;
+    final mock = MockClient((request) async {
+      if (request.method == 'GET') {
+        getCalls += 1;
+        if (getCalls == 1) {
+          return http.Response('Exception: boom\n#0      HttpClient', 500);
+        }
+        return _json(_draftJson());
+      }
+      return http.Response('unexpected', 500);
+    });
+
+    final auth = FakeTravelerAuth(
+      initial: const TravelerSession(userId: _userId, accessToken: 'token-a'),
+    );
+    final client = HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DraftEditorScreen(
+          apiClient: client,
+          auth: auth,
+          draftId: _draftId,
+          ownerUserId: _userId,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('draft-failure')), findsOneWidget);
+    expect(find.text('Check your connection and try again.'), findsOneWidget);
+    expect(find.byKey(const Key('draft-retry')), findsOneWidget);
+    expect(find.textContaining('boom'), findsNothing);
+    expect(find.textContaining('failed:'), findsNothing);
+    expect(find.textContaining('Exception'), findsNothing);
+    expect(find.textContaining('#0'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('draft-retry')));
+    await tester.pumpAndSettle();
+
+    expect(getCalls, 2);
+    expect(find.byKey(const Key('draft-title-field')), findsOneWidget);
+    expect(find.text('Saved title'), findsOneWidget);
 
     auth.dispose();
   });

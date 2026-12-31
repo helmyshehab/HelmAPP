@@ -212,6 +212,18 @@ void main() {
       expect(answers.nights, 6);
     });
 
+    test('incomplete answers keep traveler-safe generation copy', () {
+      final answers = _demoAnswers(entered: 0, nights: 0);
+      final result = generateMoneyTakesYouOptions(answers);
+      expect(result.options, isEmpty);
+      expect(result.errorMessage, isNotNull);
+      expect(result.errorMessage, isNot(contains('Exception')));
+      expect(result.errorMessage, isNot(contains('failed:')));
+      expect(result.errorMessage, isNot(contains('#0')));
+      expect(answers.budgetEnteredEgp, 0);
+      expect(answers.nights, 0);
+    });
+
     test('day-4 move appears on split option itinerary', () {
       final result = generateMoneyTakesYouOptions(_demoAnswers(entered: 250000));
       final split = result.options

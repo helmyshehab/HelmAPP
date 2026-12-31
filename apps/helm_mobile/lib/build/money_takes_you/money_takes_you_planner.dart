@@ -1,3 +1,4 @@
+import '../../config/traveler_error_copy.dart';
 import '../trip_gen/bali_demo_catalog.dart';
 import '../trip_gen/overnight_stops.dart';
 import '../trip_gen/route_intent.dart';
@@ -75,7 +76,7 @@ MoneyTakesYouGenerationResult generateMoneyTakesYouOptions(
     return MoneyTakesYouGenerationResult(
       options: const [],
       alternatives: const [],
-      errorMessage: 'Could not generate trip options. $error',
+      errorMessage: travelerTripOptionsGenerateFailureDetail,
     );
   }
 }

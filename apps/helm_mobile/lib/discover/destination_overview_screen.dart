@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
+import '../config/traveler_error_copy.dart';
 import 'destination_detail.dart';
 import 'destination_places_browse_screen.dart';
 import 'destination_story_adapters.dart';
@@ -49,7 +50,6 @@ enum _OverviewLoadState { loading, notFound, failure, success }
 class _DestinationOverviewScreenState extends State<DestinationOverviewScreen> {
   _OverviewLoadState _state = _OverviewLoadState.loading;
   DestinationDetail? _detail;
-  Object? _error;
   final List<PlaceListItem> _places = [];
 
   @override
@@ -61,7 +61,6 @@ class _DestinationOverviewScreenState extends State<DestinationOverviewScreen> {
   Future<void> _load() async {
     setState(() {
       _state = _OverviewLoadState.loading;
-      _error = null;
       _detail = null;
       _places.clear();
     });
@@ -78,7 +77,6 @@ class _DestinationOverviewScreenState extends State<DestinationOverviewScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e;
         _state = isDestinationNotFoundError(e)
             ? _OverviewLoadState.notFound
             : _OverviewLoadState.failure;
@@ -185,7 +183,7 @@ class _DestinationOverviewScreenState extends State<DestinationOverviewScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  _error?.toString() ?? 'Unknown error',
+                  travelerLoadFailureDetail,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

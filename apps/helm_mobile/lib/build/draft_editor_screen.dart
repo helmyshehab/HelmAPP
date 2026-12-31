@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 
 import '../auth/traveler_session.dart';
+import '../config/traveler_error_copy.dart';
 import 'draft_title_patch.dart';
 
 /// Edit and save a private trip draft title (destination/constraints omitted).
@@ -29,7 +30,6 @@ class _DraftEditorScreenState extends State<DraftEditorScreen> {
   final _titleController = TextEditingController();
   _EditorLoadState _state = _EditorLoadState.loading;
   TripDraft? _saved;
-  Object? _error;
   String? _saveError;
   String? _saveMessage;
   bool _saving = false;
@@ -76,7 +76,6 @@ class _DraftEditorScreenState extends State<DraftEditorScreen> {
     _titleController.clear();
     _saveError = null;
     _saveMessage = null;
-    _error = null;
     _saving = false;
     _state = _EditorLoadState.cleared;
   }
@@ -94,7 +93,6 @@ class _DraftEditorScreenState extends State<DraftEditorScreen> {
 
     setState(() {
       _state = _EditorLoadState.loading;
-      _error = null;
       _saveError = null;
       _saveMessage = null;
     });
@@ -116,7 +114,6 @@ class _DraftEditorScreenState extends State<DraftEditorScreen> {
       if (!mounted || !_isAuthCurrent(generation)) return;
       if (_state == _EditorLoadState.cleared) return;
       setState(() {
-        _error = e;
         _state = isTripDraftNotFoundError(e)
             ? _EditorLoadState.notFound
             : _EditorLoadState.failure;
@@ -165,7 +162,7 @@ class _DraftEditorScreenState extends State<DraftEditorScreen> {
       if (_state == _EditorLoadState.cleared) return;
       // Keep the typed title after a failed save.
       setState(() {
-        _saveError = e.toString();
+        _saveError = 'Could not save the draft. Try again.';
         _saving = false;
       });
     }
@@ -215,7 +212,7 @@ class _DraftEditorScreenState extends State<DraftEditorScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    _error?.toString() ?? 'Unknown error',
+                    travelerLoadFailureDetail,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
