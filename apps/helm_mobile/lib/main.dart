@@ -327,6 +327,7 @@ class _HelmShellState extends State<HelmShell> {
             booking.constraints,
             hasInternationalFlights:
                 booking.services.any((service) => service.kind == 'flights'),
+            services: booking.services,
           )
         : null;
     if (breathtaking == null && (isPhuket ? itinerary!.isEmpty : snapshot == null)) return;

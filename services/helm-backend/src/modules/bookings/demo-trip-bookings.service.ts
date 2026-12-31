@@ -36,6 +36,7 @@ export type DemoBookingServiceItem = {
   kind: DemoBookingServiceKind;
   activitySlug: string | null;
   lodgingSlug: string | null;
+  serviceKey: string | null;
   status: DemoBookingServiceStatus;
   details: Record<string, unknown>;
   attentionNote: string | null;
@@ -99,6 +100,7 @@ type ServiceRow = {
   kind: DemoBookingServiceKind;
   activity_slug: string | null;
   lodging_slug: string | null;
+  service_key: string | null;
   status: DemoBookingServiceStatus;
   details: Record<string, unknown>;
   attention_note: string | null;
@@ -141,6 +143,7 @@ function mapService(row: ServiceRow): DemoBookingServiceItem {
     kind: row.kind,
     activitySlug: row.activity_slug,
     lodgingSlug: row.lodging_slug,
+    serviceKey: row.service_key,
     status: row.status,
     details: row.details ?? {},
     attentionNote: row.attention_note,
@@ -274,6 +277,7 @@ export class DemoTripBookingsService {
         kind,
         activity_slug,
         lodging_slug,
+        service_key,
         status,
         details,
         attention_note,
@@ -307,6 +311,12 @@ export class DemoTripBookingsService {
       from bookings.demo_booking_services
       where booking_id = ${bookingId}::uuid
       order by
+        case service_key
+          when 'combo-flight-outbound' then 0
+          when 'combo-flight-domestic' then 1
+          when 'combo-flight-return' then 2
+          else 3
+        end,
         case kind
           when 'flights' then 1
           when 'domestic_flights' then 2
@@ -317,6 +327,7 @@ export class DemoTripBookingsService {
         end,
         lodging_slug nulls first,
         activity_slug nulls first,
+        service_key nulls first,
         id
     `);
     return rows;

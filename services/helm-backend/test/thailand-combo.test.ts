@@ -14,8 +14,26 @@ import {
 } from '../src/modules/planner/domain/quotes/mock-all-in-quotes.v1.ts';
 import { composeThailandComboAllInEstimate } from '../src/modules/planner/domain/quotes/compose-thailand-combo-estimate.ts';
 import { thailandComboTripModeItinerary } from '../src/modules/bookings/domain/thailand-combo-trip-mode.ts';
+import { thailandComboFlightLegs } from '../src/modules/bookings/domain/thailand-combo-flight-legs.ts';
 import type { PlannerGenerateRequest } from '../src/modules/planner/domain/types.ts';
 import type { FxReferenceView } from '../src/modules/pricing/domain/estimate-types.ts';
+
+test('flagship flight legs stay separate and follow booked inclusions', () => {
+  const itinerary = {
+    answers: { departureAirportCode: 'CAI', budgetInclusions: ['stays', 'flights', 'transfers'] },
+  };
+  assert.deepEqual(
+    thailandComboFlightLegs(itinerary, ['stays', 'flights', 'transfers']).map((leg) => [
+      leg.key, leg.kind, leg.departureAirport, leg.arrivalAirport,
+    ]),
+    [
+      ['combo-flight-outbound', 'flights', 'CAI', 'BKK'],
+      ['combo-flight-domestic', 'domestic_flights', 'BKK', 'HKT'],
+      ['combo-flight-return', 'flights', 'HKT', 'CAI'],
+    ],
+  );
+  assert.deepEqual(thailandComboFlightLegs(itinerary, ['stays', 'transfers']), []);
+});
 
 test('validateThailandComboSegments forces bangkok then phuket', () => {
   assert.throws(

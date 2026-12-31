@@ -257,22 +257,47 @@ async function main() {
     );
     const staffItems = (staffList.json.items ?? []) as Array<Record<string, unknown>>;
     const staffBooking = staffItems[0];
-    const services = (staffBooking?.services ?? []) as Array<{ id: string; kind: string; lodgingSlug: string | null }>;
+    const services = (staffBooking?.services ?? []) as Array<{
+      id: string;
+      kind: string;
+      lodgingSlug: string | null;
+      serviceKey: string | null;
+    }>;
+    const flightLegs = services.filter((service) =>
+      service.kind === 'flights' || service.kind === 'domestic_flights');
     checks.push({
       name: 'staff sees thailand_combo booking',
       ok: staffList.status === 200 && staffBooking?.bookingKind === 'thailand_combo',
       detail: `status=${staffList.status} kind=${String(staffBooking?.bookingKind)} services=${services.length}`,
     });
+    checks.push({
+      name: 'staff sees separate CAI-BKK, BKK-HKT, and HKT-CAI flight rows',
+      ok: flightLegs.map((service) => service.serviceKey).join(',') ===
+        'combo-flight-outbound,combo-flight-domestic,combo-flight-return',
+      detail: flightLegs.map((service) => `${service.serviceKey}:${service.kind}`).join(','),
+    });
 
     for (const service of services) {
       let details: Record<string, string>;
       if (service.kind === 'flights' || service.kind === 'domestic_flights') {
+        const outbound = service.serviceKey === 'combo-flight-outbound';
+        const domestic = service.serviceKey === 'combo-flight-domestic';
         details = {
           airline: 'Mock Air',
-          flightNumber: 'MA900',
-          departureAt: '2027-03-16T08:00:00+07:00',
-          arrivalAt: '2027-03-16T20:00:00+07:00',
-          bookingReference: 'FLIGHT-TH-COMBO',
+          flightNumber: outbound ? 'MS960' : domestic ? 'PG271' : 'MS961',
+          departureAirport: outbound ? 'CAI' : domestic ? 'BKK' : 'HKT',
+          arrivalAirport: outbound ? 'BKK' : domestic ? 'HKT' : 'CAI',
+          departureAt: outbound
+            ? '2027-03-16T08:00:00+02:00'
+            : domestic
+              ? '2027-03-19T09:15:00+07:00'
+              : '2027-03-22T18:15:00+07:00',
+          arrivalAt: outbound
+            ? '2027-03-16T20:30:00+07:00'
+            : domestic
+              ? '2027-03-19T10:40:00+07:00'
+              : '2027-03-23T01:45:00+02:00',
+          bookingReference: outbound ? 'FLIGHT-CAI-BKK' : domestic ? 'FLIGHT-BKK-HKT' : 'FLIGHT-HKT-CAI',
         };
       } else if (service.kind === 'stay') {
         const phuket = service.lodgingSlug === rec.segments[1]!.stayAreaSlug;
@@ -312,6 +337,23 @@ async function main() {
         detail: `status=${patch.status}`,
       });
     }
+
+    const staffReload = await httpJson(
+      baseUrl,
+      'GET',
+      `/v1/admin/trips/demo-bookings?id=${bookingId}`,
+      staffToken,
+    );
+    const reloadedFlights = (((staffReload.json.items as Array<{ services?: Array<{ serviceKey: string | null; details: Record<string, unknown> }> }> | undefined)?.[0]?.services) ?? [])
+      .filter((service) => service.serviceKey?.startsWith('combo-flight-'));
+    checks.push({
+      name: 'reloaded staff booking keeps each flight leg independent',
+      ok: reloadedFlights.length === 3 &&
+        reloadedFlights.find((service) => service.serviceKey === 'combo-flight-outbound')?.details.flightNumber === 'MS960' &&
+        reloadedFlights.find((service) => service.serviceKey === 'combo-flight-domestic')?.details.flightNumber === 'PG271' &&
+        reloadedFlights.find((service) => service.serviceKey === 'combo-flight-return')?.details.flightNumber === 'MS961',
+      detail: reloadedFlights.map((service) => `${service.serviceKey}=${String(service.details.flightNumber)}`).join(','),
+    });
 
     const viewAfter = await httpJson(
       baseUrl,

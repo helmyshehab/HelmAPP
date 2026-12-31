@@ -275,6 +275,7 @@ export interface components {
             kind: "flights" | "domestic_flights" | "stay" | "activity" | "transfers";
             activitySlug: string | null;
             lodgingSlug: string | null;
+            serviceKey?: string | null;
             status: "pending" | "confirmed" | "needs_attention";
             details: { [key: string]: unknown };
             attentionNote: string | null;

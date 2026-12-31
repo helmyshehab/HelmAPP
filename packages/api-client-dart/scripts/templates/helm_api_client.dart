@@ -532,6 +532,7 @@ class DemoBookingService {
     required this.kind,
     required this.activitySlug,
     this.lodgingSlug,
+    this.serviceKey,
     required this.status,
     required this.details,
     required this.attentionNote,
@@ -544,6 +545,7 @@ class DemoBookingService {
   final String kind;
   final String? activitySlug;
   final String? lodgingSlug;
+  final String? serviceKey;
   final String status;
   final Map<String, dynamic> details;
   final String? attentionNote;
@@ -559,6 +561,7 @@ class DemoBookingService {
         kind: json['kind'] as String,
         activitySlug: json['activitySlug'] as String?,
         lodgingSlug: json['lodgingSlug'] as String?,
+        serviceKey: json['serviceKey'] as String?,
         status: json['status'] as String,
         details: Map<String, dynamic>.from(json['details'] as Map? ?? const {}),
         attentionNote: json['attentionNote'] as String?,

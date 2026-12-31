@@ -31,6 +31,19 @@ const statusLabels = {
 function serviceTitle(service: DemoBookingService): string {
   const pendingLabel = service.details.label;
   if (typeof pendingLabel === "string" && pendingLabel.startsWith("Sample ")) return pendingLabel;
+  if (service.kind === "flights" || service.kind === "domestic_flights") {
+    const from = typeof service.details.departureAirport === "string"
+      ? service.details.departureAirport
+      : null;
+    const to = typeof service.details.arrivalAirport === "string"
+      ? service.details.arrivalAirport
+      : null;
+    if (from && to) {
+      const prefix = service.kind === "domestic_flights" ? "Domestic flight" : "Flight";
+      return `${prefix} · ${from} → ${to}`;
+    }
+    if (typeof pendingLabel === "string" && pendingLabel.trim()) return pendingLabel;
+  }
   if (service.kind === "activity") {
     const name = typeof service.details.activityName === "string"
       ? service.details.activityName
