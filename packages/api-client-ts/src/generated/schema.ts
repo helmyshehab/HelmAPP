@@ -2682,6 +2682,8 @@ export interface components {
             activitySlug: string | null;
             /** @description Set on accommodation (`stay`) rows to distinguish multiple overnight stays on one booking. Null for non-stay kinds. */
             lodgingSlug: string | null;
+            /** @description Stable booked-service identity when the booking stores one, such as `combo-flight-outbound`, `combo-flight-domestic`, or `combo-flight-return`. Null for older grouped rows. Travelers can read this identity while confirmation details stay hidden. */
+            serviceKey?: string | null;
             /** @enum {string} */
             status: "pending" | "confirmed" | "needs_attention";
             /**

@@ -175,7 +175,12 @@ TripBrief buildTripBrief(
       (booking.bookingKind == 'bali_stay_mock'
           ? BreathtakingTrip.fromBooking(booking) != null
           : _isPlannerBooking(booking)
-              ? phuketBookingTripModeDays(booking.constraints).isNotEmpty
+              ? phuketBookingTripModeDays(
+                    booking.constraints,
+                    hasInternationalFlights: booking.services
+                        .any((service) => service.kind == 'flights'),
+                    services: booking.services,
+                  ).isNotEmpty
               : resolved != null);
 
   final hasRefund = tripBookingHasRefund(booking);
@@ -310,9 +315,15 @@ String tripBriefServiceLabel(DemoBookingService service,
   }
   switch (service.kind) {
     case 'flights':
-      return 'Flights';
     case 'domestic_flights':
-      return 'Domestic flights';
+      final from = tripBriefFlightAirportCode(service, booking, departure: true);
+      final to = tripBriefFlightAirportCode(service, booking, departure: false);
+      if (from != null && to != null) {
+        final prefix =
+            service.kind == 'domestic_flights' ? 'Domestic flight' : 'Flight';
+        return '$prefix · $from → $to';
+      }
+      return service.kind == 'domestic_flights' ? 'Domestic flights' : 'Flights';
     case 'stay':
       final named = _stringDetail(service.details, 'property') ??
           _stringDetail(service.details, 'propertyName');

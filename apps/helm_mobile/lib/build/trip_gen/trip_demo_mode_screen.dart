@@ -45,20 +45,132 @@ class TripModeDayRead {
   }
 }
 
+const _comboSampleReturnLabel = 'Fly HKT → CAI (open-jaw return)';
+const _comboReturnPendingLabel = 'Return flight details pending';
+
+bool _isComboSampleReturn(String label) =>
+    label == _comboSampleReturnLabel ||
+    label.toLowerCase() == 'fly hkt → cai (open-jaw return)';
+
+String? _serviceAirport(DemoBookingService service, {required bool departure}) {
+  final keys = departure
+      ? const ['departureAirport', 'from']
+      : const ['arrivalAirport', 'to'];
+  for (final key in keys) {
+    final value = service.details[key];
+    if (value is String && RegExp(r'^[A-Za-z]{3}$').hasMatch(value.trim())) {
+      return value.trim().toUpperCase();
+    }
+  }
+  return null;
+}
+
+bool _isPerLegComboFlights(List<DemoBookingService> services) => services.any(
+      (service) =>
+          service.serviceKey == 'combo-flight-outbound' ||
+          service.serviceKey == 'combo-flight-domestic' ||
+          service.serviceKey == 'combo-flight-return',
+    );
+
+DemoBookingService? _comboReturnService(List<DemoBookingService> services) {
+  for (final service in services) {
+    if (service.serviceKey == 'combo-flight-return') return service;
+  }
+  for (final service in services) {
+    if (service.kind != 'flights') continue;
+    if (_serviceAirport(service, departure: true) == 'HKT' &&
+        _serviceAirport(service, departure: false) != null &&
+        _serviceAirport(service, departure: false) != 'HKT') {
+      return service;
+    }
+  }
+  return null;
+}
+
+bool _comboHasInternationalFlights(
+  List<DemoBookingService> services,
+  bool hasInternationalFlights,
+) {
+  if (services.any((service) => service.kind == 'flights')) return true;
+  return services.isEmpty && hasInternationalFlights;
+}
+
+bool _comboIncludesReturnLeg(
+  List<DemoBookingService> services,
+  bool hasInternationalFlights,
+) {
+  if (services.any((service) => service.serviceKey == 'combo-flight-return')) {
+    return true;
+  }
+  if (_isPerLegComboFlights(services)) return false;
+  // Older grouped bookings stored every flight on one row. If that row exists,
+  // keep a conservative return fallback when the return leg cannot be split out.
+  return _comboHasInternationalFlights(services, hasInternationalFlights);
+}
+
+String? _phuketLocalDeparture(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return null;
+  final parsed = DateTime.tryParse(raw);
+  if (parsed == null) return null;
+  final wall = parsed.toUtc().add(const Duration(hours: 7));
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  final hour = wall.hour % 12 == 0 ? 12 : wall.hour % 12;
+  final minute = wall.minute.toString().padLeft(2, '0');
+  final period = wall.hour >= 12 ? 'PM' : 'AM';
+  return '${months[wall.month - 1]} ${wall.day}, ${wall.year} · $hour:$minute $period Phuket time';
+}
+
+int? _comboDepartureDay({
+  required Map itinerary,
+  required String departureAt,
+}) {
+  final parsed = DateTime.tryParse(departureAt);
+  if (parsed == null) return null;
+  final wall = parsed.toUtc().add(const Duration(hours: 7));
+  final tripMode = itinerary['tripMode'];
+  if (tripMode is Map && tripMode['days'] is List) {
+    for (final entry in tripMode['days'] as List) {
+      if (entry is! Map) continue;
+      final date = entry['date'];
+      final day = entry['dayNumber'];
+      if (date is! String || day is! int) continue;
+      if (date ==
+          '${wall.year.toString().padLeft(4, '0')}-'
+          '${wall.month.toString().padLeft(2, '0')}-'
+          '${wall.day.toString().padLeft(2, '0')}') {
+        return day;
+      }
+    }
+  }
+  final checkIn = itinerary['selectedCheckIn'];
+  if (checkIn is! String) return null;
+  final start = DateTime.tryParse(checkIn);
+  if (start == null) return null;
+  final startDate = DateTime.utc(start.year, start.month, start.day);
+  final departureDate = DateTime.utc(wall.year, wall.month, wall.day);
+  return departureDate.difference(startDate).inDays + 1;
+}
+
 List<TripModeDayRead> phuketBookingTripModeDays(
   Map<String, dynamic> constraints, {
   bool hasInternationalFlights = false,
+  List<DemoBookingService> services = const [],
 }) {
   if (constraints['kind'] != 'phuket_planner_request_v1') return const [];
   final itinerary = constraints['itinerary'];
   if (itinerary is! Map || itinerary['schedule'] is! List) return const [];
   final days = <int, List<TripModeStopRead>>{};
   final cities = <int, String>{};
+  final combo = constraints['bookingKind'] == 'thailand_combo';
+  final international = combo &&
+      _comboHasInternationalFlights(services, hasInternationalFlights);
+  final perLeg = _isPerLegComboFlights(services);
   // The booking itinerary includes calendar days even when they have no stops.
   final tripMode = itinerary['tripMode'];
-  if (constraints['bookingKind'] == 'thailand_combo' &&
-      tripMode is Map &&
-      tripMode['days'] is List) {
+  if (combo && tripMode is Map && tripMode['days'] is List) {
     for (final entry in tripMode['days'] as List) {
       if (entry is! Map) continue;
       final day = entry['dayNumber'];
@@ -75,6 +187,11 @@ List<TripModeDayRead> phuketBookingTripModeDays(
     final day = stop['dayNumber'];
     final label = stop['label'];
     if (day is! int || day < 1 || label is! String || label.isEmpty) continue;
+    // Sample return copy is itinerary decoration. Booked-leg confirmation owns
+    // return status, including when a stop is named "Return to hotel".
+    if (combo && _isComboSampleReturn(label) && (!international || perLeg)) {
+      continue;
+    }
     final area = stop['areaSlug'];
     if (area is String && const {'bangkok', 'krabi', 'phuket'}.contains(area)) {
       cities[day] = area[0].toUpperCase() + area.substring(1);
@@ -87,26 +204,48 @@ List<TripModeDayRead> phuketBookingTripModeDays(
         ));
   }
   final orderedDays = days.keys.toList()..sort();
-  if (hasInternationalFlights &&
-      constraints['bookingKind'] == 'thailand_combo' &&
-      orderedDays.isNotEmpty) {
-    final lastDay = orderedDays.last;
-    final hasReturn = days[lastDay]!.any((stop) {
-      final label = stop.name.toLowerCase();
-      return label.contains('return') ||
-          (label.contains('hkt') && label.contains('cai'));
-    });
-    if (!hasReturn) {
+  if (combo && orderedDays.isNotEmpty && _comboIncludesReturnLeg(services, hasInternationalFlights)) {
+    final returnService = _comboReturnService(services);
+    final departureAt = returnService?.status == 'confirmed'
+        ? returnService!.details['departureAt']
+        : null;
+    final confirmedDeparture = departureAt is String ? departureAt : null;
+    final from = returnService == null
+        ? null
+        : _serviceAirport(returnService, departure: true);
+    final to = returnService == null
+        ? null
+        : _serviceAirport(returnService, departure: false);
+    final clock = _phuketLocalDeparture(confirmedDeparture);
+    if (returnService?.status == 'confirmed' &&
+        confirmedDeparture != null &&
+        clock != null &&
+        from != null &&
+        to != null) {
+      final matchedDay = _comboDepartureDay(
+        itinerary: itinerary,
+        departureAt: confirmedDeparture,
+      );
+      final departureDay =
+          matchedDay != null && days.containsKey(matchedDay)
+              ? matchedDay
+              : orderedDays.last;
+      days[departureDay] = [
+        ...days[departureDay]!.where((stop) => !_isComboSampleReturn(stop.name)),
+        TripModeStopRead(name: '$from → $to', subtitle: clock),
+      ];
+    } else {
+      final lastDay = orderedDays.last;
       days[lastDay] = [
         ...days[lastDay]!,
-        const TripModeStopRead(name: 'Return flight details pending'),
+        const TripModeStopRead(name: _comboReturnPendingLabel),
       ];
     }
   }
   return [
     for (final day in orderedDays)
       TripModeDayRead(
-        title: 'Day $day in ${cities[day] ?? (constraints['bookingKind'] == 'thailand_combo' ? 'Thailand' : 'Phuket')}',
+        title: 'Day $day in ${cities[day] ?? (combo ? 'Thailand' : 'Phuket')}',
         stops: days[day]!,
       ),
   ];

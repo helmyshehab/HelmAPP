@@ -2121,9 +2121,34 @@ void main() {
       expect(withoutFlights.last.title, 'Day 7 in Phuket');
       expect(withoutFlights.last.stops, isEmpty);
 
+      final pendingReturn = DemoBookingService(
+        id: '88888888-8888-4888-8888-888888888888',
+        kind: 'flights',
+        activitySlug: null,
+        serviceKey: 'combo-flight-return',
+        status: 'pending',
+        details: const {},
+        attentionNote: null,
+        document: _noDoc,
+        confirmedAt: null,
+      );
       final days = phuketBookingTripModeDays(
         constraints,
         hasInternationalFlights: true,
+        services: [
+          DemoBookingService(
+            id: _flightId,
+            kind: 'flights',
+            activitySlug: null,
+            serviceKey: 'combo-flight-outbound',
+            status: 'confirmed',
+            details: const {},
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: '2027-03-01T00:00:00.000Z',
+          ),
+          pendingReturn,
+        ],
       );
       expect(days.last.stops.last.subtitle, isNull);
       expect(days, hasLength(7));
@@ -2152,6 +2177,241 @@ void main() {
           expect(find.text('Return flight details pending'), findsOneWidget);
         }
       }
+    });
+
+    test('confirmed return uses Phuket local departure and ignores Return to hotel', () {
+      final constraints = {
+        'kind': 'phuket_planner_request_v1',
+        'bookingKind': 'thailand_combo',
+        'itinerary': {
+          'selectedCheckIn': '2027-04-10',
+          'tripMode': {
+            'days': [
+              for (var day = 1; day <= 7; day++)
+                {
+                  'dayNumber': day,
+                  'date': '2027-04-${(9 + day).toString().padLeft(2, '0')}',
+                  'city': day < 4 ? 'bangkok' : 'phuket',
+                },
+            ],
+          },
+          'schedule': [
+            {
+              'dayNumber': 4,
+              'label': 'BKK → HKT',
+              'areaSlug': 'phuket',
+            },
+            {
+              'dayNumber': 7,
+              'label': 'Return to hotel',
+              'areaSlug': 'phuket',
+            },
+            {
+              'dayNumber': 7,
+              'label': 'Fly HKT → CAI (open-jaw return)',
+              'areaSlug': 'phuket',
+              'startLocal': '18:00',
+              'endLocal': '00:00',
+            },
+          ],
+        },
+      };
+      final confirmed = phuketBookingTripModeDays(
+        constraints,
+        services: [
+          DemoBookingService(
+            id: _flightId,
+            kind: 'flights',
+            activitySlug: null,
+            serviceKey: 'combo-flight-return',
+            status: 'confirmed',
+            details: const {
+              'departureAirport': 'HKT',
+              'arrivalAirport': 'CAI',
+              'departureAt': '2027-04-16T18:15:00+07:00',
+            },
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: '2027-04-01T00:00:00.000Z',
+          ),
+        ],
+      );
+      expect(confirmed, hasLength(7));
+      expect(confirmed[3].stops.single.name, 'BKK → HKT');
+      expect(confirmed.last.stops.map((stop) => stop.name), [
+        'Return to hotel',
+        'HKT → CAI',
+      ]);
+      expect(confirmed.last.stops.last.subtitle, 'Apr 16, 2027 · 6:15 PM Phuket time');
+      expect(
+        confirmed.last.stops.any((stop) => stop.name == 'Return flight details pending'),
+        isFalse,
+      );
+
+      final pending = phuketBookingTripModeDays(
+        constraints,
+        services: [
+          DemoBookingService(
+            id: _flightId,
+            kind: 'flights',
+            activitySlug: null,
+            serviceKey: 'combo-flight-return',
+            status: 'pending',
+            details: const {},
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: null,
+          ),
+        ],
+      );
+      expect(pending.last.stops.map((stop) => stop.name), [
+        'Return to hotel',
+        'Return flight details pending',
+      ]);
+      expect(pending.last.stops.last.subtitle, isNull);
+
+      final staysOnly = phuketBookingTripModeDays(constraints);
+      expect(staysOnly.last.stops.map((stop) => stop.name), ['Return to hotel']);
+    });
+
+    test('legacy grouped booking keeps readable return copy and a pending fallback', () {
+      final constraints = {
+        'kind': 'phuket_planner_request_v1',
+        'bookingKind': 'thailand_combo',
+        'itinerary': {
+          'tripMode': {
+            'days': [
+              for (var day = 1; day <= 7; day++)
+                {
+                  'dayNumber': day,
+                  'city': day < 4 ? 'bangkok' : 'phuket',
+                },
+            ],
+          },
+          'schedule': [
+            {
+              'dayNumber': 7,
+              'label': 'Fly HKT → CAI (open-jaw return)',
+              'areaSlug': 'phuket',
+              'startLocal': '18:00',
+              'endLocal': '00:00',
+            },
+          ],
+        },
+      };
+      final days = phuketBookingTripModeDays(
+        constraints,
+        services: [
+          DemoBookingService(
+            id: _flightId,
+            kind: 'flights',
+            activitySlug: null,
+            status: 'confirmed',
+            details: const {
+              'flightNumber': 'MS960',
+              'departureAirport': 'CAI',
+              'arrivalAirport': 'BKK',
+              'departureAt': '2027-03-16T08:00:00+02:00',
+            },
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: '2027-03-01T00:00:00.000Z',
+          ),
+        ],
+      );
+      expect(days.last.stops.map((stop) => stop.name), [
+        'Fly HKT → CAI (open-jaw return)',
+        'Return flight details pending',
+      ]);
+    });
+
+    test('Trip Brief and Up next agree on the next confirmed flagship departure', () {
+      final booking = _booking(
+        status: 'confirmed',
+        bookingKind: 'thailand_combo',
+        services: [
+          DemoBookingService(
+            id: _flightId,
+            kind: 'flights',
+            activitySlug: null,
+            serviceKey: 'combo-flight-outbound',
+            status: 'confirmed',
+            details: const {
+              'airline': 'Mock Air',
+              'flightNumber': 'MS960',
+              'departureAirport': 'CAI',
+              'arrivalAirport': 'BKK',
+              'departureAt': '2027-04-10T08:00:00+02:00',
+              'arrivalAt': '2027-04-10T20:30:00+07:00',
+              'bookingReference': 'QA-CAI-BKK',
+            },
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: '2027-04-01T00:00:00.000Z',
+          ),
+          DemoBookingService(
+            id: '88888888-8888-4888-8888-888888888881',
+            kind: 'domestic_flights',
+            activitySlug: null,
+            serviceKey: 'combo-flight-domestic',
+            status: 'confirmed',
+            details: const {
+              'airline': 'Mock Air',
+              'flightNumber': 'PG271',
+              'departureAirport': 'BKK',
+              'arrivalAirport': 'HKT',
+              'departureAt': '2027-04-13T09:15:00+07:00',
+              'arrivalAt': '2027-04-13T10:40:00+07:00',
+              'bookingReference': 'QA-BKK-HKT',
+            },
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: '2027-04-01T00:00:00.000Z',
+          ),
+          DemoBookingService(
+            id: '88888888-8888-4888-8888-888888888882',
+            kind: 'flights',
+            activitySlug: null,
+            serviceKey: 'combo-flight-return',
+            status: 'confirmed',
+            details: const {
+              'airline': 'Mock Air',
+              'flightNumber': 'MS961',
+              'departureAirport': 'HKT',
+              'arrivalAirport': 'CAI',
+              'departureAt': '2027-04-16T18:15:00+07:00',
+              'arrivalAt': '2027-04-17T01:45:00+02:00',
+              'bookingReference': 'QA-HKT-CAI',
+            },
+            attentionNote: null,
+            document: _noDoc,
+            confirmedAt: '2027-04-01T00:00:00.000Z',
+          ),
+        ],
+      );
+      final brief = buildTripBrief(booking, now: DateTime.utc(2027, 4, 1));
+      expect(
+        brief.services[0].detailLines,
+        containsAll([
+          'Departs: Apr 10, 2027 · 8:00 AM Cairo time',
+          'Arrives: Apr 10, 2027 · 8:30 PM Thailand time',
+        ]),
+      );
+      expect(
+        brief.services[1].detailLines,
+        containsAll([
+          'Departs: Apr 13, 2027 · 9:15 AM Thailand time',
+          'Arrives: Apr 13, 2027 · 10:40 AM Thailand time',
+        ]),
+      );
+      expect(
+        brief.services[2].detailLines,
+        containsAll([
+          'Departs: Apr 16, 2027 · 6:15 PM Thailand time',
+          'Arrives: Apr 17, 2027 · 1:45 AM Cairo time',
+        ]),
+      );
+      expect(brief.nextUpcoming?.whenLabel, 'Apr 10, 2027 · 8:00 AM Cairo time');
     });
   });
 }

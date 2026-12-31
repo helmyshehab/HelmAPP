@@ -36,6 +36,7 @@ import { PlannerRepository } from '../planner/infrastructure/planner.repository'
 import { supersededThailandStay } from './thailand-stay-cancellation.service';
 import { canCollectPlannerBalance, splitDepositBalance } from './domain/phuket-deposit';
 import { DemoTripBookingsService } from './demo-trip-bookings.service';
+import { thailandComboFlightLegs } from './domain/thailand-combo-flight-legs';
 
 type CheckoutItinerary = Pick<PhuketPlannerDraftContent,
   'selectedCheckIn' | 'selectedCheckOut' | 'nights' | 'schedule' | 'limitations' | 'estimateSummary'> & {
@@ -1643,17 +1644,29 @@ export class PhuketCheckoutService {
     }
     const inclusions = (frozenPreview.inclusions as string[] | undefined) ?? [];
     const isCombo = frozenPreview.bookingKind === 'thailand_combo';
-    if (inclusions.includes('flights')) {
+    if (isCombo) {
+      for (const leg of thailandComboFlightLegs(itinerary, inclusions)) {
+        await tx.execute(sql`
+          insert into bookings.demo_booking_services (
+            booking_id, kind, service_key, status, details
+          ) values (
+            ${bookingId}::uuid, ${leg.kind}, ${leg.key}, 'pending',
+            ${JSON.stringify({
+              label: leg.label,
+              departureAirport: leg.departureAirport,
+              arrivalAirport: leg.arrivalAirport,
+            })}::jsonb
+          )
+          on conflict do nothing
+        `);
+      }
+    } else if (inclusions.includes('flights')) {
       await tx.execute(sql`
         insert into bookings.demo_booking_services (
           booking_id, kind, status, details
         ) values (
           ${bookingId}::uuid, 'flights', 'pending',
-          ${JSON.stringify({
-            label: isCombo
-              ? 'Open-jaw flights + domestic BKK→HKT (mock)'
-              : 'Flights (mock)',
-          })}::jsonb
+          ${JSON.stringify({ label: 'Flights (mock)' })}::jsonb
         )
         on conflict do nothing
       `);

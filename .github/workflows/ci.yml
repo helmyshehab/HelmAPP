@@ -587,9 +587,10 @@ jobs:
             test/thailand-live-combo.test.ts \
             test/thailand-expansion-itinerary.test.ts \
             test/thailand-combo-quote-validation.integration.test.ts \
-            test/payment-refunds-http.integration.test.ts | tee "$out"
-          grep -Fx '# tests 68' "$out"
-          grep -Fx '# pass 68' "$out"
+            test/payment-refunds-http.integration.test.ts \
+            test/thailand-combo-flagship-legs.integration.test.ts | tee "$out"
+          grep -Fx '# tests 70' "$out"
+          grep -Fx '# pass 70' "$out"
           grep -Fx '# fail 0' "$out"
           grep -Fx '# skipped 0' "$out"
           grep -Fx '# todo 0' "$out"
@@ -926,7 +927,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f services/helm-backend/test/support/thailand-expansion-catalog.sql
           out="$(mktemp)"
           pnpm --filter @helm/helm-backend exec node --import tsx scripts/ops-thailand-combo-checkout-walkthrough.ts | tee "$out"
-          grep -Fx 'Cairo–Bangkok–Phuket journey: 25/25 passed, 0 failed, 0 skipped' "$out"
+          grep -Fx 'Cairo–Bangkok–Phuket journey: 29/29 passed, 0 failed, 0 skipped' "$out"
           pnpm --filter @helm/helm-backend exec node --import tsx scripts/ops-thailand-expansion-demo-walkthrough.ts
           pnpm --filter @helm/helm-backend exec node --import tsx scripts/ops-thailand-expansion-live-quotes.ts
 

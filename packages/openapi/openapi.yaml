@@ -5027,6 +5027,14 @@ components:
           description: >
             Set on accommodation (`stay`) rows to distinguish multiple overnight
             stays on one booking. Null for non-stay kinds.
+        serviceKey:
+          type: string
+          nullable: true
+          description: >
+            Stable booked-service identity when the booking stores one, such as
+            `combo-flight-outbound`, `combo-flight-domestic`, or
+            `combo-flight-return`. Null for older grouped rows. Travelers can
+            read this identity while confirmation details stay hidden.
         status: {type: string, enum: [pending, confirmed, needs_attention]}
         details:
           type: object
