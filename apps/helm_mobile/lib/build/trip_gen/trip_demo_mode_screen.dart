@@ -69,8 +69,23 @@ List<TripModeDayRead> phuketBookingTripModeDays(
           subtitle: start is String && end is String ? '$start – $end' : null,
         ));
   }
+  final orderedDays = days.keys.toList()..sort();
+  if (constraints['bookingKind'] == 'thailand_combo' && orderedDays.isNotEmpty) {
+    final lastDay = orderedDays.last;
+    final hasReturn = days[lastDay]!.any((stop) {
+      final label = stop.name.toLowerCase();
+      return label.contains('return') ||
+          (label.contains('hkt') && label.contains('cai'));
+    });
+    if (!hasReturn) {
+      days[lastDay] = [
+        ...days[lastDay]!,
+        const TripModeStopRead(name: 'Return flight still being confirmed'),
+      ];
+    }
+  }
   return [
-    for (final day in days.keys.toList()..sort())
+    for (final day in orderedDays)
       TripModeDayRead(
         title: 'Day $day in ${cities[day] ?? (constraints['bookingKind'] == 'thailand_combo' ? 'Thailand' : 'Phuket')}',
         stops: days[day]!,

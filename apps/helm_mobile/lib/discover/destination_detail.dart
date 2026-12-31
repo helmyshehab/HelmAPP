@@ -1,3 +1,5 @@
+import 'cover_alt.dart';
+
 /// Parsed published destination for the Discover overview screen.
 class DestinationDetail {
   const DestinationDetail({
@@ -56,18 +58,14 @@ class DestinationDetail {
 
   /// Prefer English cover alt; fall back to Arabic.
   String? get availableCoverAlt {
-    final en = coverAltEn?.trim();
-    if (en != null && en.isNotEmpty) return en;
-    final ar = coverAltAr?.trim();
-    if (ar != null && ar.isNotEmpty) return ar;
-    return null;
+    return usableCoverAlt(coverAltEn) ?? usableCoverAlt(coverAltAr);
   }
 
   /// Language-aware cover description for accessibility (`ar` prefers Arabic).
   String? coverAltForLanguage(String languageCode) {
     if (languageCode.toLowerCase() == 'ar') {
-      final ar = coverAltAr?.trim();
-      if (ar != null && ar.isNotEmpty) return ar;
+      final ar = usableCoverAlt(coverAltAr);
+      if (ar != null) return ar;
     }
     return availableCoverAlt;
   }

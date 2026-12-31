@@ -549,13 +549,6 @@ class _HelmShellState extends State<HelmShell> {
               _buildDestination = null;
               _buildPackageSnapshot = null;
               _openQuestionnaire = false;
-              // Leaving Profile/Build without signing in cancels a guest handoff.
-              if (_pendingHandoff != null &&
-                  widget.auth.session == null &&
-                  value != _profileIndex &&
-                  value != _buildIndex) {
-                _pendingHandoff = null;
-              }
             }
             index = value;
           }),

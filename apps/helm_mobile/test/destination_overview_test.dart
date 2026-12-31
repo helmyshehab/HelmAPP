@@ -346,7 +346,8 @@ void main() {
     expect(detailCalls, 2);
   });
 
-  testWidgets('back from overview returns to Discover list', (tester) async {
+  testWidgets('back from a group city returns to the destination group',
+      (tester) async {
     final mock = MockClient((request) async {
       if (request.url.path == '/v1/destinations') {
         return _jsonOk({
@@ -382,8 +383,7 @@ void main() {
     await tester.tap(find.byKey(const Key('destination-overview-back')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('discover-list')), findsOneWidget);
-    expect(find.byKey(const Key('explore-group-bali')), findsOneWidget);
+    expect(find.byKey(const Key('explore-group-screen-bali')), findsOneWidget);
     expect(find.byKey(const Key('destination-overview-ubud')), findsNothing);
   });
 

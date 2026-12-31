@@ -359,8 +359,9 @@ class _TripQuestionnaireDestinationStepState
         ],
         const SizedBox(height: HelmSpacing.md),
         Text(
-          'Bali planning continues with an area picker before dates. Demo '
-          'checkout stays on single-stay Ubud quotes.',
+          'Bali planning continues with an area picker before dates. Bangkok '
+          'and Phuket use Build checkout. Demo quote checkout stays on priced '
+          'Ubud stays.',
           key: const Key('trip-destination-note'),
           style: TextStyle(
             color: scheme.onSurfaceVariant,

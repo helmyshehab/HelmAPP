@@ -12,6 +12,25 @@ String newPhuketPlannerClientRequestKey() {
   return 'phuket-planner-${DateTime.now().toUtc().microsecondsSinceEpoch}-$suffix';
 }
 
+/// Reuse one payment key for the same accepted offer, including after the
+/// traveler leaves checkout and returns.
+String checkoutPayClientRequestKey(Map<String, dynamic> offer) {
+  final fingerprint = offer['offerFingerprint'];
+  if (fingerprint is String &&
+      fingerprint.length >= 8 &&
+      fingerprint.length <= 128) {
+    return fingerprint;
+  }
+  return newPhuketPlannerClientRequestKey();
+}
+
+/// Reuse one balance key for the same booking across retries.
+String checkoutBalanceClientRequestKey(String bookingId) {
+  final key = 'balance-$bookingId';
+  if (key.length >= 8 && key.length <= 128) return key;
+  return newPhuketPlannerClientRequestKey();
+}
+
 /// Maps questionnaire answers to the Prompt 5/6 planner request body.
 Map<String, dynamic> buildPhuketPlannerRequestBody(
   TripAnswers answers, {

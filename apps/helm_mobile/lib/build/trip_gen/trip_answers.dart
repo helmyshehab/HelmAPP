@@ -538,7 +538,10 @@ class TripAnswersValidation {
       departureError == null;
 }
 
-TripAnswersValidation validateTripAnswers(TripAnswers answers) {
+TripAnswersValidation validateTripAnswers(
+  TripAnswers answers, {
+  DateTime? now,
+}) {
   String? budgetError;
   final budget = answers.budgetEgp;
   if (budget == null) {
@@ -596,6 +599,8 @@ TripAnswersValidation validateTripAnswers(TripAnswers answers) {
         datesError = 'Choose arrival and departure dates.';
       } else if (!end.isAfter(start)) {
         datesError = 'Departure must be after arrival.';
+      } else if (now != null && _isPastCalendarDay(start, now)) {
+        datesError = 'Choose a start date that is today or later.';
       }
     case TripDateMode.flexibleRange:
       final start = answers.flexibleStartDate;
@@ -608,6 +613,8 @@ TripAnswersValidation validateTripAnswers(TripAnswers answers) {
           end.difference(start).inDays + 1 < nights) {
         datesError =
             'Your flexible window is shorter than $nights nights.';
+      } else if (now != null && _isPastCalendarDay(start, now)) {
+        datesError = 'Choose a start date that is today or later.';
       }
     case TripDateMode.preferredMonth:
       final month = answers.preferredMonth;
@@ -631,6 +638,12 @@ TripAnswersValidation validateTripAnswers(TripAnswers answers) {
     interestsError: interestsError,
     childrenError: childrenError,
   );
+}
+
+bool _isPastCalendarDay(DateTime value, DateTime now) {
+  final day = DateTime(value.year, value.month, value.day);
+  final today = DateTime(now.year, now.month, now.day);
+  return day.isBefore(today);
 }
 
 bool tripAnswersNeedDepartureCity(TripAnswers answers) {

@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../auth/traveler_session.dart';
 import '../build/trip_gen/breathtaking_services.dart';
+import '../build/trip_gen/phuket_planner_request.dart';
 import '../build/trip_gen/planner_strings.dart';
 import '../build/trip_gen/trip_demo_pricing.dart';
 import '../build/trip_gen/trip_preview_draft.dart';
@@ -361,6 +362,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
   String? _docError;
   bool _openingDoc = false;
   bool _payingBalance = false;
+  String? _balanceClientRequestKey;
   late int _generation;
   DialogRoute<void>? _documentRoute;
   Map<String, HotelChange> _hotelChanges = const {};
@@ -460,11 +462,12 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
       _docError = null;
     });
     try {
+      _balanceClientRequestKey ??=
+          checkoutBalanceClientRequestKey(_booking.id);
       final paid = await widget.api.payPhuketBookingBalance(
         accessToken: widget.accessToken,
         bookingId: _booking.id,
-        clientRequestKey:
-            'balance-${_booking.id}-${DateTime.now().toUtc().millisecondsSinceEpoch}',
+        clientRequestKey: _balanceClientRequestKey!,
       );
       if (!mounted) return;
       final attempt = paid['paymentAttempt'] as Map?;
