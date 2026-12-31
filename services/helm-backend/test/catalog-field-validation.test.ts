@@ -14,6 +14,9 @@ test('IANA timezone names are accepted and truncated labels are rejected', () =>
   assert.equal(isIanaTimeZone('Asia/Makassar'), true);
   assert.equal(isIanaTimeZone('Europe'), false);
   assert.equal(isIanaTimeZone('Asia/Indonesia'), false);
+  assert.equal(isIanaTimeZone('+07:00'), false);
+  assert.equal(isIanaTimeZone('-05'), false);
+  assert.throws(() => normalizeDestinationTimeZone(' +07:00 '), AppException);
   assert.equal(normalizeDestinationTimeZone(' Asia/Bangkok '), 'Asia/Bangkok');
   assert.equal(normalizeDestinationTimeZone(null), null);
   assert.throws(
