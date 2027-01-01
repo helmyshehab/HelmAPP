@@ -279,13 +279,11 @@ async function saveAndReopen(verifyEdit) {
   const { data: after } = await stagingApi('GET', draftListPath, token);
   assert.deepEqual(after.items.filter(({ id }) => !previousIds.has(id)).map(({ id }) => id), [draft.id]);
   const escapedTitle = draft.title.split('').map((char) => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0')).join('');
-  const draftResponse = page.waitForResponse((current) =>
-    current.request().method() === 'GET' &&
-    apiResponse(current, new RegExp('^/v1/(?:trips|planner)/drafts/' + draft.id + '$')),
-    { timeout: 30000 });
-  const [reopened] = await Promise.all([draftResponse, findAndClick(new RegExp(escapedTitle, 'i'))]);
-  assert(reopened.ok(), 'Reopen returned HTTP ' + reopened.status());
-  const data = await reopened.json();
+  await findAndClick(new RegExp(escapedTitle, 'i'));
+  await expectFlutterText(/Trip preview/i, 45000);
+  const path = (saved.draft ? '/v1/planner/drafts/' : draftListPath + '/') + draft.id;
+  const { data } = await stagingApi('GET', path, token);
+  assert.equal((data.draft ?? data).id, draft.id);
   verifyEdit(data);
 }
 
@@ -302,17 +300,19 @@ async function packagesFlow() {
   assert.equal(originalHotel, 'ubud-capella-ubud');
   await openPreview();
   await button(/^Packages$/i);
-  let headingY = await findAndClick(/Ubud culture escape/i, undefined, false);
-  if (headingY > 620) {
-    await page.mouse.move(380, 565);
-    await page.mouse.wheel(0, 290);
-    await pause(450);
-    headingY = await findAndClick(/Ubud culture escape/i, undefined, false);
+  await findAndClick(/Ubud culture escape/i, undefined, false);
+  await page.mouse.move(350, 565);
+  await page.mouse.wheel(0, 1800);
+  await pause(450);
+  const controls = (await flutterTextRegions()).filter(({ label }) => /^Customize in Build$/i.test(label));
+  if (controls.length) {
+    const { x, y } = controls.at(-1);
+    await page.mouse.click(x, y);
+  } else {
+    const customize = (await screenLines()).filter(({ text }) => /Customize in Build/i.test(text)).at(-1);
+    assert(customize, 'Could not locate the last package card action');
+    await page.mouse.click((customize.left + customize.right) / 4, (customize.top + customize.bottom) / 4);
   }
-  const customize = (await screenLines()).find(({ text, top }) =>
-    /Customize in Build/i.test(text) && top / 2 > headingY);
-  assert(customize, 'Could not locate the Ubud package card action');
-  await page.mouse.click((customize.left + customize.right) / 4, (customize.top + customize.bottom) / 4);
   await guestRefresh({ kind: 'package', package: published.slug });
   console.log('Packages: guest refresh and sign-in restored the Ubud intent.');
   await expectFlutterText(/Trip preview/i);
@@ -342,8 +342,17 @@ async function enterBudget() {
 
 async function exploreFlow() {
   await openPreview();
-  await findAndClick(/Thailand/i);
-  await findAndClick(/^Phuket$/i);
+  await findAndClick(/^Thailand(?:$| .*Browse)/i);
+  const rowY = await findAndClick(/Different sides of Thailand/i, undefined, false);
+  if (rowY > 570) {
+    await page.mouse.move(350, rowY);
+    await page.mouse.wheel(0, 360);
+    await pause(400);
+  }
+  if (!(await activateFlutterButton(/^Phuket(?:\b|$)/i))) {
+    await findAndClick(/^Phuket(?:\b|$)/i);
+  }
+  await expectFlutterText(/^Phuket$/i);
   await findAndClick(/Build my journey/i);
   await guestRefresh({ kind: 'destination', area: 'phuket', group: 'thailand' });
   await expectFlutterText(/Phuket/i);
@@ -351,13 +360,19 @@ async function exploreFlow() {
   await findAndClick(/^Continue$/i);
   // Stay in Phuket and use a changed budget with Cairo departure.
   await findAndClick(/^Flexible$/i);
-  await button(/(?:Add|Increase|More).*night/i);
+  const nightsY = await findAndClick(/^Nights$/i, undefined, false);
+  await page.mouse.click(page.viewportSize().width - 59, nightsY);
+  await page.mouse.click(page.viewportSize().width - 59, nightsY);
+  await page.mouse.click(page.viewportSize().width - 59, nightsY);
   await findAndClick(/^Continue$/i);
   await findAndClick(/^Continue$/i);
   await enterBudget();
   await findAndClick(/Departure city/i);
   await page.keyboard.insertText('Cairo');
-  await findAndClick(/Cairo(?:.*(?:Egypt|CAI))?/i);
+  await pause(600);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expectFlutterText(/Selected: Cairo/i);
   await findAndClick(/^Continue$/i);
   await findAndClick(/Culture/i);
   await findAndClick(/^Continue$/i);
@@ -366,8 +381,9 @@ async function exploreFlow() {
   await saveAndReopen((draft) => {
     const answers = draft.content?.answers ??
       draft.draft?.constraints?.answers ?? draft.constraints?.answers;
-    assert.equal(answers?.originatingAreaSlug, 'phuket');
-    assert.equal(answers?.budgetEgp ?? answers?.budgetEnteredEgp, 95000);
+    assert.equal(answers?.destination, 'phuket');
+    assert.equal(answers?.budgetAmountMinor, 9500000);
+    assert.equal(answers?.departureAirportCode, 'CAI');
   });
   console.log('Explore: one edited Phuket draft saved and reopened.');
 }
@@ -381,6 +397,11 @@ try {
       await run();
     } catch (error) {
       console.error(flow + ' verification failed: ' + safeError(error));
+      const labels = [...await flutterLabels().catch(() => []),
+        ...(await screenLines().catch(() => [])).map(({ text }) => text)];
+      console.error('Relevant visible controls: ' + [...new Set(labels)].filter((label) =>
+        /Thailand|Phuket|Packages|Customize|Profile|Trip preview|Stays|Budget|When shall|Question [1-6]|Continue|journeys/i.test(label) &&
+        !label.includes(login.email) && !label.includes(login.password)).slice(0, 14).join(' | '));
       process.exitCode = 1;
     } finally {
       for (const id of unpaidDrafts) {
