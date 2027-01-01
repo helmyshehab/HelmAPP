@@ -407,12 +407,19 @@ async function exploreFlow() {
   await findAndClick(/^Continue$/i);
   await findAndClick(/^Continue$/i);
   await enterBudget();
-  await findAndClick(/Departure city/i);
+  const departure = await findAndClick(/^Departure city$/i, { x: 35, y: 650 }, false);
+  await page.mouse.click(page.viewportSize().width / 2, departure + 10);
+  const search = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return apiResponse(response, /^[/]v1[/]geo[/]cities$/) &&
+      url.searchParams.get('q')?.toLowerCase() === 'cairo';
+  }, { timeout: 25000 });
   await page.keyboard.insertText('Cairo');
-  await pause(600);
-  await page.keyboard.press('ArrowDown');
+  assert((await search).ok(), 'Cairo city lookup did not load');
+  await expectFlutterText(/Cairo.*Egypt/i);
   await page.keyboard.press('Enter');
   await expectFlutterText(/Selected: Cairo/i);
+  console.log('Explore: set the budget to EGP 95,000 and selected Cairo.');
   await findAndClick(/^Continue$/i);
   await findAndClick(/^Continue$/i);
   await findAndClick(/^See trip preview$/i);
