@@ -400,6 +400,97 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /v1/admin/refunds:
+    get:
+      operationId: listStaffPaymentRefunds
+      summary: Read a booking's refund ledger and settled charges as staff
+      tags: [payments]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: bookingId
+          in: query
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Refunds, eligible charges, and booked totals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffPaymentRefundLedger"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: requestStaffPaymentRefund
+      summary: Request a refund on a settled charge as an administrator
+      description: Reuse the same clientRequestKey when retrying the same refund request.
+      tags: [payments]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StaffPaymentRefundRequest"
+      responses:
+        "200":
+          description: The new or existing refund and whether it was created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [refund, created]
+                properties:
+                  refund:
+                    $ref: "#/components/schemas/StaffPaymentRefund"
+                  created: {type: boolean}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/admin/refunds/{refundId}/retry:
+    post:
+      operationId: retryStaffPaymentRefund
+      summary: Reconcile or retry an existing refund as an administrator
+      tags: [payments]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: refundId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Current refund state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffPaymentRefund"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /v1/admin/trips/demo-bookings:
     get:
       operationId: listStaffDemoTripBookings
@@ -4970,6 +5061,78 @@ components:
         balanceDueDate: {type: string, format: date, nullable: true}
         syntheticPricing: {type: boolean}
         mockPayment: {type: boolean}
+    StaffPaymentRefundRequest:
+      type: object
+      additionalProperties: false
+      required: [bookingId, paymentIntentId, amountMinor, reason, clientRequestKey]
+      properties:
+        bookingId: {type: string, format: uuid}
+        paymentIntentId: {type: string, format: uuid}
+        amountMinor: {type: integer, minimum: 1, maximum: 9007199254740991}
+        reason: {type: string, minLength: 1, maxLength: 500}
+        clientRequestKey:
+          type: string
+          pattern: '^\S{8,200}$'
+    StaffPaymentRefund:
+      type: object
+      required:
+        - id
+        - bookingId
+        - paymentIntentId
+        - amountMinor
+        - currency
+        - clientRequestKey
+        - provider
+        - mock
+        - reason
+        - status
+        - providerRefundRef
+        - succeededAt
+        - failedAt
+        - failureReason
+        - requestedAt
+        - requestedBy
+      properties:
+        id: {type: string, format: uuid}
+        bookingId: {type: string, format: uuid}
+        paymentIntentId: {type: string, format: uuid}
+        amountMinor: {type: integer}
+        currency: {type: string}
+        clientRequestKey: {type: string}
+        provider: {type: string}
+        mock: {type: boolean}
+        reason: {type: string}
+        status: {type: string, enum: [requested, succeeded, failed]}
+        providerRefundRef: {type: string, nullable: true}
+        succeededAt: {type: string, nullable: true}
+        failedAt: {type: string, nullable: true}
+        failureReason: {type: string, nullable: true}
+        requestedAt: {type: string}
+        requestedBy: {type: string, format: uuid}
+    StaffPaymentRefundLedger:
+      type: object
+      required: [currency, amountPaidMinor, amountRefundedMinor, pendingRefundMinor, charges, refunds]
+      properties:
+        currency: {type: string}
+        amountPaidMinor: {type: integer}
+        amountRefundedMinor: {type: integer}
+        pendingRefundMinor: {type: integer}
+        charges:
+          type: array
+          items:
+            type: object
+            required: [id, purpose, amountMinor, currency, refundedMinor, pendingRefundMinor]
+            properties:
+              id: {type: string, format: uuid}
+              purpose: {type: string}
+              amountMinor: {type: integer}
+              currency: {type: string}
+              refundedMinor: {type: integer}
+              pendingRefundMinor: {type: integer}
+        refunds:
+          type: array
+          items:
+            $ref: "#/components/schemas/StaffPaymentRefund"
     PhuketCheckoutOffer:
       type: object
       additionalProperties: true

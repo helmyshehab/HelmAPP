@@ -252,6 +252,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a booking's refund ledger and settled charges as staff */
+        get: operations["listStaffPaymentRefunds"];
+        put?: never;
+        /**
+         * Request a refund on a settled charge as an administrator
+         * @description Reuse the same clientRequestKey when retrying the same refund request.
+         */
+        post: operations["requestStaffPaymentRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/refunds/{refundId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reconcile or retry an existing refund as an administrator */
+        post: operations["retryStaffPaymentRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/trips/demo-bookings": {
         parameters: {
             query?: never;
@@ -2634,6 +2672,54 @@ export interface components {
             balanceDueDate?: string | null;
             syntheticPricing?: boolean;
             mockPayment?: boolean;
+        };
+        StaffPaymentRefundRequest: {
+            /** Format: uuid */
+            bookingId: string;
+            /** Format: uuid */
+            paymentIntentId: string;
+            amountMinor: number;
+            reason: string;
+            clientRequestKey: string;
+        };
+        StaffPaymentRefund: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            bookingId: string;
+            /** Format: uuid */
+            paymentIntentId: string;
+            amountMinor: number;
+            currency: string;
+            clientRequestKey: string;
+            provider: string;
+            mock: boolean;
+            reason: string;
+            /** @enum {string} */
+            status: "requested" | "succeeded" | "failed";
+            providerRefundRef: string | null;
+            succeededAt: string | null;
+            failedAt: string | null;
+            failureReason: string | null;
+            requestedAt: string;
+            /** Format: uuid */
+            requestedBy: string;
+        };
+        StaffPaymentRefundLedger: {
+            currency: string;
+            amountPaidMinor: number;
+            amountRefundedMinor: number;
+            pendingRefundMinor: number;
+            charges: {
+                /** Format: uuid */
+                id: string;
+                purpose: string;
+                amountMinor: number;
+                currency: string;
+                refundedMinor: number;
+                pendingRefundMinor: number;
+            }[];
+            refunds: components["schemas"]["StaffPaymentRefund"][];
         };
         PhuketCheckoutOffer: {
             offerToken: string;
@@ -5255,6 +5341,91 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    listStaffPaymentRefunds: {
+        parameters: {
+            query: {
+                bookingId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Refunds, eligible charges, and booked totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffPaymentRefundLedger"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    requestStaffPaymentRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffPaymentRefundRequest"];
+            };
+        };
+        responses: {
+            /** @description The new or existing refund and whether it was created */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        refund: components["schemas"]["StaffPaymentRefund"];
+                        created: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    retryStaffPaymentRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                refundId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current refund state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffPaymentRefund"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listStaffDemoTripBookings: {
