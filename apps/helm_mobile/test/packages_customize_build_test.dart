@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 import 'package:helm_mobile/auth/fake_traveler_auth.dart';
 import 'package:helm_mobile/auth/traveler_session.dart';
+import 'package:helm_mobile/build/pending_build_storage.dart';
 import 'package:helm_mobile/build/trip_gen/trip_preview_draft.dart';
 import 'package:helm_mobile/main.dart' show HelmShell;
 import 'package:helm_mobile/packages/istanbul_package_fixture.dart';
@@ -203,10 +204,12 @@ void main() {
   });
 
   testWidgets(
-    'Customize opens Build editor with package defaults after sign-in',
+    'Customize restores package defaults after refreshing before sign-in',
     (tester) async {
+      var packageReads = 0;
       final mock = MockClient((request) async {
         if (_isPackagesList(request)) {
+          packageReads++;
           return _json({
             'items': [_packageJson()]
           });
@@ -226,15 +229,27 @@ void main() {
         return http.Response(
             'unexpected ${request.method} ${request.url}', 500);
       });
-      final auth = FakeTravelerAuth();
+      final auth = FakeTravelerAuth()..nextSignInError = StateError('retry');
+      String? savedIntent;
+      final storage = PendingBuildStorage(
+        read: () => savedIntent,
+        write: (value) => savedIntent = value,
+      );
       final client =
           HelmApiClient(baseUrl: 'https://api.test', httpClient: mock);
 
       await tester.pumpWidget(
-        MaterialApp(home: HelmShell(auth: auth, apiClient: client)),
+        MaterialApp(home: HelmShell(auth: auth, apiClient: client, pendingBuildStorage: storage)),
       );
       await tester.pumpAndSettle();
       await _openCustomize(tester);
+      expect(jsonDecode(savedIntent!).keys, unorderedEquals(['kind', 'createdAt', 'package']));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HelmShell(key: const ValueKey('refreshed'), auth: auth, apiClient: client, pendingBuildStorage: storage),
+        ),
+      );
+      await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('profile-pending-handoff')), findsOneWidget);
       await tester.enterText(
@@ -247,6 +262,12 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('profile-sign-in-submit')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('profile-auth-error')), findsOneWidget);
+      expect(savedIntent, isNotNull);
+      await tester.tap(find.byKey(const Key('profile-sign-in-submit')));
+      await tester.pumpAndSettle();
+      expect(packageReads, 2);
+      expect(savedIntent, isNull);
 
       expect(find.byKey(const Key('trip-preview')), findsOneWidget);
       await showPreviewSection(tester, 'Stays');

@@ -6,6 +6,7 @@ import 'auth/fake_traveler_auth.dart';
 import 'auth/supabase_traveler_auth.dart';
 import 'auth/traveler_session.dart';
 import 'build/pending_build_handoff.dart';
+import 'build/pending_build_storage.dart';
 import 'build/trip_gen/booked_trip_view.dart';
 import 'build/trip_gen/breathtaking_screen.dart';
 import 'build/trip_gen/breathtaking_services.dart';
@@ -16,6 +17,7 @@ import 'build/trip_gen/trip_mode_access.dart';
 import 'build/trip_gen/trip_preview_draft.dart';
 import 'config/api_config.dart';
 import 'config/build_info.dart';
+import 'discover/destination_group.dart';
 import 'support/support_inbox_page.dart';
 import 'tabs/booking_document.dart';
 import 'tabs/build_tab.dart';
@@ -88,12 +90,14 @@ class HelmShell extends StatefulWidget {
     this.themeController,
     this.apiClient,
     this.allowDemoStaffConfirmation = false,
+    this.pendingBuildStorage = const PendingBuildStorage(),
   });
 
   final TravelerAuth auth;
   final HelmThemeController? themeController;
   final HelmApiClient? apiClient;
   final bool allowDemoStaffConfirmation;
+  final PendingBuildStorage pendingBuildStorage;
 
   @override
   State<HelmShell> createState() => _HelmShellState();
@@ -114,6 +118,8 @@ class _HelmShellState extends State<HelmShell> {
   bool _openQuestionnaire = false;
   bool _openMoneyTakesYou = false;
   PendingBuildHandoff? _pendingHandoff;
+  bool _restoredBuildHandoff = false;
+  PendingBuildHandoff? _resolvingHandoff;
   final GlobalKey _buildTabKey = GlobalKey();
   Route<void>? _tripModeRoute;
   DialogRoute<void>? _tripDocumentRoute;
@@ -126,6 +132,19 @@ class _HelmShellState extends State<HelmShell> {
     _authGeneration = widget.auth.authGeneration;
     _lastSession = widget.auth.session;
     widget.auth.sessionListenable.addListener(_onAuthChanged);
+    final saved = widget.pendingBuildStorage.read();
+    _pendingHandoff = PendingBuildHandoff.decodeForRefresh(saved);
+    if (_pendingHandoff != null) {
+      _restoredBuildHandoff = true;
+      index = _profileIndex;
+      if (_lastSession != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _resumePendingHandoff();
+        });
+      }
+    } else if (saved != null) {
+      widget.pendingBuildStorage.write(null);
+    }
   }
 
   @override
@@ -138,6 +157,7 @@ class _HelmShellState extends State<HelmShell> {
     if (_authGeneration != widget.auth.authGeneration) {
       final previous = _lastSession;
       if (previous != null) {
+        _setPendingHandoff(null);
         BreathtakingServices(widget.apiClient ?? HelmApiClient(baseUrl: ApiConfig.apiBaseUrl), previous.accessToken)
             .clearAlerts(previous.userId);
       }
@@ -157,24 +177,117 @@ class _HelmShellState extends State<HelmShell> {
     final session = widget.auth.session;
     final wasSignedOut = _lastSession == null;
     _lastSession = session;
-    if (session != null && wasSignedOut) {
-      final handoff = _pendingHandoff;
-      if (handoff != null) {
-        setState(() {
-          _pendingHandoff = null;
-          _buildDestination = handoff.destination;
-          _buildInterests = handoff.interests;
-          _buildOriginatingAreaSlug = handoff.originatingAreaSlug;
-          _buildDestinationGroupId = handoff.destinationGroupId;
-          _buildPackageSnapshot = handoff.packageSnapshot;
-          _openQuestionnaire =
-              handoff.kind == PendingBuildHandoffKind.newJourney;
-          _openMoneyTakesYou =
-              handoff.kind == PendingBuildHandoffKind.moneyTakesYou;
-          index = _buildIndex;
-        });
-      }
+    if (session != null && wasSignedOut) _resumePendingHandoff();
+  }
+
+  void _setPendingHandoff(PendingBuildHandoff? handoff) {
+    _pendingHandoff = handoff;
+    _restoredBuildHandoff = false;
+    widget.pendingBuildStorage.write(handoff?.encodeForRefresh());
+  }
+
+  Future<void> _resumePendingHandoff() async {
+    final handoff = _pendingHandoff;
+    final session = widget.auth.session;
+    if (handoff == null || session == null ||
+        identical(handoff, _resolvingHandoff)) {
+      return;
     }
+    if (!_restoredBuildHandoff) {
+      _openHandoffInBuild(handoff);
+      return;
+    }
+
+    final generation = widget.auth.authGeneration;
+    bool isCurrent() => mounted &&
+        identical(_pendingHandoff, handoff) &&
+        widget.auth.authGeneration == generation;
+
+    _resolvingHandoff = handoff;
+    try {
+      final restored = await _revalidateHandoff(handoff)
+          .timeout(const Duration(seconds: 15));
+      if (!isCurrent()) return;
+      if (restored == null) {
+        setState(() => _setPendingHandoff(null));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This trip idea is no longer available. Choose another to continue.'),
+          ),
+        );
+        return;
+      }
+      _openHandoffInBuild(restored);
+    } catch (_) {
+      if (!isCurrent()) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Could not reopen your trip idea. Try again.'),
+          action: SnackBarAction(
+            label: 'Retry',
+            onPressed: () {
+              if (isCurrent()) _resumePendingHandoff();
+            },
+          ),
+        ),
+      );
+    } finally {
+      if (identical(_resolvingHandoff, handoff)) _resolvingHandoff = null;
+    }
+  }
+
+  Future<PendingBuildHandoff?> _revalidateHandoff(
+    PendingBuildHandoff handoff,
+  ) async {
+    final api = widget.apiClient ?? HelmApiClient(baseUrl: ApiConfig.apiBaseUrl);
+    switch (handoff.kind) {
+      case PendingBuildHandoffKind.destination:
+        final slug = handoff.originatingAreaSlug!;
+        final group = destinationGroupForSlug(slug);
+        if (group == null ||
+            group.id != handoff.destinationGroupId ||
+            !group.plannableMemberSlugs.contains(slug)) {
+          return null;
+        }
+        final destination = group.id == 'thailand'
+            ? TripDestinationChoice.thailand
+            : TripDestinationChoice.ubud;
+        if (destination != handoff.destination) return null;
+        final response =
+            await api.listDestinations(country: group.countryCode, q: slug, limit: 100);
+        final items = response['items'] as List<dynamic>;
+        return items.any((item) => item is Map && item['slug'] == slug)
+            ? handoff
+            : null;
+      case PendingBuildHandoffKind.package:
+        final response = await api.listPackages();
+        final items = response['items'] as List<dynamic>;
+        for (final item in items) {
+          if (item is! Map || item['slug'] != handoff.packageSlug) continue;
+          final content = item['content'];
+          if (content is! Map<String, dynamic>) return null;
+          final snapshot = tryParseTripPreviewDraft(content);
+          return snapshot == null ? null : PendingBuildHandoff.package(snapshot);
+        }
+        return null;
+      case PendingBuildHandoffKind.newJourney:
+      case PendingBuildHandoffKind.moneyTakesYou:
+        return handoff;
+    }
+  }
+
+  void _openHandoffInBuild(PendingBuildHandoff handoff) {
+    setState(() {
+      _buildDestination = handoff.destination;
+      _buildInterests = handoff.interests;
+      _buildOriginatingAreaSlug = handoff.originatingAreaSlug;
+      _buildDestinationGroupId = handoff.destinationGroupId;
+      _buildPackageSnapshot = handoff.packageSnapshot;
+      _openQuestionnaire = handoff.kind == PendingBuildHandoffKind.newJourney;
+      _openMoneyTakesYou = handoff.kind == PendingBuildHandoffKind.moneyTakesYou;
+      index = _buildIndex;
+      _setPendingHandoff(null);
+    });
   }
 
   void _requestBuildDestination(
@@ -185,7 +298,7 @@ class _HelmShellState extends State<HelmShell> {
   }) {
     if (widget.auth.session != null) {
       setState(() {
-        _pendingHandoff = null;
+        _setPendingHandoff(null);
         _buildPackageSnapshot = null;
         _buildDestination = destination;
         _buildInterests = interests;
@@ -201,20 +314,23 @@ class _HelmShellState extends State<HelmShell> {
       _buildOriginatingAreaSlug = null;
       _buildDestinationGroupId = null;
       _buildPackageSnapshot = null;
-      _pendingHandoff = PendingBuildHandoff.destination(
+      _setPendingHandoff(PendingBuildHandoff.destination(
         destination,
         interests: interests,
         originatingAreaSlug: originatingAreaSlug,
         destinationGroupId: destinationGroupId,
-      );
+      ));
       index = _profileIndex;
     });
   }
 
-  void _requestCustomizePackage(TripPreviewDraftSnapshot snapshot) {
+  void _requestCustomizePackage(
+    TripPreviewDraftSnapshot snapshot,
+    String? slug,
+  ) {
     if (widget.auth.session != null) {
       setState(() {
-        _pendingHandoff = null;
+        _setPendingHandoff(null);
         _buildDestination = null;
         _buildPackageSnapshot = snapshot;
         index = _buildIndex;
@@ -224,7 +340,7 @@ class _HelmShellState extends State<HelmShell> {
     setState(() {
       _buildDestination = null;
       _buildPackageSnapshot = null;
-      _pendingHandoff = PendingBuildHandoff.package(snapshot);
+      _setPendingHandoff(PendingBuildHandoff.package(snapshot, packageSlug: slug));
       index = _profileIndex;
     });
   }
@@ -232,7 +348,7 @@ class _HelmShellState extends State<HelmShell> {
   void _requestNewJourney() {
     if (widget.auth.session != null) {
       setState(() {
-        _pendingHandoff = null;
+        _setPendingHandoff(null);
         _buildDestination = null;
         _buildPackageSnapshot = null;
         _openMoneyTakesYou = false;
@@ -246,14 +362,14 @@ class _HelmShellState extends State<HelmShell> {
       _buildPackageSnapshot = null;
       _openQuestionnaire = false;
       _openMoneyTakesYou = false;
-      _pendingHandoff = const PendingBuildHandoff.newJourney();
+      _setPendingHandoff(const PendingBuildHandoff.newJourney());
       index = _profileIndex;
     });
   }
 
   void _cancelBuildHandoff() {
     setState(() {
-      _pendingHandoff = null;
+      _setPendingHandoff(null);
       index = _exploreIndex;
     });
   }
@@ -262,7 +378,7 @@ class _HelmShellState extends State<HelmShell> {
   void _goToExplore() {
     Navigator.of(context).popUntil((route) => route.isFirst);
     setState(() {
-      _pendingHandoff = null;
+      _setPendingHandoff(null);
       _buildDestination = null;
       _buildInterests = const {};
       _buildOriginatingAreaSlug = null;
@@ -277,7 +393,7 @@ class _HelmShellState extends State<HelmShell> {
   void _goToTrips() {
     Navigator.of(context).popUntil((route) => route.isFirst);
     setState(() {
-      _pendingHandoff = null;
+      _setPendingHandoff(null);
       _buildDestination = null;
       _buildInterests = const {};
       _buildOriginatingAreaSlug = null;

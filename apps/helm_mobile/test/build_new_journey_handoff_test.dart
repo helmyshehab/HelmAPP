@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 import 'package:helm_mobile/auth/fake_traveler_auth.dart';
+import 'package:helm_mobile/build/pending_build_storage.dart';
 import 'package:helm_mobile/build/trip_gen/trip_questionnaire_screen.dart';
 import 'package:helm_mobile/main.dart' show HelmShell;
 import 'package:http/http.dart' as http;
@@ -107,8 +108,13 @@ void main() {
     'cancel new-journey handoff then ordinary Profile sign-in stays on Profile',
     (tester) async {
       final auth = FakeTravelerAuth();
+      String? savedIntent;
+      final storage = PendingBuildStorage(
+        read: () => savedIntent,
+        write: (value) => savedIntent = value,
+      );
       await tester.pumpWidget(
-        MaterialApp(home: HelmShell(auth: auth, apiClient: _client())),
+        MaterialApp(home: HelmShell(auth: auth, apiClient: _client(), pendingBuildStorage: storage)),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Build'));
@@ -116,7 +122,9 @@ void main() {
       await tester.tap(find.byKey(const Key('build-my-trip')));
       await tester.pumpAndSettle();
 
+      expect(savedIntent, isNotNull);
       await tester.tap(find.byKey(const Key('profile-cancel-handoff')));
+      expect(savedIntent, isNull);
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Profile'));
