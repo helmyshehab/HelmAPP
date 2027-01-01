@@ -17,6 +17,11 @@ on:
           - fresh-and-canary
           - verify-fixture
           - verify-guest-onboarding
+      guest_flow:
+        description: Guest onboarding entry point to walk
+        type: choice
+        default: both
+        options: [both, packages, explore]
       booking_id:
         description: Dedicated booking ID when inspecting, resuming, or verifying a retained fixture
         required: false
@@ -103,6 +108,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     env:
+      HELM_GUEST_FLOW: ${{ inputs.guest_flow }}
       HELM_EXPECTED_DEPLOY: ${{ inputs.preview_sha }}
     steps:
       - uses: actions/checkout@v4

@@ -353,6 +353,32 @@ async function enterBudget() {
   await page.keyboard.insertText('95000');
 }
 
+async function openPhuketBuild() {
+  await enableFlutterSemantics();
+  const target = page.getByRole('button', { name: /^Build my journey$/i }).first();
+  for (let i = 0; i < 12; i += 1) {
+    if ((await target.count()) && await target.isEnabled()) {
+      await target.dispatchEvent('click', { detail: 0 });
+      await pause(400);
+      if ((await flutterLabels()).some((label) => /Sign in to continue the trip you started/i.test(label))) {
+        return;
+      }
+    }
+    const lines = await screenLines();
+    if (lines.some(({ text }) => /Sign in to continue the trip you started/i.test(text))) return;
+    const printed = lines.find(({ text }) => /Build my journey/i.test(text));
+    if (printed) {
+      await page.mouse.click((printed.left + printed.right) / 4, (printed.top + printed.bottom) / 4);
+      await pause(550);
+    } else {
+      await page.mouse.move(38, 380);
+      await page.mouse.wheel(0, 300);
+      await pause(350);
+    }
+  }
+  throw new Error('The Phuket Build button did not open Profile');
+}
+
 async function exploreFlow() {
   await openPreview();
   await clickText(/Find your next destination/i);
@@ -366,10 +392,7 @@ async function exploreFlow() {
     apiResponse(response, /^[/]v1[/]destinations[/]phuket$/), { timeout: 25000 });
   await page.mouse.click((row.left + row.right) / 4, (row.top + row.bottom) / 4);
   assert((await overview).ok(), 'The Phuket overview did not load');
-  await page.mouse.move(335, 620);
-  await page.mouse.wheel(0, 5000);
-  await pause(450);
-  await clickText(/^Build my journey$/i, 12000);
+  await openPhuketBuild();
   if (!(await guestRefresh({ kind: 'destination', area: 'phuket', group: 'thailand' }))) return;
   await expectFlutterText(/Phuket/i);
   console.log('Explore: guest refresh and sign-in restored the Phuket intent.');
@@ -408,7 +431,9 @@ try {
   const bundle = await page.request.get(staging + 'main.dart.js?revision=' + revision);
   assert(bundle.ok() && (await bundle.text()).includes(revision), 'Expected deployed web revision was not served');
   console.log('Verified deployed web revision ' + revision);
-  for (const [flow, run] of [['Packages', packagesFlow], ['Explore', exploreFlow]]) {
+  const flows = [['Packages', packagesFlow], ['Explore', exploreFlow]];
+  const only = process.env.HELM_GUEST_FLOW || 'both';
+  for (const [flow, run] of flows.filter(([name]) => only === 'both' || only === name.toLowerCase())) {
     try {
       await run();
     } catch (error) {
