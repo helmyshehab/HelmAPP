@@ -355,27 +355,17 @@ async function enterBudget() {
 
 async function exploreFlow() {
   await openPreview();
-  // Scroll at the outer edge so the interactive globe does not take the wheel.
-  await page.mouse.move(32, 720);
-  await page.mouse.wheel(0, 940);
-  await pause(550);
-  const thailand = await screenMatch(/^Thailand$/i);
-  if ((thailand.top + thailand.bottom) / 4 > 745) {
-    await page.mouse.move(32, 710);
-    await page.mouse.wheel(0, 340);
-    await pause(420);
-  }
-  await clickText(/^Thailand$/i);
-  const rowY = await findAndClick(/Different sides of Thailand/i, undefined, false);
-  if (rowY > 570) {
-    await page.mouse.move(350, rowY);
-    await page.mouse.wheel(0, 360);
-    await pause(400);
-  }
-  if (!(await activateFlutterButton(/^Phuket(?:\b|$)/i))) {
-    await findAndClick(/^Phuket(?:\b|$)/i);
-  }
-  await expectFlutterText(/^Phuket$/i);
+  await clickText(/Find your next destination/i);
+  await page.keyboard.insertText('Phuket');
+  const heading = await screenMatch(/^Destinations$/i, 40000);
+  const row = (await screenLines()).find(({ text, top }) =>
+    /^Phuket$/i.test(text) && top > heading.bottom);
+  assert(row, 'Could not locate the Phuket search result below Destinations');
+  const overview = page.waitForResponse((response) =>
+    response.request().method() === 'GET' &&
+    apiResponse(response, /^[/]v1[/]destinations[/]phuket$/), { timeout: 25000 });
+  await page.mouse.click((row.left + row.right) / 4, (row.top + row.bottom) / 4);
+  assert((await overview).ok(), 'The Phuket overview did not load');
   await findAndClick(/Build my journey/i);
   if (!(await guestRefresh({ kind: 'destination', area: 'phuket', group: 'thailand' }))) return;
   await expectFlutterText(/Phuket/i);
