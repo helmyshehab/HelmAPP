@@ -273,7 +273,7 @@ function apiResponse(response, path) {
   return url.origin === api && path.test(url.pathname);
 }
 
-async function saveAndReopen(verifyEdit) {
+async function saveAndReopen(verifyEdit, previewHeading = /Trip preview/i) {
   const { data: before } = await stagingApi('GET', draftListPath, token);
   const previousIds = new Set(before.items.map(({ id }) => id));
   const savedResponse = page.waitForResponse((response) =>
@@ -293,7 +293,7 @@ async function saveAndReopen(verifyEdit) {
   assert.deepEqual(after.items.filter(({ id }) => !previousIds.has(id)).map(({ id }) => id), [draft.id]);
   const escapedTitle = draft.title.split('').map((char) => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0')).join('');
   await findAndClick(new RegExp(escapedTitle, 'i'));
-  await expectFlutterText(/Trip preview/i, 45000);
+  await expectFlutterText(previewHeading, 45000);
   const path = (saved.draft ? '/v1/planner/drafts/' : draftListPath + '/') + draft.id;
   const { data } = await stagingApi('GET', path, token);
   assert.equal((data.draft ?? data).id, draft.id);
@@ -423,14 +423,15 @@ async function exploreFlow() {
   await findAndClick(/^Continue$/i);
   await findAndClick(/^Continue$/i);
   await findAndClick(/^See trip preview$/i);
-  await expectFlutterText(/Trip preview/i, 45000);
+  const phuketPreview = /Your days in Phuket/i;
+  await expectFlutterText(phuketPreview, 45000);
   await saveAndReopen((draft) => {
     const answers = draft.content?.answers ??
       draft.draft?.constraints?.answers ?? draft.constraints?.answers;
     assert.equal(answers?.destination, 'phuket');
     assert.equal(answers?.budgetAmountMinor, 9500000);
     assert.equal(answers?.departureAirportCode, 'CAI');
-  });
+  }, phuketPreview);
   console.log('Explore: one edited Phuket draft saved and reopened.');
 }
 
