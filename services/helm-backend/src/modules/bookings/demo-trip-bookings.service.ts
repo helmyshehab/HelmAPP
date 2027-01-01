@@ -29,6 +29,7 @@ import {
 import { MANUAL_HOTEL_BOOKING_KINDS, documentContentMatches } from './domain/manual-stay-reservation';
 import { supersededThailandStay } from './thailand-stay-cancellation.service';
 import { canCollectPlannerBalance } from './domain/phuket-deposit';
+import { bookingFulfillmentStatus, canOpenTripMode } from './domain/booking-fulfillment';
 import { thailandComboTripModeItinerary } from './domain/thailand-combo-trip-mode';
 
 export type DemoBookingServiceItem = {
@@ -61,7 +62,8 @@ type DemoTripBooking = {
   createdAt: string;
   bookingKind?: 'ubud_demo' | 'phuket_planner' | 'thailand_combo' | 'bali_stay_mock';
   paymentStatus?: 'awaiting_payment' | 'deposit_paid' | 'paid_in_full';
-  fulfillmentStatus?: 'awaiting_operations' | 'confirmed';
+  fulfillmentStatus: ReturnType<typeof bookingFulfillmentStatus>;
+  tripModeAvailable: boolean;
   currency?: string;
   totalMinor?: number;
   depositMinor?: number;
@@ -87,6 +89,7 @@ type StaffDemoTripBooking = Pick<
   | 'bookingKind'
   | 'paymentStatus'
   | 'fulfillmentStatus'
+  | 'tripModeAvailable'
   | 'currency'
   | 'totalMinor'
   | 'amountPaidMinor'
@@ -157,12 +160,7 @@ function mapService(row: ServiceRow): DemoBookingServiceItem {
   };
 }
 
-function bookingStatus(services: DemoBookingServiceItem[]): DemoTripBooking['status'] {
-  if (services.length === 0) return 'pending_confirmation';
-  return services.every((s) => s.status === 'confirmed')
-    ? 'confirmed'
-    : 'pending_confirmation';
-}
+type BookingHeader = Omit<DemoTripBooking, 'services' | 'status' | 'fulfillmentStatus' | 'tripModeAvailable'>;
 
 type ServiceSeed = {
   kind: DemoBookingServiceKind;
@@ -334,13 +332,14 @@ export class DemoTripBookingsService {
   }
 
   private async hydrate(
-    header: Omit<DemoTripBooking, 'services' | 'status' | 'fulfillmentStatus'>,
+    header: BookingHeader,
     { tx, asStaff = false }: { tx?: DbExecutor; asStaff?: boolean } = {},
   ): Promise<DemoTripBooking> {
     const rows = await this.loadServices(header.id, tx);
     const currentServices = rows.filter(({ superseded }) => !superseded).map(mapService);
     const services = asStaff ? rows.map(mapService) : currentServices;
-    const status = bookingStatus(currentServices);
+    const fulfillmentStatus = bookingFulfillmentStatus(currentServices);
+    const allServicesConfirmed = fulfillmentStatus === 'confirmed';
     const quote = { ...header.quote, transferTotalEgp: header.quote.transferTotalEgp ?? 0 };
     if (header.bookingKind === 'phuket_planner' || header.bookingKind === 'thailand_combo' ||
         header.bookingKind === 'bali_stay_mock') {
@@ -385,8 +384,9 @@ export class DemoTripBookingsService {
               document: { available: false, fileName: null, contentType: null },
             },
       ),
-      status,
-      fulfillmentStatus: status === 'confirmed' ? 'confirmed' : 'awaiting_operations',
+      status: allServicesConfirmed ? 'confirmed' : 'pending_confirmation',
+      fulfillmentStatus,
+      tripModeAvailable: canOpenTripMode(header.paymentStatus, currentServices, fulfillmentStatus),
       canPayBalance: canCollectPlannerBalance({
         bookingKind: header.bookingKind,
         paymentStatus: header.paymentStatus,
@@ -394,13 +394,13 @@ export class DemoTripBookingsService {
         amountPaidMinor: header.amountPaidMinor ?? 0,
         amountRefundedMinor: header.amountRefundedMinor ?? 0,
         refundPendingMinor: header.refundPendingMinor ?? 0,
-        allServicesConfirmed: status === 'confirmed',
+        allServicesConfirmed,
       }),
     };
   }
 
   async list(userId: string): Promise<{ items: DemoTripBooking[] }> {
-    const rows = await this.requireDb().execute<Omit<DemoTripBooking, 'services' | 'status'>>(sql`
+    const rows = await this.requireDb().execute<BookingHeader>(sql`
       select ${bookingHeaderProjection}
       from bookings.demo_trip_bookings
       where user_id = ${userId}::uuid
@@ -415,7 +415,7 @@ export class DemoTripBookingsService {
   }
 
   async getForOwner(userId: string, id: string): Promise<DemoTripBooking> {
-    const rows = await this.requireDb().execute<Omit<DemoTripBooking, 'services' | 'status'>>(sql`
+    const rows = await this.requireDb().execute<BookingHeader>(sql`
       select ${bookingHeaderProjection}
       from bookings.demo_trip_bookings
       where id = ${id}::uuid and user_id = ${userId}::uuid
@@ -428,7 +428,7 @@ export class DemoTripBookingsService {
   async listForStaff(id?: string): Promise<{ items: StaffDemoTripBooking[] }> {
     // Admission rule: Operations sees a booking only after successful initial payment.
     // awaiting_payment rows (failed/abandoned checkout) stay internal for payment retries.
-    const rows = await this.requireDb().execute<Omit<DemoTripBooking, 'services' | 'status'>>(sql`
+    const rows = await this.requireDb().execute<BookingHeader>(sql`
       select ${bookingHeaderProjection}
       from bookings.demo_trip_bookings
       where payment_status in ('deposit_paid', 'paid_in_full')
@@ -450,6 +450,7 @@ export class DemoTripBookingsService {
         bookingKind: full.bookingKind,
         paymentStatus: full.paymentStatus,
         fulfillmentStatus: full.fulfillmentStatus,
+        tripModeAvailable: full.tripModeAvailable,
         currency: full.currency,
         totalMinor: full.totalMinor,
         amountPaidMinor: full.amountPaidMinor,
@@ -588,7 +589,7 @@ export class DemoTripBookingsService {
         }
       }
 
-      const headers = await tx.execute<Omit<DemoTripBooking, 'services' | 'status'>>(sql`
+      const headers = await tx.execute<BookingHeader>(sql`
         select ${bookingHeaderProjection}
         from bookings.demo_trip_bookings
         where id = ${bookingId}::uuid
@@ -671,7 +672,7 @@ export class DemoTripBookingsService {
       }
 
       void staffId;
-      const headers = await tx.execute<Omit<DemoTripBooking, 'services' | 'status'>>(sql`
+      const headers = await tx.execute<BookingHeader>(sql`
         select ${bookingHeaderProjection}
         from bookings.demo_trip_bookings
         where id = ${bookingId}::uuid
@@ -740,7 +741,7 @@ export class DemoTripBookingsService {
       `);
       if (!owned[0]) throw AppException.notFound('Trip draft not found');
 
-      const existing = await tx.execute<Omit<DemoTripBooking, 'services' | 'status'>>(sql`
+      const existing = await tx.execute<BookingHeader>(sql`
         select ${bookingHeaderProjection}
         from bookings.demo_trip_bookings
         where user_id = ${userId}::uuid and draft_id = ${draftId}::uuid
@@ -748,7 +749,7 @@ export class DemoTripBookingsService {
       `);
       if (existing[0]) return this.hydrate(existing[0], { tx });
 
-      const booked = await tx.execute<Omit<DemoTripBooking, 'services' | 'status'>>(sql`
+      const booked = await tx.execute<BookingHeader>(sql`
         insert into bookings.demo_trip_bookings (
           user_id, draft_id, quote_id, title, quote_json, constraints_json
         )

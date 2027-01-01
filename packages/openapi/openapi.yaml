@@ -4679,6 +4679,10 @@ components:
         apiVersion:
           type: string
           example: v1
+        buildSha:
+          type: string
+          pattern: '^[a-f0-9]{40}$'
+          description: Full commit SHA of the running API build when deployment metadata is available.
     MeResponse:
       type: object
       required: [userId, roles, rolesSource]
@@ -4915,6 +4919,9 @@ components:
         bookingKind: {type: string, enum: [ubud_demo, phuket_planner, thailand_combo, bali_stay_mock]}
         paymentStatus: {type: string, enum: [awaiting_payment, deposit_paid, paid_in_full]}
         fulfillmentStatus: {type: string, enum: [awaiting_operations, confirmed]}
+        tripModeAvailable:
+          type: boolean
+          description: Server decision on whether payment and current services open Trip Mode.
         currency: {type: string}
         totalMinor: {type: integer}
         depositMinor: {type: integer}
@@ -4954,6 +4961,9 @@ components:
         bookingKind: {type: string, enum: [ubud_demo, phuket_planner, thailand_combo, bali_stay_mock]}
         paymentStatus: {type: string, enum: [awaiting_payment, deposit_paid, paid_in_full]}
         fulfillmentStatus: {type: string, enum: [awaiting_operations, confirmed]}
+        tripModeAvailable:
+          type: boolean
+          description: Server decision on whether payment and current services open Trip Mode.
         currency: {type: string}
         totalMinor: {type: integer}
         amountPaidMinor: {type: integer}

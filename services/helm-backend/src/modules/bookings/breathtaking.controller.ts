@@ -38,13 +38,7 @@ export class BreathtakingController {
     }
     const booking = await this.bookings.getForOwner(user.userId, id);
     const thailandTrip = booking.constraints.expansionDemo === true || booking.bookingKind === 'thailand_combo';
-    // Match the traveler app: unrelated services remain usable after a hotel cancellation.
-    const hasConfirmedServicesAfterCancellation = booking.services.some((service) => service.cancelled) &&
-      booking.services.some((service) => service.status === 'confirmed') &&
-      booking.services.every((service) =>
-        service.status === 'confirmed' || service.status === 'pending' || service.cancelled);
-    if ((!hasConfirmedServicesAfterCancellation && booking.status !== 'confirmed') || !thailandTrip ||
-        !['deposit_paid', 'paid_in_full'].includes(booking.paymentStatus ?? '')) {
+    if (!booking.tripModeAvailable || !thailandTrip) {
       throw AppException.conflict('Trip Mode opens after payment and confirmation');
     }
     const saved = z.object({ answers: z.object({ adults: z.number().int().positive() }),

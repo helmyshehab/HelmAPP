@@ -2,10 +2,12 @@ import 'package:helm_api_client/helm_api_client.dart';
 
 /// Whether the traveler can enter Trip Mode for [booking].
 ///
-/// Open when every service is confirmed, or when a service was cancelled with
-/// its supplier and at least one confirmed service remains; other services
-/// may still be pending. Any other attention service keeps Trip Mode locked.
+/// Prefer the server's payment and fulfillment decision. Legacy responses may
+/// omit it, so retain their service-based behavior while they are still served.
 bool tripModeAccessible(DemoTripBooking booking) {
+  final serverDecision = booking.tripModeAvailable;
+  if (serverDecision != null) return serverDecision;
+  if (booking.paymentStatus == 'awaiting_payment') return false;
   if (booking.status == 'confirmed') return true;
   final services = booking.services;
   return services.any((service) => service.status == 'confirmed') &&

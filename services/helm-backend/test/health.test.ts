@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { MetaController } from '../src/common/meta/meta.controller';
 import { ReadinessService } from '../src/common/meta/readiness.service';
-import type { AppEnv } from '../src/infrastructure/config/env';
+import { loadEnv, type AppEnv } from '../src/infrastructure/config/env';
 
 const env: AppEnv = {
   NODE_ENV: 'test',
@@ -34,6 +34,21 @@ test('meta returns Helm brand', () => {
   const result = controller.getMeta();
   assert.equal(result.name, 'Helm حلم');
   assert.equal(result.apiVersion, 'v1');
+  assert.equal('buildSha' in result, false);
+});
+
+test('meta exposes only a valid build SHA, preferring an explicit release SHA', () => {
+  const renderSha = 'ab'.repeat(20);
+  const explicitSha = 'CD'.repeat(20);
+  const meta = (source: NodeJS.ProcessEnv) => {
+    const config = loadEnv({ NODE_ENV: 'test', SUPABASE_JWT_SECRET: env.SUPABASE_JWT_SECRET, ...source });
+    return new MetaController(config, new ReadinessService(config)).getMeta();
+  };
+  assert.equal(meta({ RENDER_GIT_COMMIT: renderSha }).buildSha, renderSha);
+  assert.equal(meta({ RENDER_GIT_COMMIT: renderSha, APP_GIT_SHA: explicitSha }).buildSha,
+    explicitSha.toLowerCase());
+  assert.equal(meta({ RENDER_GIT_COMMIT: renderSha, APP_GIT_SHA: 'bad' }).buildSha, renderSha);
+  assert.equal('buildSha' in meta({ RENDER_GIT_COMMIT: 'not-a-commit' }), false);
 });
 
 test('ready reports degraded when DATABASE_URL unset (not ok)', async () => {

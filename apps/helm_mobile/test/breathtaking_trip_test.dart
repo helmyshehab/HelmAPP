@@ -103,6 +103,7 @@ const cityDays = [
 DemoTripBooking booking(
         {String status = 'confirmed',
         String payment = 'paid_in_full',
+        bool? tripModeAvailable,
         List<DemoBookingService>? services,
         List<Map<String, dynamic>> days = cityDays}) =>
     DemoTripBooking(
@@ -112,6 +113,7 @@ DemoTripBooking booking(
       status: status,
       bookingKind: 'thailand_combo',
       paymentStatus: payment,
+      tripModeAvailable: tripModeAvailable,
       mockPayment: true,
       quote: quote,
       createdAt: '',
@@ -1164,6 +1166,17 @@ void main() {
     expect(find.text('Bangkok–Krabi–Phuket voucher.pdf'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     auth.dispose();
+  });
+
+  test('Trip Mode prefers the server decision over legacy booking status', () {
+    expect(tripModeAccessible(booking(tripModeAvailable: false)), isFalse);
+    expect(
+      tripModeAccessible(booking(
+        status: 'pending_confirmation',
+        tripModeAvailable: true,
+      )),
+      isTrue,
+    );
   });
 
   test('a supplier-cancelled stay does not lock a confirmed activity', () {

@@ -34,6 +34,7 @@ import {
 } from '../planner/application/planner-drafts.service';
 import { PlannerRepository } from '../planner/infrastructure/planner.repository';
 import { supersededThailandStay } from './thailand-stay-cancellation.service';
+import { bookingFulfillmentStatus } from './domain/booking-fulfillment';
 import { canCollectPlannerBalance, splitDepositBalance } from './domain/phuket-deposit';
 import { DemoTripBookingsService } from './demo-trip-bookings.service';
 import { thailandComboFlightLegs } from './domain/thailand-combo-flight-legs';
@@ -1052,10 +1053,7 @@ export class PhuketCheckoutService {
       select status from bookings.demo_booking_services
       where booking_id = ${bookingId}::uuid and not ${supersededThailandStay}
     `);
-    const fulfillmentStatus =
-      services.length > 0 && services.every((s) => s.status === 'confirmed')
-        ? 'confirmed'
-        : 'awaiting_operations';
+    const fulfillmentStatus = bookingFulfillmentStatus(services);
     const remainingMinor = Math.max(0, row.totalMinor - row.amountPaidMinor);
     const canPayBalance = canCollectPlannerBalance({
       ...row,

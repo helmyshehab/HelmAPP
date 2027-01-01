@@ -43,10 +43,12 @@ export class MetaController {
 
   @Get('meta')
   getMeta() {
+    const buildSha = this.env.APP_GIT_SHA ?? this.env.RENDER_GIT_COMMIT;
     return {
       name: this.env.APP_NAME,
       version: this.env.APP_VERSION,
       apiVersion: this.env.API_VERSION,
+      ...(buildSha ? { buildSha } : {}),
     };
   }
 }

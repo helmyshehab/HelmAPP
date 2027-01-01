@@ -12,6 +12,10 @@ const theannaApproval = z.object({
   revision: z.number().int().positive().max(2_147_483_647),
 }).strict();
 
+const optionalCommitSha = z.string().optional().transform((value) =>
+  value && /^[a-f\d]{40}$/i.test(value) ? value.toLowerCase() : undefined,
+);
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(8080),
@@ -19,6 +23,8 @@ const envSchema = z.object({
   APP_NAME: z.string().default('Helm حلم'),
   APP_VERSION: z.string().default('0.1.0'),
   API_VERSION: z.string().default('v1'),
+  APP_GIT_SHA: optionalCommitSha,
+  RENDER_GIT_COMMIT: optionalCommitSha,
 
   DATABASE_URL: z.string().optional(),
 
