@@ -115,6 +115,29 @@ async function stagingApi(method, path, token, body, expected = [200, 201]) {
   }
   return { status: response.status, data };
 }
+async function enableFlutterSemantics() {
+  const accessibility = page.getByRole('button', {
+    name: 'Enable accessibility', exact: true, includeHidden: true,
+  });
+  if (await accessibility.count() === 1) {
+    await accessibility.dispatchEvent('click');
+  }
+}
+
+async function openConfirmedTripMode() {
+  await enableFlutterSemantics();
+  await page.mouse.move(430, 380);
+  await page.mouse.wheel(0, -5000);
+  const button = page.getByRole('button', { name: 'Open Trip Mode', exact: true });
+  try {
+    await button.waitFor({ state: 'attached', timeout: 7000 });
+    await button.click({ force: true, timeout: 5000 });
+  } catch {
+    // Older Flutter builds sometimes fail to publish the semantics tree.
+    await findInList(/Open\s*Trip\s*Mode/i, true);
+  }
+}
+
 async function findInList(pattern, click = false) {
   for (let i = 0; i < 12; i += 1) {
     const line = (await screenLines()).find(({ text }) => pattern.test(text));
@@ -238,15 +261,12 @@ try {
       { timeout: 45000 }),
     page.mouse.click(page.viewportSize().width - 24, 32),
   ]);
-  await findInList(/Open Trip Mode/i);
   // Confirm both clocks in Trip Brief before comparing the itinerary.
   await findInList(/Apr\s*13,?\s*2027.*9:15\s*AM.*Thailand time/i);
   await findInList(/Apr\s*13,?\s*2027.*10:40\s*AM.*Thailand time/i);
 
   phase = 'compare confirmed clocks in Trip Mode';
-  await page.mouse.move(430, 380);
-  await page.mouse.wheel(0, -5000);
-  await findInList(/Open Trip Mode/i, true);
+  await openConfirmedTripMode();
   for (let day = 1; day <= 7; day += 1) {
     const city = day < 4 ? 'Bangkok' : 'Phuket';
     await screenMatch(new RegExp('Day\\s*' + day + '\\s*in\\s*' + city + '\\s*of\\s*7', 'i'));
