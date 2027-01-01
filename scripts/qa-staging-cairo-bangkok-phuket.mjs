@@ -145,9 +145,11 @@ async function expectFlutterText(pattern, timeout = 25000) {
 }
 
 async function activateFlutterButton(name) {
-  const button = page.getByRole('button', { name, exact: true });
+  const button = page.getByRole('button', { name, exact: typeof name === 'string' })
+    .filter({ visible: true }).first();
   try {
-    await button.waitFor({ state: 'attached', timeout: 5000 });
+    await button.waitFor({ state: 'visible', timeout: 5000 });
+    if (!(await button.isEnabled())) return false;
     // Flutter interprets a detail-zero click as an assistive activation.
     await button.dispatchEvent('click', { detail: 0 });
     return true;
@@ -358,6 +360,9 @@ try {
   })()]);
   const refreshed = await refreshResponse;
   assert(refreshed.ok(), 'Saved draft refresh returned HTTP ' + refreshed.status());
+  const refreshedPlan = await refreshed.json();
+  assert(refreshedPlan.estimate?.completeness?.isComplete && refreshedPlan.outcome === 'validated_complete',
+    'Saved Cairo refresh did not return a complete planner preview');
   const refreshRequest = refreshed.request().postDataJSON();
   assert.equal(refreshRequest.departureAirportCode, 'CAI');
   assert.equal(refreshRequest.adults, 2);
@@ -374,7 +379,14 @@ try {
   const offerResponse = page.waitForResponse((response) =>
     isApiResponse(response, '/v1/planner/checkout/prepare') &&
     response.request().method() === 'POST', { timeout: 55000 });
-  await Promise.all([offerResponse, clickText(/Proceed to payment/i)]);
+  await enableFlutterSemantics();
+  await Promise.all([offerResponse, (async () => {
+    if (!(await activateFlutterButton(/Proceed to payment/i))) {
+      await page.mouse.move(430, 540);
+      await page.mouse.wheel(0, -5000);
+      await findInList(/Proceed to payment/i, true);
+    }
+  })()]);
   const prepared = await offerResponse;
   assert(prepared.ok(), 'Checkout preparation returned HTTP ' + prepared.status());
   const offer = await prepared.json();
@@ -392,6 +404,13 @@ try {
       ...(await screenLines().catch(() => [])).map(({ text }) => text)];
     console.error('Visible itinerary text: ' + [...new Set(diagnostics)].filter((text) =>
       /Trip Mode|Day [1-7]|Bangkok|Phuket|Previous day|Next day/i.test(text) &&
+      !text.includes(login.email) && !text.includes(login.password)).slice(0, 12).join(' | '));
+  }
+  if (phase === 'verify mock checkout without a payment') {
+    const diagnostics = [...await flutterLabels().catch(() => []),
+      ...(await screenLines().catch(() => [])).map(({ text }) => text)];
+    console.error('Visible draft controls: ' + [...new Set(diagnostics)].filter((text) =>
+      /Trip preview|Your journeys|Edit answers|Update preview|Accept updated plan|Proceed to payment|Mock payment|budget/i.test(text) &&
       !text.includes(login.email) && !text.includes(login.password)).slice(0, 12).join(' | '));
   }
   console.error(phase + ' failed: ' + safe.replace(/\/v1\/planner\/previews\/[^ /]+/g,
