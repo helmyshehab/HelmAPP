@@ -15,7 +15,8 @@ class PackagesTab extends StatefulWidget {
   });
 
   final HelmApiClient? apiClient;
-  final ValueChanged<TripPreviewDraftSnapshot>? onCustomizeInBuild;
+  final void Function(TripPreviewDraftSnapshot snapshot, String? slug)?
+      onCustomizeInBuild;
 
   @override
   State<PackagesTab> createState() => _PackagesTabState();
@@ -142,7 +143,7 @@ class _PackagesTabState extends State<PackagesTab> {
             idea: idea,
             onCustomize: widget.onCustomizeInBuild == null
                 ? null
-                : () => widget.onCustomizeInBuild!(idea.snapshot),
+                : () => widget.onCustomizeInBuild!(idea.snapshot, idea.slug),
           ),
           const SizedBox(height: 12),
         ],
@@ -154,6 +155,7 @@ class _PackagesTabState extends State<PackagesTab> {
 class _PackageIdea {
   const _PackageIdea({
     required this.id,
+    this.slug,
     required this.title,
     required this.summary,
     required this.demoDefaultsLabel,
@@ -163,6 +165,7 @@ class _PackageIdea {
   });
 
   final String id;
+  final String? slug;
   final String title;
   final String summary;
   final String demoDefaultsLabel;
@@ -194,6 +197,7 @@ class _PackageIdea {
     }
     return _PackageIdea(
       id: id,
+      slug: json['slug'] as String?,
       title: title,
       summary: (summary == null || summary.isEmpty)
           ? 'Customize this curated trip in Build.'

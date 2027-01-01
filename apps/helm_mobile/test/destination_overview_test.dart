@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 import 'package:helm_mobile/auth/fake_traveler_auth.dart';
 import 'package:helm_mobile/auth/traveler_session.dart';
+import 'package:helm_mobile/build/pending_build_storage.dart';
+import 'package:helm_mobile/build/trip_gen/route_intent_screen.dart';
 import 'package:helm_mobile/discover/destination_detail.dart';
 import 'package:helm_mobile/discover/destination_overview_screen.dart';
 import 'package:helm_mobile/main.dart';
@@ -197,6 +199,71 @@ void main() {
       find.byKey(const Key('trip-questionnaire-areas-summary')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Phuket Explore choice survives a browser refresh and sign-in',
+      (tester) async {
+    final auth = FakeTravelerAuth();
+    addTearDown(auth.dispose);
+    String? savedIntent;
+    final storage = PendingBuildStorage(
+      read: () => savedIntent,
+      write: (value) => savedIntent = value,
+    );
+    var checkedPublishedOrigin = false;
+    final client = _client(MockClient((request) async {
+      switch (request.url.path) {
+        case '/v1/destinations':
+          if (request.url.queryParameters['q'] == 'phuket') {
+            checkedPublishedOrigin = true;
+          }
+          return _jsonOk({
+            'items': [
+              {..._listItem(slug: 'phuket', nameEn: 'Phuket'), 'countryCode': 'TH'},
+            ],
+            'total': 1,
+            'limit': 20,
+            'offset': 0,
+          });
+        case '/v1/destinations/phuket':
+          return _jsonOk(_detailPayload(slug: 'phuket', nameEn: 'Phuket'));
+        default:
+          if (request.url.path.endsWith('/bootstrap')) return _jsonOk({});
+          return emptyPlaces();
+      }
+    }));
+
+    Future<void> mountShell(String load) => tester.pumpWidget(
+      MaterialApp(home: HelmShell(
+        key: ValueKey(load),
+        auth: auth,
+        apiClient: client,
+        pendingBuildStorage: storage,
+      )),
+    );
+
+    await mountShell('initial');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('explore-group-thailand')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('discover-item-phuket')));
+    await tester.pumpAndSettle();
+    final buildCta = find.text('Build my journey');
+    await tester.ensureVisible(buildCta);
+    await tester.pumpAndSettle();
+    await tester.tap(buildCta);
+    await tester.pumpAndSettle();
+
+    await mountShell('refreshed');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('profile-pending-handoff')), findsOneWidget);
+    auth.setSession(const TravelerSession(userId: 'traveler', accessToken: 'token'));
+    await tester.pumpAndSettle();
+    final route = tester.widget<RouteIntentScreen>(find.byType(RouteIntentScreen));
+    expect(route.initialAnswers.originatingAreaSlug, 'phuket');
+    expect(route.initialAnswers.destinationGroupId, 'thailand');
+    expect(checkedPublishedOrigin, isTrue);
+    expect(savedIntent, isNull);
   });
 
   testWidgets('tapping a destination row opens overview and loads by slug',

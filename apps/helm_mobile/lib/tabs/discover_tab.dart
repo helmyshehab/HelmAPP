@@ -53,7 +53,8 @@ class DiscoverTab extends StatefulWidget {
   final ExploreBuildTripCallback? onBuildTrip;
 
   /// Packages found in search use the same Build handoff as the Packages tab.
-  final ValueChanged<TripPreviewDraftSnapshot>? onCustomizePackage;
+  final void Function(TripPreviewDraftSnapshot snapshot, String? slug)?
+      onCustomizePackage;
 
   static const int pageSize = 12;
 
@@ -922,7 +923,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
       imageAlt: package.coverAlt,
       actionLabel: snapshot != null && callback != null ? 'Customize' : 'View',
       onTap: () {
-        if (snapshot != null && callback != null) callback(snapshot);
+        if (snapshot != null && callback != null) callback(snapshot, package.slug);
       },
     );
   }
