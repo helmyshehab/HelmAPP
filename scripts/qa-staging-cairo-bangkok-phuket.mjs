@@ -54,11 +54,18 @@ page.on('response', (response) => {
 });
 
 async function screenLines() {
-  const image = await page.screenshot({ scale: 'device', timeout: 10000 });
-  const result = spawnSync('tesseract', ['stdin', 'stdout', '--psm', '11', 'tsv'], {
-    input: image, encoding: 'utf8', timeout: 10000,
-  });
-  assert.equal(result.status, 0, 'Could not read the Flutter canvas.');
+  let result;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const image = await page.screenshot({ scale: 'device', timeout: 10000 });
+    result = spawnSync('tesseract', ['stdin', 'stdout', '--psm', '11', 'tsv'], {
+      input: image, encoding: 'utf8', timeout: 10000,
+      env: { ...process.env, OMP_THREAD_LIMIT: '1' },
+    });
+    if (result.error?.code !== 'ETIMEDOUT') break;
+  }
+  assert.equal(result.status, 0,
+    'Could not read the Flutter canvas (' +
+    (result.error?.code ?? result.signal ?? 'exit ' + result.status) + ').');
   const lines = new Map();
   for (const row of result.stdout.split('\n').slice(1)) {
     const [level, pageNo, block, paragraph, line, , left, top, width, height, , word] =
