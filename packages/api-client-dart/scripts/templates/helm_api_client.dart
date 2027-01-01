@@ -47,15 +47,17 @@ class ReadyResponse {
 }
 
 class MetaResponse {
-  MetaResponse({required this.name, required this.version, required this.apiVersion});
+  MetaResponse({required this.name, required this.version, required this.apiVersion, this.buildSha});
   final String name;
   final String version;
   final String apiVersion;
+  final String? buildSha;
 
   factory MetaResponse.fromJson(Map<String, dynamic> json) => MetaResponse(
         name: json['name'] as String,
         version: json['version'] as String,
         apiVersion: json['apiVersion'] as String,
+        buildSha: json['buildSha'] as String?,
       );
 }
 
@@ -675,6 +677,7 @@ class BookingDocumentDownload {
 
 class StaffDemoTripBooking {
   const StaffDemoTripBooking({
+    this.tripModeAvailable,
     required this.id,
     required this.title,
     required this.status,
@@ -692,8 +695,11 @@ class StaffDemoTripBooking {
   final Map<String, dynamic> constraints;
   final String createdAt;
 
+  final bool? tripModeAvailable;
+
   factory StaffDemoTripBooking.fromJson(Map<String, dynamic> json) =>
       StaffDemoTripBooking(
+        tripModeAvailable: json['tripModeAvailable'] as bool?,
         id: json['id'] as String,
         title: json['title'] as String?,
         status: json['status'] as String,
@@ -718,6 +724,7 @@ class DemoTripBooking {
     this.bookingKind,
     this.paymentStatus,
     this.fulfillmentStatus,
+    this.tripModeAvailable,
     this.currency,
     this.totalMinor,
     this.depositMinor,
@@ -742,6 +749,7 @@ class DemoTripBooking {
   final String? bookingKind;
   final String? paymentStatus;
   final String? fulfillmentStatus;
+  final bool? tripModeAvailable;
   final String? currency;
   final int? totalMinor;
   final int? depositMinor;
@@ -770,6 +778,7 @@ class DemoTripBooking {
         bookingKind: json['bookingKind'] as String?,
         paymentStatus: json['paymentStatus'] as String?,
         fulfillmentStatus: json['fulfillmentStatus'] as String?,
+        tripModeAvailable: json['tripModeAvailable'] as bool?,
         currency: json['currency'] as String?,
         totalMinor: (json['totalMinor'] as num?)?.toInt(),
         depositMinor: (json['depositMinor'] as num?)?.toInt(),

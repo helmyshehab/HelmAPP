@@ -2419,6 +2419,8 @@ export interface components {
             version: string;
             /** @example v1 */
             apiVersion: string;
+            /** @description Full commit SHA of the running API build when deployment metadata is available. */
+            buildSha?: string;
         };
         MeResponse: {
             /** Format: uuid */
@@ -2583,6 +2585,8 @@ export interface components {
             paymentStatus?: "awaiting_payment" | "deposit_paid" | "paid_in_full";
             /** @enum {string} */
             fulfillmentStatus?: "awaiting_operations" | "confirmed";
+            /** @description Server decision on whether payment and current services open Trip Mode. */
+            tripModeAvailable?: boolean;
             currency?: string;
             totalMinor?: number;
             depositMinor?: number;
@@ -2621,6 +2625,8 @@ export interface components {
             paymentStatus?: "awaiting_payment" | "deposit_paid" | "paid_in_full";
             /** @enum {string} */
             fulfillmentStatus?: "awaiting_operations" | "confirmed";
+            /** @description Server decision on whether payment and current services open Trip Mode. */
+            tripModeAvailable?: boolean;
             currency?: string;
             totalMinor?: number;
             amountPaidMinor?: number;

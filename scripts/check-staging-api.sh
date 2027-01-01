@@ -38,6 +38,11 @@ fi
   -w 'Readiness HTTP %{http_code}, connect %{time_connect}s, total %{time_total}s\n'
 jq -e '.status == "ok" and .checks.database == "ok"' "$response_dir/ready.json"
 
+"${request[@]}" --fail "$API/meta" -o "$response_dir/meta.json"
+backend_sha=$(jq -er 'if has("buildSha") then .buildSha | select(test("^[a-f0-9]{40}$")) else "unavailable" end' \
+  "$response_dir/meta.json")
+printf 'Staging API build SHA: %s\n' "$backend_sha"
+
 check_origin() {
   if ! tr -d '\r' < "$response_dir/headers" |
     grep -Fix "access-control-allow-origin: $ORIGIN" >/dev/null; then
