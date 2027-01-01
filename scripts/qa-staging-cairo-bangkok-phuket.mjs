@@ -124,14 +124,50 @@ async function enableFlutterSemantics() {
   }
 }
 
-async function flutterLabels() {
+async function flutterTextRegions() {
   return page.locator('flt-semantics').evaluateAll((nodes) => nodes.flatMap((node) => {
     const { top, bottom, left, right, width, height } = node.getBoundingClientRect();
     if (width <= 0 || height <= 0 || top >= innerHeight || bottom <= 0 ||
         left >= innerWidth || right <= 0 || node.getAttribute('aria-hidden') === 'true') return [];
     const label = node.getAttribute('aria-label') ?? node.textContent;
-    return label ? [label.replace(/\s+/g, ' ').trim()] : [];
+    return label ? [{
+      label: label.replace(/\s+/g, ' ').trim(),
+      x: Math.min(innerWidth - 1, Math.max(0, (left + right) / 2)),
+      y: Math.min(innerHeight - 1, Math.max(0, (top + bottom) / 2)),
+    }] : [];
   }));
+}
+
+async function flutterLabels() {
+  return (await flutterTextRegions()).map(({ label }) => label);
+}
+
+async function openSavedDraftRow(pattern) {
+  await enableFlutterSemantics();
+  await expectFlutterText(/Your journeys/i);
+  await page.mouse.move(430, 540);
+  await page.mouse.wheel(0, -5000);
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const row = page.getByRole('button', { name: pattern }).filter({ visible: true }).first();
+    if (await row.count() === 1 && await row.isEnabled()) {
+      await row.dispatchEvent('click', { detail: 0 });
+      return;
+    }
+    const semanticRow = (await flutterTextRegions()).find(({ label }) => pattern.test(label));
+    if (semanticRow) {
+      await page.mouse.click(semanticRow.x, semanticRow.y);
+      return;
+    }
+    const paintedRow = (await screenLines()).find(({ text }) => pattern.test(text));
+    if (paintedRow) {
+      await page.mouse.click((paintedRow.left + paintedRow.right) / 4,
+        (paintedRow.top + paintedRow.bottom) / 4);
+      return;
+    }
+    await page.mouse.wheel(0, 320);
+    await pause(350);
+  }
+  throw new Error('Build returned the exact draft ID but its saved row was not visible');
 }
 
 async function expectFlutterText(pattern, timeout = 25000) {
@@ -344,8 +380,13 @@ try {
   assert.equal(reopened.content?.answers?.departureAirportCode, 'CAI');
 
   phase = 'refresh the saved Cairo draft from Build';
-  await openShellTab(/^Build$/i);
-  await findInList(new RegExp('QA194\\s*Refresh.*' + runKey.slice(-8), 'i'), true);
+  const draftListResponse = page.waitForResponse((response) =>
+    isApiResponse(response, '/v1/trips/drafts') && response.request().method() === 'GET' &&
+    response.ok(), { timeout: 45000 });
+  const [buildList] = await Promise.all([draftListResponse, openShellTab(/^Build$/i)]);
+  assert((await buildList.json()).items?.some(({ id, title }) => id === draftId && title === draftTitle),
+    'Build did not list the exact disposable Cairo draft');
+  await openSavedDraftRow(new RegExp('QA194\\s*Refresh\\s+' + runKey.slice(-8), 'i'));
   await clickText(/^Details$/i);
   const refreshResponse = page.waitForResponse((response) =>
     isApiResponse(response, '/v1/planner/personalize') &&
