@@ -391,6 +391,18 @@ jobs:
           grep -E '^# pass 1$' "$out"
           grep -E '^# fail 0$' "$out"
           grep -E '^# skipped 0$' "$out"
+      - name: Booking support traveler and staff exchange (must not skip)
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          SUPABASE_JWT_SECRET: test-only-helm-jwt-secret-min-32-chars!!
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          pnpm --filter @helm/helm-backend exec node --import tsx --test --test-reporter=tap test/booking-support-api.test.ts | tee "$out"
+          grep -Fx '# tests 1' "$out"
+          grep -Fx '# pass 1' "$out"
+          grep -Fx '# fail 0' "$out"
+          grep -Fx '# skipped 0' "$out"
       - name: Trip draft itinerary Nest HTTP (must not skip)
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
