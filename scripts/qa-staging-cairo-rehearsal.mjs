@@ -114,7 +114,32 @@ function confirmation(service, stayIndex) {
   };
 }
 
+async function loadFixture(travelerToken, bookingId) {
+  assert(guid.test(bookingId) && !reservedBookings.has(bookingId), 'Invalid dedicated fixture resume ID');
+  const booking = await api('GET', '/v1/trips/demo-bookings/' + bookingId, travelerToken);
+  assertOwnedFixture(booking);
+  assert.equal(booking.id, bookingId);
+  return booking;
+}
+
+function arrivalStayAreas(booking) {
+  const days = booking.constraints?.itinerary?.tripMode?.days;
+  assert(days?.length === 7 && days[0].city === 'bangkok' && days[3].city === 'phuket',
+    'The fixture must have the expected Bangkok and Phuket arrival days');
+  const areas = [days[0].zone, days[3].zone];
+  assert(areas.every(Boolean) && areas[0] !== areas[1], 'The fixture does not identify two distinct stay areas');
+  const stayAreas = booking.services.filter(({ kind }) => kind === 'stay').map(({ lodgingSlug }) => lodgingSlug);
+  assert.deepEqual(stayAreas.sort(), [...areas].sort(), 'Booked lodging rows do not match the arrival-day areas');
+  return areas;
+}
+
 async function prepareBooking(travelerToken, requestKey) {
+  const resumeId = process.env.HELM_REHEARSAL_BOOKING_ID;
+  if (resumeId) {
+    const booking = await loadFixture(travelerToken, resumeId);
+    console.log('Resumed the exact dedicated fixture without another checkout.');
+    return booking;
+  }
   const { items } = await api('GET', '/v1/trips/demo-bookings', travelerToken);
   assert(Array.isArray(items) && items.length <= 1, 'This is not a dedicated traveler account');
   if (items.length) {
@@ -183,13 +208,10 @@ async function confirmFixture(booking, staffToken, travelerToken) {
   assert.deepEqual(flights.map(({ serviceKey }) => serviceKey).sort(), Object.keys(flightLegs).sort());
   assert.equal(services.filter(({ kind }) => kind === 'stay').length, 2);
   assert(services.every(({ id }) => guid.test(id)), 'Invalid service identifier');
-  const stays = booking.constraints?.itinerary?.schedule?.filter(({ role }) =>
-    role === 'accommodation').sort((left, right) => left.dayNumber - right.dayNumber) ?? [];
-  assert(stays.length === 2 && stays[0].areaSlug && stays[1].areaSlug &&
-    stays[0].areaSlug !== stays[1].areaSlug, 'Cannot match the Bangkok and Phuket stays to the fixture');
+  const areas = arrivalStayAreas(booking);
   const confirmations = services.map((service) => ({
     service,
-    details: confirmation(service, stays.findIndex(({ areaSlug }) => areaSlug === service.lodgingSlug)),
+    details: confirmation(service, areas.indexOf(service.lodgingSlug)),
   }));
   for (const { service, details } of confirmations) {
     if (service.status !== 'confirmed') {
@@ -264,6 +286,14 @@ try {
     assert(result.items?.length === 0, 'Staff isolation preflight did not return an empty exact lookup');
   }
   console.log(staffToken ? 'Traveler and staff credentials verified.' : 'Traveler credential verified. Staff was not supplied.');
+
+  const fixtureId = process.env.HELM_REHEARSAL_BOOKING_ID;
+  if (mode === 'credentials' && fixtureId) {
+    phase = 'verify arrival-day areas for the retained mock fixture';
+    const fixture = await loadFixture(travelerToken, fixtureId);
+    arrivalStayAreas(fixture);
+    console.log('The existing fixture has one matching Bangkok stay and one matching Phuket stay.');
+  }
 
   if (mode === 'fresh-and-canary') {
     const key = 'helm-cairo-fixture-' + traveler.id;

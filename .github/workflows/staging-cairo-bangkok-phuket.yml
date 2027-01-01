@@ -17,7 +17,7 @@ on:
           - fresh-and-canary
           - verify-fixture
       booking_id:
-        description: Dedicated confirmed booking ID, for verify-fixture only
+        description: Dedicated booking ID when inspecting, resuming, or verifying a retained fixture
         required: false
         type: string
 
@@ -46,6 +46,7 @@ jobs:
         id: staging
         env:
           HELM_REHEARSAL_MODE: ${{ inputs.mode }}
+          HELM_REHEARSAL_BOOKING_ID: ${{ inputs.booking_id }}
           HELM_EXPECTED_DEPLOY: ${{ inputs.preview_sha }}
           HELM_SUPABASE_URL: ${{ secrets.HELM_SUPABASE_URL }}
           HELM_SUPABASE_ANON_KEY: ${{ secrets.HELM_SUPABASE_ANON_KEY }}
