@@ -37,4 +37,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify deployed preview, catalog, and traveler route access
-        run: bash scripts/check-staging-api.sh
+        run: |
+          set -euo pipefail
+          # Manual and cursor-branch checks also target the deployed main release.
+          if [[ -z "$EXPECTED_PREVIEW_SHA" ]]; then
+            EXPECTED_PREVIEW_SHA="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+            export EXPECTED_PREVIEW_SHA
+          fi
+          bash scripts/check-staging-api.sh
