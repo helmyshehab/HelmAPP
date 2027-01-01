@@ -298,7 +298,7 @@ async function packageDefaults() {
 
 async function packagesFlow() {
   const published = await packageDefaults();
-  const originalHotel = published.content.hotelSlug;
+  const originalHotel = published.content.selections?.hotelSlug;
   assert.equal(originalHotel, 'ubud-capella-ubud');
   await openPreview();
   await button(/^Packages$/i);
@@ -319,7 +319,7 @@ async function packagesFlow() {
   await findAndClick(/^Stays$/i);
   await findAndClick(/Ubud Village Hotel/i);
   await saveAndReopen((draft) => {
-    assert.equal(draft.constraints?.hotelSlug, 'ubud-village-hotel');
+    assert.equal(draft.constraints?.selections?.hotelSlug, 'ubud-village-hotel');
   });
   assert.deepEqual((await packageDefaults()).content, published.content);
   console.log('Packages: one edited private draft saved and reopened. Published defaults matched.');
@@ -397,10 +397,12 @@ try {
       }
       unpaidDrafts.clear();
       await context.clearCookies();
-      await page.evaluate(() => {
-        localStorage.clear();
-        sessionStorage.clear();
-      });
+      if (page.url().startsWith(staging)) {
+        await page.evaluate(() => {
+          localStorage.clear();
+          sessionStorage.clear();
+        });
+      }
     }
   }
 } finally {
