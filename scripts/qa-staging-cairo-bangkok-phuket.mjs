@@ -12,7 +12,9 @@ const anonKey = process.env.HELM_SUPABASE_ANON_KEY;
 const loginJson = process.env.HELM_CAIRO_JOURNEY_TEST_LOGIN;
 const guid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 assert(/^[a-f0-9]{40}$/i.test(revision ?? ''), 'A full deployed web SHA is required');
-assert(guid.test(fixtureBookingId ?? ''), 'Set the approved retained QA194 booking ID');
+assert(guid.test(fixtureBookingId ?? ''), 'Set the dedicated rehearsal booking ID');
+assert(!['99752cd2-a5cf-4784-8755-17209a3bbae4', 'ed4c08f1-5b58-4952-a850-db1038b35445']
+  .includes(fixtureBookingId), 'The demo and original QA194 are excluded from this rehearsal');
 assert(anonKey && /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(authOrigin),
   'Staging authentication configuration is missing');
 assert(loginJson, 'Set HELM_CAIRO_JOURNEY_TEST_LOGIN for the authorized traveler who owns QA194');
@@ -227,7 +229,7 @@ try {
 
   phase = 'open retained Trip Brief';
   await openShellTab(/^Trips$/i);
-  await findInList(/6 of 6 services confirmed/i, true);
+  await findInList(new RegExp(booking.services.length + ' of ' + booking.services.length + ' services confirmed', 'i'), true);
   await screenMatch(/^Confirmed.*Balance due$|^Paid in full$/i);
   // Trip Brief renders from the list response. Refresh proves the browser
   // opened the retained booking even when two cards share a title.

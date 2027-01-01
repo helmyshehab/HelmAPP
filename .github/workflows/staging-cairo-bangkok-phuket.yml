@@ -1,20 +1,24 @@
 name: Staging Cairo Bangkok Phuket canary
 
 on:
-  push:
-    branches: [qa/staging-cairo-bangkok-phuket]
-    paths:
-      - '.github/workflows/staging-cairo-bangkok-phuket.yml'
-      - 'scripts/qa-staging-cairo-bangkok-phuket.mjs'
   workflow_dispatch:
     inputs:
       preview_sha:
         description: Full SHA currently deployed to the traveler preview
         required: true
         type: string
-      booking_id:
-        description: Approved retained QA194 mock booking ID
+      mode:
+        description: Check credentials, rehearse on the dedicated fixture, or verify an existing fixture
+        type: choice
         required: true
+        default: credentials
+        options:
+          - credentials
+          - fresh-and-canary
+          - verify-fixture
+      booking_id:
+        description: Dedicated confirmed booking ID, for verify-fixture only
+        required: false
         type: string
 
 permissions:
@@ -25,14 +29,47 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  rehearsal:
+    if: inputs.mode != 'verify-fixture'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      booking_id: ${{ steps.staging.outputs.booking_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify staging identities or rehearse one mock checkout
+        id: staging
+        env:
+          HELM_REHEARSAL_MODE: ${{ inputs.mode }}
+          HELM_EXPECTED_DEPLOY: ${{ inputs.preview_sha }}
+          HELM_SUPABASE_URL: ${{ secrets.HELM_SUPABASE_URL }}
+          HELM_SUPABASE_ANON_KEY: ${{ secrets.HELM_SUPABASE_ANON_KEY }}
+          HELM_CAIRO_JOURNEY_TEST_LOGIN: ${{ secrets.HELM_CAIRO_JOURNEY_TEST_LOGIN }}
+          HELM_CAIRO_JOURNEY_TEST_STAFF_LOGIN: ${{ secrets.HELM_CAIRO_JOURNEY_TEST_STAFF_LOGIN }}
+        run: |
+          node --check scripts/qa-staging-cairo-rehearsal.mjs
+          node scripts/qa-staging-cairo-rehearsal.mjs
+
   journey:
+    needs: rehearsal
+    if: >-
+      !cancelled() &&
+      (inputs.mode == 'verify-fixture' ||
+       (inputs.mode == 'fresh-and-canary' && needs.rehearsal.result == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     env:
-      HELM_EXPECTED_DEPLOY: ${{ inputs.preview_sha || vars.HELM_CAIRO_CANARY_DEPLOY_SHA || '271417cc51ef9e104e2e5a90a56926e472336d3f' }}
-      HELM_CAIRO_CANARY_BOOKING_ID: ${{ inputs.booking_id || vars.HELM_CAIRO_CANARY_BOOKING_ID }}
+      HELM_EXPECTED_DEPLOY: ${{ inputs.preview_sha }}
+      HELM_CAIRO_CANARY_BOOKING_ID: ${{ inputs.booking_id || needs.rehearsal.outputs.booking_id }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -42,7 +79,7 @@ jobs:
         run: |
           node --check scripts/qa-staging-cairo-bangkok-phuket.mjs
           if [[ -z "$HELM_CAIRO_JOURNEY_TEST_LOGIN" || -z "$HELM_CAIRO_CANARY_BOOKING_ID" ]]; then
-            echo "::error::Configure the approved QA194 traveler secret and fixture booking ID before running the staging canary."
+            echo "::error::Configure the approved staging traveler secret and the dedicated fixture booking ID."
             exit 1
           fi
       - name: Set up Chromium
