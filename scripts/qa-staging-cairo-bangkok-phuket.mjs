@@ -124,18 +124,58 @@ async function enableFlutterSemantics() {
   }
 }
 
+async function flutterLabels() {
+  return page.locator('flt-semantics').evaluateAll((nodes) => nodes.flatMap((node) => {
+    const { top, bottom, left, right, width, height } = node.getBoundingClientRect();
+    if (width <= 0 || height <= 0 || top >= innerHeight || bottom <= 0 ||
+        left >= innerWidth || right <= 0 || node.getAttribute('aria-hidden') === 'true') return [];
+    const label = node.getAttribute('aria-label') ?? node.textContent;
+    return label ? [label.replace(/\s+/g, ' ').trim()] : [];
+  }));
+}
+
+async function expectFlutterText(pattern, timeout = 25000) {
+  const deadline = Date.now() + timeout;
+  do {
+    if ((await flutterLabels()).some((label) => pattern.test(label))) return;
+    if ((await screenLines()).some(({ text }) => pattern.test(text))) return;
+    await pause(350);
+  } while (Date.now() < deadline);
+  throw new Error('Expected visible Flutter text was not rendered: ' + pattern);
+}
+
+async function activateFlutterButton(name) {
+  const button = page.getByRole('button', { name, exact: true });
+  try {
+    await button.waitFor({ state: 'attached', timeout: 5000 });
+    // Flutter interprets a detail-zero click as an assistive activation.
+    await button.dispatchEvent('click', { detail: 0 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function openConfirmedTripMode() {
   await enableFlutterSemantics();
   await page.mouse.move(430, 380);
   await page.mouse.wheel(0, -5000);
-  const button = page.getByRole('button', { name: 'Open Trip Mode', exact: true });
-  try {
-    await button.waitFor({ state: 'attached', timeout: 7000 });
-    await button.click({ force: true, timeout: 5000 });
-  } catch {
-    // Older Flutter builds sometimes fail to publish the semantics tree.
-    await findInList(/Open\s*Trip\s*Mode/i, true);
+  if (await activateFlutterButton('Open Trip Mode')) {
+    try {
+      await expectFlutterText(/Demo Trip Mode/i, 6500);
+      return;
+    } catch {
+      // A focused element may only be usable as a pointer target in this engine.
+      const button = page.getByRole('button', { name: 'Open Trip Mode', exact: true });
+      if (await button.count() === 1) {
+        await button.click({ force: true, timeout: 5000 });
+        await expectFlutterText(/Demo Trip Mode/i);
+        return;
+      }
+    }
   }
+  await findInList(/Open\s*Trip\s*Mode/i, true);
+  await expectFlutterText(/Demo Trip Mode/i);
 }
 
 async function findInList(pattern, click = false) {
@@ -269,21 +309,21 @@ try {
   await openConfirmedTripMode();
   for (let day = 1; day <= 7; day += 1) {
     const city = day < 4 ? 'Bangkok' : 'Phuket';
-    await screenMatch(new RegExp('Day\\s*' + day + '\\s*in\\s*' + city + '\\s*of\\s*7', 'i'));
+    await expectFlutterText(new RegExp('Day\\s*' + day + '\\s*in\\s*' + city + '\\s*of\\s*7', 'i'));
     if (day === 4) {
-      await screenMatch(/BKK\s*[^A-Z0-9]*\s*HKT/i);
-      await screenMatch(/9:15\s*AM.*Thailand time/i);
-      await screenMatch(/10:40\s*AM.*Thailand time/i);
+      await expectFlutterText(/BKK\s*[^A-Z0-9]*\s*HKT/i);
+      await expectFlutterText(/9:15\s*AM.*Thailand time/i);
+      await expectFlutterText(/10:40\s*AM.*Thailand time/i);
       assert(!(await screenLines()).some(({ text }) => /10:00\s*[-–—]\s*13:00/.test(text)),
         'Day 4 still shows the sample flight window');
     }
     if (day === 7) {
-      await screenMatch(/HKT\s*[^A-Z0-9]*\s*CAI/i);
-      await screenMatch(/6:15\s*PM.*Phuket time/i);
+      await expectFlutterText(/HKT\s*[^A-Z0-9]*\s*CAI/i);
+      await expectFlutterText(/6:15\s*PM.*Phuket time/i);
       assert(!(await screenLines()).some(({ text }) => /Return flight details pending/i.test(text)),
         'A confirmed return still shows pending copy');
     } else {
-      await clickText(/Next day/i);
+      if (!(await activateFlutterButton('Next day'))) await clickText(/Next day/i);
     }
   }
   console.log('Verified the retained booking: seven days, confirmed Day 4 clocks, and the Day 7 return.');
@@ -347,6 +387,13 @@ try {
 } catch (error) {
   let safe = String(error?.message ?? error);
   for (const value of [login.email, login.password]) safe = safe.replaceAll(value, '[redacted]');
+  if (phase === 'compare confirmed clocks in Trip Mode') {
+    const diagnostics = [...await flutterLabels().catch(() => []),
+      ...(await screenLines().catch(() => [])).map(({ text }) => text)];
+    console.error('Visible itinerary text: ' + [...new Set(diagnostics)].filter((text) =>
+      /Trip Mode|Day [1-7]|Bangkok|Phuket|Previous day|Next day/i.test(text) &&
+      !text.includes(login.email) && !text.includes(login.password)).slice(0, 12).join(' | '));
+  }
   console.error(phase + ' failed: ' + safe.replace(/\/v1\/planner\/previews\/[^ /]+/g,
     '/v1/planner/previews/[token]').slice(0, 1000));
   process.exitCode = 1;
