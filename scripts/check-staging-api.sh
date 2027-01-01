@@ -3,6 +3,13 @@ set -euo pipefail
 
 : "${API:?Set API to the staging /v1 base URL}"
 : "${ORIGIN:?Set ORIGIN to the staging preview origin}"
+: "${PREVIEW_URL:?Set PREVIEW_URL to the staging preview URL}"
+: "${EXPECTED_PREVIEW_SHA:?Set EXPECTED_PREVIEW_SHA to the full staging release SHA}"
+
+if [[ ! "$EXPECTED_PREVIEW_SHA" =~ ^[a-f0-9]{40}$ ]]; then
+  printf '::error::Expected staging release SHA must contain 40 lowercase hex characters.\n' >&2
+  exit 1
+fi
 
 response_dir=$(mktemp -d)
 trap 'rm -rf "$response_dir"' EXIT
@@ -10,7 +17,6 @@ request=(curl --silent --show-error --connect-timeout 8 --max-time 20)
 
 check_preview() {
   local attempt
-  : "${PREVIEW_URL:?Set PREVIEW_URL to check a deployed preview SHA}"
   for attempt in 1 2 3 4 5 6; do
     if "${request[@]}" --fail --max-time 10 \
       "${PREVIEW_URL%/}/main.dart.js?verify=${EXPECTED_PREVIEW_SHA}-${attempt}" \
@@ -28,9 +34,7 @@ check_preview() {
   return 1
 }
 
-if [[ -n "${EXPECTED_PREVIEW_SHA:-}" ]]; then
-  check_preview
-fi
+check_preview
 
 # The free staging service can take about a minute to wake.
 "${request[@]}" --fail --max-time 75 --retry 4 --retry-delay 5 --retry-max-time 130 \
@@ -38,10 +42,32 @@ fi
   -w 'Readiness HTTP %{http_code}, connect %{time_connect}s, total %{time_total}s\n'
 jq -e '.status == "ok" and .checks.database == "ok"' "$response_dir/ready.json"
 
-"${request[@]}" --fail "$API/meta" -o "$response_dir/meta.json"
-backend_sha=$(jq -er 'if has("buildSha") then .buildSha | select(test("^[a-f0-9]{40}$")) else "unavailable" end' \
-  "$response_dir/meta.json")
-printf 'Staging API build SHA: %s\n' "$backend_sha"
+check_api_revision() {
+  local attempt backend_sha
+  for attempt in 1 2 3 4 5 6; do
+    if ! backend_sha=$(
+      "${request[@]}" --fail --max-time 8 -H 'Cache-Control: no-cache' \
+        "$API/meta" -o "$response_dir/meta.json" &&
+        jq -er '.buildSha | strings | select(test("^[a-f0-9]{40}$"))' "$response_dir/meta.json"
+    ); then
+      backend_sha=unavailable
+    fi
+    if [[ "$backend_sha" == "$EXPECTED_PREVIEW_SHA" ]]; then
+      printf 'Staging API build SHA: %s (matches deployed preview)\n' "$backend_sha"
+      return
+    fi
+    printf 'Waiting for staging API build %s (observed %s, attempt %s/6)\n' \
+      "$EXPECTED_PREVIEW_SHA" "$backend_sha" "$attempt"
+    if [[ "$attempt" != 6 ]]; then
+      sleep 5
+    fi
+  done
+  printf '::error::Staging API revision mismatch: expected %s, observed %s after the propagation window.\n' \
+    "$EXPECTED_PREVIEW_SHA" "$backend_sha" >&2
+  return 1
+}
+
+check_api_revision
 
 check_origin() {
   if ! tr -d '\r' < "$response_dir/headers" |
