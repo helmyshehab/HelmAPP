@@ -216,6 +216,33 @@ test('planner drafts: save preview, version conflict, cross-user isolation', asy
       assert.equal(conflictKey.status, 409, JSON.stringify(conflictKey.json));
     });
 
+    await t.test('legacy writes cannot change a planner-owned draft', async () => {
+      const denied = await httpJson(baseUrl, 'PATCH', `/v1/trips/drafts/${draftId}`, tokenA, {
+        title: 'Legacy draft edit',
+      });
+      assert.equal(denied.status, 409, JSON.stringify(denied.json));
+
+      const { TripDraftsRepository } = await import(
+        '../src/modules/trip_builder/infrastructure/trip-drafts.repository.ts'
+      );
+      const legacy = nestApp!.get(TripDraftsRepository);
+      const changed = await legacy.updateForOwner({
+        userId: CUSTOMER_A,
+        id: draftId,
+        title: 'Repository bypass',
+        patchTitle: true,
+        patchDestinationId: false,
+        patchConstraints: false,
+      });
+      assert.equal(changed, null);
+
+      const reopened = await httpJson(baseUrl, 'GET', `/v1/planner/drafts/${draftId}`, tokenA);
+      assert.equal(reopened.status, 200, JSON.stringify(reopened.json));
+      const draft = reopened.json.draft as { title: string; planVersion: number };
+      assert.equal(draft.title, 'My Phuket trip');
+      assert.equal(draft.planVersion, 1);
+    });
+
     await t.test('reopen restores only activity prices from an older immutable snapshot', async () => {
       const path = `/v1/planner/drafts/${draftId}`;
       const saved = await httpJson(baseUrl, 'GET', path, tokenA);
