@@ -199,15 +199,14 @@ class _HelmShellState extends State<HelmShell> {
     }
 
     final generation = widget.auth.authGeneration;
-    bool isCurrent() => mounted &&
-        identical(_pendingHandoff, handoff) &&
+    bool isCurrent() => identical(_pendingHandoff, handoff) &&
         widget.auth.authGeneration == generation;
 
     _resolvingHandoff = handoff;
     try {
       final restored = await _revalidateHandoff(handoff)
           .timeout(const Duration(seconds: 15));
-      if (!isCurrent()) return;
+      if (!mounted || !isCurrent()) return;
       if (restored == null) {
         setState(() => _setPendingHandoff(null));
         ScaffoldMessenger.of(context).showSnackBar(
@@ -219,14 +218,14 @@ class _HelmShellState extends State<HelmShell> {
       }
       _openHandoffInBuild(restored);
     } catch (_) {
-      if (!isCurrent()) return;
+      if (!mounted || !isCurrent()) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('Could not reopen your trip idea. Try again.'),
           action: SnackBarAction(
             label: 'Retry',
             onPressed: () {
-              if (isCurrent()) _resumePendingHandoff();
+              if (mounted && isCurrent()) _resumePendingHandoff();
             },
           ),
         ),
