@@ -366,7 +366,10 @@ async function exploreFlow() {
     apiResponse(response, /^[/]v1[/]destinations[/]phuket$/), { timeout: 25000 });
   await page.mouse.click((row.left + row.right) / 4, (row.top + row.bottom) / 4);
   assert((await overview).ok(), 'The Phuket overview did not load');
-  await findAndClick(/Build my journey/i);
+  await page.mouse.move(335, 620);
+  await page.mouse.wheel(0, 5000);
+  await pause(450);
+  await clickText(/^Build my journey$/i, 12000);
   if (!(await guestRefresh({ kind: 'destination', area: 'phuket', group: 'thailand' }))) return;
   await expectFlutterText(/Phuket/i);
   console.log('Explore: guest refresh and sign-in restored the Phuket intent.');
@@ -374,9 +377,10 @@ async function exploreFlow() {
   // Stay in Phuket and use a changed budget with Cairo departure.
   await findAndClick(/^Flexible$/i);
   const nightsY = await findAndClick(/^Nights$/i, undefined, false);
-  await page.mouse.click(page.viewportSize().width - 59, nightsY);
-  await page.mouse.click(page.viewportSize().width - 59, nightsY);
-  await page.mouse.click(page.viewportSize().width - 59, nightsY);
+  for (let night = 0; night < 3; night += 1) {
+    await page.mouse.click(page.viewportSize().width - 59, nightsY);
+    await pause(120);
+  }
   await findAndClick(/^Continue$/i);
   await findAndClick(/^Continue$/i);
   await enterBudget();
