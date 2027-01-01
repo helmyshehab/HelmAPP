@@ -16,6 +16,7 @@ on:
           - credentials
           - fresh-and-canary
           - verify-fixture
+          - verify-guest-onboarding
       booking_id:
         description: Dedicated booking ID when inspecting, resuming, or verifying a retained fixture
         required: false
@@ -30,7 +31,7 @@ concurrency:
 
 jobs:
   rehearsal:
-    if: inputs.mode != 'verify-fixture'
+    if: inputs.mode != 'verify-fixture' && inputs.mode != 'verify-guest-onboarding'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -96,3 +97,30 @@ jobs:
         run: |
           cp scripts/qa-staging-cairo-bangkok-phuket.mjs "$RUNNER_TEMP/helm-cairo-qa/"
           node "$RUNNER_TEMP/helm-cairo-qa/qa-staging-cairo-bangkok-phuket.mjs"
+
+  guest-onboarding:
+    if: inputs.mode == 'verify-guest-onboarding'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    env:
+      HELM_EXPECTED_DEPLOY: ${{ inputs.preview_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Set up Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/helm-guest-qa" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/helm-guest-qa/node_modules/.bin/playwright" install --with-deps chromium
+          command -v tesseract >/dev/null || sudo apt-get install -y tesseract-ocr
+      - name: Verify guest refresh and private draft save on staging
+        env:
+          HELM_CAIRO_JOURNEY_TEST_LOGIN: ${{ secrets.HELM_CAIRO_JOURNEY_TEST_LOGIN }}
+          HELM_SUPABASE_URL: ${{ secrets.HELM_SUPABASE_URL }}
+          HELM_SUPABASE_ANON_KEY: ${{ secrets.HELM_SUPABASE_ANON_KEY }}
+        run: |
+          cp scripts/qa-staging-guest-onboarding.mjs "$RUNNER_TEMP/helm-guest-qa/"
+          node "$RUNNER_TEMP/helm-guest-qa/qa-staging-guest-onboarding.mjs"
