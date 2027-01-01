@@ -246,6 +246,18 @@ async function findAndClick(pattern, within = { x: 370, y: 560 }, click = true) 
 async function guestRefresh(expected) {
   await screenMatch(/Sign in to continue the trip you started/i);
   const intent = await page.evaluate((key) => JSON.parse(sessionStorage.getItem(key)), pendingKey);
+  if (revision === 'eb6a2f7a36407c63e695643c1a706be4c756ff0f') {
+    assert.equal(intent, null, 'The original build unexpectedly had a stored intent');
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 });
+    await screenMatch(/\bPreview\b/i, 45000);
+    await clickText(/^Profile$/i);
+    await screenMatch(/Sign in to save private trip drafts/i);
+    const labels = await screenLines();
+    assert(!labels.some(({ text }) => /Sign in to continue the trip you started/i.test(text)),
+      'The original build unexpectedly restored the handoff after reload');
+    console.log('Reproduced the original guest handoff loss after reload: ' + expected.kind);
+    return false;
+  }
   for (const [key, value] of Object.entries(expected)) assert.equal(intent?.[key], value);
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 });
   await screenMatch(/\bPreview\b/i, 45000);
@@ -253,6 +265,7 @@ async function guestRefresh(expected) {
   assert.deepEqual(await page.evaluate((key) => JSON.parse(sessionStorage.getItem(key)), pendingKey), intent);
   await signIn();
   await page.waitForFunction((key) => sessionStorage.getItem(key) === null, pendingKey, { timeout: 30000 });
+  return true;
 }
 
 function apiResponse(response, path) {
@@ -313,7 +326,7 @@ async function packagesFlow() {
     assert(customize, 'Could not locate the last package card action');
     await page.mouse.click((customize.left + customize.right) / 4, (customize.top + customize.bottom) / 4);
   }
-  await guestRefresh({ kind: 'package', package: published.slug });
+  if (!(await guestRefresh({ kind: 'package', package: published.slug }))) return;
   console.log('Packages: guest refresh and sign-in restored the Ubud intent.');
   await expectFlutterText(/Trip preview/i);
   await findAndClick(/^Stays$/i);
@@ -342,7 +355,17 @@ async function enterBudget() {
 
 async function exploreFlow() {
   await openPreview();
-  await findAndClick(/^Thailand(?:$| .*Browse)/i);
+  // Scroll at the outer edge so the interactive globe does not take the wheel.
+  await page.mouse.move(32, 720);
+  await page.mouse.wheel(0, 940);
+  await pause(550);
+  const thailand = await screenMatch(/^Thailand$/i);
+  if ((thailand.top + thailand.bottom) / 4 > 745) {
+    await page.mouse.move(32, 710);
+    await page.mouse.wheel(0, 340);
+    await pause(420);
+  }
+  await clickText(/^Thailand$/i);
   const rowY = await findAndClick(/Different sides of Thailand/i, undefined, false);
   if (rowY > 570) {
     await page.mouse.move(350, rowY);
@@ -354,7 +377,7 @@ async function exploreFlow() {
   }
   await expectFlutterText(/^Phuket$/i);
   await findAndClick(/Build my journey/i);
-  await guestRefresh({ kind: 'destination', area: 'phuket', group: 'thailand' });
+  if (!(await guestRefresh({ kind: 'destination', area: 'phuket', group: 'thailand' }))) return;
   await expectFlutterText(/Phuket/i);
   console.log('Explore: guest refresh and sign-in restored the Phuket intent.');
   await findAndClick(/^Continue$/i);
@@ -374,7 +397,6 @@ async function exploreFlow() {
   await page.keyboard.press('Enter');
   await expectFlutterText(/Selected: Cairo/i);
   await findAndClick(/^Continue$/i);
-  await findAndClick(/Culture/i);
   await findAndClick(/^Continue$/i);
   await findAndClick(/^See trip preview$/i);
   await expectFlutterText(/Trip preview/i, 45000);
