@@ -395,6 +395,7 @@ export class TripDraftsRepository {
     return { days: assembleItineraryDays(asRowArray(rows)) };
   }
 
+  /** Generic edits apply to legacy drafts. Planner writes own their version and snapshots. */
   async updateForOwner(input: UpdateTripDraftInput): Promise<TripDraftRow | null> {
     const db = this.requireDb();
     if (!input.patchDestinationId && !input.patchTitle && !input.patchConstraints) {
@@ -424,6 +425,7 @@ export class TripDraftsRepository {
         set ${sql.join(sets, sql`, `)}
         where id = ${input.id}::uuid
           and user_id = ${input.userId}::uuid
+          and planner_source is null
           and deleted_at is null
         returning
           id::text as "id",

@@ -22,6 +22,8 @@ for (const path of [
   "/v1/catalog/tags",
   "/v1/geo/countries",
   "/v1/geo/cities",
+  "/v1/admin/refunds",
+  "/v1/admin/refunds/{refundId}/retry",
   "/v1/admin/packages",
   "/v1/admin/catalog/destinations",
   "/v1/admin/catalog/places",
