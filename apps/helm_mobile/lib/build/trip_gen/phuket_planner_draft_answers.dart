@@ -1,4 +1,5 @@
 import 'departure_airport.dart';
+import 'route_intent.dart';
 import 'trip_answers.dart';
 
 /// Restores Build questionnaire answers from a saved Phuket planner draft
@@ -72,8 +73,9 @@ TripAnswers tripAnswersFromPlannerDraftContent(
       : (base.selectedAreaSlugs.isNotEmpty
           ? base.selectedAreaSlugs
           : const <String>['phuket']);
-  final originating = selectedAreas.contains('bangkok') &&
-          selectedAreas.contains('phuket')
+  final hasBothCities =
+      selectedAreas.contains('bangkok') && selectedAreas.contains('phuket');
+  final originating = hasBothCities
       ? 'bangkok'
       : (selectedAreas.isNotEmpty
           ? selectedAreas.first
@@ -84,6 +86,8 @@ TripAnswers tripAnswersFromPlannerDraftContent(
     destination: TripDestinationChoice.thailand,
     originatingAreaSlug: originating,
     selectedAreaSlugs: selectedAreas,
+    routeIntent: base.routeIntent ??
+        (hasBothCities ? TripRouteIntent.chooseAreas : null),
     adultCount: adults,
     childCount: childCount,
     childAges: childAges,
