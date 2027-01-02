@@ -272,11 +272,13 @@ test('flagship combo books three independent flight legs and keeps mock checkout
       title: 'QA flagship Cairo Bangkok Phuket',
     });
     assert.ok(save.status === 200 || save.status === 201, JSON.stringify(save.json));
+    assert.equal(save.json.refreshNeeded, false, 'A new demo draft has no live quote to refresh');
     const draftId = String((save.json.draft as { id?: string } | undefined)?.id ?? save.json.id);
     const planVersion = Number(save.json.planVersion ?? 1);
 
     const reopen = await httpJson(baseUrl, 'GET', `/v1/planner/drafts/${draftId}`, customerToken);
     assert.equal(reopen.status, 200, JSON.stringify(reopen.json));
+    assert.equal(reopen.json.refreshNeeded, false, 'Reopening a demo draft does not mark it stale');
     const reopened = reopen.json.draft as { id?: string; constraints?: { itinerary?: { nights?: number } } } | undefined;
     assert.equal(reopened?.id ?? reopen.json.id, draftId);
 
