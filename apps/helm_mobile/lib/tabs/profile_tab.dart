@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:helm_api_client/helm_api_client.dart';
@@ -141,8 +142,10 @@ class _ProfileTabState extends State<ProfileTab> {
           _password.clear();
           setState(() {
             _pending = false;
-            _info =
-                'Account created. Confirm your email, then sign in to continue.';
+            _info = kIsWeb && widget.hasPendingBuildHandoff
+                ? 'Account created. Confirm your email, then return to this '
+                    'Helm tab to continue your journey.'
+                : 'Account created. Confirm your email, then sign in to continue.';
             _mode = _ProfileAuthMode.signIn;
           });
         } else {

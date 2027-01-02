@@ -121,6 +121,13 @@ RUN_STORAGE_INTEGRATION=1 STORAGE_PROVIDER=supabase \
 
 ## Staging checks
 
+### Traveler signup and email confirmation
+
+The Flutter web signup request sends the app's deployment directory as its email return URL. In the hosted **staging** Supabase project's **Authentication → URL Configuration**, include the exact redirect URL `https://helmyshehab.github.io/HelmAPP/`, including the trailing slash. Use the staging traveler URL as the Site URL when staging is dedicated to that preview. Supabase uses its Site URL if the requested redirect is absent from the allowlist.
+
+Keep email confirmation enabled. Use an approved QA inbox that can receive the staging confirmation email. When using Supabase's built-in SMTP service, check that the mailbox is eligible for delivery. Verify a fresh guest starts Build, submits signup, receives the email, and can return to the original Helm browser tab to resume the pending journey. Keep confirmation links and credentials out of shared test logs.
+
+
 For the private destination cover rollout, deploy the backend that issues signed destination cover URLs first. Verify both existing covers still load through the catalog, then apply `20261128130000_private_destination_cover_storage.sql` to staging. This switches the existing bucket to private in place. Recheck the catalog and confirm the old unsigned URLs no longer work. Use the updated Admin for staff previews.
 
 - In Traveler staging, submit a test Ubud draft and Istanbul draft. Review each request in Admin, then refresh Trips as the traveler and check the updated status.

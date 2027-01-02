@@ -95,9 +95,16 @@ class SupabaseTravelerAuth implements TravelerAuth {
     final response = await _client.auth.signUp(
       email: email.trim().toLowerCase(),
       password: password,
+      emailRedirectTo: kIsWeb ? webSignupReturnUrl(Uri.base) : null,
     );
     _applySession(_sessionFrom(response.session));
   }
+
+  /// Preserve the deployment directory, such as GitHub Pages' /HelmAPP/,
+  /// without placing the current query or fragment in the confirmation link.
+  @visibleForTesting
+  static String webSignupReturnUrl(Uri location) =>
+      location.resolve('./').toString();
 
   @override
   Future<void> signOut() async {

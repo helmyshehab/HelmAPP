@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_api_client/helm_api_client.dart';
 import 'package:helm_mobile/auth/fake_traveler_auth.dart';
+import 'package:helm_mobile/auth/traveler_session.dart';
 import 'package:helm_mobile/build/pending_build_storage.dart';
 import 'package:helm_mobile/build/trip_gen/trip_questionnaire_screen.dart';
 import 'package:helm_mobile/main.dart' show HelmShell;
@@ -103,6 +104,61 @@ void main() {
       auth.dispose();
     },
   );
+
+  testWidgets('email confirmation resumes the pending Build questionnaire',
+      (tester) async {
+    final auth = FakeTravelerAuth()..nextSignUpRequiresConfirmation = true;
+    addTearDown(auth.dispose);
+    String? pendingIntent;
+    final storage = PendingBuildStorage(
+      read: () => pendingIntent,
+      write: (value) => pendingIntent = value,
+    );
+    Future<void> mountShell(String launch) => tester.pumpWidget(
+          MaterialApp(
+            home: HelmShell(
+              key: ValueKey(launch),
+              auth: auth,
+              apiClient: _client(),
+              pendingBuildStorage: storage,
+            ),
+          ),
+        );
+    await mountShell('guest');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Build'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('build-my-trip')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('profile-switch-to-create-account')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('profile-sign-in-email')),
+      'confirmation@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const Key('profile-sign-in-password')),
+      'password123',
+    );
+    await tester.tap(find.byKey(const Key('profile-create-account-submit')));
+    await tester.pumpAndSettle();
+
+    expect(auth.session, isNull);
+    expect(pendingIntent, isNotNull);
+    expect(find.textContaining('Confirm your email'), findsOneWidget);
+    expect(find.byType(TripQuestionnaireScreen), findsNothing);
+
+    await mountShell('returned');
+    await tester.pumpAndSettle();
+    auth.setSession(const TravelerSession(
+      userId: 'fresh-traveler',
+      accessToken: 'confirmed-session',
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byType(TripQuestionnaireScreen), findsOneWidget);
+    expect(pendingIntent, isNull);
+  });
 
   testWidgets(
     'cancel new-journey handoff then ordinary Profile sign-in stays on Profile',
