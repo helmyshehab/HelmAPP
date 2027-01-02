@@ -1070,6 +1070,10 @@ export class PlannerDraftsService {
     if (!phuket?.selected) return true;
     const combo = row.constraints.thailandCombo as { quoteExpiresAt?: string } | undefined;
     if (combo) {
+      // Demo estimates are saved without a supplier quote expiration.
+      if (combo.quoteExpiresAt === undefined && phuket.estimateSummary?.syntheticPricing === true) {
+        return false;
+      }
       const expires = Date.parse(combo.quoteExpiresAt ?? '');
       return !Number.isFinite(expires) || expires <= Date.now() + 60_000;
     }

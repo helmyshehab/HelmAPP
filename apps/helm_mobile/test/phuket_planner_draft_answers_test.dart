@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helm_mobile/build/trip_gen/phuket_planner_draft_answers.dart';
 import 'package:helm_mobile/build/trip_gen/phuket_planner_request.dart';
+import 'package:helm_mobile/build/trip_gen/route_intent.dart';
 import 'package:helm_mobile/build/trip_gen/trip_answers.dart';
 
 void main() {
@@ -50,6 +51,7 @@ void main() {
       );
       expect(answers.budgetEgp, 120000);
       expect(answers.selectedAreaSlugs, ['bangkok', 'phuket']);
+      expect(answers.routeIntent, TripRouteIntent.chooseAreas);
       expect(answers.originatingAreaSlug, 'bangkok');
     });
 

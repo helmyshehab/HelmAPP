@@ -17,6 +17,67 @@ import { thailandComboTripModeItinerary } from '../src/modules/bookings/domain/t
 import { thailandComboFlightLegs } from '../src/modules/bookings/domain/thailand-combo-flight-legs.ts';
 import type { PlannerGenerateRequest } from '../src/modules/planner/domain/types.ts';
 import type { FxReferenceView } from '../src/modules/pricing/domain/estimate-types.ts';
+import {
+  PlannerDraftsService,
+  type PhuketPlannerConstraintsV1,
+} from '../src/modules/planner/application/planner-drafts.service.ts';
+import type { PlannerDraftRow } from '../src/modules/planner/infrastructure/planner-drafts.repository.ts';
+
+test('only saved synthetic Thailand combos can omit a quote expiry', async () => {
+  const start = '2027-03-16';
+  const end = '2027-03-22';
+  const draft: PlannerDraftRow = {
+    id: 'combo-draft',
+    title: 'Thailand trip',
+    destinationId: 'phuket',
+    constraints: { thailandCombo: { kind: 'thailand_combo_v1' } },
+    planVersion: 1,
+    plannerSource: 'phuket_deterministic',
+    estimateSnapshotId: null,
+    selectedCheckIn: start,
+    selectedCheckOut: end,
+    plannerVersions: null,
+    createdAt: start,
+    updatedAt: start,
+  };
+  const content: PhuketPlannerConstraintsV1 = {
+    kind: 'phuket_planner_v1',
+    version: 1,
+    mode: 'deterministic',
+    saveFingerprint: 'combo',
+    selectedCheckIn: start,
+    selectedCheckOut: end,
+    nights: 6,
+    request: { destination: 'bangkok', adults: 2 },
+    schedule: [],
+    selected: {
+      destinationId: 'phuket',
+      placeId: 'phuket-place',
+      accommodationUnitId: 'phuket-unit',
+      experiences: [],
+    },
+    limitations: [],
+    estimateSummary: { syntheticPricing: true },
+    plannerVersions: {},
+    answers: {},
+  };
+  const service = PlannerDraftsService.prototype;
+  const withQuoteExpiry = (quoteExpiresAt: string): PlannerDraftRow => ({
+    ...draft,
+    constraints: { thailandCombo: { kind: 'thailand_combo_v1', quoteExpiresAt } },
+  });
+  const liveContent = { ...content, estimateSummary: { syntheticPricing: false } };
+
+  assert.equal(await service.computeRefreshNeeded(draft, content), false);
+  assert.equal(await service.computeRefreshNeeded(draft, liveContent), true);
+  assert.equal(await service.computeRefreshNeeded(withQuoteExpiry('invalid'), content), true);
+  assert.equal(await service.computeRefreshNeeded(
+    withQuoteExpiry(new Date(Date.now() + 30_000).toISOString()), liveContent,
+  ), true);
+  assert.equal(await service.computeRefreshNeeded(
+    withQuoteExpiry(new Date(Date.now() + 300_000).toISOString()), liveContent,
+  ), false);
+});
 
 test('flagship flight legs stay separate and follow booked inclusions', () => {
   const itinerary = {
